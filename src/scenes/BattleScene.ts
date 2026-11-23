@@ -4669,11 +4669,12 @@ export class BattleScene extends Phaser.Scene {
       // pay model has no room for it; its own line, news the payout's page
       // would bury, and where to read it on a second (the bag's last page,
       // which nothing else points a new player at; touch has an I button
-      // too). 29 glyphs, inside the 54 a row holds
+      // too), and that Z digs at its X (touch's button is Z as well). 43 and
+      // 29 glyphs, inside the 54 a row holds
       if (!this.abyss && rollTreasureMap(GameState.treasureMaps, GameState.quest)) {
         Sfx.pickup();
         this.fxOn(this.playerSprite, "fx-levelup", 1100);
-        await this.say("You found a TREASURE MAP!\nRead it in ITEMS (I), page 3.", true);
+        await this.say("You found a TREASURE MAP! Dig its X with Z.\nRead it in ITEMS (I), page 3.", true);
       }
       // the TROLL KING, a giant, has a line only through its story
       if (this.story) await this.say(this.story.fall, true);
