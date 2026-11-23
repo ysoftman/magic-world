@@ -35,8 +35,10 @@ import {
   pumpToasts,
   readableCanvas,
   retroStyle,
+  shadeTagsUnder,
   showToast,
   TOAST_LONGEST_UP_MS,
+  tagShadeLines,
   texelsOf,
   toastShowing,
 } from "./pixelart";
@@ -767,6 +769,13 @@ export function addTownExitLabel(scene: Phaser.Scene, x: number, y: number, titl
  * field's line (y 176) is the same toast, so one place covers them all. The
  * town's HOME bubble, a container, steps aside on its own (TownScene).
  *
+ * The other lines fixed on a field's screen for its first seconds do the
+ * same while they show (pixelart's shadeTagsUnder): its title, the line of
+ * what it still holds under it (areaLeft) and the weather caption. Walking
+ * down from the cave's entry, the line's SHRINE lay on the SEAL tag at 1.8s,
+ * and THE CAVE crossed it before (2026-11). A tag under two lines, or a line
+ * and a touch button, takes the least of what each allows.
+ *
  * On a touch screen a tag under one of its buttons (the d-pad, Z, ESC, the
  * MENU column) steps back the same way, to TAG_UNDER_BUTTON_ALPHA
  * (ui/TouchControls.ts, where the cases are): the disc's own 0.5 black left
@@ -780,22 +789,27 @@ const isMapTag = (o: Phaser.GameObjects.GameObject): o is MapTag =>
 const TOAST_TAG_PAD_X = 40;
 const TOAST_TAG_PAD_Y = 4;
 
-// the tags on the toast's line now, with the alpha each may show at most
-function tagsUnderToast(scene: Phaser.Scene, tags: MapTag[]): Map<PixelText, number> {
+// the tags on the toast's line now, or on one of the lines marked with
+// pixelart's shadeTagsUnder (a field's title, the line under it, the weather
+// caption), with the alpha each may show at most: the least of 1 - each
+// line's alpha it is under
+function tagsUnderLines(scene: Phaser.Scene, tags: MapTag[]): Map<PixelText, number> {
   const under = new Map<PixelText, number>();
   const toast = scene.children.getByName("__toast") as PixelText | null;
-  if (!toast?.visible || toast.alpha <= 0 || !toast.text) return under;
-  // the toast is fixed to the screen; a tag's box is in the world
+  // the lines are fixed to the screen; a tag's box is in the world
   const cam = scene.cameras.main;
-  const line = toast.getBounds();
-  const left = line.x - TOAST_TAG_PAD_X + cam.scrollX;
-  const right = line.right + TOAST_TAG_PAD_X + cam.scrollX;
-  const top = line.y - TOAST_TAG_PAD_Y + cam.scrollY;
-  const bottom = line.bottom + TOAST_TAG_PAD_Y + cam.scrollY;
-  for (const tag of tags) {
-    if (!isText(tag) || !tag.visible) continue;
-    const b = tag.getBounds();
-    if (b.right > left && b.x < right && b.bottom > top && b.y < bottom) under.set(tag, 1 - toast.alpha);
+  for (const line of [toast, ...tagShadeLines(scene)]) {
+    if (!line?.visible || line.alpha <= 0 || !line.text) continue;
+    const box = line.getBounds();
+    const left = box.x - TOAST_TAG_PAD_X + cam.scrollX;
+    const right = box.right + TOAST_TAG_PAD_X + cam.scrollX;
+    const top = box.y - TOAST_TAG_PAD_Y + cam.scrollY;
+    const bottom = box.bottom + TOAST_TAG_PAD_Y + cam.scrollY;
+    for (const tag of tags) {
+      if (!isText(tag) || !tag.visible) continue;
+      const b = tag.getBounds();
+      if (b.right > left && b.x < right && b.bottom > top && b.y < bottom) under.set(tag, Math.min(under.get(tag) ?? 1, 1 - line.alpha));
+    }
   }
   return under;
 }
@@ -816,8 +830,9 @@ export function whilePanelUp(scene: Phaser.Scene, up: () => boolean, shown?: () 
   holdToastsWhile(scene, up);
   let tags: MapTag[] | null = null;
   let off = false;
-  // the tags a toast or a touch button dimmed last frame
-  let dimmed = new Set<PixelText>();
+  // the tags a line or a touch button dimmed last frame: the alpha each had
+  // of its own then, and the alpha it was dimmed to
+  let dimmed = new Map<PixelText, { own: number; set: number }>();
   const step = (): void => {
     tags ??= scene.children.list.filter(isMapTag);
     const hide = up();
@@ -827,14 +842,24 @@ export function whilePanelUp(scene: Phaser.Scene, up: () => boolean, shown?: () 
       dimmed.clear();
     }
     if (!hide) {
-      // back to full first, so the scene's fades (`shown`) set their own
-      // alpha and the toast's and the buttons' dimming go on top of it each frame
-      for (const t of dimmed) t.setAlpha(1);
+      // Back to its own alpha first, so the scene's fades (`shown`, a tween)
+      // set theirs and the lines' and the buttons' dimming go on top of it
+      // each frame. Its own, not 1: one a tween has changed since keeps the
+      // tween's, and one nothing drives keeps what it had. Put back to 1, the
+      // TOWN tag, held at 0 until the area title is gone (fadeInAfterAreaTitle)
+      // and under that title on the way in, would come up over it as it fades.
+      for (const [t, { own, set }] of dimmed) if (t.alpha === set) t.setAlpha(own);
       shown?.();
-      const under = tagsUnderToast(scene, tags);
+      const under = tagsUnderLines(scene, tags);
       tagsUnderButtons(scene, tags, under);
-      for (const [t, most] of under) t.setAlpha(Math.min(t.alpha, most));
-      dimmed = new Set(under.keys());
+      const next = new Map<PixelText, { own: number; set: number }>();
+      for (const [t, most] of under) {
+        const own = t.alpha;
+        const set = Math.min(own, most);
+        t.setAlpha(set);
+        next.set(t, { own, set: t.alpha });
+      }
+      dimmed = next;
     }
     pumpToasts(scene);
   };
@@ -1038,7 +1063,7 @@ export function boundCameraToMap(scene: Phaser.Scene, w: number, h: number, touc
  * FOREST sank into the forest's canopy at night.
  */
 export function fadeAreaTitle(scene: Phaser.Scene, title: PixelText, region?: ShardRegion): void {
-  title.setStroke("#1a1028", 4);
+  shadeTagsUnder(scene, title.setStroke("#1a1028", 4));
   scene.tweens.add({ targets: title, alpha: 0, delay: AREA_TITLE_HOLD_MS, duration: AREA_TITLE_FADE_MS });
   // the field's omen, if today's lies here (omen.ts): held from this walk in,
   // and said once in a toast as the title shows
@@ -1052,6 +1077,7 @@ export function fadeAreaTitle(scene: Phaser.Scene, title: PixelText, region?: Sh
     .setStroke("#1a1028", 4)
     .setScrollFactor(0)
     .setDepth(95);
+  shadeTagsUnder(scene, line);
   // a toast is news and may wrap down onto this row: the line gives way
   const yieldToToast = (): void => {
     line.setVisible(!toastOver(scene, AREA_LEFT_Y - 12));

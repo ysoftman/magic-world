@@ -7,7 +7,7 @@ import { type AmbienceCue, Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState, nightFactor } from "../gameState";
 import { SOLID, T_WATER_A, T_WATER_B, TILE } from "../levels";
-import { ART_PX, drawRows, type PixelMap, retroStyle, scale2x } from "../pixelart";
+import { ART_PX, drawRows, type PixelMap, retroStyle, scale2x, shadeTagsUnder } from "../pixelart";
 import { seasonLook, seasonToday } from "../season";
 import { type Region, WEATHER_LABEL, type Weather, weatherToday } from "../weather";
 import { type FieldFx, playFieldFxOnce, warmFieldFx } from "./fieldFx";
@@ -918,6 +918,8 @@ function addCaption(scene: Phaser.Scene): (weather: Weather) => void {
     .setScrollFactor(0)
     .setDepth(95)
     .setAlpha(0);
+  // fixed under the title as the map scrolls by: a map tag steps back from it, as from the toast
+  shadeTagsUnder(scene, text);
   return (weather) => {
     scene.tweens.killTweensOf(text);
     text.setText(WEATHER_LABEL[weather]).setAlpha(0);

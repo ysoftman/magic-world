@@ -171,6 +171,31 @@ export function toastShowing(scene: Phaser.Scene): boolean {
   return !!t && toastStates.get(t)?.showing === true;
 }
 
+// Screen-fixed lines besides the toast that a map tag steps back from while
+// it is under them (sceneCommon's whilePanelUp): a field's title, the line
+// of what it still holds under it (areaLeft), the weather caption. Each is
+// up for a few seconds on the way in, as the hero walks and the map scrolls
+// under it.
+const tagShades = new WeakMap<Phaser.Scene, Set<PixelText>>();
+
+/** Marks `line`, fixed to the screen, as one the map's tags step back from while under it, as under the toast. */
+export function shadeTagsUnder(scene: Phaser.Scene, line: PixelText): PixelText {
+  let lines = tagShades.get(scene);
+  if (!lines) {
+    lines = new Set();
+    tagShades.set(scene, lines);
+  }
+  const set = lines;
+  set.add(line);
+  line.once("destroy", () => set.delete(line));
+  return line;
+}
+
+/** The lines shadeTagsUnder() marked on `scene` that still stand. */
+export function tagShadeLines(scene: Phaser.Scene): Iterable<PixelText> {
+  return tagShades.get(scene) ?? [];
+}
+
 // what a toast is about: "SOUND" for "SOUND: ON", the whole text when there's
 // no colon ("SAVED")
 const toastTopic = (text: string): string => text.split(":")[0];

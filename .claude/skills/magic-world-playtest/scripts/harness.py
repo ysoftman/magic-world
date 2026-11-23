@@ -59,7 +59,7 @@ INIT_PAD = """(() => {
 })();"""
 
 AUDIT_JS = """() => {
-  const out = { offscreen: [], overlap: [], missing: [], touch: [], touchMap: [] };
+  const out = { offscreen: [], overlap: [], missing: [], touch: [], touchMap: [], fixedMap: [] };
   for (const s of window.__game.scene.getScenes(true)) {
     const cam = s.cameras.main, items = [];
     // a scene whose camera follows nothing and sits at 0,0 (Battle, Title, Ending) is all screen-fixed,
@@ -124,6 +124,21 @@ AUDIT_JS = """() => {
         const nx = Math.max(it.x, Math.min(o.x, it.x + it.w)), ny = Math.max(it.y, Math.min(o.y, it.y + it.h));
         // a tag stepped back on purpose says so: every map tag a disc touches (TAG_UNDER_BUTTON_ALPHA 0.2)
         if (Math.hypot(nx - o.x, ny - o.y) < o.radius - 2) out.touchMap.push(`${s.scene.key} disc@${r(o.x)},${r(o.y)} x "${it.t}"${it.a < 1 ? ` alpha ${it.a}` : ""}`);
+      }
+    // ...and the screen-fixed text over the map's own tags, where the camera is now: the toast, a field's title and
+    // the line under it (sceneCommon areaLeft), the weather caption. Their lines are fixed and the map scrolls under
+    // them, so a tag there steps back to 1 - the line's alpha (sceneCommon whilePanelUp); listed at alpha 1, it did
+    // not. A text at alpha 0.05 or less is not collected at all, so a tag stepped back to 0 is not listed. A tag is
+    // weighed by its part on the screen: one hanging off the top under the HUD band is hidden by the band
+    const onScreen = (i) => {
+      const x = Math.max(i.x, 0), y = Math.max(i.y, 0), w = Math.min(i.x + i.w, 1280) - x, h = Math.min(i.y + i.h, 720) - y;
+      return w > 0 && h > 0 ? { ...i, x, y, w, h } : null;
+    };
+    const mapTags = items.filter((i) => !i.fixed).map(onScreen).filter((i) => i && !hidden(i));
+    for (const f of fx)
+      for (const it of mapTags) {
+        const ix = Math.min(f.x + f.w, it.x + it.w) - Math.max(f.x, it.x), iy = Math.min(f.y + f.h, it.y + it.h) - Math.max(f.y, it.y);
+        if (ix > 3 && iy > 3) out.fixedMap.push(`${s.scene.key} "${f.t}"${f.a < 1 ? ` (alpha ${f.a})` : ""} x tag "${it.t}"${it.a < 1 ? ` alpha ${it.a}` : ""}`);
       }
   }
   return out;
@@ -234,7 +249,8 @@ class Game:
 
     def audit(self) -> dict:
         """screen-fixed text (Text or PixelText; all of it in a scene whose camera stays at 0,0, as a battle's) off the 1280x720 screen, fixed texts overlapping, __MISSING textures, touch discs over text
-        (touch: fixed text; touchMap: the map's tags at this camera position; sprites such as a shrine's stone are not looked at).
+        (touch: fixed text; touchMap: the map's tags at this camera position; sprites such as a shrine's stone are not looked at),
+        fixed text over the map's tags at this camera position (fixedMap: a tag listed at alpha 1 did not step back).
         A text wholly under an opaque panel (an alpha-1 rectangle at a higher depth) is left out; one a panel covers only in part, or a see-through panel, still lists: check the screenshot."""
         return self.ev(AUDIT_JS)
 

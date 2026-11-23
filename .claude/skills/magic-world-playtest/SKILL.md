@@ -50,7 +50,7 @@ finally:
 | `scene(key, body)` | `s` = 그 씬(비공개 필드도 그냥 읽힘) |
 | `start(key, data)` | 지금 씬에서 `scene.start`(void, data 기본 `{}`) |
 | `press`·`hold`·`pad(button)`·`teleport` | 키 입력, 가짜 패드 버튼(standard: 0 A, 1 B, 2 X, 3 Y, 8 Select, 9 Start, 12~15 D-pad), 순간이동 |
-| `shot(name)`·`audit()` | 스크린샷, 화면 감사(고정 글자의 화면 이탈·겹침, `__MISSING` 텍스처, 터치 원판과 고정 글자 겹침 `touch`, 지금 카메라 자리에서 원판과 맵 이름표 겹침 `touchMap`). 돌·발판 같은 그림과 다른 카메라 자리는 보지 않는다 |
+| `shot(name)`·`audit()` | 스크린샷, 화면 감사(고정 글자의 화면 이탈·겹침, `__MISSING` 텍스처, 터치 원판과 고정 글자 겹침 `touch`, 지금 카메라 자리에서 원판과 맵 이름표 겹침 `touchMap`, 고정 글자(토스트·지역 제목·남은 것 줄·날씨 캡션)와 맵 이름표 겹침 `fixedMap`). 돌·발판 같은 그림과 다른 카메라 자리는 보지 않는다 |
 | `wait_menu()`·`fight(key)` | 전투 메뉴까지 Z, 메뉴마다 key(기본 A=FIGHT)로 끝까지 |
 | `keydown_counts(scene)` | keydown 3개를 한 번에 보내 씬 리스너가 받은 횟수 — `[1, 1, 1]` 이어야 함 |
 
@@ -69,6 +69,7 @@ finally:
 - `audit()` 는 불투명 패널(alpha 1 로 채운 큰 사각형)보다 깊이가 낮고 그 안에 통째로 들어가는 글자는 가려진 것으로 보고 겹침에서 뺀다. 패널이 일부만 덮는 글자(가방이 반쯤 덮는 HUD 2행 등), 반투명 패널 밑의 글자, 같은 깊이의 글자는 여전히 겹침으로 나오니 스크린샷으로 거른다.
 - 터치: `has_touch` 만으로는 `(pointer: coarse)` 가 켜지지 않아 하네스가 `matchMedia` 를 덮는다. 전투에는 화면 버튼이 없다(메뉴를 바로 탭).
 - `audit()` 의 `touch`·`touchMap` 은 원판을 `TouchControls` 의 Graphics(깊이 250)로 찾고, 반지름은 그 Graphics 의 data `discR`(그린 원판, 없으면 `input.hitArea` 원의 반지름)로 읽어 원과 글자 상자를 견준다. MENU 열의 탭 범위는 원이 아니라 띠(Rectangle)라서 `hitArea.radius` 만 보면 열이 통째로 빠진다. 반지름을 못 읽은 원판은 건너뛰지 않고 `touch` 에 `radius unknown: not checked` 로 나온다. 원판이 Arc 에서 Graphics 로 바뀐 뒤 Arc 를 찾던 동안(2026-11-17 고침 전)의 `touch`·`touchMap` 0 은 아무것도 재지 않은 값이다. 실제 사례: 그동안 새 게임 마을의 BLACKSMITH 가 d-pad 원판 셋 밑에 있었는데 0 이었다. 일부러 흐린 이름표(원판에 닿은 모든 맵 이름표, `TAG_UNDER_BUTTON_ALPHA` 0.2)는 줄 끝에 `alpha 0.2` 가 붙는다. 그래서 터치에서 원판에 닿은 이름표는 늘 `alpha 0.2` 로 나오고, alpha 1 로 나오면 물러나지 않은 것이다.
+- `audit()` 의 `fixedMap` 은 화면에 고정된 글자와 지금 카메라 자리의 맵 이름표가 3px 넘게 겹치는 쌍이다. 그런 이름표는 `1 - 그 줄의 알파` 로 물러나므로(`sceneCommon` `whilePanelUp`) 0 으로 물러난 것은 아예 안 잡히고(알파 0.05 이하는 수집 안 함), 줄 끝에 `alpha` 가 없으면(1) 물러나지 않은 것이다. 이름표는 화면 안 부분으로 재서 HUD 띠 밑에 걸친 것은 빠진다. 지역 제목·남은 것 줄은 들어선 뒤 약 3초만 있으니 그동안 여러 번 부른다. 실제 사례: 동굴 입구에서 아래로 걸을 때 남은 것 줄의 `SHRINE` 이 `SEAL` 이름표와 포개졌는데, 이 검사가 생기기 전 감사는 고정 글자끼리만 견줘서 0 이었다.
 - 이름 창: `keyboard.type` 은 신뢰된 이벤트라 글자로 들어가고, 패드·터치의 합성 Z 는 칸 선택이다.
 - 골드 9999 에서는 상점 판매가 "Gold is full!" 로 막힌다. 판매를 볼 때는 골드를 낮춘다.
 
