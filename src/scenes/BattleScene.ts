@@ -2225,8 +2225,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async playerAttack(): Promise<void> {
-    this.addCombo();
-    const comboBonus = this.comboBonus();
+    // The blow's own place in the combo, counted in only as it lands (at the
+    // contact): an EVADE's miss breaks the combo, as it does a spell's, and
+    // a blow that met air no longer raised it (or COMBO MASTER's flag).
+    const comboBonus = this.comboBonus(this.combo + 1);
     // a foe that can't move (stunned, webbed) takes it as a crit
     // the worn sword's nature (battleRules WEAPON_NATURE): HEAVY's share of the DEF, KEEN's odds
     const edge = edgeOf(GameState.equipped.weapon);
@@ -2254,9 +2256,11 @@ export class BattleScene extends Phaser.Scene {
       endCue();
       // an EVADE up: the blow meets air, timed or not
       if (this.dodged()) {
+        this.resetCombo();
         line = this.say(`${this.enemy.name} slips aside: your blow misses!`);
         return;
       }
+      this.addCombo();
       const now = performance.now();
       if (press != null && now - press <= PERFECT_WINDOW_MS) {
         total = perfectDamage(total);
@@ -2455,6 +2459,7 @@ export class BattleScene extends Phaser.Scene {
     let crit = false;
     let healed = 0;
     let blows = 0;
+    let landed = 0;
     let over = false;
     let unflash: Phaser.Time.TimerEvent | undefined;
     let reaction: { mult: number; extra: number; tail: string } | undefined;
@@ -2483,6 +2488,7 @@ export class BattleScene extends Phaser.Scene {
       const hit = { ...rolled, dmg: Math.round(rolled.dmg * reaction.mult) + (i === 0 ? reaction.extra : 0) };
       this.enemy.curHp = Math.max(0, this.enemy.curHp - hit.dmg);
       dealt.push(hit.dmg);
+      landed += 1;
       crit ||= hit.crit;
       this.moveSfx(skill, "hit", i, hit.crit);
       if (skill.style === "weapon") this.meleeHit(hit.crit);
@@ -2525,6 +2531,16 @@ export class BattleScene extends Phaser.Scene {
     unflash?.remove();
     this.restoreEnemyTint();
     const down = this.enemy.curHp <= 0;
+    // An EVADE that took the cast whole (a one-hit move) is a miss, as a
+    // spell's is: no combo, CHAIN or side effect (EMP's STUN went on "EMP! 0
+    // damage!"). A multi-hit move loses only its first and goes on as usual.
+    // Only a BAT or a FIRE IMP evades: "FIRE TORNADO! FIRE IMP slips aside:
+    // a miss!" is 43 glyphs.
+    if (landed === 0) {
+      this.resetCombo();
+      await this.say(`${skill.name}! ${this.enemy.name} slips aside: a miss!`);
+      return;
+    }
     if (weak || melee) this.addCombo();
     else this.resetCombo();
     this.weakFinish = weak && down;
@@ -4424,8 +4440,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.enraged) this.enemySprite.setTint(ENRAGE_TINT);
   }
 
-  private comboBonus(): number {
-    return comboBonus(this.combo) * (1 + GameState.perk("flow"));
+  private comboBonus(combo = this.combo): number {
+    return comboBonus(combo) * (1 + GameState.perk("flow"));
   }
 
   private updateCombo(): void {
