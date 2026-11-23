@@ -134,8 +134,13 @@ export type RefineKey = "sword" | "shield" | "ironSword" | "ironShield" | "mythr
 export const MAX_REFINE = 5;
 export const REFINE_STEP = 1;
 // the fee to reach each level, +1 first; the last under MAX_GOLD, so every
-// level is one trip's savings at most
-export const REFINE_FEES = [500, 1000, 2000, 3500, 5000];
+// level is one trip's savings at most. 18,000G a piece, 36,000 for the
+// weapon and the armor: with the house and the DRAKE BLADE's fee ~50k G,
+// ~3.2 hours of the volcano with the win streak (~15.8k an hour, home.ts)
+// or ~2.7 of the ARENA's 19k. At 500/1000/2000/3500/5000 (12,000 a piece)
+// it was ~2.4 and ~2.0: soon after the DRAKE the purse had nothing left to
+// buy. The steep end keeps +5 the last goal, a trip a level.
+export const REFINE_FEES = [500, 1000, 2500, 5000, 9000];
 // What each piece is refined with: its tier's region, as the shop and the
 // forge send the player there. The top weapons take the volcano's MAGMA CORE
 // and, for the last two levels, a DRAKE SCALE; the top armor the snow's.
