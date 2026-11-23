@@ -143,7 +143,7 @@
   | WASP·SPIDER       | POISON         | 일격에 독이 실린다(이미 중독이면 쓰지 않는다)                                     |
   | FROST MOTH        | FREEZE         | 일격에 빙결이 실린다(얼어 있거나 풀린 직후엔 쓰지 않는다)                         |
   | GOBLIN            | FLEE           | 보통의 필드 전투에서만(둥지 연전·봉인 강적·아레나·훈련장·심연에서는 쓰지 않는다), SNATCH 로 골드를 쥔 뒤에만(그때는 60%): 다음 턴에 그 골드를 들고 달아나 전투가 보상 없이 끝난다(연승은 그대로). 그 전에 쓰러뜨리거나 BOLT·그물로 턴을 빼앗는다 |
-  | BAT·FIRE IMP      | EVADE·BLINK    | 턴을 써서 몸을 뺀다(`EVADE`): 영웅의 다음 한 대가 빗나간다. 여러 대짜리 기술은 첫 대만 빗나가고, LIMIT 과 동료는 빗나가지 않는다 |
+  | BAT·FIRE IMP      | EVADE·BLINK    | 턴을 써서 몸을 뺀다(`EVADE`): 영웅의 다음 한 대가 빗나간다. 여러 대짜리 기술은 첫 대만 빗나가고, LIMIT 과 동료는 빗나가지 않는다. 한 대짜리 기술이 빗나가면 부가 효과도 없고, 빗나간 FIGHT·주문·한 대짜리 기술은 모두 콤보가 끊긴다 |
   | WASP              | STINGS         | x0.6 일격 두 번, 각각 PARRY 가능                                                  |
   | SPIDER·FROST MOTH | SIPHON·DUST    | 일격과 함께 최대 MP 의 15%(최소 2)를 태운다. PARRY 하면 태우지 못한다(MP 가 0 이면 쓰지 않는다) |
   | MAGMA SLIME       | ERUPT          | ATK x2.2 에서 DEF 를 뺀 분출. PARRY 불가, DEFEND 로 절반과 COUNTER(최대 HP 50% 를 넘지 않는다) |
