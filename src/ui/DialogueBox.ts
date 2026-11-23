@@ -184,6 +184,15 @@ const MARK_ALPHA_LOW = 0.15;
 const MARK_BLINK_MS = 500;
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
+// A page's text, its fragments space-joined so the wrap breaks rows only at
+// the box's width ("\n"-joined, every fragment took a row of its own even
+// half-filled). A fragment's leading "\n" starts it on a new row: under the
+// row before it mid-page (a board rank's rows, the delivery after a bounty),
+// but at a page's top it only left the first row blank (touch, the board's
+// second page under a RANK UP), so it is dropped there. Measured this way
+// too, so that page packs as many rows as it shows.
+const joinPage = (page: readonly string[]): string => page.join(" ").replace(/^\n+/, "");
+
 export class DialogueBox {
   private scene: Phaser.Scene;
   private lines: string[] = [];
@@ -395,7 +404,7 @@ export class DialogueBox {
     const page: string[] = [];
     while (this.index + page.length < this.lines.length) {
       page.push(this.lines[this.index + page.length]);
-      if (page.length > 1 && this.text.getWrappedText(page.join(" ")).length > ROWS_PER_PAGE) {
+      if (page.length > 1 && this.text.getWrappedText(joinPage(page)).length > ROWS_PER_PAGE) {
         page.pop();
         break;
       }
@@ -407,7 +416,7 @@ export class DialogueBox {
       this.choices.length > 0 &&
       this.index + page.length === this.lines.length &&
       page.length > 1 &&
-      this.text.getWrappedText(page.join(" ")).length > questionRows
+      this.text.getWrappedText(joinPage(page)).length > questionRows
     ) {
       page.pop();
     }
@@ -417,9 +426,7 @@ export class DialogueBox {
     }
     this.pageSize = page.length;
     this.hideMark();
-    // Space-join so setWordWrapWidth wraps only at the real box width; "\n"
-    // forced every fragment onto its own row even at half-filled width.
-    this.pageText = page.join(" ");
+    this.pageText = joinPage(page);
     this.text.setText(this.pageText);
     this.typing = true;
     this.charIndex = 0;
