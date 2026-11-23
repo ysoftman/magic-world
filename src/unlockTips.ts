@@ -6,6 +6,7 @@ import { fieldOpen } from "./fieldGates";
 import { GameState } from "./gameState";
 import { showToast } from "./pixelart";
 import { keyNames } from "./ui/Gamepad";
+import { isTouchDevice } from "./ui/TouchControls";
 import { isWet, weatherToday } from "./weather";
 
 // One-time tips: the first time something opens up (or a kind of day first
@@ -37,6 +38,19 @@ interface UnlockTip {
 }
 
 export const UNLOCK_TIPS: UnlockTip[] = [
+  // The field's key list and the goal are behind ? alone: touch has a ?
+  // button in its MENU column and a battle says "?:HELP", but a keyboard
+  // field says nothing. So a new save's first walk into town says so, before
+  // its first fight (a save that has fought has found its way). First in the
+  // list, so it leads any tip true as well. 31 glyphs (620px), touch 32 (640).
+  {
+    id: "help",
+    place: "town",
+    get text() {
+      return isTouchDevice() ? "TAP ? FOR BUTTONS AND YOUR GOAL!" : "PRESS ? FOR KEYS AND YOUR GOAL!";
+    },
+    when: () => GameState.battles === 0,
+  },
   { id: "arena", place: "town", text: "THE ARENA IS NOW OPEN IN TOWN!", when: arenaOpen },
   { id: "forest", place: "town", text: "THE FOREST GATE IS OPEN!", when: () => GameState.quest.bossDefeated },
   { id: "snow", place: "town", text: "THE SNOW PASS IS OPEN!", when: () => GameState.quest.forestBoss },
