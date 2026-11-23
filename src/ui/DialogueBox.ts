@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState } from "../gameState";
-import { BODY_GLYPH_W, type BodySize, bodyStyle, retroStyle } from "../pixelart";
+import { ART_PX, BODY_GLYPH_W, type BodySize, bodyStyle, makeTexture, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { hideTouchButtons, isTouchDevice } from "./TouchControls";
 import { TypedText } from "./TypedText";
@@ -25,6 +25,11 @@ interface Layout {
   choiceY: number;
   choicePitch: number;
   nameSize: number;
+  // the centre of the mark a finished page shows (MORE_MARK / END_MARK), and
+  // how many times its ART_PX cells are drawn
+  markX: number;
+  markY: number;
+  markScale: number;
 }
 const ROWS_PER_PAGE = 4;
 const BORDER = 8;
@@ -46,6 +51,12 @@ const BORDER = 8;
 // page packs at most three rows of text above them. Each choice is "> " plus
 // its label, 280px apart from x=220: three seven-glyph labels end at 220 +
 // 2 x 280 + 9 x 24 = 996, short of the text's right end at 1060.
+// The mark of a finished page sits in the corner the text leaves: centred in
+// the 24px between the text's right end (1060) and the box's inner edge
+// (1084), and in the 16px between the fourth row's descenders (664) and the
+// box's foot (680): the triangle x 1066..1078, y 669..675, the square x
+// 1068..1076, y 668..676. It never shows with the choices (they replace it),
+// so it can't meet one.
 const KEYBOARD: Layout = {
   size: 22,
   lineSpacing: 8,
@@ -61,6 +72,9 @@ const KEYBOARD: Layout = {
   choiceY: GAME_HEIGHT - 76,
   choicePitch: 280,
   nameSize: 4,
+  markX: GAME_WIDTH / 2 + 30 * BODY_GLYPH_W[22] + 12,
+  markY: GAME_HEIGHT - 48,
+  markScale: 1,
 };
 // Touch keeps bodyStyle(33), 21px a glyph and a 39px line, 5px apart, across
 // the screen: a phone shows the game far smaller than a desk screen does, and
@@ -78,6 +92,13 @@ const KEYBOARD: Layout = {
 // start at x=288, 30px right of them. Two end at 288 + 256 + 7 x 32 = 768; a
 // third would end at 1024, into the ESC button (x>=960), so touch questions
 // keep to two.
+// The mark of a finished page goes in the box's bottom-right corner, past the
+// buttons over it, at twice the keyboard's size (as the type is half as big
+// again; at 12x6 it was a speck beside 21px glyphs and the Z button): the
+// triangle x 1214..1238, y 662..674, the square x 1218..1234, y 660..676;
+// right of Z (x 1076..1180, y 532..636) and ESC (x 960..1040), under the MENU
+// column (which ends at y 474), 10px or more in from the box's inner edge
+// (1248) and 4px or more over its foot (680).
 const TOUCH: Layout = {
   size: 33,
   lineSpacing: 5,
@@ -93,6 +114,9 @@ const TOUCH: Layout = {
   choiceY: GAME_HEIGHT - 84,
   choicePitch: 256,
   nameSize: 6,
+  markX: GAME_WIDTH - 54,
+  markY: GAME_HEIGHT - 52,
+  markScale: 2,
 };
 // A confirm (Z/ENTER/SPACE, or a tap on a choice) within this long of the
 // choices showing is dropped, and restarts the wait. The Z meant to skip the
@@ -110,6 +134,35 @@ const PICKED_COLOR = "#ffd166";
 // the constructor)
 const NAME_PAD_X = 8;
 const NAME_PAD_TOP = 4;
+// A page that has finished typing and waits for Z shows a mark in the box's
+// corner: a triangle while more pages follow, a square on the last (Z closes
+// the box). Without it nothing told a finished page from one still typing,
+// nor whether Z would turn the page or close the talk; battle says the same
+// with ANY KEY:CONTINUE. A question's last page shows its choices instead.
+// In the choices' gold, on ART_PX cells as the guide arrow's: the triangle
+// 12x6px (45-degree sides), the square 8x8 (at 6x6 it read as a speck), both
+// doubled on touch.
+const MARK_MORE = "dialogue-mark-more";
+const MARK_END = "dialogue-mark-end";
+// biome-ignore format: kept one row per line so the art reads as a grid
+const MORE_MARK = [
+  "ffffff",
+  ".ffff.",
+  "..ff..",
+];
+// biome-ignore format: as above
+const END_MARK = [
+  "ffff",
+  "ffff",
+  "ffff",
+  "ffff",
+];
+// fades to this and back, 500ms each way (the title's PRESS ENTER pace), so
+// it reads as waiting; never quite gone, so it is there at any glance. Held
+// still at full under the OS's reduced-motion setting, as fx.ts reads it.
+const MARK_ALPHA_LOW = 0.15;
+const MARK_BLINK_MS = 500;
+const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 export class DialogueBox {
   private scene: Phaser.Scene;
@@ -128,6 +181,8 @@ export class DialogueBox {
   private text: TypedText;
   private namePlate: Phaser.GameObjects.Rectangle;
   private nameText: PixelText;
+  // the finished page's mark (MORE_MARK / END_MARK), blinking while shown
+  private mark: Phaser.GameObjects.Image;
   private timer?: Phaser.Time.TimerEvent;
 
   private z: Phaser.Input.Keyboard.Key;
@@ -189,11 +244,18 @@ export class DialogueBox {
       .setScrollFactor(0)
       .setDepth(202);
 
+    // textures are the game's, shared by every scene's box: baked once
+    const markPalette = { f: Number.parseInt(PICKED_COLOR.slice(1), 16) };
+    if (!scene.textures.exists(MARK_MORE)) makeTexture(scene, MARK_MORE, MORE_MARK, markPalette, ART_PX);
+    if (!scene.textures.exists(MARK_END)) makeTexture(scene, MARK_END, END_MARK, markPalette, ART_PX);
+    this.mark = scene.add.image(lay.markX, lay.markY, MARK_MORE).setScale(lay.markScale).setScrollFactor(0).setDepth(202);
+
     this.border.setVisible(false);
     this.box.setVisible(false);
     this.text.setVisible(false);
     this.namePlate.setVisible(false);
     this.nameText.setVisible(false);
+    this.mark.setVisible(false);
 
     const kb = scene.input.keyboard!;
     this.z = kb.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
@@ -329,6 +391,7 @@ export class DialogueBox {
       return;
     }
     this.pageSize = page.length;
+    this.hideMark();
     // Space-join so setWordWrapWidth wraps only at the real box width; "\n"
     // forced every fragment onto its own row even at half-filled width.
     this.pageText = page.join(" ");
@@ -344,10 +407,34 @@ export class DialogueBox {
         if (this.charIndex >= this.pageText.length) {
           this.typing = false;
           this.timer?.remove();
-          this.showChoicesIfLast();
+          this.pageDone();
         }
       },
     });
+  }
+
+  // The page has finished typing, by itself or cut short by Z: a question's
+  // last page shows its choices, any other the mark that waits for Z.
+  private pageDone(): void {
+    this.showChoicesIfLast();
+    this.showMark();
+  }
+
+  // Only while the box is up, the page typed and no choices showing: also
+  // the guard against a timer firing after the box has shut.
+  private showMark(): void {
+    if (!this.active || this.typing || this.choosing) return;
+    const last = this.index + this.pageSize >= this.lines.length;
+    this.hideMark();
+    this.mark.setTexture(last ? MARK_END : MARK_MORE).setVisible(true);
+    if (!reducedMotion()) {
+      this.scene.tweens.add({ targets: this.mark, alpha: MARK_ALPHA_LOW, duration: MARK_BLINK_MS, yoyo: true, repeat: -1 });
+    }
+  }
+
+  private hideMark(): void {
+    this.scene.tweens.killTweensOf(this.mark);
+    this.mark.setAlpha(1).setVisible(false);
   }
 
   update(): void {
@@ -391,7 +478,7 @@ export class DialogueBox {
       this.typing = false;
       this.timer?.remove();
       this.text.reveal(this.pageText.length);
-      this.showChoicesIfLast();
+      this.pageDone();
       return;
     }
     this.index += this.pageSize;
@@ -451,6 +538,7 @@ export class DialogueBox {
     this.text.setVisible(false);
     this.namePlate.setVisible(false);
     this.nameText.setVisible(false);
+    this.hideMark();
     hideTouchButtons(this.scene, []);
   }
 
@@ -465,6 +553,8 @@ export class DialogueBox {
     this.text.destroy();
     this.namePlate.destroy();
     this.nameText.destroy();
+    this.scene.tweens.killTweensOf(this.mark);
+    this.mark.destroy();
     for (const t of this.choiceTexts) t.destroy();
     // keys are shared instances from kb.addKey (same keycode → same object);
     // destroying them would wipe other panels' listeners. Scene shutdown
