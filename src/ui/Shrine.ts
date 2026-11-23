@@ -7,6 +7,7 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { BLESSING_BATTLES, BLESSINGS, type BlessingKey, pray, SHRINES, type ShrineRegion, shrineCost, shrineSpent } from "../shrine";
 import type { DialogueBox } from "./DialogueBox";
+import { addReachCue } from "./reachCue";
 import { isTouchDevice } from "./TouchControls";
 
 // how close (px, centre to centre) the hero has to stand for Z to reach the
@@ -92,6 +93,8 @@ export class Shrine {
     };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onUpdate));
+    // "Z" over the tag while Z by the stone would pray (a spent one's talk too)
+    addReachCue(scene, this.tag, at, hero, PRAY_RADIUS, opts.blocked);
     if (opts.ownKey) {
       scene.input.keyboard
         ?.addKey(Phaser.Input.Keyboard.KeyCodes.Z)

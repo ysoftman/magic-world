@@ -5,6 +5,7 @@ import { buyFromPeddler, type PeddlerOffer, type PeddlerRegion, peddlerFits, ped
 import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
 import { justBackFromFight } from "../sceneCommon";
 import type { DialogueBox } from "./DialogueBox";
+import { addReachCue } from "./reachCue";
 
 // how close (px, centre to centre) the hero has to stand for Z to reach him:
 // any of the eight cells round his (ui/Shrine.ts's PRAY_RADIUS)
@@ -60,26 +61,29 @@ export class Peddler {
     const npc = scene.physics.add.staticImage(at.x, at.y, "npc-peddler").setDepth(10);
     (npc.body as Phaser.Physics.Arcade.StaticBody).setSize(40, 28, false).setOffset(12, 34);
     scene.physics.add.collider(hero, npc);
-    scene.add
+    const tag = scene.add
       .pixelText(at.x, at.y - TAG_RISE, "PEDDLER", retroStyle(5, "#4fd1c0"))
       .setOrigin(0.5, 1)
       .setStroke("#1a1028", 4)
       .setDepth(11);
-    if (!opts.ownKey) return;
-    // queued at the keydown unless a panel is up (the Z that closes a talk),
-    // opened after the frame's update (ui/Shrine.ts)
-    scene.input.keyboard
-      ?.addKey(Phaser.Input.Keyboard.KeyCodes.Z)
-      .on(Phaser.Input.Keyboard.Events.DOWN, (_k: unknown, e: KeyboardEvent) => {
-        if (!e.repeat && !opts.blocked?.()) this.zQueued = true;
-      });
-    const onUpdate = (): void => {
-      const z = this.zQueued;
-      this.zQueued = false;
-      if (z && !opts.blocked?.()) this.tryTalk();
-    };
-    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onUpdate));
+    if (opts.ownKey) {
+      // queued at the keydown unless a panel is up (the Z that closes a talk),
+      // opened after the frame's update (ui/Shrine.ts)
+      scene.input.keyboard
+        ?.addKey(Phaser.Input.Keyboard.KeyCodes.Z)
+        .on(Phaser.Input.Keyboard.Events.DOWN, (_k: unknown, e: KeyboardEvent) => {
+          if (!e.repeat && !opts.blocked?.()) this.zQueued = true;
+        });
+      const onUpdate = (): void => {
+        const z = this.zQueued;
+        this.zQueued = false;
+        if (z && !opts.blocked?.()) this.tryTalk();
+      };
+      scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onUpdate));
+    }
+    // "Z" over the tag while Z beside him would talk (sold out, he says so)
+    addReachCue(scene, tag, at, hero, TALK_RADIUS, opts.blocked);
   }
 
   /** Starts his talk if the hero stands by him; false when not. */

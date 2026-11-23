@@ -9,6 +9,7 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { cellCentre } from "../seals";
 import type { DialogueBox } from "./DialogueBox";
+import { addReachCue } from "./reachCue";
 
 const TALK_RADIUS = 96;
 // the tag over the mound's top (24px over the tile's middle)
@@ -138,6 +139,9 @@ export class Nest {
     };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onUpdate));
+    // "Z" over the tag while Z by the mound would talk (a still or a shut
+    // nest's line too); a run's question, asked on its own, blocks it
+    addReachCue(scene, this.tag, this.at, hero, TALK_RADIUS, opts.blocked);
   }
 
   // the mound and its tag as today leaves them

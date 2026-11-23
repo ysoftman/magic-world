@@ -7,6 +7,7 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { ALL_SEALS_MP, cellCentre, fellKeeper, SEAL_MP, SEALS, type SealRegion, stepPlate } from "../seals";
 import type { DialogueBox } from "./DialogueBox";
+import { addReachCue } from "./reachCue";
 
 // the stone is the shrine's (art/props.ts), in its place on its tile the
 // same way (ui/Shrine.ts): 14px up, its tag 70 over the tile's middle, its
@@ -168,6 +169,9 @@ export class Seal {
     };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onUpdate));
+    // "Z" over the tag while Z by the stone would talk: the riddle, the
+    // keeper's call, a cold stone's line and a sleeping one's "Not yet" alike
+    addReachCue(scene, this.tag, this.at, hero, TALK_RADIUS, opts.blocked);
   }
 
   private stage(): "shut" | "open" | "done" {
