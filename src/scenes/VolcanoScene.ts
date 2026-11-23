@@ -31,12 +31,14 @@ import {
   boundCameraToMap,
   buildTileLayers,
   createWalkAnimations,
+  drainFightGrace,
   FieldKeys,
   FieldPanels,
   FieldToasts,
   fadeAreaTitle,
   firstStrike,
   HeroWalk,
+  holdFightsForToast,
   isLandingCell,
   meetFoe,
   noteFightSpot,
@@ -449,9 +451,11 @@ export class VolcanoScene extends Phaser.Scene {
 
   // A find (a chest, a treasure map's dig) gets the grace a fight's return
   // does, so a roamer can't drag the hero into a fight before the toast that
-  // says what came out has been read.
+  // says what came out has been read: the grace, then while a toast is up
+  // (sceneCommon holdFightsForToast).
   private holdFights(): void {
     this.encounterCooldown = Math.max(this.encounterCooldown, ENTRY_GRACE);
+    holdFightsForToast(this);
   }
 
   private checkEncounter(delta: number, moving: boolean): void {
@@ -459,7 +463,7 @@ export class VolcanoScene extends Phaser.Scene {
       // A scene transition hands the first frame a delta as large as the whole
       // load (~1.2s), which drained the entry grace in a single tick and
       // dropped the player straight into a fight. Clamp it to one frame.
-      this.encounterCooldown -= Math.min(delta, MAX_COOLDOWN_STEP);
+      this.encounterCooldown = drainFightGrace(this, this.encounterCooldown, Math.min(delta, MAX_COOLDOWN_STEP));
       return;
     }
     // only while the hero walks: stood still (by a chest, over a map, at the

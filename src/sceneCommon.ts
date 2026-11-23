@@ -36,6 +36,7 @@ import {
   readableCanvas,
   retroStyle,
   showToast,
+  TOAST_LONGEST_UP_MS,
   toastShowing,
 } from "./pixelart";
 import { PixelText } from "./pixelText";
@@ -1144,6 +1145,50 @@ const BACK_TALK_GRACE_MS = 1200;
 export function justBackFromFight(scene: Phaser.Scene): boolean {
   const at = cameBack.get(scene);
   return at !== undefined && scene.game.loop.time - at < BACK_TALK_GRACE_MS;
+}
+
+// A find's hold on fights (each map scene's holdFights: a chest, a dig, a
+// star shard, a prayer, a purchase), what is left of it in ms. The grace a
+// fight's return gets (ENTRY_GRACE, 1.2s) was the old toast's 1.3s; with news
+// up for its length, "DUG UP 420G, 2 FROST SCALE & AN IRON SHIELD!" is up
+// 3.4s, and a roamer met at 1.2s took the hero off to a fight with the line
+// half read (the scene's toasts go with it). So past the grace fights wait
+// while a toast is up (the find's, or the SAVED behind it), to the longest a
+// toast is up from the find. Spent only as the grace is (checkEncounter,
+// never under a panel), so a find made in a panel holds from its close,
+// when its news goes up.
+const findHolds = new WeakMap<Phaser.Scene, number>();
+// the scenes whose findHolds entry is cleared at their SHUTDOWN (a scene's instance is reused)
+const findHoldsWatched = new WeakSet<Phaser.Scene>();
+
+/** A find on `scene`: its fights wait for the toast as well as the grace (drainFightGrace). */
+export function holdFightsForToast(scene: Phaser.Scene): void {
+  findHolds.set(scene, TOAST_LONGEST_UP_MS);
+  if (findHoldsWatched.has(scene)) return;
+  findHoldsWatched.add(scene);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    findHolds.delete(scene);
+    findHoldsWatched.delete(scene);
+  });
+}
+
+/**
+ * A map scene's fight grace (its encounterCooldown, `cooldown`) less one
+ * frame's `step`: what is left. Once the grace is out, a find's toast still
+ * up (holdFightsForToast) keeps it just above 0, so the roamers' touch and
+ * startBattle, which read it, wait as the random encounter does.
+ */
+export function drainFightGrace(scene: Phaser.Scene, cooldown: number, step: number): number {
+  const hold = findHolds.get(scene);
+  if (hold !== undefined) {
+    if (hold > step) findHolds.set(scene, hold - step);
+    else findHolds.delete(scene);
+  }
+  const left = cooldown - step;
+  if (left > 0 || !findHolds.has(scene)) return left;
+  if (toastShowing(scene)) return 1;
+  findHolds.delete(scene);
+  return left;
 }
 
 /** Notes where `scene`'s hero is as a fight starts (as its fade ends). */

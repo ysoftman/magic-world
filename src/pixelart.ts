@@ -130,6 +130,14 @@ const toastHold = (text: string): number =>
     ? Math.min(NEWS_HOLD_MAX_MS, Math.max(TOAST_HOLD_MS, NEWS_HOLD_BASE_MS + NEWS_HOLD_PER_GLYPH_MS * text.length))
     : TOAST_HOLD_MS;
 
+/** How long `text` is up as a toast, from the start of its fade in to the end of its fade out. */
+export function toastUpMs(text: string): number {
+  return TOAST_FADE_MS + toastHold(text) + TOAST_FADE_MS;
+}
+
+/** The longest any toast is up (news at its longest hold): 4.4s. */
+export const TOAST_LONGEST_UP_MS = TOAST_FADE_MS + NEWS_HOLD_MAX_MS + TOAST_FADE_MS;
+
 export function holdToastsWhile(scene: Phaser.Scene, held: () => boolean): void {
   toastHolds.set(scene, held);
 }
