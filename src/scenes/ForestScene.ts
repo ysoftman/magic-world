@@ -72,6 +72,7 @@ import { StarShards } from "../ui/StarShards";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
+import { tipTold } from "../unlockTips";
 import { type Weather, weatherOn, weatherToday } from "../weather";
 import { seasonSkin } from "./BootScene";
 
@@ -282,7 +283,7 @@ export class ForestScene extends Phaser.Scene {
       () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
     );
 
-    // exit, the shrine + unopened chests; the golem's clearing is deliberately not marked
+    // exit, shrine, nest, seal, PEDDLER + unopened chests; the golem's clearing is deliberately not marked
     this.minimap = new Minimap(
       this,
       level,
@@ -291,6 +292,12 @@ export class ForestScene extends Phaser.Scene {
         { x: FOREST_ENTRY.x, y: FOREST_ENTRY.y, color: 0xffd166, shape: "ring" },
         { ...FOREST_SHRINE_POS, color: 0x7dd3fc, shape: "diamond" },
         { ...cellCentre(NESTS.forest.at), color: 0xfbbf24, shape: "x" },
+        // the seal until it's broken, once the town has told of it (as
+        // areaLeft's SEAL), and the PEDDLER on his day here
+        ...(tipTold("seals") && GameState.seals.forest !== "done"
+          ? [{ ...cellCentre(SEALS.forest.at), color: 0xf87171, shape: "pillar" as const }]
+          : []),
+        ...(Peddler.here("forest") ? [{ ...FOREST_PEDDLER_POS, color: 0x4fd1c0 }] : []),
         ...FOREST_TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({
           x: t.x,
           y: t.y,

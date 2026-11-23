@@ -870,7 +870,8 @@ PIECES, 소모품 묶음 DEAL)를 하나씩 한 번 판다(`GameState.peddler` =
 - 대화는 제단과 같은 꼴이다(선택지 둘 PIECES/DEAL, ESC 는 `escPick` 2 로 떠남, 고른 뒤 YES/NO). Z 처리도 같다(`ownKey`
   는 keydown 에서 `blocked()` 가 아닐 때만 담아 POST_UPDATE 에서 열고, 설원은 씬의 Z 에서 `tryPray()` 다음에
   `tryTalk()`). 새 필드 씬은 제단 다음에 `if (Peddler.here(region)) new Peddler(...)` 를 넣고, 자리를 `treasure.ts` 의
-  `keep` 과 러너의 `walls` 에 넣는다(상인이 없는 날에도 넣어 둔다).
+  `keep` 과 러너의 `walls` 에 넣는다(상인이 없는 날에도 넣어 둔다). 미니맵 표식도 `Peddler.here(region)` 일 때만
+  청록 `0x4fd1c0` 네모(`Minimap` 의 `MARKS`, 상점 꼴)로 넣는다. 씬을 만들 때 한 번 찍으니 다 팔린 뒤에도 남는다.
 - 날짜는 씬을 만든 날로 고정한다. 필드 안에서 자정이 지나도 그날 물건을 그대로 판다.
 - 오늘 있는 곳은 퀘스트 일지 제목 줄 왼쪽 첫 줄 `PEDDLER: VOLCANO`(16글자 256px, x 84..340, y 10..26, 제목 왼쪽 끝 432 에서
   92px)에 나온다. 실제 사례: 회차 표시가 제목 안(`QUEST JOURNAL  HARD 9`, x 304~)에 있을 때는 이 줄이 제목 위로 겹쳐 들어가 `HARD n` 을 제목 뒤 태그로 뺐다. 그 아래 둘째 줄(y 36..52)은 오늘의 이변이다("오늘의 이변" 절). 지역 이름(`PEDDLER_REGION_NAMES`)은 7글자까지, 물건 라벨은 13글자까지(`2 SPIDER SILK`)다. 이 줄은 지역 제목
@@ -907,7 +908,9 @@ PIECES, 소모품 묶음 DEAL)를 하나씩 한 번 판다(`GameState.peddler` =
   이 조용히 거절하는데 적어 둔 값은 남아, 다음에 이긴 아무 전투가 보상을 줬다.
 - 새 지역에 넣을 때: `SEALS` 에 항목과 `SealRegion`, 씬에 `new Seal(this, region, this.player, this.dialogue, { back:
   !!back, fight, blocked, found })`, `startBattle(enemy?, keeper?)` 가 `keeper` 를 Battle data 로 넘기게 하고, 돌 칸을
-  러너 `walls` 와 `treasure.ts` 의 `keep` 에 넣는다. 칸은 걷는 바닥·입구에서 도달(돌을 벽으로 쳐도 맵이 안 끊김)·구역
+  러너 `walls` 와 `treasure.ts` 의 `keep` 에 넣는다. 미니맵 표식은 `areaLeft` 의 `SEAL` 과 같은 조건(`tipTold("seals")` 이고
+  그 지역이 `done` 이 아님)일 때 빨강 `0xf87171` `pillar`(세로 막대, 둥지의 x 와 색으로만 갈리지 않게)로 넣는다. 발판은 넣지 않는다.
+  칸은 걷는 바닥·입구에서 도달(돌을 벽으로 쳐도 맵이 안 끊김)·구역
   한 타일 밖·입구/상자/제단/상인/별 조각에서 180px 밖인지 스크립트로 확인한다. Seal 은 늘 제 Z 리스너를 쓰므로 씬이 Z
   를 직접 받는 설원에서는 얼음 낚시·제단·상인 자리에서 두 대화 반경(96+120px)보다 멀리 둔다.
 - 보상을 최대 MP 로 둔 것은 별 조각(최대 HP·ATK·DEF)·제단(전투 수 제한 축복)과 겹치지 않게 하려는 결정이다. 업적은

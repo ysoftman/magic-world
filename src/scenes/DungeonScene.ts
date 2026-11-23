@@ -80,6 +80,7 @@ import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
 import { warmWarp } from "../ui/warpFx";
+import { tipTold } from "../unlockTips";
 import { weatherToday } from "../weather";
 import { bakeAbyssStairs, STAIRS_DOWN_KEY } from "./AbyssScene";
 import { CAVE_SKIN } from "./BootScene";
@@ -314,7 +315,7 @@ export class DungeonScene extends Phaser.Scene {
       () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
     );
 
-    // exit, the shrine + unopened chests (+ the ABYSS stair); the king's lair is
+    // exit, shrine, nest, seal, PEDDLER + unopened chests (+ the ABYSS stair); the king's lair is
     // deliberately not marked
     this.minimap = new Minimap(
       this,
@@ -324,6 +325,12 @@ export class DungeonScene extends Phaser.Scene {
         { x: DUNGEON_ENTRY.x, y: DUNGEON_ENTRY.y, color: 0xffd166, shape: "ring" },
         { ...DUNGEON_SHRINE_POS, color: 0x7dd3fc, shape: "diamond" },
         { ...cellCentre(NESTS.dungeon.at), color: 0xfbbf24, shape: "x" },
+        // the seal until it's broken, once the town has told of it (as
+        // areaLeft's SEAL), and the PEDDLER on his day here
+        ...(tipTold("seals") && GameState.seals.dungeon !== "done"
+          ? [{ ...cellCentre(SEALS.dungeon.at), color: 0xf87171, shape: "pillar" as const }]
+          : []),
+        ...(Peddler.here("dungeon") ? [{ ...DUNGEON_PEDDLER_POS, color: 0x4fd1c0 }] : []),
         ...TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({
           x: t.x,
           y: t.y,

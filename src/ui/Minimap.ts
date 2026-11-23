@@ -23,7 +23,7 @@ import type { Region } from "../weather";
 import { isTouchDevice } from "./TouchControls";
 
 /** A landmark's mark on the minimap, drawn from MARKS. */
-export type MarkerShape = "square" | "ring" | "plus" | "x" | "diamond" | "dot";
+export type MarkerShape = "square" | "ring" | "plus" | "x" | "diamond" | "dot" | "pillar";
 
 export interface MinimapMarker {
   x: number;
@@ -45,7 +45,11 @@ export interface MinimapMarker {
 // - diamond: a field's shrine; the town's HOME
 // - dot (in a dark rim): a fishing spot. On the snow's grey-blue the hole's
 //   blue alone was about 1.2:1
-// - square: anything else (a shop, the ELDER, the ABYSS's stair down)
+// - pillar (4 wide, 8 tall): a field's seal, its red standing stone. Not an
+//   x, though its keeper waits there as a nest's fights do: a red x and the
+//   nest's amber one were the colours the x had to stop leaning on
+// - square: anything else (a shop and the PEDDLER, the ELDER, the ABYSS's
+//   stair down)
 // Rows of game pixels: "#" the marker's colour, "o" the map's dark ground,
 // "." left as it is. Every mark sits inside the quest ring's 10px hole but
 // the `ring` mark's four corners, which just touch it, so a goal on a landmark reads
@@ -58,6 +62,7 @@ const MARKS: Record<MarkerShape, readonly string[]> = {
   x: ["##..##", ".####.", "..##..", "..##..", ".####.", "##..##"],
   diamond: ["...##...", "..####..", ".######.", "########", "########", ".######.", "..####..", "...##..."],
   dot: [".oooo.", "o####o", "o####o", "o####o", "o####o", ".oooo."],
+  pillar: ["####", "####", "####", "####", "####", "####", "####", "####"],
 };
 const MARK_RIM = 0x0b0b2b;
 

@@ -74,6 +74,7 @@ import { StarShards } from "../ui/StarShards";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
+import { tipTold } from "../unlockTips";
 import { weatherToday } from "../weather";
 
 type VolcanoKind = "magmaSlime" | "fireImp" | "gildedImp" | "salamander" | "flameDrake";
@@ -289,11 +290,17 @@ export class VolcanoScene extends Phaser.Scene {
       () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
     );
 
-    // exit, the shrine + unopened chests; the drake's crater is deliberately not marked
+    // exit, shrine, nest, seal, PEDDLER + unopened chests; the drake's crater is deliberately not marked
     this.minimap = new Minimap(this, level, this.player, [
       { x: VOLCANO_ENTRY.x, y: VOLCANO_ENTRY.y, color: 0xffd166, shape: "ring" },
       { ...VOLCANO_SHRINE_POS, color: 0x7dd3fc, shape: "diamond" },
       { ...cellCentre(NESTS.volcano.at), color: 0xfbbf24, shape: "x" },
+      // the seal until it's broken, once the town has told of it (as
+      // areaLeft's SEAL), and the PEDDLER on his day here
+      ...(tipTold("seals") && GameState.seals.volcano !== "done"
+        ? [{ ...cellCentre(SEALS.volcano.at), color: 0xf87171, shape: "pillar" as const }]
+        : []),
+      ...(Peddler.here("volcano") ? [{ ...VOLCANO_PEDDLER_POS, color: 0x4fd1c0 }] : []),
       ...VOLCANO_TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({
         x: t.x,
         y: t.y,
