@@ -61,7 +61,9 @@ const CHEST: FieldFx = {
     crop: [2, 28, 170, 110],
   },
   // its 4.2s at 1.6x: open 0.4s in, the gold gathered back at 1.5s and the
-  // glitter gone by 2.6s, past the find's 1.3s toast; 14 frames a second
+  // glitter gone by 2.6s; 14 frames a second. The find's toast is news, up
+  // 1.5s ("DUG UP 50G!") to 3.4s (the 44-glyph longest) by its length
+  // (pixelart.ts toastHold), so a long find outlasts the glitter
   ms: 2600,
 };
 const DUST: FieldFx = {

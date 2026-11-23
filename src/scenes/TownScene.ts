@@ -900,7 +900,8 @@ export class TownScene extends Phaser.Scene {
         .setDepth(120);
       // A burst of achievements wraps to three lines or more (y 100..172 for
       // three, past this line's top at 160), with no bound on how many, so
-      // like the HOME bubble it steps aside while a toast is up (~1.3s).
+      // like the HOME bubble it steps aside while a toast is up (1.3s, news
+      // 1.3s to 4.4s by its length: pixelart.ts toastHold).
       const stepAside = () => note.setVisible(!toastShowing(this));
       this.events.on(Phaser.Scenes.Events.UPDATE, stepAside);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, stepAside));
@@ -1211,9 +1212,10 @@ export class TownScene extends Phaser.Scene {
     if (near) this.homeBubbleText.setText(this.homeBubbleLines());
     // A toast's line (y 100..124, a wrapped one to 152) crossed the bubble
     // with the HUD hidden or the camera partway down, so the bubble steps
-    // aside while one is up (~1.3s). The HOME tag stays down meanwhile: the
-    // hero is at the door, and it would only flash up in the bubble's place.
-    // C (nearHouse) still works; a tap waits for the bubble to come back.
+    // aside while one is up (1.3s, news to 4.4s: pixelart.ts toastHold). The
+    // HOME tag stays down meanwhile: the hero is at the door, and it would
+    // only flash up in the bubble's place. C (nearHouse) still works; a tap
+    // waits for the bubble to come back.
     const shown = near && !toastShowing(this);
     this.homeLabel.setVisible(!near);
     if (shown === this.bubbleVisible) return;
