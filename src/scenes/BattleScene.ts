@@ -515,6 +515,28 @@ const ITEM_COL_X = [24, 319, 637, 908];
 // there: a tap picks an item, a second tap on it uses it (onPointerDown),
 // and a tap off the list goes back. 43 glyphs at 16px = 688px, x 296..984.
 const TOUCH_ITEM_HINT = "TAP:SELECT  TAP AGAIN:USE  TAP OUTSIDE:BACK";
+// The hint line's words under the menu and the lists' key lines in the
+// message box, all in HINT_COLOR: written by renderMenu, renderItems and
+// renderSkills, and put back by endRefusal.
+const HINT_COLOR = "#9f9fd0";
+const helpHint = (): string => keyHint("?:HELP", "HELP", { table: "battle", pad: "" });
+const itemKeysHint = (): string => keyHint("HJKL:MOVE  Z:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" });
+const skillKeysHint = (): string => keyHint("HJKL:MOVE  Z/X:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" });
+// A press that can do nothing now (refuse): its reason in REFUSE_COLOR (the
+// title's refusals' red) for REFUSE_MS in place of the line under what was
+// pressed, and the button shaken REFUSE_SHAKE (an ART_PX step each
+// REFUSE_STEP_MS; held still under the OS's reduced motion). The beep alone
+// said nothing: an L with the gauge short of full changed nothing on screen.
+// The line is the hint line under the menu (y 566..586, retroStyle(4)) or,
+// in a list, its key line in the message box (SKILL_HINT_Y): the SKILL
+// list's fourth row lies on the hint line. The longest reason, "CAN'T STEAL
+// FROM A BOSS", is 23 x 16 + 4 = 372px, x 454..826 on the hint line; in the
+// SKILL list "CAN'T HIT A FLYING FOE", 22 glyphs, x 462..818, clear of the
+// page chip (keyboard from x 940).
+const REFUSE_COLOR = "#ff5555";
+const REFUSE_MS = 1200;
+const REFUSE_SHAKE = [ART_PX, -ART_PX, ART_PX, -ART_PX, 0];
+const REFUSE_STEP_MS = 50;
 
 // The SKILL list (X) works as the item list does, on the backdrop under the
 // fighters, the 26 moves in the order they are learned, in pages of three
@@ -700,6 +722,11 @@ export class BattleScene extends Phaser.Scene {
   private companionStance?: Stance;
   private hintText!: PixelText;
   private help!: BattleHelp;
+  // the press refused last (refuse) while its reason is up: the line it took
+  // over and the words to put back there, what it says, and its timer; and
+  // the objects it shakes with their places
+  private refusal: { line: PixelText; back: () => string; why: string; timer: Phaser.Time.TimerEvent } | null = null;
+  private refuseShake: { tween: Phaser.Tweens.Tween; homes: [PixelText, number][] } | null = null;
   // while a foe's blow (PARRY) or FIGHT's (PERFECT) is on its way: null
   // until the first press, then when it came (performance.now); undefined
   // outside a blow
@@ -1307,11 +1334,13 @@ export class BattleScene extends Phaser.Scene {
     // outlined like the map's name tags: it sits on the backdrop's field,
     // not a panel (#9f9fd0 on that green is 1.4:1 bare)
     this.hintText = this.add
-      .pixelText(GAME_WIDTH / 2, GAME_HEIGHT - 144, "", retroStyle(4, "#9f9fd0"))
+      .pixelText(GAME_WIDTH / 2, GAME_HEIGHT - 144, "", retroStyle(4, HINT_COLOR))
       .setStroke("#0b0b2b", 4)
       .setOrigin(0.5)
       .setDepth(30);
     this.help = new BattleHelp(this);
+    // a refusal's timer and shake end with the battle (the scene outlives it)
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.endRefusal());
 
     // outlined as the menu is: an empty slot's DIM_TEXT sits on the field too
     const itemY = GAME_HEIGHT - 232;
@@ -1344,7 +1373,7 @@ export class BattleScene extends Phaser.Scene {
     // keyboard's 840 (60 glyphs), 840px of the touch row's 1152 (54).
     this.itemInfoText = this.add.pixelText(msg.x, SKILL_INFO_Y, "", bodyStyle(msg.size, "#ffd166")).setVisible(false);
     this.itemHintText = this.add
-      .pixelText(GAME_WIDTH / 2, SKILL_HINT_Y, "", retroStyle(4, "#9f9fd0"))
+      .pixelText(GAME_WIDTH / 2, SKILL_HINT_Y, "", retroStyle(4, HINT_COLOR))
       .setOrigin(0.5)
       .setVisible(false);
 
@@ -1377,7 +1406,7 @@ export class BattleScene extends Phaser.Scene {
     // in the message box, a panel: no outline needed
     this.skillInfoText = this.add.pixelText(msg.x, SKILL_INFO_Y, "", bodyStyle(msg.size, "#ffd166")).setVisible(false);
     this.skillHintText = this.add
-      .pixelText(GAME_WIDTH / 2, SKILL_HINT_Y, "", retroStyle(4, "#9f9fd0"))
+      .pixelText(GAME_WIDTH / 2, SKILL_HINT_Y, "", retroStyle(4, HINT_COLOR))
       .setOrigin(0.5)
       .setVisible(false);
     this.skillPageText = this.add
@@ -1504,7 +1533,7 @@ export class BattleScene extends Phaser.Scene {
       if (e.code === "KeyZ") {
         const slot = ITEM_SLOTS[this.itemIndex];
         if (!this.itemUsable(slot)) {
-          Sfx.error();
+          this.refuseItem();
           return;
         }
         this.inItems = false;
@@ -1528,7 +1557,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (e.code === "KeyL") {
       if (limitFull(this.limit)) this.resolveAction("limit");
-      else Sfx.error();
+      else this.refuseLimit();
       return;
     }
     if (e.code === "KeyC" && this.practice) {
@@ -1537,7 +1566,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (e.code === "KeyE") {
       if (!this.hasItems()) {
-        Sfx.error();
+        this.refuse("NO ITEMS", this.menuButton("item"));
         return;
       }
       this.hideMenu();
@@ -1547,18 +1576,22 @@ export class BattleScene extends Phaser.Scene {
     }
     if (e.code === "KeyX") {
       if (!this.canUseAnySkill()) {
-        Sfx.error();
+        this.refuse(this.skillsRefusal(), this.menuButton("skills"));
         return;
       }
       this.openSkills();
       return;
     }
     // direct spell hotkeys — the first letter of each spell (F/H/I/B/W/N are
-    // all distinct, see Spell); unlearned or unaffordable just beeps
+    // all distinct, see Spell); unlearned or unaffordable is refused
     if (e.code.startsWith("Key") && SPELLS.some((s) => s.name[0] === e.code[3])) {
       const spell = this.knownSpells().find((s) => s.name.startsWith(e.code[3]));
-      if (!spell || !this.canCast(spell)) {
-        Sfx.error();
+      if (!spell) {
+        this.refuse("NOT LEARNED");
+        return;
+      }
+      if (!this.canCast(spell)) {
+        this.refuse(this.spellRefusal(spell), this.menuButton("magic", spell));
         return;
       }
       this.pendingSpell = spell;
@@ -1570,7 +1603,7 @@ export class BattleScene extends Phaser.Scene {
       // was never going to do anything — same guard shape as the uncastable
       // spell (line ~406) and empty-item (line ~363) checks above
       if (!this.stealAvailable()) {
-        Sfx.error();
+        this.refuse(this.stealRefusal(), this.menuButton("steal"));
         return;
       }
       this.resolveAction("steal");
@@ -1581,9 +1614,123 @@ export class BattleScene extends Phaser.Scene {
     return !this.enemy.boss && !this.stolen && !this.arena && !this.practice;
   }
 
+  // why STEAL is out (stealAvailable false), worded as attemptSteal's lines
+  private stealRefusal(): string {
+    if (this.stolen) return "NOTHING LEFT TO STEAL";
+    if (this.arena || this.practice) return "CAN'T STEAL HERE";
+    return "CAN'T STEAL FROM A BOSS";
+  }
+
+  // why a spell can't be cast now (canCast false): its MP, or HEAL at full HP
+  private spellRefusal(spell: Spell): string {
+    const cost = grownCost(spell, GameState.player.level);
+    return GameState.player.mp < cost ? `NEED ${cost} MP` : "HP FULL";
+  }
+
+  // why a move can't be used now (canUseSkill false): a flier out of its
+  // reach first, as more MP would not help
+  private skillRefusal(skill: Skill): string {
+    return skill.grounded && this.enemy.flying ? "CAN'T HIT A FLYING FOE" : `NEED ${this.skillCost(skill)} MP`;
+  }
+
+  // why X opens nothing (canUseAnySkill false): the MP of the cheapest move
+  // that reaches the foe, or that none does
+  private skillsRefusal(): string {
+    const reach = this.knownSkills().filter((s) => !(s.grounded && this.enemy.flying));
+    return reach.length === 0 ? "CAN'T HIT A FLYING FOE" : `NEED ${Math.min(...reach.map((s) => this.skillCost(s)))} MP`;
+  }
+
+  // why an item would do nothing (itemUsable false), as the list dims it:
+  // none left, a cure for what is already full, or a CANDY that can't catch
+  private itemRefusal(slot: ItemSlot): string {
+    if (GameState.inventory[slot.key] <= 0) return "NONE LEFT";
+    if (slot.key === "candy") return this.arena || this.practice ? "CAN'T CATCH HERE" : "CAN'T CATCH THIS FOE";
+    if (slot.key === "mPotion" || slot.key === "ether") return "MP FULL";
+    return slot.key === "elixir" ? "HP AND MP FULL" : "HP FULL";
+  }
+
+  // Z, or a second tap, on an item that would do nothing: the item and the
+  // cursor shake
+  private refuseItem(): void {
+    this.refuse(this.itemRefusal(ITEM_SLOTS[this.itemIndex]), this.itemTexts[this.itemIndex], this.itemCursor);
+  }
+
+  // L, or a tap on the gauge, before it is full: how full it is, the gauge's
+  // own figure ("45%") beside what it takes
+  private refuseLimit(): void {
+    this.refuse(`LIMIT ${this.limitText.text}  NEED 100%`, this.limitLabel, this.limitText);
+  }
+
+  // why a greyed-out menu button (a spell, SKILL, ITEM or STEAL) is refused,
+  // as its key is
+  private buttonRefusal(btn: MenuButton): string {
+    if (btn.spell) return this.spellRefusal(btn.spell);
+    if (btn.action === "skills") return this.skillsRefusal();
+    return btn.action === "item" ? "NO ITEMS" : this.stealRefusal();
+  }
+
+  // the menu's button for `action` (and `spell`) while it is on screen
+  private menuButton(action: MenuButton["action"], spell?: Spell): PixelText | undefined {
+    const t = this.menuTexts[this.menuButtons.findIndex((b) => b.action === action && (!spell || b.spell === spell))];
+    return t?.visible && t.text ? t : undefined;
+  }
+
+  // A press that can't be acted on now: the beep, `why` in REFUSE_COLOR in
+  // place of the line under what was pressed (the menu's hint line, or the
+  // open list's key line) for REFUSE_MS, and `shake` (the button pressed,
+  // with a list's cursor) shaken. A second press first ends the first one's
+  // timer and shake, so nothing piles up.
+  private refuse(why: string, ...shake: (PixelText | undefined)[]): void {
+    Sfx.error();
+    this.endRefusal();
+    const line = this.inItems ? this.itemHintText : this.inSkills ? this.skillHintText : this.hintText;
+    const back = this.inItems ? itemKeysHint : this.inSkills ? skillKeysHint : helpHint;
+    line.setText(why).setColor(REFUSE_COLOR);
+    this.refusal = { line, back, why, timer: this.time.delayedCall(REFUSE_MS, () => this.endRefusal()) };
+    const homes = shake.filter((t): t is PixelText => !!t).map((t): [PixelText, number] => [t, t.x]);
+    if (homes.length === 0 || reducedMotion()) return;
+    const tween = this.tweens.addCounter({
+      from: 0,
+      to: REFUSE_SHAKE.length,
+      duration: REFUSE_SHAKE.length * REFUSE_STEP_MS,
+      onUpdate: (tw) => {
+        const dx = REFUSE_SHAKE[Math.min(REFUSE_SHAKE.length - 1, Math.floor(tw.getValue() ?? 0))];
+        for (const [t, x] of homes) t.setX(x + dx);
+      },
+      onComplete: () => {
+        for (const [t, x] of homes) t.setX(x);
+        if (this.refuseShake?.tween === tween) this.refuseShake = null;
+      },
+    });
+    this.refuseShake = { tween, homes };
+  }
+
+  // Ends a refusal: its timer and shake (the shaken back in place), and its
+  // line back to HINT_COLOR and, unless something else wrote it meanwhile,
+  // its own words. Run before anything else writes those lines or moves
+  // those objects (resolveAction, the renders, layoutMenu) and on SHUTDOWN.
+  private endRefusal(): void {
+    const r = this.refusal;
+    this.refusal = null;
+    if (r) {
+      r.timer.remove();
+      if (r.line.active) {
+        r.line.setColor(HINT_COLOR);
+        if (r.line.text === r.why) bindKeyHint(r.line, r.back);
+      }
+    }
+    const s = this.refuseShake;
+    this.refuseShake = null;
+    if (s) {
+      s.tween.remove();
+      for (const [t, x] of s.homes) if (t.active) t.setX(x);
+    }
+  }
+
   private resolveAction(action: MenuAction): void {
     const waiter = this.waitingAction!;
     this.waitingAction = null;
+    this.endRefusal();
     this.hideMenu();
     this.hintText.setText("");
     waiter.resolve(action);
@@ -1661,8 +1808,9 @@ export class BattleScene extends Phaser.Scene {
       this.renderMenu();
       return;
     }
-    // the hint line's HELP, a finger's box round it (the word is 64 x 16)
-    if (!this.inSkills && !this.inItems && this.hintText.text) {
+    // the hint line's HELP, a finger's box round it (the word is 64 x 16);
+    // not a refusal's reason there, whose box would reach the menu's buttons
+    if (!this.inSkills && !this.inItems && this.hintText.text && this.refusal?.line !== this.hintText) {
       const b = this.hintText.getBounds();
       if (Phaser.Geom.Rectangle.Contains(Phaser.Geom.Rectangle.Inflate(b, 24, 14), pointer.x, pointer.y)) {
         this.hideMenu();
@@ -1712,7 +1860,7 @@ export class BattleScene extends Phaser.Scene {
         }
         const slot = ITEM_SLOTS[i];
         if (!this.itemUsable(slot)) {
-          Sfx.error();
+          this.refuseItem();
           return;
         }
         this.inItems = false;
@@ -1727,9 +1875,11 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
 
-    // the full LIMIT gauge is its own button: the bar and its label
-    if (limitFull(this.limit) && LIMIT_TAP.contains(pointer.x, pointer.y)) {
-      this.resolveAction("limit");
+    // the LIMIT gauge is its own button, the bar and its label: full, it
+    // breaks; short of it, the tap is refused as L is
+    if (LIMIT_TAP.contains(pointer.x, pointer.y)) {
+      if (limitFull(this.limit)) this.resolveAction("limit");
+      else this.refuseLimit();
       return;
     }
     for (let i = 0; i < this.menuButtons.length; i++) {
@@ -1741,7 +1891,7 @@ export class BattleScene extends Phaser.Scene {
         continue;
       const btn = this.menuButtons[i];
       if (btn.enabled && !btn.enabled()) {
-        Sfx.error();
+        this.refuse(this.buttonRefusal(btn), t);
         return;
       }
       if (btn.action === "item") {
@@ -1783,6 +1933,8 @@ export class BattleScene extends Phaser.Scene {
   // SKILL has no pad button (AGENTS.md: no pad mappings for new keys), so
   // with a pad its label is empty and the layout leaves it out.
   private layoutMenu(): void {
+    // a refused button shaking back to where it was would undo the new place
+    this.endRefusal();
     this.menuButtons.forEach((b, i) => {
       // a touch screen has no keys: the buttons are tapped by their words
       this.menuTexts[i].setText(keyHint(b.label, b.label.replace(/^[^:]+:/, ""), { table: "battle" }));
@@ -1823,6 +1975,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private renderMenu(): void {
+    this.endRefusal();
     for (let i = 0; i < this.menuButtons.length; i++) {
       this.menuTexts[i].setVisible(true);
       // gray out whatever can't be picked right now (MP-starved spell,
@@ -1834,7 +1987,7 @@ export class BattleScene extends Phaser.Scene {
     // on the word. Not a menu button: a sixth on the lower row is 1044px of
     // its 1184, but on the single row of Lv2-4 it closed the gaps under
     // MENU_MIN_GAP and split the menu in two three levels early.
-    bindKeyHint(this.hintText, () => keyHint("?:HELP", "HELP", { table: "battle", pad: "" }));
+    bindKeyHint(this.hintText, helpHint);
   }
 
   private hideItems(): void {
@@ -1860,6 +2013,9 @@ export class BattleScene extends Phaser.Scene {
   // in the message box with what it does and the list's keys under it, the
   // battle's line hidden behind them (as renderSkills)
   private renderItems(): void {
+    // a reason was about the item the cursor was on (and the cursor is placed
+    // by its item, which may be mid-shake)
+    this.endRefusal();
     // The list's first row (y 474..502) starts just under the companion's
     // shadow (to y 472, COMPANION_GROUND_Y); its two rows end at y 542.
     for (let i = 0; i < ITEM_SLOTS.length; i++) {
@@ -1877,7 +2033,7 @@ export class BattleScene extends Phaser.Scene {
     this.msgText.setVisible(false);
     this.itemInfoText.setText(`${slot.label}: ${ITEM_INFO[slot.key]}`).setVisible(true);
     this.itemHintText.setVisible(true);
-    bindKeyHint(this.itemHintText, () => keyHint("HJKL:MOVE  Z:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" }));
+    bindKeyHint(this.itemHintText, itemKeysHint);
   }
 
   // Whether picking it would do anything: one in the bag, and not a cure for
@@ -1972,6 +2128,8 @@ export class BattleScene extends Phaser.Scene {
   // the cursor's in the message box with its MP and what it does, the
   // battle's line hidden behind it (SKILL_INFO_Y), and the page chip
   private renderSkills(): void {
+    // as renderItems
+    this.endRefusal();
     const skills = this.knownSkills();
     const page = Math.floor(this.skillIndex / SKILLS_PER_PAGE);
     const pages = Math.ceil(skills.length / SKILLS_PER_PAGE);
@@ -1987,7 +2145,7 @@ export class BattleScene extends Phaser.Scene {
     const info = reaction ? REACTIONS[reaction].info : skill.info;
     this.skillInfoText.setText(`${skill.name}  ${this.skillCost(skill)} MP  ${info}`).setVisible(true);
     this.skillHintText.setVisible(true);
-    bindKeyHint(this.skillHintText, () => keyHint("HJKL:MOVE  Z/X:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" }));
+    bindKeyHint(this.skillHintText, skillKeysHint);
     this.skillPageText.setText(`< ${page + 1}/${pages} >`).setVisible(pages > 1);
   }
 
@@ -2007,12 +2165,12 @@ export class BattleScene extends Phaser.Scene {
     this.renderMenu();
   }
 
-  // Z or a second tap on the cursor's skill: cast it, or beep if it can't be
-  // (not the MP, a flier out of QUAKE's reach), the list staying up
+  // Z or a second tap on the cursor's skill: cast it, or refuse it if it
+  // can't be (not the MP, a flier out of QUAKE's reach), the list staying up
   private pickSkill(): void {
     const skill = this.knownSkills()[this.skillIndex];
     if (!this.canUseSkill(skill)) {
-      Sfx.error();
+      this.refuse(this.skillRefusal(skill), this.skillTexts[this.skillIndex], this.skillCursor);
       return;
     }
     this.inSkills = false;
