@@ -14,9 +14,12 @@
 // Everything that hands out an item goes through addItem (GameState.gainItem
 // for the callers that hold GameState): the shop, a fight's loot, chests,
 // treasure maps, the PEDDLER, quest and favor rewards, deliveries, fishing.
-// What doesn't fit is lost, and the caller says so where it has a line. A
-// save holding more than a cap (from before there were any) keeps it: it
-// only can't gain until it has used its way under.
+// What doesn't fit is lost, and the caller says so where it has a line —
+// except a one-time reward's (the ELDER's, the HUNTER's, a favor chain's last
+// ELIXIR), which never comes again: favors.ts giveRewardItems pays what
+// doesn't fit at its SHOP price instead. A save holding more than a cap (from
+// before there were any) keeps it: it only can't gain until it has used its
+// way under.
 export const ITEM_CAPS = {
   potion: 9,
   mPotion: 9,
