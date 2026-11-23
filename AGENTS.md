@@ -1225,7 +1225,9 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
   만들고, 그림은 `texelsOf` 로 그 캔버스에서 바로 읽는다(새 캔버스에 drawImage 하면 그 캔버스가 GPU 캔버스라
   다시 기다린다). 그림만 옮겼을 때는 시트 등록이 오히려 느려져(Lv30 전투 warm 41장(기술 34 + 상태 7) 합 140~197→232~335ms,
   2040x132 한 장이 GPU 캔버스 24~48ms, read-frequently 1.3~1.6ms) 시트도 같이 옮겼다(지금 합 24ms). 그려지는
-  GL 텍스처는 같다(텍스처를 FBO 로 읽어 비교: 시트 24장 중 23장 같고 shatter 134텍셀 ±1). 새 캔버스 텍스처도
+  GL 텍스처는 같다(텍스처를 FBO 로 읽어 비교: 시트 24장 중 23장 같고 shatter 134텍셀 ±1). 타일셋
+  (`makeTilesetTexture`)도 같은 이유로 옮겼다: 맵 첫 create 의 `halfTile` 이 타일셋을 읽느라 1~7ms(숲·화산·설원·가을 숲)
+  기다렸고 지금 0.3ms 이하다(타일셋·half·blades 56장 픽셀 같음, Boot 의 타일셋 굽기는 36→58ms). 새 캔버스 텍스처도
   `textures.createCanvas` 대신 `readableCanvas` + `addCanvas` 로 만든다. Phaser 를 올리면 CanvasPool.create 가
   아직 false 로 여는지 보고, 전투 create 를 CDP 프로파일러로 떠 getImageData 가 다시 보이는지 본다.
 - playwright 에서 드롭·포획을 강제하려고 `Math.random` 을 상수 함수(`() => 0.01`)로 덮으면,

@@ -462,6 +462,11 @@ export function texelsOf(
 // `px` draws the grids as they stand at that cell size (the 32-cell terrain
 // at ART_PX, art/tilesets.ts); without it they are 16-cell ones and bake as
 // makeTexture's do (bakedCells).
+//
+// A new key is drawn onto a read-frequently canvas, as makeTexture's art is:
+// a map's first create reads the tiles back (sceneCommon's halfTile), and a
+// read of a GPU canvas (generateTexture's own) waited on the GPU, 1-7ms
+// against 0.3ms or less. It costs Boot ~20ms more to draw them (36 -> 58ms).
 export function makeTilesetTexture(
   scene: Phaser.Scene,
   key: string,
@@ -474,7 +479,12 @@ export function makeTilesetTexture(
   tiles.forEach((t, i) => {
     drawRows(g, t.rows, t.palette, i * pitch, 0, { edges: "clamp", px });
   });
-  g.generateTexture(key, tiles.length * pitch, pitch);
+  if (scene.textures.exists(key)) g.generateTexture(key, tiles.length * pitch, pitch);
+  else {
+    const canvas = readableCanvas(tiles.length * pitch, pitch);
+    g.generateTexture(canvas, tiles.length * pitch, pitch);
+    scene.textures.addCanvas(key, canvas);
+  }
   g.destroy();
 }
 

@@ -37,6 +37,7 @@ import {
   retroStyle,
   showToast,
   TOAST_LONGEST_UP_MS,
+  texelsOf,
   toastShowing,
 } from "./pixelart";
 import { PixelText } from "./pixelText";
@@ -433,11 +434,6 @@ function tileFrame(scene: Phaser.Scene, textureKey: string, index: number): stri
 // it covers no more than this share of the tile
 const ACCENT_SHARE = 0.03;
 
-// A tileset's texels, read once a page per tileset: its canvas is a GPU one
-// (generateTexture), so each read waits on the GPU, and the dressing asks for
-// a score of tiles a map.
-const tilesetTexels = new Map<string, ImageData>();
-
 /**
  * Tile `index` of a tileset (32 cells, ART_PX) at half its size: 16 cells,
  * still ART_PX, a texture of its own kept for the page. Each cell is one 2x2
@@ -457,23 +453,22 @@ const tilesetTexels = new Map<string, ImageData>();
  * columns of the drawing: outlines two cells thick or broken, the boulder's
  * crack three cells wide. So the dressing has two sizes, the tile as drawn
  * and this half.
+ *
+ * The tile's texels are read off the tileset's own canvas, a read-frequently
+ * one (makeTilesetTexture). On a GPU canvas the first read of a tileset waited
+ * on the GPU, 1-7ms of a map's first create (the forest's 4-7ms, the
+ * volcano's 5-7ms; 0.3ms or less now).
  */
 function halfTile(scene: Phaser.Scene, textureKey: string, index: number): { key: string; frame?: string } {
   const key = `${textureKey}#${index}@half`;
   if (scene.textures.exists(key)) return { key };
-  let texels = tilesetTexels.get(textureKey);
-  if (!texels) {
-    const source = scene.textures.get(textureKey).getSourceImage() as HTMLCanvasElement;
-    const read = source.getContext("2d")?.getImageData(0, 0, source.width, source.height);
-    if (!read) return { key: textureKey, frame: tileFrame(scene, textureKey, index) };
-    texels = read;
-    tilesetTexels.set(textureKey, read);
-  }
-  const data = texels.data;
+  const source = scene.textures.get(textureKey).getSourceImage() as HTMLCanvasElement;
+  const data = texelsOf(source, index * TILE, 0, TILE, TILE);
+  if (!data) return { key: textureKey, frame: tileFrame(scene, textureKey, index) };
   const cells = TILE / ART_PX;
   // the colour (RGBA as one number, 0 for empty) of cell (x, y) of the tile
   const cell = (x: number, y: number): number => {
-    const j = (y * ART_PX * texels.width + index * TILE + x * ART_PX) * 4;
+    const j = (y * ART_PX * TILE + x * ART_PX) * 4;
     return data[j + 3] ? ((data[j] << 24) | (data[j + 1] << 16) | (data[j + 2] << 8) | 0xff) >>> 0 : 0;
   };
   const luma = (c: number): number => 0.299 * (c >>> 24) + 0.587 * ((c >>> 16) & 255) + 0.114 * ((c >>> 8) & 255);
