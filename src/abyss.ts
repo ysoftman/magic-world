@@ -396,6 +396,10 @@ const ZONE_COUNTS = [2, 3];
 const ROAMERS_PER_ZONE = 2;
 const ZONE_CLEAR = 3;
 const CHEST_CHANCE = 0.5;
+// steps a chest is put out of the way, there and back, where the floor has
+// room: the walk landing -> chest -> stair down is this many longer than the
+// landing's own walk to the stair down
+const CHEST_DETOUR = 6;
 const POOL_SHAPES: ReadonlyArray<[number, number]> = [
   [2, 2],
   [2, 1],
@@ -474,22 +478,33 @@ function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloo
   if (zones.length === 0) return null;
 
   // a chest half the time, on plain floor off the stairs and outside every
-  // zone's ring
-  const chest =
-    rand() < CHEST_CHANCE
-      ? (pick(
-          cellsOf(g, T_PATH).filter((c) => {
-            if (landmarks.some((l) => cheb(c, l) < 2)) return false;
-            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (g[c.ty + dy]?.[c.tx + dx] === T_TALL) return false;
-            return true;
-          }),
-          rand,
-        ) ?? null)
-      : null;
+  // zone's ring, and off the walk between the stairs where the floor allows
+  const chest = rand() < CHEST_CHANCE ? (pick(chestSpots(g, landmarks, spawn, down), rand) ?? null) : null;
   // the last roll, so the floors dug before cursed chests are the same floors
   const cursed = chest !== null && rand() < CURSED_CHANCE;
 
   return { floor, tiles: g, up, spawn, down, chest, cursed, zones, guardian: null, lair: null };
+}
+
+// Where a floor's chest may go: plain floor two or more from the stairs and
+// the landing, outside every zone's ring, and of those the ones CHEST_DETOUR
+// steps or more off the shortest walk from the landing to the stair down
+// (all of them on a floor with none). Picked from the whole list, a chest
+// lay on that walk a quarter of the time (252 of the 1036 chests on 2400
+// floors), where passing it by was no choice. It rolls nothing, so a seed
+// digs the same floor as before with only its chest moved.
+function chestSpots(g: number[][], landmarks: Cell[], spawn: Cell, down: Cell): Cell[] {
+  const spots = cellsOf(g, T_PATH).filter((c) => {
+    if (landmarks.some((l) => cheb(c, l) < 2)) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (g[c.ty + dy]?.[c.tx + dx] === T_TALL) return false;
+    return true;
+  });
+  const fromUp = bfs(g, spawn, walkable);
+  const fromDown = bfs(g, down, walkable);
+  const key = (c: Cell): number => c.ty * ABYSS_W + c.tx;
+  const through = fromUp.get(key(down)) ?? 0;
+  const aside = spots.filter((c) => (fromUp.get(key(c)) ?? Infinity) + (fromDown.get(key(c)) ?? Infinity) - through >= CHEST_DETOUR);
+  return aside.length > 0 ? aside : spots;
 }
 
 // A GUARDIAN floor: one hall rather than a cave, the stair up at the top and
