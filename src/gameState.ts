@@ -32,6 +32,18 @@ export const FIRE_BEASTS = [...VOLCANO_BOUNTY_MONSTERS];
 // kill value once their item bonuses are folded in), biased to the high
 // end since a rotating bounty can't attach a themed item like HUNTER's do
 const BOUNTY_MULT = 1.5;
+// the bounty pool leaves out a species this hero overruns (bountyPool): its
+// kills fall at a touch for small change ("SLIME 0/3, 23 GOLD" beside a
+// deed's 224). overrun.ts has the test and hands it in when it loads, since
+// it imports this module (and battleRules, its maths, reaches it through
+// arena.ts and fieldGates.ts): importing either here would close a cycle.
+// Until it is handed in (a script that never loads overrun.ts) nothing is
+// left out.
+let outclassed: (species: EnemyDef) => boolean = () => false;
+/** Hands the bounty board the test of a species the hero overruns (overrun.ts outclasses). */
+export function setBountyOutclass(test: (species: EnemyDef) => boolean): void {
+  outclassed = test;
+}
 // the bounty pool's species by the field they are hunted in, for the day's
 // GOLD RUSH (omen.ts): the cave's are met in the town's grass too
 const OMEN_FIELD_MONSTERS: Record<OmenRegion, Set<string>> = {
@@ -910,15 +922,21 @@ export const GameState = {
   },
   // eligible bounty targets: every catchable species except the TROLL KING
   // (a rare 35%-per-load Town roamer — could make that day's bounty
-  // impossible), gated by the same quest flags that unlock their area
+  // impossible), gated by the same quest flags that unlock their area, less
+  // those this hero overruns (setBountyOutclass) unless that leaves none (a
+  // HARD MODE hero back in the cave). Both the kill bounty's target and the
+  // deeds' average gold come from it, so a deed still pays at least a kill
+  // bounty's average. Judged at the roll: today's bounty keeps its target
   bountyPool(): EnemyDef[] {
-    return CATCHABLE.filter((e) => {
+    const open = CATCHABLE.filter((e) => {
       if (e.giant) return false;
       if (FOREST_BOUNTY_MONSTERS.has(e.name)) return this.quest.bossDefeated;
       if (SNOW_BOUNTY_MONSTERS.has(e.name)) return this.quest.forestBoss;
       if (VOLCANO_BOUNTY_MONSTERS.has(e.name)) return this.quest.snowBoss;
       return true;
     });
+    const fair = open.filter((e) => !outclassed(e));
+    return fair.length > 0 ? fair : open;
   },
   // HUNTER's fire-beast job: which FIRE_BEASTS have been caught since it was
   // accepted, in roster order — a second catch of one species counts once.

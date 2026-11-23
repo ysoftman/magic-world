@@ -54,7 +54,7 @@
 import { CRIT_MULT, MIN_DAMAGE_SHARE, SKILLS, SPELLS, scaleEnemy } from "./battleRules";
 import { MEALS, type MealDef } from "./cooking";
 import { type EliteKind, rollElite } from "./elite";
-import { GameState, isNight } from "./gameState";
+import { GameState, isNight, setBountyOutclass } from "./gameState";
 import { ENEMIES, type EnemyDef } from "./monsters";
 import { type LevelUp, type Payout, settleLevels, settleWin } from "./payout";
 import { perkOpened } from "./perks";
@@ -75,17 +75,38 @@ export function outmatched(hero: { atk: number; def: number; maxHp: number }, fo
   return taken <= hero.maxHp * OVERRUN_HURT_SHARE;
 }
 
+// the hero as level, gear, perks and the bestiary make it, no meal or blessing
+const heroBare = (): { atk: number; def: number; maxHp: number } => ({
+  atk: GameState.effAtk(),
+  def: GameState.effDef(),
+  maxHp: GameState.effMaxHp(),
+});
+
 // the hero as a battle starting now would have it (BattleScene heroAtk/heroDef), no charge taken
 function heroNow(): { atk: number; def: number; maxHp: number } {
   const meal = (GameState.meal ? (MEALS[GameState.meal.key] as MealDef) : null)?.effect;
   const blessing = (GameState.blessing ? (BLESSINGS[GameState.blessing.key] as BlessingDef) : null)?.effect;
   const with2 = (base: number, a = 0, b = 0): number => Math.round(base * (1 + a) * (1 + b));
-  return {
-    atk: with2(GameState.effAtk(), meal?.atk, blessing?.atk),
-    def: with2(GameState.effDef(), meal?.def, blessing?.def),
-    maxHp: GameState.effMaxHp(),
-  };
+  const bare = heroBare();
+  return { atk: with2(bare.atk, meal?.atk, blessing?.atk), def: with2(bare.def, meal?.def, blessing?.def), maxHp: bare.maxHp };
 }
+
+/**
+ * Whether the hero overruns `species` by day: the BOUNTY BOARD leaves such a
+ * species out of the day's roll (gameState bountyPool), its kills being
+ * small change for no work. Judged as the README's levels are, by day and
+ * without the meal or the blessing, which last a few fights and not the
+ * bounty's day; nor does the bestiary or the OVERRUN setting matter, a
+ * species not yet seen falling at a touch after its first fight and one
+ * fought with OVERRUN off in a single blow.
+ */
+export function outclasses(species: EnemyDef): boolean {
+  if (species.boss || species.giant || species.rare) return false;
+  const foe = scaleEnemy(species, { night: false, arena: false, abyss: null, ng: GameState.enemyScale() });
+  return outmatched(heroBare(), foe);
+}
+// gameState can't import this module (it imports gameState), so it is handed the test
+setBountyOutclass(outclasses);
 
 export type Meeting =
   /** overrun: `enemy` as scaleEnemy has it now, for settle */

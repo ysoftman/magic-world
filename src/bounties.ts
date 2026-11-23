@@ -15,18 +15,25 @@ import type { OmenKind } from "./omen";
 // What each pays is in kills: a kill bounty is 3-6 kills of one species at
 // BOUNTY_MULT its gold, 4.5 kills of the pool's average on average, and a
 // deed pays `pay` kills at the pool's average gold (bountyPool, so it grows
-// with the regions open). The runner's is the most because the day may not
+// with the regions open, and with the hero: a species it overruns by day,
+// overrun.ts outclasses, is left out of both unless none would be left).
+// The runner's is the most because the day may not
 // offer one (ui/Runner.ts: ~1.4-2.7 an hour and half the arrivals while the
 // bounty is up), the prayer's and the LIMIT's the least: one walk to a
 // shrine, whose gold the blessing already repays, or one blow.
 //
 // None pays under the kill bounty's average. At 3-6 the least was two thirds
 // of it, and read as a dud beside a kill bounty's best (6 of the dearest
-// species, three times the average). With every region open (the pool's
-// average 33.3 G): kills 23-720 G, 224 on average; deeds 224 (the prayer,
-// the LIMIT), 249 (parries, PERFECTs), 274 (an elite), 299 (reactions), 349
-// (a runner). Each region's opening scales both alike (the average is 9.3,
-// 15.3, 22.8, 33.3 G).
+// species, three times the average). Each region's opening and each species
+// the hero outgrows scale both alike: at the bosses' levels and gear (the
+// cave Lv6, the forest Lv12, the snow Lv18, the volcano Lv24-30) the
+// pool's average is 9.3, 18.8, 33.8 and 49.7 G. With the volcano open then:
+// kills 99-720 G, 336 on average; deeds 336 (the prayer, the LIMIT), 373
+// (parries, PERFECTs), 410 (an elite), 447 (reactions), 522 (a runner).
+// The strongest hero (Lv30, forged +5, every bonus) leaves the YETI, the
+// FIRE IMP and the SALAMANDER (68.7 G, a runner 721 G); a HARD MODE cycle's
+// sturdier foes put some back. Before the pool left any out it was 33.3 G
+// with the volcano open: "SLIME 0/3, 23 GOLD" beside a deed's 224.
 // The board's rank adds a tenth to both for each rank handed over
 // (boardRank.ts boardPay): these figures are a ROOKIE's.
 //
