@@ -1091,8 +1091,14 @@ export function moveReady(move: EnemyMove | undefined, s: MoveState): move is En
  * The move a foe announces for its next turn, or null: of its one or two
  * (monsters.ts `move`, `move2`) one that is ready, picked at even odds, and
  * then only if it is due (moveDue: its chance, a boss's HP mark). A species
- * with two announces nothing while a tag its move left is up (DEF+, EVADE):
- * the two tags never share the window, as when a species had one move.
+ * with two whose buff is an EVADE (BAT, FIRE IMP) announces nothing while it
+ * is up: it goes with the hero's next blow, and ">FLURRY" beside "EVADE"
+ * would push an elite's tag over "WEAK:ICE" (BattleScene layoutTags). A buff
+ * that stays the fight (the MAGMA SLIME's CRUST, DEF+) holds back only its own
+ * move (moveReady): holding back both had a slime that hardened first (half
+ * of them) never ERUPT again, the move its region's answer (DEFEND) is for.
+ * ">ERUPT" with "DEF+" leaves an elite's tag on the third row, or with PSN
+ * and CHL up too at x 1032..1152, still clear of "WEAK:ICE" (to x 976).
  */
 export function nextMove(
   foe: { move?: EnemyMove; move2?: EnemyMove },
@@ -1101,7 +1107,8 @@ export function nextMove(
   rand: () => number = Math.random,
 ): EnemyMove | null {
   const ready = [foe.move, foe.move2].filter((m): m is EnemyMove => moveReady(m, s));
-  if (ready.length === 0 || (foe.move2 && s.buffed)) return null;
+  const evading = s.buffed && [foe.move, foe.move2].some((m) => m?.kind === "evade");
+  if (ready.length === 0 || (foe.move2 && evading)) return null;
   const move = ready.length > 1 ? ready[Math.floor(rand() * ready.length)] : ready[0];
   return moveDue(move, due, rand) ? move : null;
 }

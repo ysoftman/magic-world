@@ -434,7 +434,10 @@ const LIMIT_TAP = new Phaser.Geom.Rectangle(52, 58, 408, 40);
 //   >ARMOR / DEF+ PSN / RAGE CHL;
 // - any other foe: CHG (ORC, YETI, SALAMANDER, which have no move) or its
 //   move's tag or the buff that leaves (one use), PSN/BRN, CHL, and an
-//   elite's tag (to 120px): >SNATCH / PSN CHL / STURDY.
+//   elite's tag (to 120px): >SNATCH / PSN CHL / STURDY. The MAGMA SLIME
+//   alone has both, its CRUST's DEF+ staying while it announces ERUPT
+//   (battleRules nextMove): >ERUPT / DEF+ PSN / CHL, and an elite's tag
+//   left of CHL at x 1032..1152, clear of "WEAK:ICE" (to x 976).
 // At 152px (x 1076..1228) and filled a row at a time, the GLACIER GOLEM's
 // five ran on leftwards along the third row, over "WEAK:FIRE". An elite's
 // tag with RAGE cannot happen; forced, the third row runs over WEAK.
@@ -1225,8 +1228,9 @@ export class BattleScene extends Phaser.Scene {
     // The move it will use next turn, pulsing as CHG does. ">SNATCH" is 7 x
     // 20 = 140px of the row's 160 (x 1072..1232), so it holds row 1 alone and
     // PSN/BRN with CHL take row 2: never the third, where an elite's tag is.
-    // The buff a move leaves takes its place (a species has one move, and a
-    // buffing one is used once), so the two are never up together.
+    // The buff a move leaves takes its place (a buffing move is used once),
+    // so the two are up together only on the MAGMA SLIME, whose DEF+ stays
+    // while it announces ERUPT (see ENEMY_STATUS_MIN_X).
     this.intentText = this.add
       .pixelText(ENEMY_STATUS_RIGHT, 90, `>${this.enemy.move?.name ?? ""}`, retroStyle(5, "#fde047"))
       .setOrigin(1, 0)
