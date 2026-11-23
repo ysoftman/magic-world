@@ -2850,7 +2850,7 @@ export class BattleScene extends Phaser.Scene {
     this.resetCombo();
     Sfx.capture();
     GameState.inventory.candy -= 1;
-    if (Math.random() < captureChance(this.enemy.curHp, this.enemy.hp) + GameState.perk("tamer")) {
+    if (Math.random() < captureChance(this.enemy.curHp, this.enemy.hp)) {
       GameState.caught.push(this.enemy.name);
       GameState.companion = this.enemy.name;
       await this.catchFx();
@@ -2997,11 +2997,13 @@ export class BattleScene extends Phaser.Scene {
     if (!name || !def || !this.companionSprite) return;
     // one more round fought together — grows this companion's permanent
     // bond bonus (see GameState.companionBondBonus); this fires once per
-    // surviving round, so a long fight builds bond faster than a one-shot kill
+    // surviving round, so a long fight builds bond faster than a one-shot kill.
+    // TAMER (perks.ts) doubles it: two a round can step over a tenth, but every
+    // reading of it (BOND+n, PARTNER, the achievement) is an "at least".
     const wasPartner = GameState.isPartner(name);
     const partnerBonus = GameState.partnerBonus();
     // (not in the yard: its endless rounds would hand out PARTNERs)
-    if (!this.practice) GameState.companionBond[name] = (GameState.companionBond[name] ?? 0) + 1;
+    if (!this.practice) GameState.companionBond[name] = (GameState.companionBond[name] ?? 0) + 1 + GameState.perk("tamer");
     const bond = GameState.companionBondBonus(name);
     const atk = Math.round(companionAtk(def, GameState.player.level, bond) * (1 + GameState.perk("pack")));
     const skill = COMPANION_SKILLS[name];

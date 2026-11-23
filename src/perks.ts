@@ -14,8 +14,11 @@
 //   gold is a setting, not a build.
 // - Asked as a touch question holds it (DialogueBox): two choices, the
 //   names five glyphs at most, and one row of 42 glyphs for both effects
-//   (twelve glyphs at most each: "TAMER: CATCH +15%. PACK: ALLY ATK+20%." is
-//   38).
+//   (twelve glyphs at most each: "TAMER: BONDING x2. PACK: ALLY ATK+20%." is
+//   38). The keyboard's question runs the ELDER's 39-glyph "You have grown,
+//   hero. Choose your path." on into it, so the first pair's "NAME: EFFECT."
+//   fits the 60-glyph row's rest only at 19 glyphs or fewer (a word wraps
+//   with its space): TAMER's "BOND GAIN x2" broke its "x2." onto the next.
 // - A tenth or so each, as a relic's stack is (relics.ts): MIGHT and WALL
 //   are in GameState.effAtk/effDef, so the bag's figures and the battle's
 //   agree; the rest are read where the battle pays, rolls or counts
@@ -61,8 +64,12 @@ export const PERKS: Record<PerkKey, PerkDef> = {
   // of max HP after a win, on the usual +5; and RUN's even odds raised
   mend: { name: "MEND", effect: "WIN HEAL 5%", value: 0.05 },
   fleet: { name: "FLEET", effect: "RUN 80%", value: 0.3 },
-  // added to a CANDY's chance; and on the companion's attack power
-  tamer: { name: "TAMER", effect: "CATCH +15%", value: 0.15 },
+  // bond added a round fought together, on the usual 1 (BattleScene
+  // companionAttack: BOND+5 in 25 rounds, not 50); and on the companion's
+  // attack power. TAMER was "CATCH +15%", but Lv24 is the FLAME DRAKE's: the
+  // catching is mostly done by then, and under half HP a CANDY already lands
+  // 55-70% of the time. The key stays "tamer", as saves keep it.
+  tamer: { name: "TAMER", effect: "BONDING x2", value: 1 },
   pack: { name: "PACK", effect: "ALLY ATK+20%", value: 0.2 },
   // the LIMIT blow's damage; and MP after a win, on the usual +2
   break: { name: "BREAK", effect: "LIMIT x1.25", value: 0.25 },
