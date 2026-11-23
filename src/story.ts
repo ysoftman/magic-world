@@ -17,7 +17,9 @@
 // here is 53). Each line spells its boss's name as ENEMIES has it, so a
 // renamed boss is renamed here too. They are written for the boss in its own
 // lair: an ARENA round, an ABYSS GUARDIAN or an elite's tagged line keeps the
-// plain one.
+// plain one. A `fall` comes straight after the payout's "<NAME> falls! ...",
+// so it doesn't say "falls" again ("The TROLL KING falls, still staring..."
+// read as the same news twice).
 
 /** The bosses that have a story line: their keys in ENEMIES (monsters.ts). */
 export type StoryBoss = "king" | "troll" | "mossGolem" | "iceGolem" | "flameDrake";
@@ -37,7 +39,7 @@ export const BOSS_STORY: Record<StoryBoss, BossStory> = {
   },
   troll: {
     intro: "TROLL KING, driven from the woods, blocks your way!",
-    fall: "The TROLL KING falls, still staring at the woods.",
+    fall: "The TROLL KING kneels, still staring at the woods.",
   },
   mossGolem: {
     intro: "MOSS GOLEM, the woods' mad keeper, blocks your way!",
@@ -49,7 +51,7 @@ export const BOSS_STORY: Record<StoryBoss, BossStory> = {
   },
   flameDrake: {
     intro: "FLAME DRAKE, born of the deep fire, blocks your way!",
-    fall: "The FLAME DRAKE falls. The fire sinks back below...",
+    fall: "The FLAME DRAKE gutters. The fire sinks back below...",
   },
 };
 
