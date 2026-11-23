@@ -98,6 +98,7 @@ import {
   whilePanelUp,
 } from "../sceneCommon";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
+import { SHOP_ITEMS } from "../shopItems";
 import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
 import { addAbyssRift, GATE_RIFT } from "../ui/abyssRift";
@@ -1949,20 +1950,35 @@ export class TownScene extends Phaser.Scene {
     }
     if (!q.forestReward) {
       q.forestReward = true;
-      const gained = GameState.gainGold(200);
-      GameState.inventory.mythrilSword += 1;
+      // The MYTHRIL SWORD is the shop's from the KING SLIME on (320G), and a
+      // HARD MODE hero keeps theirs, so one already owned (worn counts: the
+      // inventory holds what is worn) makes way for the EMBER RING the snow's
+      // freezing calls for, the shop's from this fall on; one owned too, for
+      // the ring's price in gold.
+      const inv = GameState.inventory;
+      const gear = inv.mythrilSword === 0 ? "mythrilSword" : inv.emberRing === 0 ? "emberRing" : null;
+      if (gear) GameState.gainItem(gear);
+      const ringPrice = SHOP_ITEMS.find((s) => s.invKey === "emberRing")?.price ?? 0;
+      const gained = GameState.gainGold(gear ? 200 : 200 + ringPrice);
       Sfx.buy();
-      // the pass thaws with this fall (the town's snow gate), and the ending
-      // has just said a cold wind blows from it
+      // Whole sentences, so a page turns between them; the longest take,
+      // "Take this 200 gold and a MYTHRIL SWORD!", is 39 of a touch row's 42.
+      // The pass thaws with this fall (the town's snow gate), and the ending
+      // has just said a cold wind blows from it.
+      const take =
+        gear === "mythrilSword"
+          ? `Take this ${gained} gold and a MYTHRIL SWORD!`
+          : gear === "emberRing"
+            ? `Take this ${gained} gold and an EMBER RING!`
+            : `Take this ${gained} gold!`;
       this.dialogue.start(
         [
           "The forest is at peace!",
           "Its keeper can rest now.",
-          `Take this ${gained} gold and`,
-          "a MYTHRIL SWORD!",
-          "The snow pass has thawed,",
-          "yet a cold wind blows.",
+          take,
+          "The snow pass has thawed, yet a cold wind blows.",
           "Its GLACIER GOLEM wakes.",
+          ...(gear === "emberRing" ? ["Wear the ring against its frost."] : []),
           "Go north, hero!",
         ],
         "ELDER",
@@ -2018,19 +2034,27 @@ export class TownScene extends Phaser.Scene {
       q.bestiaryReward = true;
       const gained = GameState.gainGold(500);
       const full = this.giveItems("elixir", 3);
-      GameState.inventory.mythrilShield += 1;
+      // Caught out only once the volcano's beasts are, by when a hero all but
+      // surely holds a MYTHRIL SHIELD or the GLACIER MAIL past it, and a second
+      // sells for 160G. Owned (worn counts), it makes way for the snow's pieces
+      // both of those refine with (drops.ts REFINE_MATS): a +1 (2 and 1) and a
+      // start on the +2. Never a DRAKE SCALE, which keeps the DRAKE BLADE the
+      // FLAME DRAKE's.
+      const shield = GameState.inventory.mythrilShield === 0;
+      if (shield) {
+        GameState.gainItem("mythrilShield");
+      } else {
+        GameState.gainItem("frostScale", 3);
+        GameState.gainItem("yetiFur", 2);
+      }
       Sfx.buy();
-      this.dialogue.start(
-        [
-          "You caught every beast",
-          "in the realm! A feat no",
-          "hero has matched.",
-          `${gained} gold, 3 ELIXIRS and`,
-          "a MYTHRIL SHIELD!",
-          ...full,
-        ],
-        "ELDER",
-      );
+      // Whole sentences, so a page turns between them; the longest,
+      // "500 gold, 3 ELIXIRS and a MYTHRIL SHIELD!", is 41 of a touch row's
+      // 42. A full bag's line follows the ELIXIRS it is about.
+      const take = shield
+        ? [`${gained} gold, 3 ELIXIRS and a MYTHRIL SHIELD!`, ...full]
+        : [`${gained} gold and 3 ELIXIRS!`, ...full, "Plus 3 FROST SCALES and 2 YETI FURS!", "Let the BLACKSMITH REFINE your armor."];
+      this.dialogue.start(["You caught every beast in the realm!", "A feat no hero has matched.", ...take], "ELDER");
       return;
     }
     if (!q.bestiaryReward) {
