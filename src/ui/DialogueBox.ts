@@ -93,8 +93,9 @@ const KEYBOARD: Layout = {
 // Those two sit at x 42..258, y 572..660, over the box's left end, so a
 // question's last page keeps to one row of text (its descenders end at y 533;
 // a second row's caps would sit at 548..572, on the arrows) and the choices
-// start at x=288, 30px right of them. Two end at 288 + 256 + 7 x 32 = 768; a
-// third would end at 1024, into the ESC button (x>=960), so touch questions
+// start at x=288, 30px right of them. Each is "> " and its label, so two
+// seven-glyph labels end at 288 + 256 + 9 x 32 = 832 ("> VOLCANO"); a third
+// would end at 1088, past the ESC button (x>=960), so touch questions
 // keep to two.
 // The mark of a finished page goes in the box's bottom-right corner, past the
 // buttons over it, at twice the keyboard's size (as the type is half as big
