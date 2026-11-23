@@ -1808,21 +1808,35 @@ export class TownScene extends Phaser.Scene {
   // one picked, since it is for good and ESC takes a question's last choice
   // ("TAKE VIGOR FOR GOOD?" is 20). More than one owed (an old save, a hero
   // who stayed away) are asked one after another.
+  // The asking ends at the last tier taken or at a NO, and the talk then goes
+  // straight on to a reward still owed (elderOwes): the perks come due at Lv4, 8,
+  // ... and the bosses are meant for Lv6, 12, 18, 24, so a hero back from a
+  // boss was nearly always asked a perk alone and had to talk again, under a
+  // SEE ELDER, for the boss's gold and where to go next. Not through
+  // startElderDialogue(), which would ask a NO'd tier again, and not to a talk
+  // with nothing to give (it would tack the RECALL question on to a perk).
+  // The "PERK: X!" toast waits under the talk (the box never shuts between).
   private offerPerk(): boolean {
     const tier = perkDue(GameState.perks, GameState.player.level);
     if (!tier) return false;
     const [a, b] = tier.pair.map((k) => PERKS[k]);
     const intro = "You have grown, hero. Choose your path.";
+    const done = () => {
+      if (this.elderOwes()) this.elderReport();
+    };
     this.dialogue.ask([intro, `${a.name}: ${a.effect}. ${b.name}: ${b.effect}.`], "ELDER", [a.name, b.name], (i) => {
       const key: PerkKey = tier.pair[i === 0 ? 0 : 1];
       this.dialogue.ask([`TAKE ${PERKS[key].name} FOR GOOD?`], "ELDER", ["YES", "NO"], (yes) => {
-        if (yes !== 0) return;
+        if (yes !== 0) {
+          done();
+          return;
+        }
         GameState.takePerk(key);
         this.toasts.quietSave();
         Sfx.levelup();
         // "PERK: VIGOR!" is 12 glyphs
         showToast(this, `PERK: ${PERKS[key].name}!`, STATUS_HUD_TOAST_Y);
-        this.offerPerk();
+        if (!this.offerPerk()) done();
       });
     });
     return true;
@@ -1830,6 +1844,28 @@ export class TownScene extends Phaser.Scene {
 
   private startElderDialogue(): void {
     if (this.offerPerk()) return;
+    this.elderReport();
+  }
+
+  // Whether elderReport() would hand something over: the same tests in the
+  // same order as its reward branches, stopping where a talk with no reward
+  // comes first (before the KING SLIME, before the MOSS GOLEM). A new reward
+  // there goes here too.
+  private elderOwes(): boolean {
+    const q = GameState.quest;
+    if (!q.slimeReward && q.slimes >= 5) return true;
+    if (!q.bossDefeated) return false;
+    if (!q.finalReward) return true;
+    if (!q.forestBoss) return false;
+    if (!q.forestReward) return true;
+    if (!q.snowReward && q.snowBoss) return true;
+    if (!q.volcanoReward && q.volcanoBoss) return true;
+    return !q.bestiaryReward && allSpeciesCaught(GameState.caught);
+  }
+
+  // What the ELDER says once no perk is owed: a reward with the next errand,
+  // or else where the quest stands.
+  private elderReport(): void {
     const q = GameState.quest;
     if (!q.slimeReward && q.slimes >= 5) {
       q.slimeReward = true;
