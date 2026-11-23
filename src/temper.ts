@@ -76,7 +76,9 @@ export const TEMPERS: Record<string, Temper> = {
   // the volcano: imps quick and soon bored, salamanders that plod after.
   // Its zones sit in the lanes between the lava, so both see less far than
   // their like elsewhere (a hero walking away from each met 10.7 fights a
-  // minute at 3 and 3.5 tiles)
+  // minute at 3 and 3.5 tiles), and the imps keep the north-east pocket, not
+  // the foot of the way down from the entry, where every straight walk to
+  // the crater met one (levels.ts VOLCANO_ZONES)
   fireImp: t("bold", 2.5, 250, 200, 1200),
   salamander: t("bold", 3, 500, 140, 3000),
 };

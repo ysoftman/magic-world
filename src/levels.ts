@@ -690,11 +690,17 @@ export const VOLCANO_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 }
 
 // Roamers float over terrain (no collider), so every zone keeps an ash tile
 // between it and the nearest lava or the sprites would wade through it.
+// The zone at the foot of the way down from the entry (three tiles wide
+// between the pools, where the guide arrow sends every hero) is slimes,
+// which pay a hero no mind; the FIRE IMPs, which give chase, have the
+// north-east pocket, off the way to the crater. Under the way down, one step
+// out of the entry's haven was inside their notice with lava on both sides:
+// a walk from the entry to the bridge met an imp 10 times in 10 (none since).
 export const VOLCANO_ZONES: Array<MonsterZone & { kind?: "magmaSlime" | "fireImp" | "salamander" }> = [
   { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "magmaSlime" },
-  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "magmaSlime" },
+  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "fireImp" },
   // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES
-  { cx: 12 * TILE, cy: 7 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "fireImp" },
+  { cx: 12 * TILE, cy: 7 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "magmaSlime" },
   { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "salamander" },
   { cx: 19 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "salamander" },
   // flame drake boss: the crater floor is x 9..14, y 11..14, and the 1.5x
