@@ -24,6 +24,9 @@ interface Layout {
   choiceX: number;
   choiceY: number;
   choicePitch: number;
+  // touch: the band a choice's tap area spans and where the last one stops
+  // (fitChoiceHits); null leaves each choice its glyphs' own box
+  choiceHit: { top: number; bottom: number; maxRight: number } | null;
   nameSize: number;
   // the centre of the mark a finished page shows (MORE_MARK / END_MARK), and
   // how many times its ART_PX cells are drawn
@@ -71,6 +74,7 @@ const KEYBOARD: Layout = {
   choiceX: GAME_WIDTH / 2 - 30 * BODY_GLYPH_W[22],
   choiceY: GAME_HEIGHT - 76,
   choicePitch: 280,
+  choiceHit: null,
   nameSize: 4,
   markX: GAME_WIDTH / 2 + 30 * BODY_GLYPH_W[22] + 12,
   markY: GAME_HEIGHT - 48,
@@ -113,6 +117,18 @@ const TOUCH: Layout = {
   choiceX: 288,
   choiceY: GAME_HEIGHT - 84,
   choicePitch: 256,
+  // A choice's glyphs are 32px tall, 14-16 CSS px on a phone, and taps
+  // landing over or under them were lost, on questions that can't be undone
+  // (a PERK) among them. Each tap area spans y 604..680, from 32px over the
+  // glyphs (the page's one row of text ends at 533) to the box's foot, and
+  // x from 16px left of its glyphs (272, 14px clear of the d-pad's > at 258)
+  // across its 256px slot less a 16px gap: 272..512, 528..768. A label
+  // running past that (FOREST first, "> FOREST" to 544) widens its area to
+  // its glyphs and the next starts there; the last one also takes 16px past
+  // its glyphs ("> VOLCANO" to 832, area to 848) and stops 16px short of ESC
+  // (x>=960) at 944. The Z button (x>=1076) and the finished-page mark
+  // (x>=1214, never up with the choices) are past that.
+  choiceHit: { top: GAME_HEIGHT - 116, bottom: GAME_HEIGHT - 40, maxRight: 944 },
   nameSize: 6,
   markX: GAME_WIDTH - 54,
   markY: GAME_HEIGHT - 52,
@@ -128,6 +144,9 @@ const TOUCH: Layout = {
 // presses, so a mash keeps the choices waiting until it stops. Moving the
 // marker, Y/N (a choice by name) and ESC (the last, as on any page) stay live.
 const CHOICE_GUARD_MS = 250;
+// touch: a choice's tap area reaches this far left of its glyphs, and its
+// slot ends twice this short of the next choice's glyphs (TOUCH's choiceHit)
+const CHOICE_HIT_PAD = 16;
 const MAX_CHOICES = 3;
 const PICKED_COLOR = "#ffd166";
 // the speaker's plate round its name: 8 a side, 4 on top, none under (see
@@ -298,8 +317,13 @@ export class DialogueBox {
         .setScrollFactor(0)
         .setDepth(202)
         .setVisible(false);
-      // a tap takes that choice outright; < and > only move the marker
-      t.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+      // a tap takes that choice outright; < and > only move the marker. On
+      // touch a rectangle, set to its question by fitChoiceHits (empty until
+      // then, and a custom area, so PixelText leaves it its own size)
+      const area = lay.choiceHit
+        ? { hitArea: new Phaser.Geom.Rectangle(0, 0, 0, 0), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true }
+        : { useHandCursor: true };
+      t.setInteractive(area).on("pointerdown", () => {
         if (this.choosing) this.tapQueued = i;
       });
       this.choiceTexts.push(t);
@@ -505,6 +529,30 @@ export class DialogueBox {
     // < and > back for the choices (close() brings back the rest)
     if (this.touch) hideTouchButtons(this.scene, ["updown"]);
     this.renderChoices();
+    this.fitChoiceHits();
+  }
+
+  // Touch: each shown choice's tap area for this question (TOUCH's
+  // choiceHit), in the text's own space. Its slot is the pitch less a gap,
+  // widened to its glyphs where a label runs past it (the marker's swap
+  // between ">" and " " keeps the width); the next starts where it ends, if
+  // later than its own left; the last also takes CHOICE_HIT_PAD past its
+  // glyphs and stops at maxRight.
+  private fitChoiceHits(): void {
+    const hit = this.layout.choiceHit;
+    if (!hit) return;
+    const pitch = this.layout.choicePitch;
+    let from = Number.NEGATIVE_INFINITY;
+    this.choices.forEach((_, i) => {
+      const t = this.choiceTexts[i];
+      const last = i === this.choices.length - 1;
+      const left = Math.max(t.x - CHOICE_HIT_PAD, from);
+      let right = Math.max(t.x + pitch - 2 * CHOICE_HIT_PAD, t.x + t.width + (last ? CHOICE_HIT_PAD : 0));
+      if (last) right = Math.min(right, hit.maxRight);
+      from = right;
+      const area = t.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+      area?.setTo(left - t.x, hit.top - t.y, right - left, hit.bottom - hit.top);
+    });
   }
 
   private renderChoices(): void {
