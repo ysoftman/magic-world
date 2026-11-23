@@ -2306,7 +2306,6 @@ export class BattleScene extends Phaser.Scene {
       // a SWIFT elite (elite.ts) may act again: not out of a turn it lost
       // (stuck), nor to loose the strike it has just wound up
       const again = !this.stuck && !this.staggered && actsAgain(this.elite);
-      await this.tip("parry");
       await this.enemyTurn();
       if (again && this.running && !this.charging && !this.staggered && GameState.player.hp > 0 && this.enemy.curHp > 0) {
         // no line of its own (it was a key between the two blows): the tag
@@ -2337,17 +2336,16 @@ export class BattleScene extends Phaser.Scene {
       return this.playerAttack();
     }
     this.flashStatus("OFF GUARD!", "#f87171", GAME_WIDTH / 2, OPENING_WORD_Y, 8);
-    await this.tip("parry");
     const { dmg, crit, note } = await this.enemyBlow();
     await this.say(crit ? `CRITICAL! ${this.enemy.name} strikes for ${dmg}!${note}` : `${this.enemy.name} attacks for ${dmg}!${note}`);
     this.setPlayerTint(undefined);
   }
 
   // A first-time line, said once a save (GameState.seenTips, where the
-  // fields' unlock tips are kept): what a PARRY is, before the first blow the
-  // hero ever faces, and what a full LIMIT gauge is for, before the first
-  // menu that has one; and what the foe's blinking tag is, before the first
-  // menu under one. 52, 46 and 49 (">SNATCH", the longest) glyphs of a row's
+  // fields' unlock tips are kept): what a PARRY is, before the first blow a
+  // PARRY can meet (enemyLunge), and what a full LIMIT gauge is for, before
+  // the first menu that has one; and what the foe's blinking tag is, before
+  // the first menu under one. 52, 46 and 49 (">SNATCH", the longest) glyphs of a row's
   // 54 (touch: 42, 45, the same). Not in the yard, whose gauge is always full.
   // The CHG tag's answers, before the first menu under one: 50 glyphs, 49 for
   // a breath, which no PARRY meets (bossStrike). PERFECT's FIGHT timing,
@@ -4191,7 +4189,12 @@ export class BattleScene extends Phaser.Scene {
   // The foe's blow, resolved as it connects (it walks home on its own): a
   // still beat, the draw-back that cues the PARRY, the lunge. True if the
   // first press since the beat began fell in the window before contact.
+  // The PARRY tip comes here, before the first blow a PARRY can meet: said
+  // before the foe's turn it went on one with none (a HARDEN, a FLEE, an
+  // EVADE, an ERUPT), the seen mark spent, a third of new saves' first fight
+  // (the SLIME's move is 35%). Not on a thaw's round, which has no PARRY.
   private async enemyLunge(): Promise<boolean> {
+    if (!this.thawing) await this.tip("parry");
     const foe = this.enemySprite;
     const startX = foe.x;
     const targetX = this.playerSprite.x + 80;
