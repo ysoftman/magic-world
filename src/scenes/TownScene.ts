@@ -683,7 +683,7 @@ export class TownScene extends Phaser.Scene {
       if (this.forestOverlapActive) return;
       this.forestOverlapActive = true;
       if (!GameState.quest.bossDefeated) {
-        this.dialogue.start(["The forest is sealed.", "Defeat the KING SLIME", "first!"], "GUARD");
+        this.dialogue.start(["The forest is sealed.", "Defeat the KING SLIME first!"], "GUARD");
         return;
       }
       this.enterForest();
@@ -1504,8 +1504,8 @@ export class TownScene extends Phaser.Scene {
           const q = GameState.quest;
           this.dialogue.start(
             q.bossDefeated
-              ? ["The path to the forest", "is open. Its keeper, the", "MOSS GOLEM, went mad.", "Be wary, hero!"]
-              : ["The forest is sealed.", "Defeat the KING SLIME", "first!"],
+              ? ["The path to the forest is open.", "Its keeper, the MOSS GOLEM, went mad.", "Be wary, hero!"]
+              : ["The forest is sealed.", "Defeat the KING SLIME first!"],
             "GUARD",
           );
         },
@@ -1570,18 +1570,18 @@ export class TownScene extends Phaser.Scene {
   }
 
   // The keeper explains the gauntlet and asks under the last page (the
-  // dialogue's choices: FIGHT, or LEAVE — which ESC also picks). Lines fit
-  // the dialogue's 42-glyph touch rows unbroken; the question gets a page of
-  // its own on touch, where it keeps to one row over the choices.
+  // dialogue's choices: FIGHT, or LEAVE — which ESC also picks). Every piece
+  // is a whole sentence, so wherever the box turns the page it turns between
+  // them (a touch page ended on "The TRAINING YARD: endless foes," once); the
+  // question gets a page of its own on touch, where it keeps to one row over
+  // the choices.
   private startArenaDialogue(): void {
     if (!arenaOpen()) {
       this.dialogue.ask(
         [
           "The ARENA is shut.",
-          "Beat the KING SLIME,",
-          "then come back!",
-          "The TRAINING YARD is open:",
-          "endless foes, infinite HP/MP.",
+          "Beat the KING SLIME, then come back!",
+          "The TRAINING YARD is open: endless foes, infinite HP/MP.",
           "TRAIN?",
         ],
         "ARENA",
@@ -1595,13 +1595,11 @@ export class TownScene extends Phaser.Scene {
     const lineup = arenaLineup();
     this.dialogue.ask(
       [
-        `${lineup.length} ${lineup.length === 1 ? "boss" : "bosses"} you've beaten,`,
-        "back to back. No running!",
-        "Items are allowed, and you",
-        `heal ${Math.round(ARENA_RECOVER_PCT * 100)}% between bouts.`,
+        `${lineup.length} ${lineup.length === 1 ? "boss" : "bosses"} you've beaten, back to back.`,
+        "No running!",
+        `Items are allowed, and you heal ${Math.round(ARENA_RECOVER_PCT * 100)}% between bouts.`,
         `Your best run: ${GameState.arenaBest} won.`,
-        "The TRAINING YARD: endless foes,",
-        "infinite HP/MP, no loot.",
+        "The TRAINING YARD: endless foes, infinite HP/MP, no loot.",
         "ARENA OR TRAINING?",
       ],
       "ARENA",
@@ -1666,7 +1664,7 @@ export class TownScene extends Phaser.Scene {
         if (i !== 0) return;
         acceptFavor(key);
         GameState.save();
-        this.dialogue.start(["Thank you, hero!", "Come see me by day", "when it's done."], name);
+        this.dialogue.start(["Thank you, hero!", "Come see me by day when it's done."], name);
       });
       return;
     }
@@ -1690,7 +1688,7 @@ export class TownScene extends Phaser.Scene {
         [
           "Thank you, hero!",
           `Take ${paid.gold} gold.`,
-          ...(paid.elixir ? ["And this ELIXIR. That's", "all I needed. Thanks!"] : []),
+          ...(paid.elixir ? ["And this ELIXIR.", "That's all I needed.", "Thanks!"] : []),
           ...this.bagLines(paid.bag),
         ],
         name,
@@ -1907,7 +1905,7 @@ export class TownScene extends Phaser.Scene {
       const gained = GameState.gainGold(30);
       Sfx.buy();
       // and the next errand with it, so the reward isn't a dead end
-      const next = q.bossDefeated ? [] : ["They came fleeing the", "cave. A KING SLIME", "swells there, up north!"];
+      const next = q.bossDefeated ? [] : ["They came fleeing the cave.", "A KING SLIME swells there, up north!"];
       this.dialogue.start(["Well done, hero!", "That thins the swarm.", `Take these ${gained} gold!`, ...next], "ELDER");
       return;
     }
@@ -1916,11 +1914,11 @@ export class TownScene extends Phaser.Scene {
       // (GameState.enemyScale) before the same first errand as ever. A first
       // talk can be a first meeting, so no "welcome back"
       const greeting =
-        GameState.ngPlus > 0 ? ["You again, hero?", "The beasts have grown", "fiercer since your", "last journey."] : ["Welcome, hero!"];
+        GameState.ngPlus > 0 ? ["You again, hero?", "The beasts have grown fiercer since your last journey."] : ["Welcome, hero!"];
       // the slime hunt only until it's reported
       const errand = q.slimeReward
         ? ["The cave runs warm.", "A KING SLIME feeds on it.", "Fell it, up north!"]
-        : ["The ground grows warm,", "and slimes swarm the", "grass. Hunt 5 of them.", "Then face the KING SLIME", "in the cave up north!"];
+        : ["The ground grows warm, and slimes swarm the grass.", "Hunt 5 of them.", "Then face the KING SLIME in the cave up north!"];
       this.dialogue.start([...greeting, ...errand], "ELDER");
       return;
     }
@@ -2019,14 +2017,11 @@ export class TownScene extends Phaser.Scene {
       Sfx.buy();
       this.dialogue.start(
         [
-          "The FLAME DRAKE is slain",
-          "and the mountain sleeps.",
-          "No hero will ever",
-          "match your legend!",
+          "The FLAME DRAKE is slain and the mountain sleeps.",
+          "No hero will ever match your legend!",
           `${gained} gold and 3 ELIXIRS!`,
           // the ABYSS opens on this fall (abyss.ts abyssOpen)
-          "But the pit it rose from",
-          "lies open by the cave.",
+          "But the pit it rose from lies open by the cave.",
           "They call it the ABYSS.",
           ...full,
         ],
@@ -2065,13 +2060,12 @@ export class TownScene extends Phaser.Scene {
       const caught = GameState.caughtSpecies();
       this.elderTalk([
         "The forest is at peace.",
-        `You have caught ${caught} of`,
-        `${CATCHABLE.length} beasts. Catch them`,
-        "all and I will reward you!",
+        `You have caught ${caught} of ${CATCHABLE.length} beasts.`,
+        "Catch them all and I will reward you!",
       ]);
       return;
     }
-    this.elderTalk(["The realm owes you", "everything, hero."]);
+    this.elderTalk(["The realm owes you everything, hero."]);
   }
 
   // The talks that carry no reward, once the hero has seen the ending: they
@@ -2108,28 +2102,28 @@ export class TownScene extends Phaser.Scene {
     if (!q.hunterBatsAccepted) {
       q.hunterBatsAccepted = true;
       this.dialogue.start(
-        ["Psst, hero! The BATS in", "the north cave are wild", "of late. Slay 4 of them", "and I will pay you well."],
+        ["Psst, hero!", "The BATS in the north cave are wild of late.", "Slay 4 of them and I will pay you well."],
         "HUNTER",
       );
       return;
     }
     if (!q.hunterBatsReward) {
       if (q.batsSlain < 4) {
-        this.dialogue.start([`You have felled ${q.batsSlain}`, "of 4 bats. The cave is", "north — keep going!"], "HUNTER");
+        this.dialogue.start([`You have felled ${q.batsSlain} of 4 bats.`, "The cave is north — keep going!"], "HUNTER");
         return;
       }
       q.hunterBatsReward = true;
       const gained = GameState.gainGold(40);
       const full = this.giveItems("potion", 2);
       Sfx.buy();
-      this.dialogue.start(["4 bats down! Take", `${gained} gold and 2 POTIONS.`, ...full], "HUNTER");
+      this.dialogue.start(["4 bats down!", `Take ${gained} gold and 2 POTIONS.`, ...full], "HUNTER");
       return;
     }
     if (!q.hunterCatchAccepted) {
       q.hunterCatchAccepted = true;
       q.caughtAtAccept = GameState.caught.length;
       this.dialogue.start(
-        ["Now a different job:", "catch any 3 beasts", "with CANDY. Fresh", "catches only! Weaken one", "first, then throw it."],
+        ["Now a different job: catch any 3 beasts with CANDY.", "Fresh catches only!", "Weaken one first, then throw it."],
         "HUNTER",
       );
       return;
@@ -2137,46 +2131,43 @@ export class TownScene extends Phaser.Scene {
     if (!q.hunterCatchReward) {
       const caught = Math.min(GameState.caught.length - q.caughtAtAccept, 3);
       if (caught < 3) {
-        this.dialogue.start([`${caught} of 3 beasts caught.`, "Throw CANDY at a hurt", "one to fill the order!"], "HUNTER");
+        this.dialogue.start([`${caught} of 3 beasts caught.`, "Throw CANDY at a hurt one to fill the order!"], "HUNTER");
         return;
       }
       q.hunterCatchReward = true;
       const gained = GameState.gainGold(80);
       const full = this.giveItems("ether", 2);
       Sfx.buy();
-      this.dialogue.start(["A fine haul! Take", `${gained} gold and 2 ETHERS.`, ...full], "HUNTER");
+      this.dialogue.start(["A fine haul!", `Take ${gained} gold and 2 ETHERS.`, ...full], "HUNTER");
       return;
     }
     if (this.silkJob()) return;
     if (!q.forestBoss) {
-      this.dialogue.start(["The wilds are quieter", "thanks to you, hero."], "HUNTER");
+      this.dialogue.start(["The wilds are quieter thanks to you, hero."], "HUNTER");
       return;
     }
     if (!q.hunterYetiAccepted) {
       q.hunterYetiAccepted = true;
-      this.dialogue.start(
-        ["One more job, hero:", "the thaw sent YETIS down", "the north pass. Slay 3", "and I'll pay handsomely."],
-        "HUNTER",
-      );
+      this.dialogue.start(["One more job, hero: the thaw sent YETIS down the north pass.", "Slay 3 and I'll pay handsomely."], "HUNTER");
       return;
     }
     if (!q.hunterYetiReward) {
       if (q.yetisSlain < 3) {
-        this.dialogue.start([`${q.yetisSlain} of 3 yetis felled.`, "The pass is north", "of the village."], "HUNTER");
+        this.dialogue.start([`${q.yetisSlain} of 3 yetis felled.`, "The pass is north of the village."], "HUNTER");
         return;
       }
       q.hunterYetiReward = true;
       const gained = GameState.gainGold(150);
       const full = this.giveItems("hiPotion", 2);
       Sfx.buy();
-      this.dialogue.start(["3 yetis down! Take", `${gained} gold and 2`, "HI-POTIONS.", ...full], "HUNTER");
+      this.dialogue.start(["3 yetis down!", `Take ${gained} gold and 2 HI-POTIONS.`, ...full], "HUNTER");
       return;
     }
     // fourth job, once the GLACIER GOLEM falls and opens the volcano: a catch
     // job again, since catches are already on record (GameState.caught) and
     // a kill count would need a new BattleScene counter
     if (!q.snowBoss) {
-      this.dialogue.start(["The wilds are quieter", "thanks to you, hero."], "HUNTER");
+      this.dialogue.start(["The wilds are quieter thanks to you, hero."], "HUNTER");
       return;
     }
     if (!q.hunterFireAccepted) {
@@ -2184,11 +2175,8 @@ export class TownScene extends Phaser.Scene {
       q.fireCaughtAtAccept = GameState.caught.length;
       this.dialogue.start(
         [
-          "Last job, the big one:",
-          "the VOLCANO's beasts",
-          "fetch a fortune alive.",
-          "Catch one MAGMA SLIME,",
-          "FIRE IMP and SALAMANDER.",
+          "Last job, the big one: the VOLCANO's beasts fetch a fortune alive.",
+          "Catch one MAGMA SLIME, FIRE IMP and SALAMANDER.",
           "Fresh catches only!",
         ],
         "HUNTER",
@@ -2211,10 +2199,10 @@ export class TownScene extends Phaser.Scene {
       const gained = GameState.gainGold(250);
       const full = this.giveItems("elixir", 1);
       Sfx.buy();
-      this.dialogue.start(["The full set! Take", `${gained} gold and an`, "ELIXIR. Best hunter", "I've ever known.", ...full], "HUNTER");
+      this.dialogue.start(["The full set!", `Take ${gained} gold and an ELIXIR.`, "Best hunter I've ever known.", ...full], "HUNTER");
       return;
     }
-    this.dialogue.start(["The wilds are quieter", "thanks to you, hero."], "HUNTER");
+    this.dialogue.start(["The wilds are quieter thanks to you, hero."], "HUNTER");
   }
 
   // The HUNTER's SPIDER SILK job, the forest stretch's (Lv6-12) between the
@@ -2230,21 +2218,21 @@ export class TownScene extends Phaser.Scene {
       if (q.hunterYetiAccepted && (!q.hunterYetiReward || (q.snowBoss && !q.hunterFireReward))) return false;
       q.hunterSilkAccepted = true;
       this.dialogue.start(
-        ["A new job, hero:", "the forest's SPIDERS", "spin a fine SILK.", "Bring me 3 SPIDER SILK", "and I'll pay well."],
+        ["A new job, hero: the forest's SPIDERS spin a fine SILK.", "Bring me 3 SPIDER SILK and I'll pay well."],
         "HUNTER",
       );
       return true;
     }
     const have = GameState.inventory.spiderSilk;
     if (have < 3) {
-      this.dialogue.start([`${have} of 3 SPIDER SILK.`, "The forest's SPIDERS", "drop it. Bring 3!"], "HUNTER");
+      this.dialogue.start([`${have} of 3 SPIDER SILK.`, "The forest's SPIDERS drop it.", "Bring 3!"], "HUNTER");
       return true;
     }
     this.dialogue.ask([`${have} SPIDER SILK!`, "Will you hand 3 over?"], "HUNTER", ["YES", "NO"], (i) => {
       // re-read: nothing should move it behind the talk, but never take
       // what isn't there
       if (i !== 0 || GameState.inventory.spiderSilk < 3) {
-        this.dialogue.start(["Bring it when you're", "ready, hero."], "HUNTER");
+        this.dialogue.start(["Bring it when you're ready, hero."], "HUNTER");
         return;
       }
       GameState.inventory.spiderSilk -= 3;
@@ -2253,7 +2241,7 @@ export class TownScene extends Phaser.Scene {
       const full = this.giveItems("hiPotion", 2);
       GameState.save();
       Sfx.buy();
-      this.dialogue.start(["Fine silk! Take", `${gained} gold and 2`, "HI-POTIONS.", ...full], "HUNTER");
+      this.dialogue.start(["Fine silk!", `Take ${gained} gold and 2 HI-POTIONS.`, ...full], "HUNTER");
     });
     return true;
   }
