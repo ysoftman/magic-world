@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { Sfx } from "../audio";
+import { MAX_GOLD } from "../config";
 import { fieldOpen } from "../fieldGates";
 import { GameState } from "../gameState";
 import { ART_PX, FIELD_TOAST_Y, makeTexture, retroStyle, showToast } from "../pixelart";
@@ -73,6 +74,14 @@ let fight: { region: SealRegion; battles: number; caught: number } | null = null
 // way into the field starts them dark, as a wrong step does. Not saved.
 let litKept: { region: SealRegion; lit: number } | null = null;
 
+// What the purse still takes, in the BOUNTY BOARD's words (TownScene
+// purseAsk): "YOUR PURSE TAKES ONLY 9998G." 28 glyphs, "YOUR PURSE TAKES
+// NO MORE GOLD." 30, inside the touch row's 42.
+function purseRoom(): string {
+  const room = Math.max(0, MAX_GOLD - GameState.gold);
+  return room > 0 ? `YOUR PURSE TAKES ONLY ${room}G.` : "YOUR PURSE TAKES NO MORE GOLD.";
+}
+
 /**
  * A field's seal (seals.ts): the red stone under its "SEAL" tag, solid to
  * the hero, and its three rune plates on the floor. Walking the plates in
@@ -145,8 +154,12 @@ export class Seal {
       if (paid) {
         Sfx.levelup();
         // "GRUK THE HEXED FALLS! MAX MP +3, +150 G" is 39 glyphs, 780px
-        // (the longest, MOLG THE GILDED's, 40); the fourth's MP is in the next
-        showToast(scene, `${def.bout.name} FALLS! MAX MP +${SEAL_MP}, +${paid.gold} G`, FIELD_TOAST_Y);
+        // (the longest, MOLG THE GILDED's, 40); the fourth's MP is in the next.
+        // The gold is what landed under MAX_GOLD (the call warned of it, see
+        // tryTalk), and none at all reads PURSE FULL rather than "+0 G": 44
+        // glyphs, 880px, x 200..1080, inside the toast's wrap (GAME_WIDTH - 80)
+        const gold = paid.gold > 0 ? `+${paid.gold} G` : "PURSE FULL";
+        showToast(scene, `${def.bout.name} FALLS! MAX MP +${SEAL_MP}, ${gold}`, FIELD_TOAST_Y);
         if (paid.all) showToast(scene, `ALL FOUR SEALS BROKEN! MAX MP +${ALL_SEALS_MP}`, FIELD_TOAST_Y);
         GameState.save();
         this.found?.();
@@ -243,12 +256,22 @@ export class Seal {
     } else {
       Sfx.buy();
       // the question, 28 glyphs at most ("Call GRUK THE HEXED out?" 24),
-      // has the last page's one touch row
-      this.dialogue.ask(["The seal is broken. Something waits inside.", `Call ${def.bout.name} out?`], "SEAL", ["YES", "NO"], (i) => {
-        if (i !== 0) return;
-        fight = { region: this.region, battles: GameState.battles, caught: GameState.caught.length };
-        this.startFight();
-      });
+      // has the last page's one touch row. Ahead of it, what the purse still
+      // takes when the keeper's gold won't all fit (purseRoom): it is paid
+      // once and what MAX_GOLD cuts off is gone for good. The fight's own
+      // payout lands first and can fill the purse further, so the toast after
+      // says what landed.
+      const purse = GameState.gold + def.gold > MAX_GOLD ? [purseRoom()] : [];
+      this.dialogue.ask(
+        ["The seal is broken. Something waits inside.", ...purse, `Call ${def.bout.name} out?`],
+        "SEAL",
+        ["YES", "NO"],
+        (i) => {
+          if (i !== 0) return;
+          fight = { region: this.region, battles: GameState.battles, caught: GameState.caught.length };
+          this.startFight();
+        },
+      );
     }
     return true;
   }

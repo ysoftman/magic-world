@@ -925,6 +925,12 @@ PIECES, 소모품 묶음 DEAL)를 하나씩 한 번 판다(`GameState.peddler` =
   전투 중 새로고침하면 봉인은 풀린 채로 남는다. 씬의 `fight` 콜백은 `encounterCooldown` 을 0 으로 한 뒤 `startBattle`
   을 부른다. 실제로 생길 뻔한 일: 봉인이 풀린 직후(발견 뒤 1.2초 유예)나 전투에서 막 돌아왔을 때 부르면 `startBattle`
   이 조용히 거절하는데 적어 둔 값은 남아, 다음에 이긴 아무 전투가 보상을 줬다.
+- 지역 골드는 한 번뿐이라 상한(9999G)에서 잘리면 영영 없어진다. 그래서 지금 지갑에 다 안 들어가면 부르는 질문 앞에 게시판과 같은
+  `YOUR PURSE TAKES ONLY nG.`(0 이면 `YOUR PURSE TAKES NO MORE GOLD.`) 줄을 단다(`Seal.ts` 의 `purseRoom`, TownScene `purseAsk` 와 같은
+  말). YES 면 예전처럼 싸우고 들어가는 만큼만 받는다. 전투 정산 골드가 먼저 들어가 지갑을 더 채울 수 있어 미리 정확히 셀 수는 없으므로
+  토스트가 실제 값을 말하고, 0 이면 `+0 G` 대신 `PURSE FULL` 이다(`MOLG THE GILDED FALLS! MAX MP +3, PURSE FULL` 44글자 880px).
+  실제 사례: 9990G 에서 GRUK 을 쓰러뜨리면 전투 9G 로 지갑이 차 150G 가 말없이 `+0 G` 로 사라졌다. 둥지 정산(`nest.ts`)은 날마다
+  되풀이되는 보상이라 그대로 둔다.
 - 새 지역에 넣을 때: `SEALS` 에 항목과 `SealRegion`, 씬에 `new Seal(this, region, this.player, this.dialogue, { back:
   !!back, fight, blocked, found })`, `startBattle(enemy?, keeper?)` 가 `keeper` 를 Battle data 로 넘기게 하고, 돌 칸을
   러너 `walls` 와 `treasure.ts` 의 `keep` 에 넣는다. 미니맵 표식은 `areaLeft` 의 `SEAL` 과 같은 조건(`tipTold("seals")` 이고
