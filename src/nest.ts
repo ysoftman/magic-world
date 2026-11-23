@@ -57,10 +57,13 @@ import type { KeeperBout } from "./seals";
 // 485 G), the purse on top (60, 180, 450, 340), together about a third of
 // what the field's hunt makes in a day's 24 minutes (ui/Runner.ts's table:
 // 380, 1200, 2590, 3290 G; the volcano's a quarter), and the three pieces
-// are the prize. The cave's, the forest's and the snow's purse went up half
-// again with their third foe (a run there lost about one in ten, where none
-// had been, 2026-11), what a run left at one or two wins pays with it,
-// rounded to the gold: the volcano's third, untouched, keeps its purse.
+// are the prize. Counted at their delivery price (delivery.ts PIECE_GOLD), a
+// cleared run is ~410, 790, 1630 and 1590 G: the snow's, at 390 a piece
+// before its drops went to 35% (drops.ts), was 1960, over the volcano's.
+// The cave's, the forest's and the snow's purse went up half again with
+// their third foe (a run there lost about one in ten, where none had been,
+// 2026-11), what a run left at one or two wins pays with it, rounded to the
+// gold: the volcano's third, untouched, keeps its purse.
 export type NestRegion = "dungeon" | "forest" | "snow" | "volcano";
 
 type Cell = readonly [number, number];

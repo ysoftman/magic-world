@@ -17,7 +17,8 @@ import type { MaterialKey } from "./drops";
 // left to buy, and each step alone still under that cap. The sim's heroes
 // reach the FLAME DRAKE with 1.3-1.7k G, so none is bought before it, and
 // mostly short of the materials there (of 30 runs, 1 held the BAT WINGs, 5
-// the WOLF FANGs, 1 the YETI FUR). The sim doesn't fish: the pond pays ~3.1k
+// the WOLF FANGs, 1 the YETI FUR, a YETI then leaving one 25% of the time
+// where it is 35% now, drops.ts). The sim doesn't fish: the pond pays ~3.1k
 // G an hour by day (ui/Fishing.ts FISH_GOLD_SHARE), so the three are ~4.5
 // hours at it and the HEARTH ~40 minutes, a choice to sit there rather than
 // what the road pays (at the whole roll, ~8.9k, they were ~1.6 hours). The

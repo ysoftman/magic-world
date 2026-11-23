@@ -33,9 +33,14 @@ const OPENS: Record<DeliverableKey, (q: QuestState) => boolean> = {
 //   BAT WING    cave     0.075/fight,  7.3G/fight -> 97.3
 //   WOLF FANG   town     0.115/fight,  8.9G/fight -> 77.4
 //   SPIDER SILK forest   0.158/fight, 22.8G/fight -> 144.8
-//   FROST SCALE snow     0.125/fight, 49.0G/fight -> 392
-//   YETI FUR    snow     0.125/fight, 49.0G/fight -> 392
+//   FROST SCALE snow     0.175/fight, 49.0G/fight -> 280
+//   YETI FUR    snow     0.175/fight, 49.0G/fight -> 280
 //   MAGMA CORE  volcano  0.243/fight, 62.3G/fight -> 256.9
+// The snow's two came 0.125 a fight at a 25% drop, 390 a piece: half again
+// the next region's MAGMA CORE, four of them 1,560G (the day's delivery ran
+// 140-1,560G) and the snow's NEST, its three pieces counted, 1,960G to the
+// volcano's 1,590 (nest.ts). At 35% (drops.ts) four pay 1,120, the
+// PEDDLER's two 840 and the NEST 1,630.
 // A delivery pays DELIVERY_PAY times that, the low end of 1.0-1.3: the fights
 // that dropped the pieces already paid their own gold, so even at 1.0 a
 // delivered piece doubles what its fights earned — capped at one delivery a
@@ -47,8 +52,8 @@ export const PIECE_GOLD: Record<DeliverableKey, number> = {
   batWing: 95,
   wolfFang: 75,
   spiderSilk: 145,
-  frostScale: 390,
-  yetiFur: 390,
+  frostScale: 280,
+  yetiFur: 280,
   magmaCore: 255,
 };
 const DELIVERY_PAY = 1;
@@ -114,7 +119,7 @@ export function deliveryFits(d: DeliveryState): boolean {
 /**
  * Hands today's pieces in. Refused whole when the pay won't all fit under
  * MAX_GOLD, as the shop refuses such a sale: gainGold() credits only what
- * fits, so at 9800G four FROST SCALE (1560G) paid 199G and took all four.
+ * fits, so at 9800G four FROST SCALE (then 1560G) paid 199G and took all four.
  * Refused, the materials stay and the request stays open, the same edge the
  * bounty claim guards. `force` is the board's YES to "YOUR PURSE TAKES ONLY
  * 199G." (TownScene): the pieces go and only what fits is paid, so a purse at

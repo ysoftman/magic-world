@@ -25,7 +25,7 @@ export interface Drop {
 }
 
 // Drop odds per species, keyed like ENEMIES. A regular foe leaves one piece
-// 15-30% of the time — about one in four kills, so a recipe's 3-6 pieces of
+// 15-35% of the time — about one in four kills, so a recipe's 3-6 pieces of
 // a material take some 15-25 fights in its region, roughly a region's worth
 // of play rather than a grind. The region's boss (and the town's TROLL KING)
 // always drops a handful, so beating it is a real step toward the gear; the
@@ -49,9 +49,15 @@ const DROP_TABLE: Record<string, { material: MaterialKey; chance: number; count:
   silverWasp: { material: "spiderSilk", chance: 1, count: 2 },
   spider: { material: "spiderSilk", chance: 0.3, count: 1 },
   mossGolem: { material: "spiderSilk", chance: 1, count: 3 },
-  frostMoth: { material: "frostScale", chance: 0.25, count: 1 },
+  // The snow field's two at 35%, each half of its mix. At 25% each material
+  // came 0.125 a fight, so the armor's 26 FROST SCALE and 16 YETI FUR (the
+  // TALISMAN, the GLACIER MAIL and its +5, the FEATHER BEDS) took ~208 and
+  // ~128 fights where the weapon's 26 MAGMA CORE take ~107, and a piece's
+  // delivery price (49G a fight over that) stood out at 390. At 0.175 a
+  // fight: ~149 and ~91 fights, 280 a piece (delivery.ts PIECE_GOLD).
+  frostMoth: { material: "frostScale", chance: 0.35, count: 1 },
   auroraMoth: { material: "frostScale", chance: 1, count: 2 },
-  yeti: { material: "yetiFur", chance: 0.25, count: 1 },
+  yeti: { material: "yetiFur", chance: 0.35, count: 1 },
   iceGolem: { material: "frostScale", chance: 1, count: 3 },
   magmaSlime: { material: "magmaCore", chance: 0.2, count: 1 },
   fireImp: { material: "magmaCore", chance: 0.25, count: 1 },
@@ -73,10 +79,11 @@ const BY_NAME = new Map(Object.entries(ENEMIES).map(([key, def]) => [def.name, D
 // intended level and gear, with the WOLF or alone, a hero who casts the
 // weakness spell whenever it surely kills gets 7-16% more material a fight
 // on the MP the hunt earns back (+2 a win, the odd MPOTION), 8-20% on a full
-// bar every fight; x1.5 made it 16-31% and up to 50%. REFINE mostly waits
-// on its gold, so it comes no sooner but in the snow (+5 in ~145 fights for
-// the FROST SCALE, from 159). The cave's foes have no weakness a Lv5 hero
-// can cast.
+// bar every fight; x1.5 made it 16-31% and up to 50%. REFINE waits on its
+// gold, so it comes no sooner: the snow's FROST SCALE for a +5, the longest
+// gather, is ~114 fights at its 35% drop (~104 this way; ~159 and ~145 at
+// the 25% it had), its 18,000G ~200 fights there even at the win streak's
+// cap. The cave's foes have no weakness a Lv5 hero can cast.
 export const WEAK_FINISH_DROP_MULT = 1.25;
 
 /**
