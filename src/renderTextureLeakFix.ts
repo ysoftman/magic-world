@@ -7,12 +7,13 @@ import Phaser from "phaser";
 //   texture on that source (`frame.source.glTexture = ...`) and never deletes
 //   the first one, so nothing frees it.
 // So every RenderTexture left one texture behind for good: NightOverlay's
-// 1280x720 lightmap, made by each Town and Volcano create(), kept 3.7MB of
-// GPU memory per visit (renderer.glTextureWrappers +1 a visit). Here the
-// source's own texture is deleted as soon as init() made it. On a Phaser
-// upgrade, check whether this is still needed: restart the Town a few times
-// without it and see whether the count of 1280x720 wrappers in
-// renderer.glTextureWrappers stays put.
+// 1280x720 lightmap, then made by each Town and Volcano create(), kept 3.7MB
+// of GPU memory per visit (renderer.glTextureWrappers +1 a visit). Here the
+// source's own texture is deleted as soon as init() made it. The lightmap is
+// one texture for the game now, made once, but it and any RenderTexture or
+// DynamicTexture still come this way. On a Phaser upgrade, check whether this
+// is still needed: without it, make and destroy a few RenderTextures in a
+// scene and see whether renderer.glTextureWrappers stays put.
 type Source = {
   isRenderTexture?: boolean;
   renderer?: { gl?: unknown; deleteTexture?(texture: unknown): unknown };

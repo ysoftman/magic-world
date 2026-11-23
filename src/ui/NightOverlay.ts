@@ -191,8 +191,15 @@ function lampLevel(h: number, dark: number): number {
 // orange-brown (L* 4 by day, 16 under the glow; 5 now), and a face at the
 // hearth lost contrast it had in the plain dark (skin to eye 12.0:1 by day,
 // 6.1 at night, 5.5 in the glow; 8.5 now, with the halo below). The lightmap
-// is made with the first lamp, so a scene without any keeps the single
-// rectangle (and the 3.7MB the texture costs).
+// is shown with the first lamp, so a scene without any keeps the single
+// rectangle.
+//
+// Its texture is one for the game (LIGHTMAP_KEY, 3.7MB, made by the first
+// scene with a lamp): each scene with lamps used to make its own
+// RenderTexture, whose framebuffer Phaser checks as it makes it
+// (checkFramebufferStatus), a wait on whatever the GPU had in flight: 0.4-13ms
+// of every create of the town, the volcano and the cave. Each scene records
+// its own fill and lamps into it, and lets go of them at its SHUTDOWN.
 //
 // The lightmap only gives the art back, though: a lantern's art comes back
 // as it is by day, unlit, and the forge's doorway is black. So each lamp also
@@ -256,10 +263,47 @@ export function lightsOverTiles(
   return lights;
 }
 
+// the lightmap's texture, the game's (see above)
+const LIGHTMAP_KEY = "night-lightmap";
+// the overlay whose fill and lamps the texture holds now
+let lightmapOwner: NightOverlay | null = null;
+
+function lightmapTexture(scene: Phaser.Scene): Phaser.Textures.DynamicTexture | null {
+  const made = scene.textures.exists(LIGHTMAP_KEY) ? scene.textures.get(LIGHTMAP_KEY) : null;
+  if (made instanceof Phaser.Textures.DynamicTexture) return made;
+  return made ? null : scene.textures.addDynamicTexture(LIGHTMAP_KEY, GAME_WIDTH, GAME_HEIGHT);
+}
+
+type RenderWebGL = (
+  renderer: Phaser.Renderer.WebGL.WebGLRenderer,
+  src: Phaser.GameObjects.GameObject,
+  drawingContext: Phaser.Renderer.WebGL.DrawingContext,
+  parentMatrix?: Phaser.GameObjects.Components.TransformMatrix,
+) => void;
+const imageRender = (Phaser.GameObjects.Image.prototype as unknown as { renderWebGL: RenderWebGL }).renderWebGL;
+
+// The lightmap as a scene shows it: an Image of the shared texture that
+// replays the texture's recording each time it is drawn, then draws it, as a
+// RenderTexture in render mode "all" does (Phaser 4.2.1's
+// RenderTextureWebGLRenderer). Drawn there, inside the frame's render, the
+// recording's callback reads the main camera after it has scrolled for the
+// frame (followCamera). A render step, called without `this`: `src` is the image.
+class LightmapImage extends Phaser.GameObjects.Image {
+  renderWebGL(
+    renderer: Phaser.Renderer.WebGL.WebGLRenderer,
+    src: Phaser.GameObjects.GameObject,
+    drawingContext: Phaser.Renderer.WebGL.DrawingContext,
+    parentMatrix?: Phaser.GameObjects.Components.TransformMatrix,
+  ): void {
+    ((src as LightmapImage).texture as Phaser.Textures.DynamicTexture).render();
+    imageRender(renderer, src, drawingContext, parentMatrix);
+  }
+}
+
 export class NightOverlay {
   // the overlay on its own, or the lightmap's fill once there's a lamp
   private rect: Phaser.GameObjects.Rectangle;
-  private lightmap?: Phaser.GameObjects.RenderTexture;
+  private lightmap?: LightmapImage;
   // the lightmap's glows, off the display list
   private lamps: Phaser.GameObjects.Image[] = [];
   private ambient: number;
@@ -276,6 +320,8 @@ export class NightOverlay {
       .setBlendMode(Phaser.BlendModes.MULTIPLY)
       .setScrollFactor(0)
       .setDepth(90);
+    // the shared texture must not keep this scene's objects (and the scene) once it's gone
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.releaseLightmap());
   }
 
   // Call every frame; the dark ramps across dusk and dawn and the sky's colour
@@ -330,25 +376,27 @@ export class NightOverlay {
   }
 
   // What the lightmap draws, recorded once and replayed each frame it shows
-  // (render mode "all" redraws it as it's drawn), again when lamps are added.
+  // (LightmapImage redraws it as it's drawn), again when lamps are added.
   // What changes from frame to frame, the fill's colour and each lamp's alpha,
   // lives on the objects it draws, so update() never touches the recording.
   private recordLightmap(): void {
+    const texture = lightmapTexture(this.scene);
+    if (!texture) return;
     if (!this.lightmap) {
       this.lightmap = this.scene.add
-        .renderTexture(0, 0, GAME_WIDTH, GAME_HEIGHT)
+        .existing(new LightmapImage(this.scene, 0, 0, texture))
         .setOrigin(0)
         .setScrollFactor(0)
         .setDepth(90)
         .setBlendMode(Phaser.BlendModes.MULTIPLY)
-        .setRenderMode("all")
         .setVisible(this.rect.visible);
       // the overlay's rectangle becomes the lightmap's fill
       this.rect.removeFromDisplayList();
       this.rect.setBlendMode(Phaser.BlendModes.NORMAL).setVisible(true);
     }
-    (this.lightmap.texture as Phaser.Textures.DynamicTexture).commandBuffer.length = 0;
-    this.lightmap
+    lightmapOwner = this;
+    texture.commandBuffer.length = 0;
+    texture
       .preserve(true)
       .callback(() => this.followCamera())
       .draw([this.rect, ...this.lamps]);
@@ -359,15 +407,26 @@ export class NightOverlay {
   // preRender, after update()), so lamps placed from update() would trail the
   // map by a frame while it pans.
   private followCamera(): void {
-    const own = this.lightmap?.camera as Phaser.Cameras.Scene2D.Camera | undefined;
+    const own = (this.lightmap?.texture as Phaser.Textures.DynamicTexture | undefined)?.camera;
     if (!own) return;
     const main = this.scene.cameras.main;
     own.roundPixels = main.roundPixels;
     own.setScroll(main.scrollX, main.scrollY).preRender();
   }
 
+  // The shared texture's recording drops this scene's fill, lamps and camera
+  // callback, unless another scene's overlay has recorded since.
+  private releaseLightmap(): void {
+    if (lightmapOwner !== this) return;
+    lightmapOwner = null;
+    const texture = this.lightmap?.texture as Phaser.Textures.DynamicTexture | undefined;
+    if (texture?.commandBuffer) texture.commandBuffer.length = 0;
+  }
+
   destroy(): void {
+    this.releaseLightmap();
     this.rect.destroy();
+    // the image only: the texture is the game's
     this.lightmap?.destroy();
     for (const l of this.lights) l.img.destroy();
     this.lights = [];

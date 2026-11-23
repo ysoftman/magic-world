@@ -311,8 +311,12 @@ Phaser 4 API 를 쓰거나 고칠 때는 프로젝트에 설치된 Phaser 공식
   gloom 으로 예전 밤 밝기에 맞췄다. 밝은 바닥이나 하늘 배경을 새로 넣으면 밤 평균 밝기를 전/후로
   잰다.
 - 불빛(`NightOverlay.addLights`)은 라이트맵으로 비춘다. 램프가 하나라도 있는 씬은 1280x720
-  RenderTexture 에 밤 배율을 채우고 글로우를 ADD 로 더해 MULTIPLY 로 덮는다(씬당 +3.7MB, 램프 없는
-  씬은 사각형 그대로). 빛 안의 그림은 제 색으로 돌아오고 검은 픽셀은 검게 남는다. 실제 사례: 그늘
+  라이트맵에 밤 배율을 채우고 글로우를 ADD 로 더해 MULTIPLY 로 덮는다(램프 없는 씬은 사각형 그대로).
+  라이트맵 텍스처는 게임에 하나(`night-lightmap` DynamicTexture, 3.7MB)이고, 씬마다 그 텍스처의 Image
+  (`LightmapImage`, 그려질 때 기록을 다시 그림)를 두고 SHUTDOWN 에서 기록을 비운다. 실제 사례: 씬마다
+  RenderTexture 를 새로 만들 때 Phaser 가 프레임버퍼를 `checkFramebufferStatus` 로 확인하며 GPU 를
+  기다려 마을·화산·동굴 create 마다 0.4~13ms 가 들었다(지금 0.03ms 이하, 밤 화면·라이트맵 픽셀 같음).
+  빛 안의 그림은 제 색으로 돌아오고 검은 픽셀은 검게 남는다. 실제 사례: 그늘
   위에 바로 ADD 로 더하던 글로우가 대장간 빛 중간에서 검은 문 안쪽을 L* 4→16 으로 띄웠고(지금 5),
   화로 앞 얼굴의 피부↔눈 대비를 밤(6.1)보다 낮은 5.5 로 떨어뜨렸다(지금 8.5, 낮 12.0).
 - 라이트맵은 그림을 낮 색까지만 돌려줘서, 그것만으로는 등불·창문이 꺼진 것처럼 보였다. 그래서 램프마다
@@ -320,7 +324,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 프로젝트에 설치된 Phaser 공식
 - `air: true` 는 낮에도 거의 검은 바닥 위의 장식 빛(동굴·ABYSS 물웅덩이, ABYSS 계단)에만 쓴다. 그런
   바닥은 라이트맵이 되돌릴 색이 없어 빛이 사라진다(ABYSS 코어 ΔE 밤 3.4, 라이트맵 3.5). 새 빛은 아래
   그림이 낮에 밝으면 기본값(라이트맵), 낮에도 거의 검으면 `air` 로 둔다.
-- 라이트맵 안 램프 위치는 RT 의 CALLBACK 에서 메인 카메라 스크롤로 맞춘다. 카메라 추적은 update 뒤
+- 라이트맵 안 램프 위치는 라이트맵 기록의 CALLBACK 에서 메인 카메라 스크롤로 맞춘다. 카메라 추적은 update 뒤
   preRender 에서 스크롤하므로, update 에서 맞추면 걷는 동안 최대 2.5px 뒤처진다.
 - 새 빛을 넣으면 같은 자리 낮 그림과 비교해 얼굴 대비와 피부 hue 를 잰다. hue 8~31° 규칙은 하늘빛
   배율과 램프에 적용한다. 파란·보라 `air` 빛 안에서는 피부가 채도 0.04~0.07 의 보랏빛 회색(hue
@@ -1220,8 +1224,10 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
   텍스처를 지우지 않아 RenderTexture 하나마다 텍스처 하나가 영영 남았다. 실제 사례: 마을·화산
   create() 마다 NightOverlay 라이트맵(1280x720)이 3.7MB 씩 쌓였다(마을 진입 6번에 15→20개, JS heap
   에는 안 보임). `src/renderTextureLeakFix.ts` 를 main.ts 에서 게임 생성 전에 불러 init 이 만든
-  텍스처를 바로 지운다. Phaser 를 올리면 이 보정 없이 마을을 몇 번 restart 해 `renderer.glTextureWrappers`
-  의 1280x720 개수가 그대로인지 본다.
+  텍스처를 바로 지운다. 지금 라이트맵은 게임에 하나(`night-lightmap`, "밤·해질녘·새벽" 절)라 씬을 오가도
+  새로 만들지 않지만, 그 하나와 앞으로 쓸 RenderTexture·DynamicTexture 도 같은 길로 만들어지므로 보정은
+  둔다. Phaser 를 올리면 이 보정 없이 아무 씬에서 `this.add.renderTexture(0, 0, 64, 64)` 를 몇 번 만들고
+  destroy 해 `renderer.glTextureWrappers` 개수가 그대로인지 본다.
 - Phaser 4.2.1 CanvasPool 은 `pixelArt`(smoothing 끄기)에서 내주는 캔버스마다 `getContext('2d', {
   willReadFrequently: false })` 를 먼저 연다(`node_modules/phaser/src/display/canvas/CanvasPool.js` 의 `create`).
   캔버스의 종류는 첫 getContext 가 정해서, 뒤에서 `generateTexture`·`CanvasTexture` 가 read-frequently 를 달라고
