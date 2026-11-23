@@ -507,9 +507,9 @@ export class AbyssScene extends Phaser.Scene {
       level,
       this.player,
       [
-        { x: up.x, y: up.y, color: 0xffd166, ring: true },
+        { x: up.x, y: up.y, color: 0xffd166, shape: "ring" },
         { x: down.x, y: down.y, color: 0xc084fc },
-        ...(floor.chest && !r.chestOpened ? [{ ...cellCenter(floor.chest), color: 0xfde047 }] : []),
+        ...(floor.chest && !r.chestOpened ? [{ ...cellCenter(floor.chest), color: 0xfde047, shape: "plus" as const }] : []),
       ],
       ABYSS_TILE_COLORS,
     );

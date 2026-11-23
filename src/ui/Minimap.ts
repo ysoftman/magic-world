@@ -22,23 +22,59 @@ import { type Season, seasonToday } from "../season";
 import type { Region } from "../weather";
 import { isTouchDevice } from "./TouchControls";
 
+/** A landmark's mark on the minimap, drawn from MARKS. */
+export type MarkerShape = "square" | "ring" | "plus" | "x" | "diamond" | "dot";
+
 export interface MinimapMarker {
   x: number;
   y: number;
   color: number;
-  /**
-   * A way out (a field's exit, the ABYSS's stair up): drawn as a hollow
-   * square, RING px a side, rather than the 4px dot every other landmark is.
-   * As dots the exit's yellow and the chests' and nest's next to it were one
-   * colour at a glance.
-   */
-  ring?: boolean;
-  /**
-   * The snow pass's ice hole: its dot in a 1px dark rim. Its blue and the
-   * shrine's paler one were the same dot at a glance, and on the snow's
-   * grey-blue the hole's blue alone was about 1.2:1.
-   */
-  hole?: boolean;
+  /** what kind of place it is (MARKS); `square` when unset */
+  shape?: MarkerShape;
+}
+
+// Each kind of landmark has its own mark, so a kind never rests on its colour
+// alone (WCAG 1.4.1). As 4px squares the exit's, the nest's and the chests'
+// yellows (#ffd166 / #fbbf24 / #fde047) were 8.5-18 apart (CIEDE) to a
+// red-blind eye, the shrine's and the ice hole's blues 6.3 to a blue-blind
+// one, and the town's SHOP and BOUNTY BOARD 6.4. One vocabulary on every map:
+// - ring: a way to another area (a field's exit, the ABYSS's stair up, the
+//   town's gates)
+// - plus: a chest to open; the town's notice boards
+// - x: a fight that waits there (a field's nest, the town's ARENA)
+// - diamond: a field's shrine; the town's HOME
+// - dot (in a dark rim): a fishing spot. On the snow's grey-blue the hole's
+//   blue alone was about 1.2:1
+// - square: anything else (a shop, the ELDER, the ABYSS's stair down)
+// Rows of game pixels: "#" the marker's colour, "o" the map's dark ground,
+// "." left as it is. Every mark sits inside the quest ring's 10px hole but
+// the `ring` mark's four corners, which just touch it, so a goal on a landmark reads
+// as the ring around it. Drawn on whole pixels: a fractional 1px step comes
+// out uneven.
+const MARKS: Record<MarkerShape, readonly string[]> = {
+  square: ["####", "####", "####", "####"],
+  ring: ["########", "########", "##....##", "##....##", "##....##", "##....##", "########", "########"],
+  plus: ["..##..", "..##..", "######", "######", "..##..", "..##.."],
+  x: ["##..##", ".####.", "..##..", "..##..", ".####.", "##..##"],
+  diamond: ["...##...", "..####..", ".######.", "########", "########", ".######.", "..####..", "...##..."],
+  dot: [".oooo.", "o####o", "o####o", "o####o", "o####o", ".oooo."],
+};
+const MARK_RIM = 0x0b0b2b;
+
+// a mark's runs of one character as rects, centred on (x, y)
+function drawMark(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, shape: MarkerShape): void {
+  const rows = MARKS[shape];
+  const left = Math.round(x - rows[0].length / 2);
+  const top = Math.round(y - rows.length / 2);
+  rows.forEach((row, dy) => {
+    for (let start = 0; start < row.length; ) {
+      const ch = row[start];
+      let end = start + 1;
+      while (end < row.length && row[end] === ch) end++;
+      if (ch !== ".") g.fillStyle(ch === "o" ? MARK_RIM : color, 1).fillRect(left + start, top + dy, end - start, 1);
+      start = end;
+    }
+  });
 }
 
 // Tile index -> minimap color. Tiles the current scene doesn't know about
@@ -122,11 +158,6 @@ const MAX_W = 160;
 const MAX_H = 120;
 const PAD = 2;
 const DOT = 5;
-// an exit's hollow square (MinimapMarker.ring) and its sides: inside the
-// quest ring's 10px hole when the goal is that exit, its corners just
-// touching the ring
-const RING = 8;
-const RING_LINE = 2;
 // clears the two-line key hint every scene draws along the bottom edge
 const BOTTOM_MARGIN = 68;
 // On touch the bottom-left corner is the d-pad's (y>=508), so the map sits
@@ -135,7 +166,8 @@ const BOTTOM_MARGIN = 68;
 const TOUCH_BOTTOM = 450;
 
 // The current quest step's marker: a magenta ring, apart from every landmark
-// colour (yellow exits and chests, blue fishing, the white player dot),
+// colour (yellow exits and chests, blue fishing, the white player dot) and,
+// round, from every mark (MARKS),
 // breathing slowly between full and faint rather than blinking.
 const GOAL_COLOR = 0xff4fd8;
 const GOAL_RADIUS = 6;
@@ -191,31 +223,7 @@ export class Minimap {
         mapG.fillRect(tx * cell, ty * cell, cell + 0.5, cell + 0.5);
       }
     }
-    for (const m of markers) {
-      mapG.fillStyle(m.color, 1);
-      const x = (m.x / TILE) * cell;
-      const y = (m.y / TILE) * cell;
-      if (m.hole) {
-        // on whole pixels, or a fractional 1px rim comes out uneven
-        const cx = Math.round(x);
-        const cy = Math.round(y);
-        mapG.fillStyle(0x0b0b2b, 1).fillRect(cx - 3, cy - 3, 6, 6);
-        mapG.fillStyle(m.color, 1).fillRect(cx - 2, cy - 2, 4, 4);
-        continue;
-      }
-      if (!m.ring) {
-        mapG.fillRect(x - 2, y - 2, 4, 4);
-        continue;
-      }
-      // four filled edges on whole pixels, so the 2px sides stay crisp
-      // (a stroke straddles its path and comes out 1px either side)
-      const left = Math.round(x - RING / 2);
-      const top = Math.round(y - RING / 2);
-      mapG.fillRect(left, top, RING, RING_LINE);
-      mapG.fillRect(left, top + RING - RING_LINE, RING, RING_LINE);
-      mapG.fillRect(left, top + RING_LINE, RING_LINE, RING - RING_LINE * 2);
-      mapG.fillRect(left + RING - RING_LINE, top + RING_LINE, RING_LINE, RING - RING_LINE * 2);
-    }
+    for (const m of markers) drawMark(mapG, (m.x / TILE) * cell, (m.y / TILE) * cell, m.color, m.shape ?? "square");
 
     this.goal = scene.add.graphics();
     scene.tweens.add({ targets: this.goal, alpha: 0.3, duration: GOAL_PULSE_MS, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });

@@ -810,25 +810,29 @@ export class TownScene extends Phaser.Scene {
       () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
     );
 
-    // key landmarks in world px, drawn as colored dots over the tile map
+    // key landmarks in world px, drawn over the tile map, each kind in its
+    // own mark (Minimap MARKS): the four yellows (HOME, SHOP, BOUNTY BOARD,
+    // ARENA) are a diamond, a square, a plus and an x
     this.minimap = new Minimap(this, level, this.player, [
-      { x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + TILE, color: 0xffd166 },
+      { x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + TILE, color: 0xffd166, shape: "diamond" },
       { x: SHOP_POS.x, y: SHOP_POS.y, color: 0xfde047 },
       { x: NPC_POS.x, y: NPC_POS.y, color: 0x8ecbff },
-      { x: CAVE_POS.x, y: CAVE_POS.y, color: 0xff5555 },
-      { x: RANK_BOARD_POS.x, y: RANK_BOARD_POS.y, color: 0xc084fc },
-      { x: BOUNTY_BOARD_POS.x, y: BOUNTY_BOARD_POS.y, color: 0xfacc15 },
+      { x: CAVE_POS.x, y: CAVE_POS.y, color: 0xff5555, shape: "ring" },
+      { x: RANK_BOARD_POS.x, y: RANK_BOARD_POS.y, color: 0xc084fc, shape: "plus" },
+      { x: BOUNTY_BOARD_POS.x, y: BOUNTY_BOARD_POS.y, color: 0xfacc15, shape: "plus" },
       { x: GAMBLER_POS.x, y: GAMBLER_POS.y, color: 0xf472b6 },
-      { x: ARENA_POS.x, y: ARENA_POS.y, color: 0xfbbf24 },
+      { x: ARENA_POS.x, y: ARENA_POS.y, color: 0xfbbf24, shape: "x" },
       { x: BLACKSMITH_POS.x, y: BLACKSMITH_POS.y, color: 0xcbd5e1 },
-      { x: FOREST_POS.x, y: FOREST_POS.y, color: 0x4ade80 },
-      { x: SNOW_POS.x, y: SNOW_POS.y, color: 0xa5f3fc },
-      { x: VOLCANO_POS.x, y: VOLCANO_POS.y, color: 0xf97316 },
-      { x: FISH_POS.x, y: FISH_POS.y, color: 0x38bdf8 },
+      { x: FOREST_POS.x, y: FOREST_POS.y, color: 0x4ade80, shape: "ring" },
+      { x: SNOW_POS.x, y: SNOW_POS.y, color: 0xa5f3fc, shape: "ring" },
+      { x: VOLCANO_POS.x, y: VOLCANO_POS.y, color: 0xf97316, shape: "ring" },
+      { x: FISH_POS.x, y: FISH_POS.y, color: 0x38bdf8, shape: "dot" },
       { x: FARM_POS.x, y: FARM_POS.y, color: 0xa3e635 },
       // violet as the cave's stair is, in its glow's shade: the stair dot's
       // 0xc084fc is the RANK BOARD's here
-      ...(abyssOpen(GameState.quest, GameState.ngPlus) ? [{ x: ABYSS_GATE_POS.x, y: ABYSS_GATE_POS.y, color: 0x8b5cf6 }] : []),
+      ...(abyssOpen(GameState.quest, GameState.ngPlus)
+        ? [{ x: ABYSS_GATE_POS.x, y: ABYSS_GATE_POS.y, color: 0x8b5cf6, shape: "ring" as const }]
+        : []),
     ]);
 
     // open ground: no ambient shade, full night range
