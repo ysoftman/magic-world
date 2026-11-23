@@ -815,6 +815,9 @@ export class BattleScene extends Phaser.Scene {
   // the move `intent` announces (the species' first or second: battleRules nextMove)
   private intentMove: EnemyMove | null = null;
   private snatched = 0;
+  // the foe is out of the fight, caught or fled (a felled one's HP says so):
+  // its window keeps its name, HP and elite tag, not its next move or state
+  private foeGone = false;
   private intentText!: PixelText;
   private eliteText!: PixelText;
   private buffText!: PixelText;
@@ -906,6 +909,7 @@ export class BattleScene extends Phaser.Scene {
     this.frozen = false;
     this.intent = false;
     this.intentMove = null;
+    this.foeGone = false;
     this.moved = false;
     this.movesUsed = 0;
     this.armor = null;
@@ -3053,6 +3057,10 @@ export class BattleScene extends Phaser.Scene {
     Sfx.capture();
     GameState.inventory.candy -= 1;
     if (Math.random() < captureChance(this.enemy.curHp, this.enemy.hp)) {
+      // caught, it is out of the fight: its tags go as it is drawn in, not
+      // after the line that says so (victory)
+      this.foeGone = true;
+      this.updateEnemyStatus();
       const name = this.enemy.name;
       GameState.caught.push(name);
       // a companion with bond to lose stays (KEEP_COMPANION_BOND). The
@@ -3807,6 +3815,9 @@ export class BattleScene extends Phaser.Scene {
   private async enemyFlee(): Promise<void> {
     const gold = this.snatched;
     this.snatched = 0;
+    // off the screen, its tags with it
+    this.foeGone = true;
+    this.updateEnemyStatus();
     Sfx.run();
     this.tweens.add({ targets: this.enemySprite, x: GAME_WIDTH + 200, alpha: 0, duration: this.anim(420), ease: "Quad.easeIn" });
     await this.say(`${this.enemy.name} flees with your ${gold}G!`, true);
@@ -4134,19 +4145,27 @@ export class BattleScene extends Phaser.Scene {
     this.wardRing.setVisible(this.wardTurns > 0);
   }
 
+  // The foe's tags. Once it is out of the fight (felled, caught, fled) only
+  // the elite's stays, what it is rather than what it does: a foe felled on
+  // the menu turn its >SPLASH was rolled went on blinking it, RAGE beside it,
+  // over "HP 0/100" through the whole payout.
   private updateEnemyStatus(): void {
     if (this.enemyDot) this.dotText.setText(this.enemyDot.label).setColor(DOT_COLOR[this.enemyDot.label]);
     if (this.foeBuff) this.buffText.setText(this.foeBuff).setColor(this.foeBuff === "ATK+" ? "#fca5a5" : "#cbd5e1");
     if (this.intentMove) this.intentText.setText(`>${this.intentMove.name}`);
+    const fighting = !this.foeGone && this.enemy.curHp > 0;
+    // the blinks stop with them (nothing brings a foe back in this scene: the
+    // ARENA and the yard restart it for the next)
+    if (!fighting) for (const t of [this.chargeText, this.intentText]) for (const tw of this.tweens.getTweensOf(t)) tw.pause();
     this.layoutTags(
       [
         // first, so an incoming strike always holds the top row
-        [this.chargeText, this.charging],
-        [this.intentText, this.intent],
-        [this.buffText, this.foeBuff !== null],
-        [this.rageText, this.enraged],
-        [this.dotText, this.enemyDot !== null],
-        [this.chillText, this.chilled],
+        [this.chargeText, fighting && this.charging],
+        [this.intentText, fighting && this.intent],
+        [this.buffText, fighting && this.foeBuff !== null],
+        [this.rageText, fighting && this.enraged],
+        [this.dotText, fighting && this.enemyDot !== null],
+        [this.chillText, fighting && this.chilled],
         [this.eliteText, this.elite !== null],
       ],
       ENEMY_STATUS_RIGHT,
@@ -4616,6 +4635,8 @@ export class BattleScene extends Phaser.Scene {
     this.enemyHpText.setText(`HP ${this.enemy.curHp}/${this.enemy.hp}`);
     this.enemyHpBar.setScale(barShare(this.enemy.curHp, this.enemy.hp, STAT_BAR_W), 1);
     this.syncLimit();
+    // its tags go with the blow that fells it, not a line or two later
+    if (this.enemy.curHp <= 0) this.updateEnemyStatus();
   }
 
   // hit flashes clearTint the enemy sprite, which would also strip a boss's
@@ -4769,6 +4790,10 @@ export class BattleScene extends Phaser.Scene {
     this.enemyIdle?.stop();
     // felled the round it was stunned (the companion's blow after BOLT's)
     this.hideStun();
+    // its tags go, whatever ended the fight (a catch has put them away as
+    // the foe was drawn in, throwCandy)
+    this.foeGone = true;
+    this.updateEnemyStatus();
     this.victoryHop();
     // before anything below: no quest flag, counter, loot, EXP or ending
     if (this.arena) return this.arenaVictory(this.arena);
