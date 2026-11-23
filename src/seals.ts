@@ -34,7 +34,10 @@ export interface SealDef {
   plates: readonly [Cell, Cell, Cell];
   // the order to walk them in, as indexes into `plates`
   order: readonly [number, number, number];
-  // the stone's riddle, in the order's order; sentence-sized lines
+  // the stone's riddle, in the order's order. Each line a whole sentence: the
+  // dialogue box turns a page only between lines, so a sentence run over
+  // three ("Wake ... first," / "then ..." / "and last ...") broke mid-way on
+  // touch (the volcano's page ending "over the lava,")
   riddle: readonly string[];
   // the keeper: an ENEMIES key and how it is fought, its name with it (the
   // field's talk and the battle's opening line; the battle's window shows
@@ -94,9 +97,9 @@ export const SEALS: Record<SealRegion, SealDef> = {
     order: [1, 2, 0],
     riddle: [
       "Three runes sleep in this cave.",
-      "Wake the one before the king's door first,",
-      "then the one under the southern pool,",
-      "and last the one by the north-west water.",
+      "Wake the one before the king's door first.",
+      "Then the one under the southern pool.",
+      "Last, the one by the north-west water.",
     ],
     enemy: "cursedGoblin",
     bout: { name: "GRUK THE HEXED", elite: "fierce", hp: 2, atk: 1.25 },
@@ -115,9 +118,9 @@ export const SEALS: Record<SealRegion, SealDef> = {
     order: [2, 0, 1],
     riddle: [
       "Three runes sleep under these trees.",
-      "Wake the one below the north wall first,",
-      "then the one on the west wall, past the pond,",
-      "and last the one where the road gives out.",
+      "Wake the one below the north wall first.",
+      "Then the one on the west wall, past the pond.",
+      "Last, the one where the road gives out.",
     ],
     enemy: "silverWasp",
     bout: { name: "ZIRR THE SWIFT", elite: "swift", hp: 2.5, atk: 1.3 },
@@ -137,9 +140,9 @@ export const SEALS: Record<SealRegion, SealDef> = {
     order: [1, 2, 0],
     riddle: [
       "Three runes sleep under this snow.",
-      "Wake the one on the west wall first,",
-      "then the one east of the golem's hollow,",
-      "and last the one below the north wall.",
+      "Wake the one on the west wall first.",
+      "Then the one east of the golem's hollow.",
+      "Last, the one below the north wall.",
     ],
     enemy: "auroraMoth",
     bout: { name: "YSKA THE PALE", elite: "sturdy", hp: 2, atk: 1.25 },
@@ -159,9 +162,9 @@ export const SEALS: Record<SealRegion, SealDef> = {
     order: [2, 1, 0],
     riddle: [
       "Three runes sleep in this ash.",
-      "Wake the one between the western vents first,",
-      "then the one on the east wall, over the lava,",
-      "and last the one before the crater's bridge.",
+      "Wake the one between the western vents first.",
+      "Then the one on the east wall, over the lava.",
+      "Last, the one before the crater's bridge.",
     ],
     enemy: "gildedImp",
     bout: { name: "MOLG THE GILDED", elite: "fierce", hp: 1.5, atk: 1.15 },
