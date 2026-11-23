@@ -1030,43 +1030,53 @@ export class BattleScene extends Phaser.Scene {
 
     // Stacked in the gap between the two stat windows (x 496..784): as one
     // 840px line across the top it ran over both windows and the foe's name.
-    // "TOUGHER FOES" is 12 x 20 = 240px, x 520..760, 24px clear of each
-    // window. It says only what the night changes here (see init): the
-    // payout for a boss, nothing in the ARENA, whose label takes the gap.
+    // "TOUGHER FOES" is 12 x 20 + 4 (the outline) = 244px, x 518..762, 22px
+    // clear of each window. It says only what the night changes here (see
+    // init): the payout for a boss, nothing in the ARENA, whose label takes
+    // the gap. This note and the three labels under it are on the backdrop's
+    // sky, not a window, so they are outlined as the menu is (AGENTS.md): bare,
+    // the night note was 1.37:1 at its worst on the snow's night sky and
+    // "ARENA 1/2" 3.22:1 on the town's daytime one. The outline makes a line
+    // 24px tall, so 4px between lines keeps the glyphs' 28px pitch and the
+    // note in y 36..116, over the town's moon (from y 116).
     if (this.night && !this.arena && !this.practice) {
       this.add
         .pixelText(
           GAME_WIDTH / 2,
-          40,
+          36,
           this.enemy.boss ? "NIGHT\nRICHER LOOT" : "NIGHT\nTOUGHER FOES\nRICHER LOOT",
           retroStyle(5, "#a5b4fc"),
         )
+        .setStroke("#0b0b2b", 4)
         .setOrigin(0.5, 0)
         .setAlign("center")
-        .setLineSpacing(8)
+        .setLineSpacing(4)
         .setDepth(120);
     }
 
     // in the gap between the two stat windows (x 496..784), where the night
-    // note goes outside the ARENA: "ARENA 5/5" is 9 x 24 = 216px, x 532..748
+    // note goes outside the ARENA: "ARENA 5/5" is 9 x 24 + 4 = 220px, x 530..750
     if (this.arena) {
       this.add
         .pixelText(GAME_WIDTH / 2, 64, `ARENA ${this.arena.round + 1}/${this.arena.lineup.length}`, retroStyle(6, "#fbbf24"))
+        .setStroke("#0b0b2b", 4)
         .setOrigin(0.5, 0)
         .setDepth(120);
     }
-    // ...and the yard's, "PRACTICE" being 8 x 24 = 192px
+    // ...and the yard's, "PRACTICE" being 8 x 24 + 4 = 196px
     if (this.practice) {
       this.add
         .pixelText(GAME_WIDTH / 2, 64, "PRACTICE", retroStyle(6, "#4ade80"))
+        .setStroke("#0b0b2b", 4)
         .setOrigin(0.5, 0)
         .setDepth(120);
     }
     // ...and the ABYSS floor in the same spot (no night note down there):
-    // "ABYSS B999" is 10 x 24 = 240px, x 520..760
+    // "ABYSS B999" is 10 x 24 + 4 = 244px, x 518..762
     if (this.abyss) {
       this.add
         .pixelText(GAME_WIDTH / 2, 64, `ABYSS B${this.abyss.floor}`, retroStyle(6, "#c084fc"))
+        .setStroke("#0b0b2b", 4)
         .setOrigin(0.5, 0)
         .setDepth(120);
     }
@@ -1746,8 +1756,11 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // A stat window, nearly opaque: at 0.85 the backdrop's day sky lifted the
+  // fill so far that DIM_TEXT ("WEAK:?", LIMIT's "0%") fell to 4.02:1 on the
+  // snow and 4.29:1 in town. At 0.96 it holds 4.59:1 over pure white.
   private window(x: number, y: number, w: number, h: number): void {
-    gridOutline(this.add.rectangle(x, y, w, h, 0x0b0b2b, 0.85).setOrigin(0, 0), 0xffffff).setDepth(STAT_DEPTH);
+    gridOutline(this.add.rectangle(x, y, w, h, 0x0b0b2b, 0.96).setOrigin(0, 0), 0xffffff).setDepth(STAT_DEPTH);
   }
 
   // At Lv1 the 6 buttons (41 glyphs, 820px + 24) fit one row with 68px
