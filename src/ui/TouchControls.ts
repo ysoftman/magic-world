@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { GAME_WIDTH } from "../config";
 import { ART_PX, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 
@@ -52,6 +53,18 @@ const MENU_PITCH = 50;
 const MENU_R = 24;
 const MENU_TIGHT_PITCH = 46;
 const MENU_TIGHT_R = 21;
+// What a tap on the column hits: not its disc but a band from x 1196 to the
+// screen's edge, as tall as its pitch. A landscape phone shows the canvas
+// at 0.42..0.49 of its size, so the fields' r21 discs were 17.7..20.7 CSS px
+// across (the town's r24 20.3..23.7), under the 24px of WCAG 2.5.8; a band
+// is 35..41 CSS px wide and 19.4..24.6 tall (2026-11). Bands meet but take no
+// tap twice (each holds its top edge, not its bottom), and they keep off
+// Z (x <= 1180, y >= 532) and the dialogue box (y >= 480): the column's
+// bands end at 476 or 475. The discs are drawn as before, and a map tag
+// steps back under the disc, not the band (tagUnderTouchButton).
+const MENU_HIT_LEFT = 1196;
+const inBand = (band: Phaser.Geom.Rectangle, x: number, y: number): boolean =>
+  x >= band.x && x <= band.right && y >= band.y && y < band.bottom;
 // The discs' black fill. At 0.25 a map tag under the d-pad (BLACKSMITH, at
 // the new game's spawn) showed through near full strength and its letters
 // ran into the arrows; at 0.5 it reads as dimmed ground behind them, and the
@@ -229,8 +242,11 @@ export class TouchControls {
     const pitch = tight ? MENU_TIGHT_PITCH : MENU_PITCH;
     const r = tight ? MENU_TIGHT_R : MENU_R;
     const top = MENU_BOTTOM - r - (Math.max(shown.length, MENU_FULL) - 1) * pitch;
+    // in the button's own space, centred on its disc
+    const band = (): Phaser.Geom.Rectangle =>
+      new Phaser.Geom.Rectangle(MENU_HIT_LEFT - MENU_X, -pitch / 2, GAME_WIDTH - MENU_HIT_LEFT, pitch);
     shown.forEach(([label, code], i) => {
-      this.button(scene, MENU_X, top + i * pitch, r, label, code, 6);
+      this.button(scene, MENU_X, top + i * pitch, r, label, code, 6, [], band());
     });
   }
 
@@ -243,12 +259,18 @@ export class TouchControls {
     code: string,
     size = label.length > 1 ? 6 : 12,
     groups: TouchGroup[] = [],
+    band?: Phaser.Geom.Rectangle,
   ): TouchButton {
     const ring = scene.add.graphics({ x, y }).setScrollFactor(0).setDepth(250);
     drawDisc(ring, r, DISC_ALPHA);
+    // the drawn disc's radius, for the playtest audit (harness.py), which
+    // weighs text against the disc and not against a band's hit area
+    ring.setData("discR", r);
     const text = scene.add.pixelText(x, y, label, retroStyle(size, "#ffffff")).setOrigin(0.5).setScrollFactor(0).setDepth(251);
-    // the hit circle in the graphics' own space, centred on (x, y)
-    ring.setInteractive(new Phaser.Geom.Circle(0, 0, r), Phaser.Geom.Circle.Contains);
+    // the hit area in the graphics' own space, centred on (x, y): the disc,
+    // or the menu column's band
+    if (band) ring.setInteractive(band, inBand);
+    else ring.setInteractive(new Phaser.Geom.Circle(0, 0, r), Phaser.Geom.Circle.Contains);
     let held = false;
     ring.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
       held = true;

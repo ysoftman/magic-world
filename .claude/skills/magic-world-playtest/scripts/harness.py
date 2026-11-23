@@ -100,12 +100,18 @@ AUDIT_JS = """() => {
         const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
         if (ix > 3 && iy > 3 && a.t !== b.t) out.overlap.push(`${s.scene.key} "${a.t}" [${r(a.x)},${r(a.y)} d${a.depth}] x "${b.t}" [${r(b.x)},${r(b.y)} d${b.depth}]`);
       }
-    // TouchControls' discs: a Graphics each at depth 250 (drawDisc's 2px rows), its hit area the disc's
-    // circle. They were Arcs once; looked for as Arcs after that, none was found and touch/touchMap came back
-    // empty whatever lay under them
-    const discs = s.children.list
-      .filter((o) => o.type === "Graphics" && o.depth === 250 && o.visible && o.input && o.input.hitArea && o.input.hitArea.radius > 0)
-      .map((o) => ({ x: o.x, y: o.y, radius: o.input.hitArea.radius }));
+    // TouchControls' discs: a Graphics each at depth 250 (drawDisc's 2px rows), the drawn radius in its data
+    // "discR". They were Arcs once; looked for as Arcs after that, none was found and touch/touchMap came back
+    // empty whatever lay under them. Then by a circular hit area, until the MENU column's hit area became a
+    // band (a Rectangle, 2026-11) and its discs would have dropped out the same way. One found with neither
+    // radius is listed in touch as "radius unknown", not skipped
+    const discs = [];
+    for (const o of s.children.list) {
+      if (o.type !== "Graphics" || o.depth !== 250 || !o.visible || !o.input || !o.input.hitArea) continue;
+      const radius = (o.getData && o.getData("discR")) || o.input.hitArea.radius;
+      if (radius > 0) discs.push({ x: o.x, y: o.y, radius });
+      else out.touch.push(`${s.scene.key} disc@${r(o.x)},${r(o.y)} radius unknown: not checked`);
+    }
     // ...over any screen-fixed text under them (the circle against the text's box)
     for (const o of discs)
       for (const it of fx) {

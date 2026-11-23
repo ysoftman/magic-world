@@ -398,7 +398,11 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   다른 키가 안 먹는다. 마을은 `homeDoor()`(HOUSE_POS 에서 읽는 집 문 아래 칸)에 놓고 `WARP_IN_MS` 를 조우
   쿨다운에 얹은 채 `warpIn` 한다. 심연은 위 계단의 LEAVE 와 같이 `portalOnLeave` 로 포털을 남기고(`leaving` 콜백),
   `run = null`(`done`)로 런을 끝낸다. 터치 `MENU` 는 필드에서 W 까지 8개가 되어 원판을 r21·피치 46 으로 줄이고
-  열을 474 에서 끝낸다(7개까지는 r24·피치 50, 대화창 480 위). 새 필드 씬은 같은 세 곳(키 등록·takeWarpKey·
+  열을 474 에서 끝낸다(7개까지는 r24·피치 50, 대화창 480 위). 이 열의 탭 범위는 원판이 아니라 x 1196..1280 에 피치만큼
+  높은 띠다(`TouchControls` 의 `MENU_HIT_LEFT`, 맞닿은 경계는 위 칸 것, 띠는 y 108..476 또는 125..475). 그림과 이름표 흐리기
+  (`tagUnderTouchButton`)는 원판 그대로다. 실제 사례: 가로 폰(배율 0.42~0.49)에서 필드의 r21 원판이 지름 17.7~20.7 CSS px,
+  마을의 r24 가 20.3~23.7 로 WCAG 2.5.8 의 24px 에 못 미쳤다(띠는 35~41 x 19.4~24.6). 이 띠 안에 탭을 받는 패널 요소를
+  두지 않는다 — 열의 깊이가 250 이라 띠가 먼저 가져간다(2026-11 에는 모든 패널에서 없음). 새 필드 씬은 같은 세 곳(키 등록·takeWarpKey·
   warpHome)과 도움말 줄 `["W", "WARP HOME"]` 을 넣는다.
 - 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·O·Q, 필드의 W)는 `sceneCommon` 의 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드
   씬은 create() 에서 TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고(마을은 `{ toastY:
