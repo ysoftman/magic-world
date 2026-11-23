@@ -1202,6 +1202,13 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
   "c'd" 가 "CC''D" 로 들어갔다. `src/keyboardQueueFix.ts` 를 main.ts 에서 게임 생성 전에 불러
   플러그인마다 이벤트를 한 번만 처리하게 보정한다. Phaser 를 올리면 이 보정이 아직 필요한지 다시
   확인한다(window 에 keydown 3개를 한 번에 보내 씬의 `keydown` 리스너가 각 1회만 받는지).
+- Phaser 4.2.1 의 quad 배치는 한 배치가 묶는 텍스처 수(1~maxTextures, 데스크톱 16)마다 셰이더 프로그램이 따로
+  있고, 그 수를 처음 묶는 프레임에서 컴파일·링크한다(`BatchHandlerQuad.finalizeTextureCount` →
+  `ProgramManager.getCurrentProgramSuite`, skipUnreadyShaders 꺼짐). 실제 사례: 새 게임 마을 5~6개(18~23ms), 숲 2개,
+  화산·마을 첫 밤 1개씩, 하나에 2~9ms, 동굴에서 한 번 106ms 가 이미 가장 긴 첫 방문 프레임에 얹혔다.
+  `src/shaderWarm.ts` 의 `warmBatchShaders` 가 타이틀에서 한 프레임에 하나씩 미리 만든다(타이틀 13개 40~45ms,
+  타이틀 프레임 최대 그대로, 이후 투어 0개). Phaser 를 올리면 타이틀에 몇 초 둔 뒤 맵을 돌며
+  `renderer.shaderProgramFactory.programs` 에 `STANDARD_..TexCount` 키가 새로 생기지 않는지 본다.
 - `PixelText`(`src/pixelText.ts`)는 Phaser 4.2.1 BitmapText 의 공개되지 않은 부분에 기댄다:
   `_text`·`_dirty`·`_bounds`·`_displayOriginX` 필드, `getTextBounds` 가 크기를 잴 때 `text` 를
   읽는 것(그동안 줄바꿈한 글을 돌려준다), 프로토타입의 `renderWebGL`(정수 픽셀 스냅으로 감싼다)이
