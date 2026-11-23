@@ -154,6 +154,16 @@ const BOSS_GOAL: Array<[QuestStepId, string, FieldRegion]> = [
   ["glacier", "GLACIER", "snow"],
   ["drake", "FIND DRAKE", "volcano"],
 ];
+/**
+ * The level each ELDER boss is tuned to be fought at, shown beside its step
+ * in the quest journal (QuestLog) on a first run. The pair of
+ * scripts/sim-battle.ts's BOSSES table (KING 6, MOSS 12, GLACIER 18, DRAKE
+ * 24): a retune moves both. Each region opens, and the HUD and the guide
+ * arrow point at its lair, as soon as the last boss falls, some levels
+ * earlier (the snow pass at Lv11-12 against a Lv18 golem), and a loss costs
+ * half the gold (battleRules.ts).
+ */
+export const BOSS_LEVEL: Partial<Record<QuestStepId, number>> = { king: 6, moss: 12, glacier: 18, drake: 24 };
 // a HUNTER job's slot word and its hunting ground; a catch can happen
 // anywhere, so CATCH has nowhere to point until it's done
 const JOB_GOAL: Partial<Record<QuestStepId, [string, FieldRegion | null]>> = {

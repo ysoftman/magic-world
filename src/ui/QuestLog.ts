@@ -6,7 +6,7 @@ import { canDeliver, deliveryReward, materialName, todaysDelivery } from "../del
 import { FAVOR_GIVERS, favorProgress, favorStatus, favorStep } from "../favors";
 import { econDay, GameState } from "../gameState";
 import { allSpeciesCaught, CATCHABLE } from "../monsters";
-import { type QuestStep, type QuestStepId, questSteps } from "../objective";
+import { BOSS_LEVEL, type QuestStep, type QuestStepId, questSteps } from "../objective";
 import { OMEN_REGION_NAMES, OMENS, omenOn } from "../omen";
 import { PEDDLER_REGION_NAMES, peddlerRegion } from "../peddler";
 import { perkDue, perkLine } from "../perks";
@@ -41,7 +41,9 @@ const DONE_ROWS = 13;
 // 4px; the details' bodyStyle(22): 14px a glyph), against at least a 20px
 // inner margin:
 // - IN PROGRESS title, retroStyle(5): "DELIVERY: 4 SPIDER SILK" 23 x 20 = 460,
-//   x 84..544, leaving 20px before the right-aligned "READY" at 564..664
+//   x 84..544, leaving 20px before the right-aligned "READY" at 564..664.
+//   A boss step's "LV24!" is as long; its longest title, "SLAY THE GLACIER
+//   GOLEM", 22 x 20 = 440, ends at 524
 // - its detail, bodyStyle(22): "ONE MAGMA SLIME, FIRE IMP, SALAMANDER" 37 x
 //   14 = 518, x 84..602, 98px short of the COMPLETED column at 700
 // - COMPLETED, retroStyle(5): "* DELIVERY: 4 SPIDER SILK" 25 x 20 = 500,
@@ -70,6 +72,9 @@ const DONE_GAP = 34;
 const PROGRESS_COLOR = "#ffd166";
 const READY_COLOR = "#4ade80";
 const HINT_COLOR = "#8ecbff";
+// a boss's level while the hero is under it: the HARD tag's soft red, 8.4:1
+// on the panel. Not colour alone: the "!" after it says so too.
+const UNDER_LEVEL_COLOR = "#ff8a8a";
 
 interface Objective {
   title: string;
@@ -77,7 +82,11 @@ interface Objective {
   done: boolean;
   // goal met but the reward is still waiting with `giver`
   ready: boolean;
-  progress: string; // "3/5", "NEW", or "" for a single boss
+  // "3/5", "NEW", a boss's level ("LV18", "LV18!" while the hero is under it,
+  // first run only, BOSS_LEVEL), or ""
+  progress: string;
+  // the progress slot's colour when not READY; PROGRESS_COLOR if unset
+  progressColor?: string;
   giver: string;
   hint: string; // where to go while the goal is still open
 }
@@ -115,6 +124,15 @@ const OFFER: Objective = {
 function objectives(): Objective[] {
   const q = GameState.quest;
   const count = (have: number, need: number): string => `${Math.min(have, need)}/${need}`;
+  // a boss's tuned level (objective.ts BOSS_LEVEL), so an open region's lair
+  // isn't walked into six levels short. HARD MODE raises the bosses and
+  // keeps the hero's level, so the number means nothing there: first run only
+  const level = (s: QuestStep): Pick<Objective, "progress" | "progressColor"> => {
+    const lv = GameState.ngPlus === 0 ? BOSS_LEVEL[s.id] : undefined;
+    if (lv === undefined) return { progress: "" };
+    const under = GameState.player.level < lv;
+    return { progress: `LV${lv}${under ? "!" : ""}`, progressColor: under ? UNDER_LEVEL_COLOR : undefined };
+  };
   const row = (s: QuestStep): Objective =>
     s.state === "offered"
       ? OFFER
@@ -122,7 +140,7 @@ function objectives(): Objective[] {
           ...STEP_TEXT[s.id],
           done: s.state === "done",
           ready: s.state === "ready",
-          progress: s.need > 0 ? count(s.have, s.need) : "",
+          ...(s.need > 0 ? { progress: count(s.have, s.need) } : level(s)),
           giver: s.giver,
         };
   const steps = questSteps(q, GameState.caught).filter((s) => s.state !== "hidden");
@@ -418,7 +436,9 @@ export class QuestLog {
     this.activeRows.forEach((row, i) => {
       const o = shown[i];
       row.title.setText(o?.title ?? "");
-      row.progress.setText(o ? (o.ready ? "READY" : o.progress) : "").setColor(o?.ready ? READY_COLOR : PROGRESS_COLOR);
+      row.progress
+        .setText(o ? (o.ready ? "READY" : o.progress) : "")
+        .setColor(o?.ready ? READY_COLOR : (o?.progressColor ?? PROGRESS_COLOR));
       row.detail.setText(o ? (o.ready ? `REPORT TO THE ${o.giver}` : o.hint) : "").setColor(o?.ready ? READY_COLOR : HINT_COLOR);
     });
     const doneText = fit(
