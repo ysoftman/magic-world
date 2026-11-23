@@ -47,8 +47,9 @@
 // --perks a,b,... gives the hero those perks (perks.ts keys, whatever its
 // level): MIGHT, WALL, VIGOR and FOCUS through GameState as the game applies
 // them, FLOW, SURGE, BREAK and PACK where the battle reads them. The rest
-// (gold, EXP, the heal and MP after a win, RUN, CATCH) change nothing a
-// single fight's table shows.
+// (gold, EXP, the heal and MP after a win, RUN, and TAMER's bond, which
+// grows round by round across fights where the sim holds it fixed: --bond)
+// change nothing a single fight's table shows.
 //
 // --skills lets the hero use the SKILL list too, greedily: each turn it has
 // nothing to heal or brace for, the attack spell or skill with the most

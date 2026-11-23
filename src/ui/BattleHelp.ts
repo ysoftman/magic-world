@@ -12,14 +12,14 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // was. Opened from the menu ("?", or a tap on the hint line's HELP), closed by
 // any key or tap, so it costs a fight nothing unless asked for.
 //
-// Fourteen rows of bodyStyle(22) (14px a glyph) at a 30px pitch (its 26px
+// Fifteen rows of bodyStyle(22) (14px a glyph) at a 30px pitch (its 26px
 // line and 4 more: set solid, the rows read as one block): a name padded to
 // NAME_W and its line, 60 glyphs a row at most (840px, the dialogue box's
 // measure), from x 220. The panel is opaque and runs x 24..1256, y 16..596:
 // over both stat windows whole (x 32..1248, y 24..200; a narrower one left
 // their borders and the names' tops showing round it), both menu rows (to
 // 560) and the hint line (to 586), short of the message box (from 604).
-// Title at 52, rows 84..504, the close hint at 560. The figures are the
+// Title at 52, rows 84..530, the close hint at 560. The figures are the
 // rules' own constants, so a retune rewrites its row.
 const PANEL_X = 24;
 const PANEL_TOP = 16;
