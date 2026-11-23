@@ -54,13 +54,17 @@ export function peddlerRegion(day: number, s: FieldProgress): PeddlerRegion | nu
   return open[mix(day) % open.length];
 }
 
-type DealKey = "elixir" | "bomb" | "hiPotion" | "candy";
-// the shop's list price for the lot in the comment; each over half of it
+type DealKey = "elixir" | "bomb" | "hiPotion" | "ether";
+// the shop's list price for the lot in the comment; each over half of it.
+// ETHER, not CANDY: no field fight drops an ETHER (battleRules.ts
+// FIELD_LOOT; only the ABYSS's chests), while the fights' CANDY (15%) keeps
+// most bags near its cap of 9, so 3 more were seldom wanted and, from 7
+// held, refused whole (peddlerFits). 3 ETHER fit its cap of 5 up to 2 held.
 const DEALS: ReadonlyArray<{ key: DealKey; name: string; count: number; price: number }> = [
   { key: "elixir", name: "ELIXIR", count: 1, price: 65 }, // 100
   { key: "bomb", name: "BOMB", count: 2, price: 65 }, // 100
   { key: "hiPotion", name: "HI-POTION", count: 3, price: 60 }, // 90
-  { key: "candy", name: "CANDY", count: 3, price: 40 }, // 60
+  { key: "ether", name: "ETHER", count: 3, price: 50 }, // 75
 ];
 
 export const PIECES_COUNT = 2;
