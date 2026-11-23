@@ -20,6 +20,7 @@ import {
 } from "../levels";
 import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
+import { objectiveLine } from "../objective";
 import { omenFightRate } from "../omen";
 import { addGroundShadow, FIELD_TOAST_Y, retroStyle } from "../pixelart";
 import {
@@ -280,7 +281,9 @@ export class VolcanoScene extends Phaser.Scene {
         ["Q", "QUIT"],
         ["?", "HELP"],
       ],
-      "BEWARE THE FLAME DRAKE!",
+      // the drake, until it falls; then the chain's current step, as the
+      // cave's popup does (objectiveLine). Read when the popup opens
+      () => (!GameState.quest.volcanoBoss ? "BEWARE THE FLAME DRAKE!" : objectiveLine(GameState.quest)),
       () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
     );
 

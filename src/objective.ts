@@ -233,11 +233,18 @@ const REGION_NAME: Record<FieldRegion, string> = {
   volcano: "THE VOLCANO",
 };
 
+// a CATCH job has no spot (any battle will do), so its line says how instead,
+// in the journal's words (QuestLog's STEP_TEXT.catch hint)
+const CATCH_HOW = "THROW CANDY IN BATTLE";
+
 /**
  * The help popup's goal line: the HUD slot's label and, after a dash, where
  * it points (a map, the tall grass, or the NPC who pays), unless the label
- * already says (SEE ELDER). At most 36 glyphs ("GOAL: SLIMES 5/5 - IN THE
- * TALL GRASS"): 720px at the popup's retroStyle(5), inside its 860px.
+ * already says (SEE ELDER); an open CATCH job says how to catch. At most 39
+ * glyphs ("GOAL: CATCH 2/3 - THROW CANDY IN BATTLE"): 780px at the popup's
+ * retroStyle(5), x 250..1030 inside its 860px (190..1090 less 20px a side).
+ * The Town's popup, the cave's once the KING falls, and the forest's, snow
+ * pass's and volcano's once their boss falls all show it.
  */
 export function objectiveLine(q: QuestState, caught: readonly string[] = GameState.caught): string {
   const { label, spot } = currentObjective(q, caught);
@@ -254,7 +261,9 @@ export function objectiveLine(q: QuestState, caught: readonly string[] = GameSta
             : "BOUNTY BOARD"
           : spot
             ? `IN ${REGION_NAME[spot.region]}`
-            : "";
+            : label.startsWith("CATCH ")
+              ? CATCH_HOW
+              : "";
   return where ? `GOAL: ${label} - ${where}` : `GOAL: ${label}`;
 }
 

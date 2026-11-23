@@ -300,8 +300,9 @@ export class DungeonScene extends Phaser.Scene {
       // the king, until he falls; then the stair down, once the FLAME DRAKE
       // has opened it (abyss.ts), and where: it lies off the entrance's
       // screen; in between, the chain's current step (SEE ELDER, the
-      // HUNTER's bats here). Read when the popup opens. 35 glyphs, 700px at
-      // the popup's retroStyle(5), inside its 860px
+      // HUNTER's bats here). Read when the popup opens. The stair's line is
+      // 34 glyphs, the goal line at most 39 (objectiveLine): 780px at the
+      // popup's retroStyle(5), inside its 860px
       () =>
         !GameState.quest.bossDefeated
           ? "FIND THE KING!"
