@@ -19,7 +19,7 @@ import { encounterOut } from "../fx";
 import { GameState } from "../gameState";
 import { escapeFromZones, type MonsterZone, T_GRASS, T_PATH, T_ROCK, T_TALL, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { ENEMIES } from "../monsters";
-import { ART_PX, addGroundShadow, FIELD_TOAST_Y, makeTexture, retroStyle, showToast } from "../pixelart";
+import { ART_PX, addGroundShadow, FIELD_TOAST_Y, makeTexture, retroStyle, showToast, toastUpMs } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import {
   RELIC_EVERY,
@@ -99,8 +99,11 @@ const GLOOM = 0.45;
 const PILLAR_FIRE_DY = -14;
 const PILLAR_FIRE_DEPTH = 9;
 const PILLAR_GLOW = { radius: 96, color: 0x9d5cec, strength: 0.3, pulseMs: 1300, air: true } as const;
-// a guarded stair says so at most this often while the hero stands on it
-const SEALED_TOAST_MS = 2000;
+// A guarded stair says so while the hero stands on it, again only once the
+// line is gone (toastUpMs: 2.48s for its 28 glyphs, news up for its length),
+// with the error sound each time. Every 2s, the line still at full took its
+// own place, dropped to nothing and faded in again (2026-11).
+const SEALED_TEXT = "SEALED: DEFEAT THE GUARDIAN!";
 const DOWN_COLOR = "#c084fc";
 // What the dive holds (relics.ts relicLine), one line under the HUD: from
 // x=24 at retroStyle(4), 16px a glyph, y 134..150, between the floor's title
@@ -760,10 +763,10 @@ export class AbyssScene extends Phaser.Scene {
   private tryDescend(): void {
     if (this.leaving || this.uiBlocking() || !run) return;
     if (this.guardianAlive()) {
-      if (this.time.now - this.sealedToastAt < SEALED_TOAST_MS) return;
+      if (this.time.now - this.sealedToastAt < toastUpMs(SEALED_TEXT)) return;
       this.sealedToastAt = this.time.now;
       Sfx.error();
-      showToast(this, "SEALED: DEFEAT THE GUARDIAN!", FIELD_TOAST_Y);
+      showToast(this, SEALED_TEXT, FIELD_TOAST_Y);
       return;
     }
     const r = run;
