@@ -60,6 +60,13 @@ const SIDE_X = -CARD_W / 2 + CARD_PAD_X + PREVIEW + PREVIEW_GAP;
 const CARD_GEAR = { weapon: { x: 6, y: GEAR_LAYOUT.down.weapon.y }, shield: GEAR_LAYOUT.down.shield };
 const CARD_H = 3 * 20 + 2 * CARD_LINE_GAP + CARD_PAD_Y * 2;
 const CARD_GAP = 20;
+// The cards' navy fill. At 0.7 (0.92 picked) the backdrop's light came
+// through: an unpicked SLOT 3's DIM_TEXT "EMPTY" was 4.41:1 (4.26 at its
+// worst pixel), under WCAG's 4.5. At 0.96 DIM_TEXT keeps 4.59:1 even over
+// pure white. The picked card is told by its gold rim, gold header and
+// "< >", not by its fill.
+const CARD_FILL_ALPHA = 0.96;
+const CARD_PICKED_FILL_ALPHA = 1;
 const cardX = (slot: number): number => GAME_WIDTH / 2 + (slot - (SAVE_SLOTS + 1) / 2) * (CARD_W + CARD_GAP);
 
 // Menu row of tappable buttons, retroStyle(6) = 24px a char. With a save:
@@ -152,7 +159,7 @@ export class TitleScene extends Phaser.Scene {
     // one again is ENTER (continue it, or start a new game in it)
     const cards = Array.from({ length: SAVE_SLOTS }, (_, i) => {
       const slot = i + 1;
-      const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x0b0b2b, 0.85);
+      const bg = this.add.rectangle(0, 0, CARD_W, CARD_H, 0x0b0b2b, CARD_FILL_ALPHA);
       const lines = [
         this.add.pixelText(0, -(20 + CARD_LINE_GAP), "", retroStyle(5, "#9f9fd0")).setOrigin(0.5),
         this.add.pixelText(0, 0, "", retroStyle(5, "#ffffff")).setOrigin(0.5),
@@ -249,7 +256,10 @@ export class TitleScene extends Phaser.Scene {
         shield.setVisible(!!save?.armor).setTexture(save?.armor ?? "equip-shield");
         sword.setVisible(!!save?.weapon).setTexture(save?.weapon ?? "equip-sword");
         // 2px on the screen's grid either way (the picked one was 3px): its gold says it
-        gridOutline(bg, picked ? 0xffd166 : 0xffffff, picked ? 1 : 0.4).setFillStyle(0x0b0b2b, picked ? 0.92 : 0.7);
+        gridOutline(bg, picked ? 0xffd166 : 0xffffff, picked ? 1 : 0.4).setFillStyle(
+          0x0b0b2b,
+          picked ? CARD_PICKED_FILL_ALPHA : CARD_FILL_ALPHA,
+        );
       });
     };
 
