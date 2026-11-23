@@ -541,7 +541,7 @@ export const SKILLS: Skill[] = [
     color: 0xfde047,
     element: "bolt",
     effect: { kind: "shock", chance: 0.08 },
-    info: "Bolt, three hits. Stuns 8%.",
+    info: "BOLT, three hits. Stuns 8%.",
   },
   {
     style: "blow",
@@ -663,7 +663,7 @@ export const SKILLS: Skill[] = [
     color: 0xfde047,
     element: "bolt",
     effect: { kind: "shock", chance: 0.35 },
-    info: "Bolt, a spell. Stuns 35%.",
+    info: "BOLT, a spell. Stuns 35%.",
   },
   {
     style: "blow",

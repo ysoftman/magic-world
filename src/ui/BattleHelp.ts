@@ -47,7 +47,7 @@ const rows = (): [string, string][] => [
   ["DEFEND", `A CHG strike or a blast does ${pct(DEFEND_HEAVY_MULT)}; you COUNTER.`],
   [">MOVE", "Blinks in the foe's window: its next move."],
   ["CHG", "Big hit next: DEFEND; PARRY (no breath): it reels."],
-  ["ATK+ DEF+", "The foe's buff. Spells go through a DEF+."],
+  ["ATK+ DEF+", "The foe's buff. Spells cut through its DEF up."],
   ["EVADE", "Your next hit will miss: a multi-hit one loses 1."],
   ["PSN BRN", "Tick each turn. CHL: the foe's ATK is down."],
   ["REACTION", "BRN+ICE, CHL+BOLT, PSN+FIRE: the status bursts."],
