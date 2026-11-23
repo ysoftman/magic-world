@@ -25,9 +25,23 @@ const WATER_Y = PANEL_TOP + 146;
 // The wait for a bite. At 1.0-2.6s a catch came every ~3.5s, ~22k G an hour
 // with no risk from Lv1 on — nine times hunting the town's grass and enough
 // for the whole shop in five minutes. 4-10s (with the reaction and the 1.4s
-// result hold, ~8.75s a catch) brings it to ~9k G an hour.
+// result hold, ~8.75s a catch) brings it to ~9k G an hour of rolls, of which
+// a catch pays FISH_GOLD_SHARE.
 const CAST_MIN = 4000;
 const CAST_MAX = 10000;
+// What a catch pays: this share of the fish's roll (gameState.ts POND_FISH,
+// ARCTIC_FISH), a derby's x1.5 on it, rounded once, 1G at least. The whole
+// roll (~21.7G a catch by day, ~25.0G at night) came to ~8.9k G an hour by
+// day, 11.2k in the rain, 10.3k at night, 13.4k in a derby and 19.3k with
+// all three: from Lv1 and with no risk, more than hunting the forest (~3.0k
+// without the win streak, ui/Runner.ts) or even the snow field (~6.5k), so
+// the pond paid for everything until the volcano, and for the house before
+// the FLAME DRAKE (home.ts). At 0.35, ~7.6G a catch: ~3.1k by day, 3.9k in
+// the rain, 3.6k at night, 4.7k in a derby, 6.7k with all three — about the
+// forest's hunt, as the safe choice with no EXP. The log keeps the roll
+// itself (GameState.logFish), so old saves' records stand.
+const FISH_GOLD_SHARE = 0.35;
+const fishGold = (roll: number, derby: boolean): number => Math.max(1, Math.round(roll * FISH_GOLD_SHARE * (derby ? DERBY_MULT : 1)));
 // Weather on the water (weather.ts) changes only the wait before a bite, not
 // the 700ms window to react or the odds per catch. Rain or a storm stirs the
 // town pond's fish: 3/4 the wait, so a ~8.75s cycle becomes ~7s — about 25%
@@ -48,8 +62,9 @@ const NIBBLE_START = 800;
 const NIBBLE_LEAD = 900;
 const NIBBLE_GAP = 600;
 const NIBBLE_DIP = 4;
-// log rows: "GLACIER TROUT  BEST 120G" is 24 glyphs, an unseen night row
-// "???            NIGHT ONLY" 25 — the block is centered on the 25
+// log rows: "GLACIER TROUT  BEST  42G" is 24 glyphs (the pay padded to 3),
+// an unseen night row "???            NIGHT ONLY" 25 — the block is
+// centered on the 25
 const NAME_COL = 13;
 const LOG_W = 25 * 5 * 4;
 const LOG_TOP = PANEL_TOP + 120;
@@ -438,9 +453,10 @@ export class FishingUI {
       const best = GameState.fishLog[f.name];
       const caught = best !== undefined;
       // an unseen night fish still names when it bites — that line is the
-      // whole reason to come back after dark
+      // whole reason to come back after dark. BEST is what the best roll
+      // pays on a day without a derby, so it reads as the catch's own line did
       const text = caught
-        ? `${f.name.padEnd(NAME_COL)}  BEST ${String(best).padStart(3)}G`
+        ? `${f.name.padEnd(NAME_COL)}  BEST ${String(fishGold(best, false)).padStart(3)}G`
         : `${"???".padEnd(NAME_COL)}  ${f.night ? "NIGHT ONLY" : ""}`;
       this.logRows[i].setText(text);
       this.logRows[i].setColor(!caught ? DIM_TEXT : f.night ? "#c4b5fd" : "#f5f5f5");
@@ -522,18 +538,19 @@ export class FishingUI {
     }
     const roll = Phaser.Math.Between(fish.min, fish.max);
     const derby = this.derby();
-    // gainGold()'s return value, not the raw roll, so the message never
+    // gainGold()'s return value, not what the roll pays, so the message never
     // overstates what was actually credited near the gold cap
-    const gold = GameState.gainGold(derby ? Math.round(roll * DERBY_MULT) : roll);
+    const gold = GameState.gainGold(fishGold(roll, derby));
     GameState.fishCaught += 1;
     addIngredient(GameState.pantry, "fish");
     const rare = isRareFish(fish);
     if (rare) addIngredient(GameState.pantry, "rareFish");
     // the log keeps the fish's own roll, so a derby can't inflate a record
+    const prev = GameState.fishLog[fish.name];
     const logged = GameState.logFish(fish.name, roll);
     this.dirty = true;
     this.count.setText(`FISH CAUGHT: ${GameState.fishCaught}`);
-    // longest with the tag: "+180G (x1.5) +POTION", 20 x 24 = 480px
+    // longest with the tag: "+63G (x1.5) +POTION", 19 x 24 = 456px
     let reward = `+${gold}G${derby ? ` (x${DERBY_MULT})` : ""}`;
     if (fish.bonusItem) {
       // a bag at the item's cap (itemCaps.ts) lands the fish without it
@@ -544,7 +561,10 @@ export class FishingUI {
     // log news: "+1 FISH TO COOK  NEW BEST!" is 26 x 20 = 520px of the 660.
     // A rare bite's "+1 FISH +1 RARE FISH TO COOK" is 28 (560px), so its
     // news takes a line of its own below.
-    const news = logged === "new" ? "NEW!" : logged === "best" ? "NEW BEST!" : "";
+    // The log shows what a best pays, and rolls a few apart pay the same
+    // (GOLDEN FISH's 80-120 pay 28-42G): a better roll that leaves that
+    // number where it was is kept, but isn't news
+    const news = logged === "new" ? "NEW!" : logged === "best" && fishGold(roll, false) > fishGold(prev ?? 0, false) ? "NEW BEST!" : "";
     const sep = news && (rare ? "\n" : "  ");
     this.badge.setText(`${rare ? "+1 FISH +1 RARE FISH" : "+1 FISH"} TO COOK${sep}${news}`).setVisible(true);
     // a new species gets the bestiary's capture jingle — same "added to the
