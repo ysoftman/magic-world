@@ -58,9 +58,24 @@ const TOAST_NAME = "__toast";
 export const FIELD_TOAST_Y = 176;
 // at most this many wait behind the toast on screen; past that the oldest
 // waiting status line is dropped (the oldest news only when all that waits
-// is news), so a burst can't trail stale lines for seconds (each toast is up
-// ~1.3s: 200ms in, 900ms hold, 200ms out)
+// is news), so a burst can't trail stale lines for seconds (a status line
+// is up 1.3s: 200ms in, 900ms hold, 200ms out; news 1.3s to 4.4s, see
+// toastHold)
 const TOAST_MAX_WAITING = 3;
+// a toast's fade in, and again out, around its hold
+const TOAST_FADE_MS = 200;
+// A status line's hold (no "!": SAVED, SOUND: OFF), the answer to a key
+// just pressed. News is said once and nowhere else (an unlock tip never
+// comes again), so it holds for its length: 400ms and 60ms a glyph, about
+// 17 a second as subtitles are timed, from 900ms up to 4s (an "ACHIEVEMENTS:
+// ..." batch wrapped to three lines). Held 900ms like the rest, "A DAILY OMEN
+// MARKS A FIELD: SEE THE JOURNAL!" (44 glyphs) was at full for 0.9s, 48
+// glyphs a second, and the omens' tip was never seen again (2026-11): 3.04s
+// now, "PERK: MIGHT!" 1.12s.
+const TOAST_HOLD_MS = 900;
+const NEWS_HOLD_BASE_MS = 400;
+const NEWS_HOLD_PER_GLYPH_MS = 60;
+const NEWS_HOLD_MAX_MS = 4000;
 
 interface ToastEntry {
   text: string;
@@ -74,18 +89,23 @@ interface ToastEntry {
 
 interface ToastState {
   showing: boolean;
-  // the toast up now, while `showing`, and when it went up (scene clock)
+  // the toast up now, while `showing`, when it went up (scene clock) and
+  // how long it holds at full (toastHold)
   current: ToastEntry | null;
   since: number;
+  hold: number;
   waiting: ToastEntry[];
 }
 
-// News a panel takes down after this long up is not put back in the line: it
-// has faded in (200ms) and held at full for 400ms of its 900, read. Sooner it
-// goes back to the front. Put back however long it had been up, one
-// achievement came three times over a nest's end, the shrine's talk and the
-// seal's stone, each panel opened while it was up again (2026-11).
-const TOAST_SEEN_MS = 600;
+// News a panel takes down once it has faded in and held at full for this
+// share of its hold (toastHold) is not put back in the line: most of it was
+// read. Sooner it goes back to the front. Put back however long it had been
+// up, one achievement came three times over a nest's end, the shrine's talk
+// and the seal's stone, each panel opened while it was up again (2026-11).
+// 0.8s for a short line (was 0.6s of a 900ms hold for all); 2.2s for the
+// 44-glyph omens tip, which by 1.6s (the old share, 4/9) was some 20 glyphs
+// in, and its `shown` has already marked it told, never to come again.
+const TOAST_SEEN_SHARE = 2 / 3;
 
 // per toast Text, so a scene restart (which destroys the Text) starts clean
 const toastStates = new WeakMap<PixelText, ToastState>();
@@ -95,14 +115,20 @@ const toastStates = new WeakMap<PixelText, ToastState>();
 // and was unreadable itself ("THE FOREST GATE IS OPEN!" on ITEMS). News (a
 // line with a "!": achievements, tips, "MARKET DAY! ...") comes out in order
 // once the panel closes, ahead of any put up after; one already up when a
-// panel opens goes back to the front of the line unless it had been up
-// TOAST_SEEN_MS, when it counts as read and goes. A status line already up
-// then (SAVED from just before) is put away, stale. One put up under the
+// panel opens goes back to the front of the line unless it had held
+// TOAST_SEEN_SHARE of its hold, when it counts as read and goes. A status
+// line already up then (SAVED from just before) is put away, stale. One put up under the
 // panel is pinned and shows: it answers a key pressed there. A scene that
 // holds must call pumpToasts() every frame.
 const toastHolds = new WeakMap<Phaser.Scene, () => boolean>();
 const toastsHeld = (scene: Phaser.Scene): boolean => toastHolds.get(scene)?.() === true;
 const isNews = (text: string): boolean => text.includes("!");
+
+// how long `text` holds at full between its fades (see TOAST_HOLD_MS)
+const toastHold = (text: string): number =>
+  isNews(text)
+    ? Math.min(NEWS_HOLD_MAX_MS, Math.max(TOAST_HOLD_MS, NEWS_HOLD_BASE_MS + NEWS_HOLD_PER_GLYPH_MS * text.length))
+    : TOAST_HOLD_MS;
 
 export function holdToastsWhile(scene: Phaser.Scene, held: () => boolean): void {
   toastHolds.set(scene, held);
@@ -118,7 +144,8 @@ export function pumpToasts(scene: Phaser.Scene): void {
       t.setAlpha(0);
       state.showing = false;
       state.waiting = state.waiting.filter((e) => e.pinned || isNews(e.text));
-      if (state.current && isNews(state.current.text) && scene.time.now - state.since < TOAST_SEEN_MS) state.waiting.unshift(state.current);
+      const seenMs = TOAST_FADE_MS + state.hold * TOAST_SEEN_SHARE;
+      if (state.current && isNews(state.current.text) && scene.time.now - state.since < seenMs) state.waiting.unshift(state.current);
       state.current = null;
     }
     const pinned = state.showing ? -1 : state.waiting.findIndex((e) => e.pinned);
@@ -191,7 +218,7 @@ export function showToast(scene: Phaser.Scene, text: string, y?: number, shown?:
   }
   let state = toastStates.get(t);
   if (!state) {
-    state = { showing: false, current: null, since: 0, waiting: [] };
+    state = { showing: false, current: null, since: 0, hold: TOAST_HOLD_MS, waiting: [] };
     toastStates.set(t, state);
   }
   const held = toastsHeld(scene);
@@ -231,15 +258,16 @@ function playToast(scene: Phaser.Scene, t: PixelText, state: ToastState, entry: 
   state.showing = true;
   state.current = entry;
   state.since = scene.time.now;
+  state.hold = toastHold(entry.text);
   if (entry.y !== undefined) t.setY(entry.y);
   entry.shown?.();
   t.setText(entry.text).setAlpha(0);
   scene.tweens.add({
     targets: t,
     alpha: 1,
-    duration: 200,
+    duration: TOAST_FADE_MS,
     yoyo: true,
-    hold: 900,
+    hold: state.hold,
     onComplete: () => {
       state.showing = false;
       state.current = null;
