@@ -321,7 +321,7 @@ export class DungeonScene extends Phaser.Scene {
       level,
       this.player,
       [
-        { x: DUNGEON_ENTRY.x, y: DUNGEON_ENTRY.y, color: 0xffd166 },
+        { x: DUNGEON_ENTRY.x, y: DUNGEON_ENTRY.y, color: 0xffd166, ring: true },
         { ...DUNGEON_SHRINE_POS, color: 0x7dd3fc },
         { ...cellCentre(NESTS.dungeon.at), color: 0xfbbf24 },
         ...TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({

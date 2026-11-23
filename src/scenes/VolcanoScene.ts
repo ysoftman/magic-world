@@ -291,7 +291,7 @@ export class VolcanoScene extends Phaser.Scene {
 
     // exit, the shrine + unopened chests; the drake's crater is deliberately not marked
     this.minimap = new Minimap(this, level, this.player, [
-      { x: VOLCANO_ENTRY.x, y: VOLCANO_ENTRY.y, color: 0xffd166 },
+      { x: VOLCANO_ENTRY.x, y: VOLCANO_ENTRY.y, color: 0xffd166, ring: true },
       { ...VOLCANO_SHRINE_POS, color: 0x7dd3fc },
       { ...cellCentre(NESTS.volcano.at), color: 0xfbbf24 },
       ...VOLCANO_TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({

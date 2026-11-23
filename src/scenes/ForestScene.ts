@@ -288,7 +288,7 @@ export class ForestScene extends Phaser.Scene {
       level,
       this.player,
       [
-        { x: FOREST_ENTRY.x, y: FOREST_ENTRY.y, color: 0xffd166 },
+        { x: FOREST_ENTRY.x, y: FOREST_ENTRY.y, color: 0xffd166, ring: true },
         { ...FOREST_SHRINE_POS, color: 0x7dd3fc },
         { ...cellCentre(NESTS.forest.at), color: 0xfbbf24 },
         ...FOREST_TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({

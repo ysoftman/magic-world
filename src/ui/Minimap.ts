@@ -26,6 +26,19 @@ export interface MinimapMarker {
   x: number;
   y: number;
   color: number;
+  /**
+   * A way out (a field's exit, the ABYSS's stair up): drawn as a hollow
+   * square, RING px a side, rather than the 4px dot every other landmark is.
+   * As dots the exit's yellow and the chests' and nest's next to it were one
+   * colour at a glance.
+   */
+  ring?: boolean;
+  /**
+   * The snow pass's ice hole: its dot in a 1px dark rim. Its blue and the
+   * shrine's paler one were the same dot at a glance, and on the snow's
+   * grey-blue the hole's blue alone was about 1.2:1.
+   */
+  hole?: boolean;
 }
 
 // Tile index -> minimap color. Tiles the current scene doesn't know about
@@ -109,6 +122,11 @@ const MAX_W = 160;
 const MAX_H = 120;
 const PAD = 2;
 const DOT = 5;
+// an exit's hollow square (MinimapMarker.ring) and its sides: inside the
+// quest ring's 10px hole when the goal is that exit, its corners just
+// touching the ring
+const RING = 8;
+const RING_LINE = 2;
 // clears the two-line key hint every scene draws along the bottom edge
 const BOTTOM_MARGIN = 68;
 // On touch the bottom-left corner is the d-pad's (y>=508), so the map sits
@@ -175,7 +193,28 @@ export class Minimap {
     }
     for (const m of markers) {
       mapG.fillStyle(m.color, 1);
-      mapG.fillRect((m.x / TILE) * cell - 2, (m.y / TILE) * cell - 2, 4, 4);
+      const x = (m.x / TILE) * cell;
+      const y = (m.y / TILE) * cell;
+      if (m.hole) {
+        // on whole pixels, or a fractional 1px rim comes out uneven
+        const cx = Math.round(x);
+        const cy = Math.round(y);
+        mapG.fillStyle(0x0b0b2b, 1).fillRect(cx - 3, cy - 3, 6, 6);
+        mapG.fillStyle(m.color, 1).fillRect(cx - 2, cy - 2, 4, 4);
+        continue;
+      }
+      if (!m.ring) {
+        mapG.fillRect(x - 2, y - 2, 4, 4);
+        continue;
+      }
+      // four filled edges on whole pixels, so the 2px sides stay crisp
+      // (a stroke straddles its path and comes out 1px either side)
+      const left = Math.round(x - RING / 2);
+      const top = Math.round(y - RING / 2);
+      mapG.fillRect(left, top, RING, RING_LINE);
+      mapG.fillRect(left, top + RING - RING_LINE, RING, RING_LINE);
+      mapG.fillRect(left, top + RING_LINE, RING_LINE, RING - RING_LINE * 2);
+      mapG.fillRect(left + RING - RING_LINE, top + RING_LINE, RING_LINE, RING - RING_LINE * 2);
     }
 
     this.goal = scene.add.graphics();

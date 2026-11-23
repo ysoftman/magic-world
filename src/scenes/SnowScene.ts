@@ -309,8 +309,8 @@ export class SnowScene extends Phaser.Scene {
       level,
       this.player,
       [
-        { x: SNOW_ENTRY.x, y: SNOW_ENTRY.y, color: 0xffd166 },
-        { x: SNOW_FISH_POS.x, y: SNOW_FISH_POS.y, color: 0x38bdf8 },
+        { x: SNOW_ENTRY.x, y: SNOW_ENTRY.y, color: 0xffd166, ring: true },
+        { x: SNOW_FISH_POS.x, y: SNOW_FISH_POS.y, color: 0x38bdf8, hole: true },
         { ...SNOW_SHRINE_POS, color: 0x7dd3fc },
         { ...cellCentre(NESTS.snow.at), color: 0xfbbf24 },
         ...SNOW_TREASURE_POS.filter((t) => !GameState.openedTreasures.includes(t.id)).map((t) => ({
