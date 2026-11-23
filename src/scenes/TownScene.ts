@@ -676,9 +676,15 @@ export class TownScene extends Phaser.Scene {
       // act on the entry edge and reset on exit (see updateSnowGate)
       if (this.snowOverlapActive) return;
       this.snowOverlapActive = true;
-      // post-game gate: the pass only thaws once the forest boss falls
+      // the third region: the pass only thaws once the forest's MOSS GOLEM
+      // falls (fieldGates.ts), and the line names it, as the forest's and the
+      // seals' do. A whole sentence a piece, so a page turns between them.
       if (!GameState.quest.forestBoss) {
-        this.dialogue.start(["The northern pass is", "choked with eternal", "snow...", "Something ancient stirs", "beyond the ice."]);
+        this.dialogue.start([
+          "The northern pass is choked with eternal snow...",
+          "Something ancient stirs beyond the ice.",
+          "Not yet: fell the MOSS GOLEM first.",
+        ]);
         return;
       }
       this.enterSnow();
@@ -693,9 +699,14 @@ export class TownScene extends Phaser.Scene {
       // act on the entry edge and reset on exit (see updateVolcanoGate)
       if (this.volcanoOverlapActive) return;
       this.volcanoOverlapActive = true;
-      // the last gate: the crater stays shut until the GLACIER GOLEM falls
+      // the last gate: the crater stays shut until the GLACIER GOLEM falls,
+      // and the line says so, as the pass's does
       if (!GameState.quest.snowBoss) {
-        this.dialogue.start(["A crust of black ice", "seals the crater.", "Its frost comes from", "the far snow field..."]);
+        this.dialogue.start([
+          "A crust of black ice seals the crater.",
+          "Its frost comes from the far snow field...",
+          "Not yet: fell the GLACIER GOLEM first.",
+        ]);
         return;
       }
       this.enterVolcano();
