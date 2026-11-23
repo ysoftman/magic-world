@@ -225,6 +225,12 @@ const COMPANION_SCALE = 1;
 const COMPANION_DASH_GAP = 76;
 // the CANDY icon's light pink (art/icons.ts ICON_CANDY_PALETTE): a catch's glow
 const CANDY_PINK = 0xf9a8d4;
+// A catch takes the companion's place only from one with less bond than
+// this (GameState.companionBondBonus: BOND+1 is ten rounds fought together).
+// Its bond is in its attack, so a catch that swapped it unasked sent the
+// hero into the next fight with a BOND+0 newcomer; one kept waits in the
+// bestiary (B), where it can be picked as ever.
+const KEEP_COMPANION_BOND = 1;
 // the OS's reduced-motion setting, as fx.ts reads it: no breathing, no hops
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 // BATTLE SPEED (GameState.battleSpeed: 1 / 1.5 / 2) divides every animation
@@ -2851,10 +2857,16 @@ export class BattleScene extends Phaser.Scene {
     Sfx.capture();
     GameState.inventory.candy -= 1;
     if (Math.random() < captureChance(this.enemy.curHp, this.enemy.hp)) {
-      GameState.caught.push(this.enemy.name);
-      GameState.companion = this.enemy.name;
-      await this.catchFx();
-      await this.say(`You caught ${this.enemy.name}! It joins your party!`);
+      const name = this.enemy.name;
+      GameState.caught.push(name);
+      // a companion with bond to lose stays (KEEP_COMPANION_BOND). The
+      // longest name, "You caught CURSED GOBLIN! It waits in your
+      // bestiary.", is 52 of a row's 54 glyphs.
+      const old = GameState.companion;
+      const joins = !old || old === name || GameState.companionBondBonus(old) < KEEP_COMPANION_BOND;
+      if (joins) GameState.companion = name;
+      await this.catchFx(joins);
+      await this.say(joins ? `You caught ${name}! It joins your party!` : `You caught ${name}! It waits in your bestiary.`);
       Sfx.victory();
       return this.victory(true);
     }
@@ -2865,7 +2877,9 @@ export class BattleScene extends Phaser.Scene {
 
   // A catch: the foe glows candy pink and, shrinking, is drawn into the
   // companion's place, where it lands as the new companion (in place of any
-  // old one, as GameState.companion now says). Its way (p) starts slow and
+  // old one, as GameState.companion now says) when it `joins`; otherwise it
+  // goes out in the burst there and the companion stays as it was (a kept
+  // one, KEEP_COMPANION_BOND). Its way (p) starts slow and
   // speeds up while its size shrinks fast and then slowly, and its 140px
   // hop (a flier's FLY_LIFT less, being up that much already) peaks late
   // (p * p), over the hero rather than under the foe's stat window: checked
@@ -2875,7 +2889,7 @@ export class BattleScene extends Phaser.Scene {
   // clears the hero's head (x 280..360, y 352..408) but for a brush of 12ms
   // at most (the SALAMANDER's), under a frame. BATTLE SPEED applies: 0.88s
   // at 1x.
-  private async catchFx(): Promise<void> {
+  private async catchFx(joins: boolean): Promise<void> {
     const sprite = this.enemySprite;
     this.enemyIdle?.stop();
     this.settleEnemyScale();
@@ -2908,6 +2922,7 @@ export class BattleScene extends Phaser.Scene {
     });
     sprite.setVisible(false);
     this.catchBurst.explode(16, COMPANION_X, toY);
+    if (!joins) return;
     // an old companion's breathing ran over its own texture's footing
     this.companionIdle?.stop();
     const caught = this.enemy.texture;
