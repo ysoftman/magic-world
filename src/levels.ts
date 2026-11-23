@@ -178,6 +178,8 @@ const ZONE_RIMS = [
 // patch is a clump rather than a square (sceneCommon frays its edge as well).
 // The rim only covers open `ground` — never a road, water, a tree — and never
 // a cell in `keepClear` (landmarks, chests); the roamers keep to the rect.
+// The box itself is stamped over whatever lies there, a road or a rock too,
+// so a field's road keeps a tile of open ground from every box and rim.
 function markZones(
   map: number[][],
   zones: MonsterZone[],
@@ -639,16 +641,18 @@ export function buildSnow(): number[][] {
   }
 
   // winding path: in through a gap in the top border (the way back to town),
-  // across, down into the boss basin
+  // across, down x 14 between the zones and west to the boss basin's mouth
+  // at (11,10). Every road cell keeps a tile of open ground from each zone's
+  // box and rim (markZones stamps a box over a road). It ran east under the
+  // north-east moths and down x 19 once, where the east YETI box took (19,8),
+  // and the road went in and out of the YETIs' snow. x 14 is out of their
+  // notice (3.5 tiles from the box) and passes the PEDDLER (16,7) and the
+  // seal's plate (15,10) a tile or two off.
   stamp(map, 11, 0, ["PP", "PP", "PP", "PP"]);
   stamp(map, 9, 3, ["PPPPPP"]);
   stamp(map, 9, 4, ["P", "P"]);
-  // joins the row-3 path to the row-5 one; they only touched corners
-  stamp(map, 14, 4, ["P", "P"]);
-  stamp(map, 15, 5, ["PPPPP"]);
-  stamp(map, 19, 6, ["P", "P", "P"]);
-  stamp(map, 14, 8, ["PPPP"]);
-  stamp(map, 17, 9, ["P", "P"]);
+  stamp(map, 14, 4, ["P", "P", "P", "P", "P", "P"]);
+  stamp(map, 11, 9, ["PPP"]);
 
   // frozen ponds, two overlapping 2x2 pools each (see the forest's); the
   // first keeps (3,3) beside the ice-fishing hole
