@@ -746,7 +746,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
 - 축복을 더하거나 수치를 바꾸면: 이름은 5글자까지(선택지·HUD·전투 창 태그 `STONE 6` 140px), `info` 는 24글자까지,
   README 의 제단 표를 같은 커밋에서 고친다. 효과를 새로 만들면 `BlessingEffect` 와 BattleScene 의 훅(`this.blessing`:
   `heroAtk`·`heroDef`, `victory()` 의 골드·EXP)을 같이 본다. HUD 2행은 요리·축복 태그가 EXP 막대 오른쪽 끝을
-  나눠 쓴다(`StatusHud` 의 `expBarW`, 둘 다 있으면 막대 424px). `scripts/sim-battle.ts` 에는 축복이 없다.
+  나눠 쓴다(`StatusHud` 의 `expBarW`, 요리 태그는 쌓인 `FEAST 14` 160px·축복 태그는 140px, 둘 다 있으면 막대 404px). `scripts/sim-battle.ts` 에는 축복이 없다.
 - GREED 는 그 전투의 골드(연승 보너스 포함, PUMPKIN PIE 와 더해짐)에만 걸리고 재대결·아레나 상금에는 안 걸린다.
   싼 동굴 제단의 GREED 를 화산에서 쓰면 남는다(하루 한 번 약 +165G, `shrine.ts` 머리 주석). 일부러 둔 것이다(결정:
   돌아다닐 이유).

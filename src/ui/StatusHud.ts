@@ -87,18 +87,23 @@ const COLORS = {
 };
 
 // The EXP bar runs x 516..1256 on row 2; while a meal (cooking.ts) is on,
-// its tag and battles left take the bar's right end instead: "GRILL 5" is
-// 140px right-aligned at 1256 (from 1116), the bar stops 16px short of it.
+// its tag and battles left take the bar's right end instead: a stacked meal's
+// "FEAST 14" (MEAL_LEFT_MAX) is 160px right-aligned at 1256 (from 1096), the
+// bar stops 16px short of it.
 const EXP_BAR_X = 516;
 const EXP_BAR_W = 740;
 const MEAL_TAG_RIGHT = 1256;
+const MEAL_TAG_W = 160;
 // A shrine's blessing (shrine.ts) is a tag of the same kind, "STONE 6" 140px
-// at most: alone it has the meal's place, with a meal it sits 20px left of it
-// (x 956..1096). The bar stops 16px short of the leftmost tag: 584px under
-// one, 424px under both.
-const TAG_W = 140;
+// at most: alone it has the meal's place, with a meal it sits 20px left of the
+// meal's widest (x 936..1076). The bar stops 16px short of the leftmost tag:
+// 564px under the meal, 584px under the blessing, 404px under both.
+const BLESSING_TAG_W = 140;
 const TAG_GAP = 20;
-const expBarW = (tags: number): number => (tags === 0 ? EXP_BAR_W : MEAL_TAG_RIGHT - tags * TAG_W - (tags - 1) * TAG_GAP - 16 - EXP_BAR_X);
+const expBarW = (meal: boolean, blessing: boolean): number =>
+  !meal && !blessing
+    ? EXP_BAR_W
+    : MEAL_TAG_RIGHT - (meal ? MEAL_TAG_W : 0) - (blessing ? BLESSING_TAG_W : 0) - (meal && blessing ? TAG_GAP : 0) - 16 - EXP_BAR_X;
 
 // Day/night indicator icons: 16-cell grids baked through Scale2x to 64px and
 // drawn at half that, so each Scale2x cell is one screen pixel, as the item
@@ -420,7 +425,7 @@ export class StatusHud {
     this.setSegment(9, meal ? `${MEALS[meal.key].tag} ${meal.left}` : "", COLORS.meal);
     const blessing = GameState.blessing;
     this.setSegment(10, blessing ? `${BLESSINGS[blessing.key].name} ${blessing.left}` : "", COLORS.blessing);
-    this.segments[10].setX(MEAL_TAG_RIGHT - (meal ? TAG_W + TAG_GAP : 0));
+    this.segments[10].setX(MEAL_TAG_RIGHT - (meal ? MEAL_TAG_W + TAG_GAP : 0));
 
     // Re-read every frame, swapped only on a change: weatherToday() is a hash
     // of the day number, so the icon follows the weather over midnight (and
@@ -435,7 +440,7 @@ export class StatusHud {
     const cells = (share: number, w: number, of = w): number => (Math.round((Math.max(0, share) * w) / ART_PX) * ART_PX) / of;
     this.hpBar.setScale(barShare(p.hp, maxHp, STAT_BAR_W), 1);
     this.mpBar.setScale(barShare(p.mp, p.maxMp, STAT_BAR_W), 1);
-    const barW = expBarW((meal ? 1 : 0) + (blessing ? 1 : 0));
+    const barW = expBarW(!!meal, !!blessing);
     this.expTrack.setScale(barW / EXP_BAR_W, 1);
     this.expBar.setScale(cells(Math.min(1, p.exp / expToNext(p.level)), barW, EXP_BAR_W), 1);
   }

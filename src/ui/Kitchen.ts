@@ -1,7 +1,19 @@
 import Phaser from "phaser";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
-import { canCook, cook, INGREDIENTS, type IngredientKey, MEAL_KEYS, MEALS, type MealKey, needsOf } from "../cooking";
+import {
+  canCook,
+  cook,
+  hasRoom,
+  INGREDIENTS,
+  type IngredientKey,
+  leftAfterCook,
+  MEAL_KEYS,
+  MEALS,
+  type MealKey,
+  mealCap,
+  needsOf,
+} from "../cooking";
 import { GameState } from "../gameState";
 import { mealBattles } from "../home";
 import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
@@ -27,9 +39,10 @@ import { isTouchDevice } from "./TouchControls";
 // ingredients from y+342 at a 28px pitch, each the ingredient's icon and its
 // line from x=270 ("MOONFLOWER  99/1", 320px, to 590; the icons' art keeps
 // to their middle 28px, so the pitch holds) beside what's on the table
-// (from x=640, "NOW: GRILLED FISH x5", 400px, to 1040); the message at
-// y+412 (the longest, "GRILLED FISH IS SERVED! 5 BATTLES", 33 x 14 = 462px,
-// x 409..871) and the key hint at
+// (from x=640, "NOW: GRILLED FISH x14", 420px, to 1060); the message at
+// y+412 (the longest, the stacked dish's "Too full: fight 9 more battles
+// first (max x10)", 46 x 14 = 644px, x 318..962; the question "ADD 7 MORE
+// TO GRILLED FISH (x14)? Z/ESC" is 39, 546px) and the key hint at
 // y+450. Every line keeps 20px inside the panel's 160..1120. Centered on a
 // keyboard; on touch pinned over the HUD (statusHud.ts), so it ends by
 // y=488, above the d-pad.
@@ -206,6 +219,17 @@ export class KitchenUI {
 
   private ask(): void {
     const key = MEAL_KEYS[this.index];
+    const now = GameState.meal;
+    const battles = mealBattles(GameState.houseLevel);
+    const left = leftAfterCook(now, key, battles);
+    // the dish on the table with too many battles left for a whole serving:
+    // never cooked, so the ingredients don't go for battles thrown away. Said
+    // before a short pantry, which more ingredients wouldn't fix
+    if (!hasRoom(now, key, battles)) {
+      const wait = left - mealCap(battles);
+      this.refuse(`Too full: fight ${wait} more battle${wait === 1 ? "" : "s"} first (max x${mealCap(battles)})`, 2400);
+      return;
+    }
     if (!canCook(GameState.pantry, key)) {
       const [k, n] = needsOf(MEALS[key]).find(([i, need]) => GameState.pantry[i] < need) as [IngredientKey, number];
       this.refuse(`Need ${n - GameState.pantry[k]} more ${INGREDIENTS[k]}`);
@@ -213,10 +237,17 @@ export class KitchenUI {
     }
     this.confirming = true;
     Sfx.move();
-    // cooking replaces whatever is on the table, so say so
-    const now = GameState.meal;
+    // the same dish again adds to what is left; another replaces it, so say so
     const ask = keyNames("Z/ESC");
-    this.showMsg(now ? `SWAP ${MEALS[now.key].tag} FOR ${MEALS[key].name}? ${ask}` : `COOK ${MEALS[key].name}? ${ask}`, 0);
+    const name = MEALS[key].name;
+    this.showMsg(
+      !now
+        ? `COOK ${name}? ${ask}`
+        : now.key === key
+          ? `ADD ${battles} MORE TO ${name} (x${left})? ${ask}`
+          : `SWAP ${MEALS[now.key].tag} FOR ${name}? ${ask}`,
+      0,
+    );
   }
 
   private serve(): void {
@@ -233,7 +264,8 @@ export class KitchenUI {
     GameState.mealsCooked += 1;
     GameState.save();
     Sfx.buy();
-    this.showMsg(`${MEALS[key].name} IS SERVED! ${battles} BATTLES`);
+    // the battles now on the table, a stacked serving's added in
+    this.showMsg(`${MEALS[key].name} IS SERVED! ${GameState.meal?.left ?? battles} BATTLES`);
     this.refresh();
     // on the dish's icon, at the screen's own pixel as the icons are drawn
     // (64px Scale2x art at half size): its ring 41px round, within the rows
@@ -247,9 +279,9 @@ export class KitchenUI {
     this.msg.setText("");
   }
 
-  private refuse(text: string): void {
+  private refuse(text: string, hold?: number): void {
     Sfx.error();
-    this.showMsg(text);
+    this.showMsg(text, hold);
   }
 
   // 0 keeps the line up (the cook question waits for an answer)
