@@ -1,4 +1,4 @@
-import type { IngredientKey } from "./cooking";
+import { type IngredientKey, MEAL_BATTLES, MEAL_BATTLES_MAX } from "./cooking";
 import type { MaterialKey } from "./drops";
 
 // HOME's extensions, built in order at the HOME panel (ui/HomeUI.ts), each
@@ -43,8 +43,8 @@ export const HEARTH_LEVEL = 1;
 export const GARDEN_LEVEL = 2;
 export const BEDS_LEVEL = 3;
 
-// HEARTH: how long a meal lasts (cooking.ts)
-export const mealBattles = (level: number): number => (level >= HEARTH_LEVEL ? 7 : 5);
+// HEARTH: how long a meal lasts, the serving lengths kept in cooking.ts
+export const mealBattles = (level: number): number => (level >= HEARTH_LEVEL ? MEAL_BATTLES_MAX : MEAL_BATTLES);
 
 // HERB GARDEN: what the garden gives on the first visit HOME each day (by
 // econDay(), the day crops and bounties count in, so x20 time can't speed it
