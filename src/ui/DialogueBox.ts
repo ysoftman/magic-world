@@ -266,6 +266,13 @@ export class DialogueBox {
   }
 
   private open(lines: string[] | undefined, name: string | undefined, choices: string[], onPick: ((index: number) => void) | null): void {
+    // Over a box still typing (a start or ask on top of an open talk), the
+    // old page's timer, never removed, ran on beside the new one: the new
+    // page typed two glyphs a tick, and once it was out the old timer kept
+    // firing past its end, each time pushing a question's choice guard back
+    // (as close() stops it for a box shut mid-line).
+    this.typing = false;
+    this.timer?.remove();
     this.choices = choices;
     this.onPick = onPick;
     this.escPick = choices.length - 1;
