@@ -1833,7 +1833,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   // A perk tier the hero is owed (perks.ts), asked before anything else the
-  // ELDER has to say: the pair on one row ("TAMER: CATCH +15%. PACK: ALLY
+  // ELDER has to say: the pair on one row ("TAMER: BONDING x2. PACK: ALLY
   // ATK+20%." is 38 of a touch question's 42 glyphs), then a YES/NO on the
   // one picked, since it is for good and ESC takes a question's last choice
   // ("TAKE VIGOR FOR GOOD?" is 20). More than one owed (an old save, a hero
