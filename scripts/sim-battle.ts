@@ -625,16 +625,20 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     return best;
   };
 
-  // BattleScene playerAttack()
+  // BattleScene playerAttack(): the blow counts in the combo once it lands,
+  // and an EVADE's miss breaks it, as a dodged spell's does
   const playerAttack = (): void => {
-    combo += 1;
     // a stuck foe takes it as a crit
     const roll = rollDamage(hero.atk, edgedDef(foe.def, hero.edge), Math.random, hero.edge.crit);
     const dmg = roll.crit || !stuck ? roll.dmg : roll.dmg * CRIT_MULT;
     // QUICK's first FIGHT, SEAR's burn (battleRules WEAPON_NATURE)
     const opener = opened ? 1 : hero.edge.opener;
     opened = true;
-    if (dodged()) return;
+    if (dodged()) {
+      combo = 0;
+      return;
+    }
+    combo += 1;
     const total = Math.max(1, Math.floor(dmg * (1 + comboBonus(combo) * (1 + perk("flow"))) * opener));
     const perfect = Math.random() < PERFECT;
     foe.curHp = Math.max(0, foe.curHp - (perfect ? perfectDamage(total) : total));
@@ -704,10 +708,12 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
             : !stuck && !foe.boss && !foe.giant);
     const effect = fx && canLand && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
     let total = 0;
+    let landed = 0;
     let reaction: { mult: number; extra: number } | undefined;
     for (let i = 0; i < skill.hits && foe.curHp > 0; i++) {
       // BattleScene castSkill(): an EVADE takes the first hit
       if (i === 0 && dodged()) continue;
+      landed += 1;
       const rolled = skillHit(skill, {
         atk: hero.atk,
         def: foe.def,
@@ -720,6 +726,11 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       const dmg = Math.round(rolled * reaction.mult) + (i === 0 ? reaction.extra : 0);
       foe.curHp = Math.max(0, foe.curHp - dmg);
       total += dmg;
+    }
+    // the EVADE took it whole (a one-hit move): a miss, no combo or effect
+    if (landed === 0) {
+      combo = 0;
+      return;
     }
     // CHAIN, as an attack spell; a weapon tech one more hit, as a FIGHT
     combo = weak || skill.style === "weapon" ? combo + 1 : 0;
