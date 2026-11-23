@@ -341,7 +341,12 @@ export class SnowScene extends Phaser.Scene {
     // the quit question (askQuitToTitle)
     this.dialogue = this.panels.add(new DialogueBox(this, []));
     // the field's shrine (shrine.ts): Z beside it (update) offers gold for a blessing
-    this.shrine = new Shrine(this, "snow", SNOW_SHRINE_POS, this.player, this.dialogue, { prayed: () => this.holdFights() });
+    // (no ownKey: the scene's Z prays, so `blocked` only hides the stone's Z
+    // cue, ui/reachCue.ts, through the exits' and the fights' fades)
+    this.shrine = new Shrine(this, "snow", SNOW_SHRINE_POS, this.player, this.dialogue, {
+      blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
+      prayed: () => this.holdFights(),
+    });
     // the field's seal (seals.ts): its stone, its three rune plates, its keeper
     new Seal(this, "snow", this.player, this.dialogue, {
       back: !!back,
@@ -367,7 +372,11 @@ export class SnowScene extends Phaser.Scene {
     });
     // the PEDDLER, on the days this field is his (peddler.ts)
     this.peddler = Peddler.here("snow")
-      ? new Peddler(this, SNOW_PEDDLER_POS, this.player, this.dialogue, { bought: () => this.holdFights() })
+      ? new Peddler(this, SNOW_PEDDLER_POS, this.player, this.dialogue, {
+          // (as the shrine's: only his Z cue reads it)
+          blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
+          bought: () => this.holdFights(),
+        })
       : null;
     // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
     this.panels.add(new SettingsUI(this, () => this.quit()), "O");
