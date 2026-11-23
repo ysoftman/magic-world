@@ -306,9 +306,13 @@ export const DUNGEON_ENTRY = { x: 10 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 }
 export const DUNGEON_ZONES: MonsterZone[] = [
   { cx: 4 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 3 },
   { cx: 15 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 3 },
-  // A row lower than it was: at row 12 the king (drawn 1.5x) reached 40px up
-  // into the boss room's top wall, now a solid rock face rather than trunks.
-  { cx: 10 * TILE, cy: 13 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 },
+  // The king's room is x 7..12, rows 11-12, under the doorway at (9..10, 10);
+  // rows 13-14 under it are the cave's south passage, open from x 1 to 18.
+  // A box on rows 12..14 took the king's body (36px under its middle) down
+  // to y 924, across the whole passage. In this one its body ends at y 860,
+  // so row 14 stays free, and the 96px sprite's top comes 8px into the room's
+  // top wall (12 at the top of a hop). Centred on row 12 it came 40px in.
+  { cx: 10 * TILE, cy: 12.25 * TILE, w: 3 * TILE, h: 1.5 * TILE, count: 1 },
   // clear of the entry spawn at (10.5, 3.5) — this zone used to cover it, so
   // walking into the cave dropped the player straight onto a bat. A column
   // right of x=11, where a bat at its left limit overlapped the pillar at (9,4).
