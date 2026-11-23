@@ -1183,11 +1183,15 @@ export class BattleScene extends Phaser.Scene {
     this.frozenText = this.add.pixelText(0, 90, "FRZ", retroStyle(5, "#67e8f9")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     this.wardText = this.add.pixelText(0, 90, "WRD", retroStyle(5, "#93c5fd")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     // the meal's tag and battles left, this one counted, on the MP row
-    // right-aligned in the window: "MP 999/999" and its bar end at x=304, the
-    // longest tag "GRILL 5" (140px) starts at 336; y 136..156, 2px under the
-    // status tags' second row (to 134) and 16px over the blessing's
+    // right-aligned in the window: "MP 999/999" and its bar end at x=304.
+    // Size 4, as the LIMIT row is: a stacked meal's longest, "FEAST 14" or
+    // "GRILL 14" (cooking.ts MEAL_LEFT_MAX), is 8 x 16 = 128px, x 348..476,
+    // 44px clear; at size 5 it was 160px from x 316, 12px from the figures
+    // where the status tags keep 20 (PLAYER_STATUS_MIN_X). y 136..152, its
+    // foot level with the MP figures', 2px under the status tags' second row
+    // (to 134) and 20px over the blessing's
     if (this.meal)
-      this.add.pixelText(476, 136, `${this.meal.def.tag} ${this.meal.left}`, retroStyle(5, "#fdba74")).setOrigin(1, 0).setDepth(STAT_DEPTH);
+      this.add.pixelText(476, 136, `${this.meal.def.tag} ${this.meal.left}`, retroStyle(4, "#fdba74")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     // the blessing's the same on the STREAK row under it: "STREAK 999" ends
     // at x=304, "STONE 6" (140px) starts at 336, y 172..192 in the window's 200
     if (this.blessing)
