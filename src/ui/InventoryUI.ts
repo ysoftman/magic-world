@@ -698,10 +698,13 @@ export class InventoryUI {
       this.mapTitle.setVisible(false);
       return;
     }
-    // "MAP 1: DIG AT THE X - TOWN FIELDS" (33 glyphs), "MAP 1: FOUND ON
-    // MONSTERS NOW AND THEN" (37): both inside the info line's 40
+    // "MAP 1: DIG (Z) AT THE X - TOWN FIELDS" (37 glyphs, 518px), "MAP 1:
+    // FOUND ON MONSTERS NOW AND THEN" (37): both inside the info line's 40.
+    // The key is named: nothing else said Z is what digs
     const map = GameState.treasureMaps[item.slot];
-    this.info.setText(map ? `${item.label}: DIG AT THE X - ${REGIONS[map.region].name}` : `${item.label}: FOUND ON MONSTERS NOW AND THEN`);
+    this.info.setText(
+      map ? `${item.label}: DIG (Z) AT THE X - ${REGIONS[map.region].name}` : `${item.label}: FOUND ON MONSTERS NOW AND THEN`,
+    );
     if (map) drawTreasureMap(this.mapView, map, MAP_AREA);
     this.mapView.setVisible(!!map);
     this.mapTitle.setText(map ? REGIONS[map.region].name : "").setVisible(!!map);

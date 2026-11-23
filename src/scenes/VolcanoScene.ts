@@ -268,6 +268,8 @@ export class VolcanoScene extends Phaser.Scene {
       this,
       [
         ["HJKL", "MOVE"],
+        // the shrine, the seal, the nest, the PEDDLER, a treasure map's X
+        ["Z", "CHECK"],
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],

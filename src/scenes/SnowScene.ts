@@ -281,7 +281,9 @@ export class SnowScene extends Phaser.Scene {
       this,
       [
         ["HJKL", "MOVE"],
-        ["Z", "FISH"],
+        // the ice hole, and the shrine, seal, nest, PEDDLER and a map's X as
+        // in the other fields; 17 glyphs, under HelpPopup's COL_W
+        ["Z", "FISH/CHECK"],
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
