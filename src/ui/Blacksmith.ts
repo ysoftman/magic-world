@@ -47,7 +47,7 @@ export function bakeCraftedGear(scene: Phaser.Scene): void {
 // fee from x=640 (the icons' art keeps to their middle 28px, so the pitch
 // holds) — the message at y+392 (the longest, "FORGE GLACIER MAIL FOR 400G?
 // Z/ESC", 34 x 14 = 476px, x 402..878; REFINE's "MYTHRIL SHIELD+5 FOR
-// 5000G? Z/ESC" is 462px) and the key hint at y+422 ("HL: MODE   JK: MOVE
+// 9000G? Z/ESC" is 462px) and the key hint at y+422 ("HL: MODE   JK: MOVE
 // Z: REFINE   ESC: CLOSE", 44 x 16 = 704px), in a 960 x 440 panel. Centered
 // on a keyboard; on touch it's pinned over the HUD (statusHud.ts), so it all
 // ends by y=448, above the d-pad (y>=508) and Z (y>=532).

@@ -98,9 +98,9 @@ export class Peddler {
     }
     Sfx.buy();
     const line = (o: PeddlerOffer, i: number): string => (sold[i] ? `${o.label}: sold.` : `${o.label} for ${o.price} G.`);
-    // The longest ("2 SPIDER SILK for 1170 G." is not a pair, but 2 FROST
-    // SCALE at 1170 and 3 HI-POTION at 60 are: 25 + 22 glyphs) pack into two
-    // rows of the touch box's 42. ESC (pick 2, past both) walks away.
+    // The longest ("2 SPIDER SILK for 435 G." and "2 FROST SCALE for 840
+    // G.", 24 glyphs, and "3 HI-POTION for 60 G.", 21) pack into two rows of
+    // the touch box's 42. ESC (pick 2, past both) walks away.
     this.dialogue.ask(
       ["Goods you won't find in town, today only.", line(pieces, 0), line(deal, 1), "Which?"],
       "PEDDLER",
@@ -130,7 +130,7 @@ export class Peddler {
       this.dialogue.start(["Your bag holds no more of those."], "PEDDLER");
       return;
     }
-    // "2 FROST SCALE for 1170 G?" is 25 glyphs: the last page's one touch row
+    // "2 FROST SCALE for 840 G?" is 24 glyphs: the last page's one touch row
     this.dialogue.ask([`${o.label} for ${o.price} G?`], "PEDDLER", ["YES", "NO"], (i) => {
       if (i !== 0 || !buyFromPeddler(GameState, o, this.day, which)) return;
       Sfx.buy();

@@ -2265,7 +2265,7 @@ export class TownScene extends Phaser.Scene {
   // most 42 glyphs (the touch box's row) and the delivery starts on a row of
   // its own; the longest talk — a bounty still open plus a delivery ready —
   // fills four rows ("BOUNTY: FROST MOTH 5/6 REWARD: 342 GOLD." 1 row, 2
-  // with the omen's "THE OMEN FAVORS IT."; "DELIVER 4 SPIDER SILK FOR 1560
+  // with the omen's "THE OMEN FAVORS IT."; "DELIVER 4 FROST SCALE FOR 1120
   // GOLD + A BOMB. YOU HAVE 5." 2) and the question gets a page of its own
   // over the choices.
   //

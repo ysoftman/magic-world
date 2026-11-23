@@ -19,7 +19,8 @@ export interface TownEvent {
 // The discount only touches buying: selling stays at half the base price, so
 // a market-day buy (80%) sold back (50%) loses 30% — no buy/sell loop. The
 // x1.5s lift an ordinary day's take by half without outrunning the wilds:
-// a pond catch averages ~22G, a full farm of CORN ~270G per 8 hours.
+// a pond catch averages ~7.6G (a third of its roll, ui/Fishing.ts), a full
+// farm of CORN ~270G per 8 hours.
 export const MARKET_DISCOUNT = 0.2;
 export const DERBY_MULT = 1.5;
 export const HARVEST_MULT = 1.5;
