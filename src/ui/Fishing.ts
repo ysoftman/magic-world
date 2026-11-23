@@ -43,13 +43,23 @@ const CAST_MAX = 10000;
 const FISH_GOLD_SHARE = 0.35;
 const fishGold = (roll: number, derby: boolean): number => Math.max(1, Math.round(roll * FISH_GOLD_SHARE * (derby ? DERBY_MULT : 1)));
 // Weather on the water (weather.ts) changes only the wait before a bite, not
-// the 700ms window to react or the odds per catch. Rain or a storm stirs the
-// town pond's fish: 3/4 the wait, so a ~8.75s cycle becomes ~7s — about 25%
-// more fish an hour. A blizzard on the snow field slows the ice hole (5/4:
-// ~10.5s, ~17% fewer).
+// the window to react (BITE_WINDOW) or the odds per catch. Rain or a storm
+// stirs the town pond's fish: 3/4 the wait, so a ~8.75s cycle becomes ~7s —
+// about 25% more fish an hour. A blizzard on the snow field slows the ice
+// hole (5/4: ~10.5s, ~17% fewer).
 const WET_BITE_WAIT = 0.75;
 const BLIZZARD_BITE_WAIT = 1.25;
-const BITE_WINDOW = 700;
+// How long a bite waits for Z, at the town pond and the snow field's ice
+// hole alike. At 700ms a player slower than that landed nothing at all: no
+// FISH or RARE FISH for the kitchen, no log, none of its achievements,
+// though the "!", the float's drop, the splash and the hit sound all tell
+// the bite at once. 1.2s takes in a slow reaction. The gold an hour is the
+// wait's (4-10s): a quick hand still lands in ~0.35s, so the ~8.75s cycle
+// and FISH_GOLD_SHARE's figures stand, and a slow one now makes ~9.4s a
+// catch instead of none. Mashing Z gains nothing new: it caught every bite
+// at 700ms already, a press before the bite being dropped as it comes
+// (update()) at no cost.
+const BITE_WINDOW = 1200;
 const RESULT_HOLD = 1400;
 // Fake nibbles: 0-2 small twitches of the float during the wait, so 4-10s of
 // nothing doesn't read as a frozen panel. Made unlike a real bite on purpose:
@@ -112,7 +122,8 @@ const SPLASH: FieldFx = {
   // rings, a jet bouncing back, foam; with no stone dropped in first, from
   // just before the hit to the last rings
   sheet: { fx: splash, opts: { stone: false }, span: [0.15, 1.65], frames: 15, crop: [22, 20, 152, 100] },
-  // its 1.5s at 1.4x, done inside the bite's 0.7s and the 1.4s result
+  // its 1.5s at 1.4x, done inside the bite's 1.2s window (a catch cuts it
+  // short for the GEYSER's column)
   ms: 1100,
 };
 // A catch: the fish pulled out throws up a column of water from where the
@@ -388,7 +399,7 @@ export class FishingUI {
         this.rings.stop().setVisible(false);
         playFieldFx(this.spray, SPLASH);
         // a press made while casting must not carry into the window — only a
-        // press inside the 700ms bite window should count as a catch
+        // press inside the bite window (BITE_WINDOW) should count as a catch
         this.zQueued = false;
         Sfx.hit();
       }
@@ -499,7 +510,7 @@ export class FishingUI {
     // BITES", is 20 x 24 = 480px (x 400..880) inside the 700 panel
     this.status.setText(weather ? `CASTING...\n${weather.note}` : "CASTING...");
     // a Z press while casting must not carry into the bite window — only a
-    // press inside the window (700ms) should count as a catch
+    // press inside the window (BITE_WINDOW) should count as a catch
     this.zQueued = false;
     Sfx.move();
   }
