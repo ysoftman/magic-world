@@ -2,13 +2,32 @@ import Phaser from "phaser";
 import { abyssOpen } from "../abyss";
 import { ARENA_RECOVER_PCT, type ArenaRun, arenaLineup, arenaOpen } from "../arena";
 import { OVERWORLD_THEME, Sfx } from "../audio";
-import { boardRankLines, takeBoardRank } from "../boardRank";
+import { boardRankLines, nextBoardRank, takeBoardRank } from "../boardRank";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD } from "../config";
-import { canDeliver, deliver, deliveryReward, materialName, rollDeliveryIfStale } from "../delivery";
+import { canDeliver, deliver, deliveryFits, deliveryReward, materialName, rollDeliveryIfStale } from "../delivery";
 import { eventToday } from "../events";
-import { acceptFavor, completeFavor, favorProgress, favorStatus, favorStep, materialNameOf } from "../favors";
+import {
+  acceptFavor,
+  completeFavor,
+  favorProgress,
+  favorStatus,
+  favorStep,
+  giveRewardItems,
+  materialNameOf,
+  type RewardItems,
+} from "../favors";
 import { encounterOut } from "../fx";
-import { cropProgress, type DeliveryState, econDay, FARM_PLOTS, FIRE_BEASTS, GameState, isNight, type VillagerKey } from "../gameState";
+import {
+  type BountyState,
+  cropProgress,
+  type DeliveryState,
+  econDay,
+  FARM_PLOTS,
+  FIRE_BEASTS,
+  GameState,
+  isNight,
+  type VillagerKey,
+} from "../gameState";
 import { BEDS_LEVEL, houseTexture } from "../home";
 import type { CappedItem } from "../itemCaps";
 import {
@@ -1660,8 +1679,15 @@ export class TownScene extends Phaser.Scene {
       }
       Sfx.buy();
       GameState.save();
+      // the chain's last ELIXIR is handed over as the ELDER's are, and a bag
+      // at its cap says what came instead (bagLines)
       this.dialogue.start(
-        ["Thank you, hero!", `Take ${paid.gold} gold.`, ...(paid.elixir ? ["And this ELIXIR. That's", "all I needed. Thanks!"] : [])],
+        [
+          "Thank you, hero!",
+          `Take ${paid.gold} gold.`,
+          ...(paid.elixir ? ["And this ELIXIR. That's", "all I needed. Thanks!"] : []),
+          ...this.bagLines(paid.bag),
+        ],
         name,
       );
     };
@@ -2222,12 +2248,18 @@ export class TownScene extends Phaser.Scene {
   // hands it over, on a row of its own after the job's lines. A rank that
   // was already waiting (a save from before the ranks) is handed over by
   // any talk, one a talk.
+  //
+  // A job whose gold won't all fit under MAX_GOLD asks first (purseAsk):
+  // YES pays what fits and counts the job, NO leaves it as it was. Refused
+  // outright, as they were, a purse at its cap stopped the ranks dead — the
+  // bounty stayed up unclaimed past every day's turn (rollBountyIfStale), so
+  // no new one came, and every delivery was turned away — when the ranks are
+  // there for that purse (boardRank.ts "Why").
   private startBountyDialogue(): void {
     GameState.rollBountyIfStale();
     const b = GameState.bounty;
     if (!b) return;
     const d = rollDeliveryIfStale();
-    const name = materialName(d.material);
     const lines: string[] = [];
     // a rank already waiting comes first, before today's jobs
     const waiting = this.boardRankUp(false);
@@ -2239,21 +2271,40 @@ export class TownScene extends Phaser.Scene {
       // run, 19 glyphs, a second row at most
       if (GameState.omenFavors(b)) lines.push("THE OMEN FAVORS IT.");
     } else if (GameState.gold + b.reward > MAX_GOLD) {
-      // refused whole, as the delivery is (delivery.ts deliver()): gainGold()
-      // would credit only what fits. Unclaimed, it stays up, past the day's
-      // turn too, until there's room (GameState.rollBountyIfStale);
-      // "BOUNTY COMPLETE! YOUR PURSE IS TOO FULL." is one row (40 glyphs)
-      lines.push("BOUNTY COMPLETE!", "YOUR PURSE IS TOO FULL.");
+      // the question, then the rest of the talk (the waiting rank, the
+      // delivery) as a talk of its own. NO keeps it up, past the day's turn
+      // too, until there's room or a YES
+      this.dialogue.ask(["BOUNTY COMPLETE!", ...this.purseAsk("CLAIM IT")], "BOUNTY BOARD", ["YES", "NO"], (i) => {
+        const said = i === 0 ? this.claimBounty(b, waiting) : ["THE BOUNTY STAYS UP."];
+        this.boardDelivery(d, [...said, ...waiting]);
+      });
+      return;
     } else {
-      const gained = GameState.gainGold(b.reward);
-      b.claimed = true;
-      lines.push("BOUNTY COMPLETE!", `TAKE ${gained} GOLD.`, ...(waiting.length > 0 ? [] : this.boardRankUp(true)));
-      GameState.save();
+      lines.push("BOUNTY COMPLETE!", ...this.claimBounty(b, waiting));
     }
     lines.push(...waiting);
+    this.boardDelivery(d, lines);
+  }
+
+  // Pays a finished bounty, what fits under MAX_GOLD, and marks it claimed:
+  // its lines, the gold and (unless a waiting rank was this talk's) how far
+  // the next rank is. At the cap a YES gets no gold at all: "BOUNTY CLAIMED."
+  private claimBounty(b: BountyState, waiting: string[]): string[] {
+    const gained = GameState.gainGold(b.reward);
+    b.claimed = true;
+    const rank = waiting.length > 0 ? [] : this.boardRankUp(true);
+    GameState.save();
+    return [gained > 0 ? `TAKE ${gained} GOLD.` : "BOUNTY CLAIMED.", ...rank];
+  }
+
+  // The talk's delivery after `lines` (the bounty's): materials are the
+  // BLACKSMITH's too, so they're only taken on a YES under the last page (NO,
+  // or ESC, keeps them). Pay that won't all fit asks as the bounty does.
+  private boardDelivery(d: DeliveryState, lines: string[]): void {
     if (d.done) {
       lines.push("\nDELIVERY DONE TODAY.");
     } else {
+      const name = materialName(d.material);
       const reward = deliveryReward(d.material, d.need);
       // one string, so the page breaks before it, never inside it: with a
       // rank's rows ahead of it "YOU HAVE 0." was left alone on a second page
@@ -2261,9 +2312,10 @@ export class TownScene extends Phaser.Scene {
         `\nDELIVER ${d.need} ${name} FOR ${reward.gold} GOLD${reward.bomb ? " + A BOMB" : ""}. YOU HAVE ${GameState.inventory[d.material]}.`,
       );
       if (canDeliver(d)) {
-        lines.push(`HAND IN ${d.need} ${name}?`);
+        const fits = deliveryFits(d);
+        lines.push(...(fits ? [`HAND IN ${d.need} ${name}?`] : this.purseAsk(`HAND IN ${name}`)));
         this.dialogue.ask(lines, "BOUNTY BOARD", ["YES", "NO"], (i) => {
-          if (i === 0) this.handInDelivery(d);
+          if (i === 0) this.handInDelivery(d, !fits);
         });
         return;
       }
@@ -2271,27 +2323,55 @@ export class TownScene extends Phaser.Scene {
     this.dialogue.start(lines, "BOUNTY BOARD");
   }
 
-  // the board's YES: paid first, then the pieces go (delivery.ts deliver())
-  // A reward's items into the bag (GameState.gainItem), and the lines its
-  // dialogue ends on when the bag was at that item's cap (itemCaps.ts) and
-  // some were left behind: 18 glyphs each, inside the box's rows
-  private giveItems(key: CappedItem, n: number): string[] {
-    return GameState.gainItem(key, n) < n ? ["Your bag was full:", "not all of it fit."] : [];
+  // A job's question when its gold won't all fit: what the purse still takes,
+  // then whether to do it for the BOUNTY RANK (not "RANK" alone, AGENTS.md
+  // "게시판 등급"), or just "ANYWAY" at LEGEND. Touch rows (42): "YOUR PURSE
+  // TAKES ONLY 9998G." 28, "YOUR PURSE TAKES NO MORE GOLD." 30, "HAND IN
+  // SPIDER SILK FOR YOUR BOUNTY RANK?" 41 (a material name of 11 glyphs, the
+  // longest; no count, which the DELIVER row has). The question is a page of
+  // its own on touch, and can be on a keyboard too, so it names the pieces:
+  // "HAND THEM IN" was left with nothing to point at.
+  private purseAsk(verb: string): string[] {
+    const room = Math.max(0, MAX_GOLD - GameState.gold);
+    return [
+      room > 0 ? `YOUR PURSE TAKES ONLY ${room}G.` : "YOUR PURSE TAKES NO MORE GOLD.",
+      `${verb} ${nextBoardRank(GameState) ? "FOR YOUR BOUNTY RANK" : "ANYWAY"}?`,
+    ];
   }
 
-  private handInDelivery(d: DeliveryState): void {
+  // A one-time reward's items into the bag (favors.ts giveRewardItems, what
+  // the bag turns away paid at the SHOP's price), and the line its talk ends on
+  // when the bag was at that item's cap (itemCaps.ts).
+  private giveItems(key: CappedItem, n: number): string[] {
+    return this.bagLines(giveRewardItems(key, n));
+  }
+
+  // One sentence, so a page turns before it, never inside it: "BAG FULL: +300G
+  // INSTEAD." 24 glyphs (25 at 4 digits), "BAG AND PURSE FULL: THE REST IS
+  // LOST." 37 ("...: NONE OF IT FIT." 35 when nothing went in), all inside the
+  // touch row's 42. The gold is what landed, short of the price where the
+  // purse hit MAX_GOLD.
+  private bagLines(r: RewardItems | null): string[] {
+    if (!r || r.over === 0) return [];
+    if (r.gold > 0) return [`BAG FULL: +${r.gold}G INSTEAD.`];
+    return [r.added > 0 ? "BAG AND PURSE FULL: THE REST IS LOST." : "BAG AND PURSE FULL: NONE OF IT FIT."];
+  }
+
+  // the board's YES: paid first, then the pieces go (delivery.ts deliver());
+  // `force` when it was the purse's question (purseAsk)
+  private handInDelivery(d: DeliveryState, force: boolean): void {
     const name = materialName(d.material);
-    const paid = deliver(d);
+    const paid = deliver(d, { force });
     if (!paid) {
       this.dialogue.start(["YOUR PURSE IS TOO FULL.", "COME BACK WITH ROOM."], "BOUNTY BOARD");
       return;
     }
     const rank = this.boardRankUp(true);
     GameState.save();
-    this.dialogue.start(
-      [`DELIVERED ${d.need} ${name}!`, `TAKE ${paid.gold} GOLD${paid.bomb ? " AND A BOMB" : ""}.`, ...rank],
-      "BOUNTY BOARD",
-    );
+    // at the cap the gold line goes, or says the BOMB alone
+    const bomb = paid.bomb ? " AND A BOMB" : "";
+    const take = paid.gold > 0 ? [`TAKE ${paid.gold} GOLD${bomb}.`] : paid.bomb ? ["TAKE A BOMB."] : [];
+    this.dialogue.start([`DELIVERED ${d.need} ${name}!`, ...take, ...rank], "BOUNTY BOARD");
   }
 
   // The board's rank lines (boardRank.ts), each on a row of its own:

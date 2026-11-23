@@ -106,17 +106,25 @@ export function canDeliver(d: DeliveryState): boolean {
   return !d.done && GameState.inventory[d.material] >= d.need;
 }
 
+/** Whether today's pay all fits under MAX_GOLD (else the board asks before taking the pieces). */
+export function deliveryFits(d: DeliveryState): boolean {
+  return GameState.gold + deliveryReward(d.material, d.need).gold <= MAX_GOLD;
+}
+
 /**
  * Hands today's pieces in. Refused whole when the pay won't all fit under
  * MAX_GOLD, as the shop refuses such a sale: gainGold() credits only what
  * fits, so at 9800G four FROST SCALE (1560G) paid 199G and took all four.
  * Refused, the materials stay and the request stays open, the same edge the
- * bounty claim guards. Null when nothing happened.
+ * bounty claim guards. `force` is the board's YES to "YOUR PURSE TAKES ONLY
+ * 199G." (TownScene): the pieces go and only what fits is paid, so a purse at
+ * its cap still counts the job toward the BOUNTY RANK (boardRank.ts) — the
+ * dailies' one reward left there. Null when nothing happened.
  */
-export function deliver(d: DeliveryState): { gold: number; bomb: boolean } | null {
+export function deliver(d: DeliveryState, opts: { force?: boolean } = {}): { gold: number; bomb: boolean } | null {
   if (!canDeliver(d)) return null;
   const reward = deliveryReward(d.material, d.need);
-  if (GameState.gold + reward.gold > MAX_GOLD) return null;
+  if (!opts.force && !deliveryFits(d)) return null;
   const gold = GameState.gainGold(reward.gold);
   GameState.inventory[d.material] -= d.need;
   // a bag full of BOMBs (itemCaps.ts) takes no more: the gold alone is told

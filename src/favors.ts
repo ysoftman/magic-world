@@ -1,6 +1,8 @@
 import { MAX_GOLD } from "./config";
 import { MATERIALS, type MaterialKey } from "./drops";
 import { ALL_FISH, type FavorState, GameState, type QuestState, type VillagerKey } from "./gameState";
+import type { CappedItem } from "./itemCaps";
+import { SHOP_ITEMS } from "./shopItems";
 
 // The townsfolk's favors: a three-step chain each that sends the hero back to
 // a system the villager already talks about — the FARMER to the farm, the
@@ -155,25 +157,51 @@ export function acceptFavor(key: VillagerKey): void {
   GameState.favors[key] = { step: stateOf(key).step, accepted: true, snap: step.counter ? step.counter() : 0 };
 }
 
+/** What a one-time reward's items came to: how many went in the bag, how many it turned away, the gold paid for those. */
+export interface RewardItems {
+  added: number;
+  over: number;
+  gold: number;
+}
+
+/**
+ * A one-time reward's items into the bag: the ELDER's and the HUNTER's
+ * (TownScene giveItems) and a favor chain's last ELIXIR. What the bag's cap
+ * (itemCaps.ts) turns away is paid at its SHOP price instead (shopItems.ts,
+ * an ELIXIR 100G), as much of it as fits under MAX_GOLD. Such a reward
+ * never comes again, so losing it was losing it for good — and the bag's
+ * caps are low enough that it often was: the ELDER pays 2-3 ELIXIRs at a
+ * time against a cap of 3. What repeats (a fight's loot, chests, the
+ * delivery's BOMB) still loses what doesn't fit.
+ */
+export function giveRewardItems(key: CappedItem, n: number): RewardItems {
+  const added = GameState.gainItem(key, n);
+  const over = n - added;
+  const price = SHOP_ITEMS.find((s) => s.invKey === key)?.price ?? 0;
+  const gold = over > 0 ? GameState.gainGold(over * price) : 0;
+  return { added, over, gold };
+}
+
 /**
  * Pays a ready step and moves the chain on: the gold lands first, then the
- * pieces it asked for leave the bag and the last step adds an ELIXIR. "full"
- * when the gold won't all fit under MAX_GOLD (gainGold() would credit only
- * what fits and the pieces would still go) — nothing is paid or taken and
- * the step stays ready, the same edge the bounty claim and the delivery
- * guard. Null when the step isn't ready.
+ * pieces it asked for leave the bag and the last step hands over an ELIXIR
+ * (`elixir`), or its price where the bag holds its cap of them (`bag`, see
+ * giveRewardItems). "full" when the step's gold won't all fit under MAX_GOLD
+ * (gainGold() would credit only what fits and the pieces would still go) —
+ * nothing is paid or taken and the step stays ready, the same edge the shop
+ * guards. Null when the step isn't ready.
  */
-export function completeFavor(key: VillagerKey): { gold: number; elixir: boolean } | "full" | null {
+export function completeFavor(key: VillagerKey): { gold: number; elixir: boolean; bag: RewardItems | null } | "full" | null {
   const step = favorStep(key);
   if (!step || favorStatus(key) !== "ready") return null;
   if (GameState.gold + step.gold > MAX_GOLD) return "full";
   const gold = GameState.gainGold(step.gold);
   if (step.takes) GameState.inventory[step.takes] -= step.need;
   const next = stateOf(key).step + 1;
-  // the last step's ELIXIR, unless the bag holds its cap of them (itemCaps.ts)
-  const elixir = next >= FAVORS[key].length && GameState.gainItem("elixir") > 0;
+  const elixir = next >= FAVORS[key].length;
+  const bag = elixir ? giveRewardItems("elixir", 1) : null;
   GameState.favors[key] = { step: next, accepted: false, snap: 0 };
-  return { gold, elixir };
+  return { gold, elixir, bag };
 }
 
 export const allFavorsDone = (): boolean => FAVOR_GIVERS.every((k) => favorStatus(k) === "done");

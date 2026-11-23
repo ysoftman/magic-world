@@ -990,9 +990,10 @@ export const GameState = {
     // walk back to the board before the day rolled over
     if (this.bounty && !this.bounty.claimed && this.bounty.have >= this.bounty.need) {
       // unless it won't all fit under MAX_GOLD: gainGold() credits only what
-      // fits, so a purse the board refused (TownScene) lost the rest here. It
-      // stays up as today's instead, for the board to pay whole once there's
-      // room; BOUNTY HUNTER counts it then
+      // fits, so a purse that said NO at the board (TownScene purseAsk) lost
+      // the rest here. It stays up as today's instead, for the board to pay
+      // whole once there's room, or what fits on a YES; BOUNTY HUNTER counts
+      // it then
       if (this.gold + this.bounty.reward > MAX_GOLD) {
         this.bounty.day = econDay();
         return;

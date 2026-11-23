@@ -1032,7 +1032,7 @@ BOUNTY BOARD 의 일일 바운티는 `DEED_SHARE`(절반)로 처치 의뢰 대�
 
 - 과제는 이미 있는 카운터로 센다(`GameState.deedCounters()`: `feats.parries`·`feats.eliteWins`·`feats.perfects`·
   `feats.reactions`·`feats.limitKills`, `prayers`, `runnersCaught`). 바운티는 게시될 때의 값(`snap`)을 적고 진행은 그 뒤 늘어난 만큼이다. `have` 는 `syncBounty()` 가
-  저장할 때마다와 게시판이 굴리기 전에 맞춘다. 그래서 `have` 를 읽는 곳(게시판 대화, 일지, 날 넘김 정산, 상한 거부)은
+  저장할 때마다와 게시판이 굴리기 전에 맞춘다. 그래서 `have` 를 읽는 곳(게시판 대화, 일지, 날 넘김 정산, 상한 질문)은
   처치 의뢰와 같은 코드이고 전투·필드는 바운티를 모른다. 새 과제는 카운터 하나와 `DEEDS` 한 줄이다.
 - 전투 안에서 세는 과제는 카운터를 `feats.ts`(`Feats`·`noFeats`·`loadFeats`)에 두고 BattleScene 에서 한 줄로 올린다:
   PARRY 는 `syncLimit`, PERFECT 는 `playerAttack` 의 `perfectDamage` 다음 줄, 반응은 `react()` 끝, LIMIT 마무리는
@@ -1098,6 +1098,14 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
 
 - 만든 이유(실제 사례): 메인·HUNTER 의뢰를 다 끝낸 세이브는 HUD 칸이 `QUEST DONE` 이고 일지에 일일 바운티·납품·주민 부탁만 남았는데, 그
   보상이 골드뿐이라 9999G 상한에서는 할 이유가 없었다. 등급은 그 일일 과제가 쌓이는 곳이다.
+- 골드 상한(9999G)에 걸리는 일은 거부하지 않고 묻는다(`TownScene.purseAsk`): 바운티는 `BOUNTY COMPLETE!` 다음 `YOUR PURSE TAKES ONLY 120G.`(0G 면
+  `YOUR PURSE TAKES NO MORE GOLD.`, 최장 30글자)와 `CLAIM IT FOR YOUR BOUNTY RANK?`(30), 납품은 안내 줄 다음 같은 줄과 `HAND IN SPIDER SILK FOR YOUR
+  BOUNTY RANK?`(41, 소재 이름 11글자까지. 키보드에서도 질문이 제 쪽에 서는 일이 있어 `HAND THEM IN` 대신 이름을 댄다), LEGEND 뒤에는
+  `CLAIM IT ANYWAY?`·`HAND IN SPIDER SILK ANYWAY?` 다. YES 면 들어가는 만큼만 `gainGold` 하고 바운티는 `claimed`, 납품은
+  `deliver(d, { force: true })` 로 소재를 받고 `deliveriesDone` +1(0G 면 `BOUNTY CLAIMED.`·납품은 금액 줄 없이 BOMB 만), NO(ESC)면 예전처럼 남긴다
+  (바운티는 날이 바뀌어도 `rollBountyIfStale` 이 오늘 것으로 붙잡는다). 실제 사례: 거부만 하던 때는 상한의 영웅이 바운티를 못 받아 새 바운티가 안 나왔고 납품도
+  막혀 건수가 0 에서 멈췄다 — 등급을 만든 이유(위)가 바로 그 영웅이다. 질문 줄에 `RANK` 만 쓰지 않는 것은 아래 "이름" 줄 때문이다. 주민 부탁은 게시판의
+  일이 아니라 그대로 거부한다(`completeFavor` 의 `"full"`). 바운티 질문의 답 뒤에 밀린 등급 줄과 납품이 새 대화로 이어진다(질문이 둘인 대화가 될 수 있다).
 - 건수는 새 카운터가 아니다: `boardJobs` = `bountiesDone` + 오늘 받은 바운티(`bounty.claimed`, 업적 BOUNTY HUNTER 와 같은 셈) + `deliveriesDone`.
   그래서 전투·필드에 훅이 없고, 등급 전 세이브는 그동안의 건수가 밀려 있다(일지 `READY`, HUD `SEE BOUNTY`). 게시판은 대화 한 번에 한
   등급만 건넨다(결정: 줄 수를 늘리지 않고 등급마다 한 번씩 보상을 읽게). 주민 부탁은 세지 않는다(게시판의 일이 아니다).
@@ -1144,7 +1152,7 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
 
 ## 기타
 
-- 소모품 소지 한도는 `src/itemCaps.ts` 의 `ITEM_CAPS`(POTION 9, MPOTION 9, CANDY 9, HI-POTION 5, ETHER 5, BOMB 5, ELIXIR 3) 한 곳이다. 아이템을 주는 코드는 `inventory[key] += n` 을 직접 쓰지 않고 `GameState.gainItem(key, n)`(GameState 를 안 잡는 순수 모듈은 `addItem(state.inventory, key, n)`)을 지나고, 돌려받은 수(실제로 들어간 수)로 문구를 정한다. 새 소모품은 `ITEM_CAPS` 에 한 줄, 새 획득 경로(상점·드롭·상자·보상·상인·낚시 등)는 그 함수를 지나게 한다. 돈을 받고 파는 곳(상점, PEDDLER 의 `peddlerFits`)은 다 안 들어가면 통째로 거절하고 돈을 받지 않는다. 장비·소재는 한도가 없어 그대로 `+=` 다. 한도를 넘게 가진 옛 세이브는 깎지 않는다(불러올 때 자르는 코드를 넣지 않는다). 실제 사례: 화산 전투 한 번에 약 65G 인데 HI-POTION 이 30G 라 포션 더미로 보스의 예고 공격을 무시할 수 있었다. 한도를 바꾸면 `bun run sim:battle --potions 9 --hipotions 5 --elixirs 2 --nobrace` 로 의도 레벨의 SOLO·WOLF 승률을 잰다(지금 SOLO 51~85%, WOLF 64~88%. sim 영웅은 HP 35% 이하에서만 마셔 HI-POTION 3·ELIXIR 1 을 넘는 수량은 결과에 거의 안 보인다). 고정 수량을 주는 보상이 한도보다 크면 늘 넘친다(ELDER 의 ELIXIR 3개는 한도 2).
+- 소모품 소지 한도는 `src/itemCaps.ts` 의 `ITEM_CAPS`(POTION 9, MPOTION 9, CANDY 9, HI-POTION 5, ETHER 5, BOMB 5, ELIXIR 3) 한 곳이다. 아이템을 주는 코드는 `inventory[key] += n` 을 직접 쓰지 않고 `GameState.gainItem(key, n)`(GameState 를 안 잡는 순수 모듈은 `addItem(state.inventory, key, n)`)을 지나고, 돌려받은 수(실제로 들어간 수)로 문구를 정한다. 새 소모품은 `ITEM_CAPS` 에 한 줄, 새 획득 경로(상점·드롭·상자·보상·상인·낚시 등)는 그 함수를 지나게 한다. 돈을 받고 파는 곳(상점, PEDDLER 의 `peddlerFits`)은 다 안 들어가면 통째로 거절하고 돈을 받지 않는다. 장비·소재는 한도가 없어 그대로 `+=` 다. 한도를 넘게 가진 옛 세이브는 깎지 않는다(불러올 때 자르는 코드를 넣지 않는다). 실제 사례: 화산 전투 한 번에 약 65G 인데 HI-POTION 이 30G 라 포션 더미로 보스의 예고 공격을 무시할 수 있었다. 한도를 바꾸면 `bun run sim:battle --potions 9 --hipotions 5 --elixirs 2 --nobrace` 로 의도 레벨의 SOLO·WOLF 승률을 잰다(지금 SOLO 51~85%, WOLF 64~88%. sim 영웅은 HP 35% 이하에서만 마셔 HI-POTION 3·ELIXIR 1 을 넘는 수량은 결과에 거의 안 보인다). 한 번뿐인 보상(ELDER 의 ELIXIR 2·3·3개, HUNTER 의 POTION·ETHER·HI-POTION 2개와 ELIXIR 1개, 주민 부탁 마지막 단계의 ELIXIR 1개)은 `favors.ts` 의 `giveRewardItems` 를 지나 넘친 만큼을 `shopItems.ts` 의 상점 값으로 골드 환산한다(TownScene `giveItems`·`bagLines`: `BAG FULL: +200G INSTEAD.`, 골드 상한으로 덜 들어가면 실제 값, 0 이면 `BAG AND PURSE FULL: THE REST IS LOST.`(37글자), 가방에도 하나도 안 들어갔으면 `... NONE OF IT FIT.`(35)). ELIXIR 한도 3 에 ELDER 가 3개씩 주므로 하나만 들고 있어도 넘친다. 실제 사례: 넘친 것을 버리고 `Your bag was full` 만 말하던 때는 다시 못 받는 ELIXIR 가 사라졌다. 전투 드롭·상자·보물 지도·낚시·납품의 BOMB 처럼 반복되는 보상은 그대로 버린다. 새 일회성 보상 아이템도 `giveRewardItems` 를 지난다.
 - 빌드: `bun run build` (tsc + `scripts/build.ts` 의 `Bun.build` → dist/). Phaser 는 둘째 입구
   `src/vendor.ts` 덕에 따로 청크가 되어, 게임만 바꾼 배포에서는 해시가 그대로라 플레이어 캐시가
   남는다. dev 전용 코드는 `process.env.NODE_ENV !== "production"` 으로 가른다. Bun 은 dev 서버와
