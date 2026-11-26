@@ -1152,9 +1152,15 @@ export class BattleScene extends Phaser.Scene {
   // (fell(), its coins on the ground), out of the clock and its plate gone
   // (dropFoe), and a plain line of its own ("CURSED GOBLIN falls!", 20
   // glyphs). Its gold, EXP and loot are victory()'s, with the rest, so a
-  // RUN after it pays nothing, as a RUN always has.
+  // RUN after it pays nothing, as a RUN always has. The gold its SNATCH
+  // took comes back here, as a lone one's does as it falls: held for
+  // victory() it was lost to a RUN or a fall after.
   private async foeFalls(f: Foe): Promise<void> {
     f.down = true;
+    if (f.snatched > 0) {
+      this.snatchBack(f.snatched);
+      f.snatched = 0;
+    }
     this.withFoe(f, () => {
       f.idle?.stop();
       this.hideStun();
@@ -1163,6 +1169,16 @@ export class BattleScene extends Phaser.Scene {
       this.time.delayedCall(this.fell(), () => playFx(this, "fx-coins", f.sprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale));
     });
     await this.say(`${f.enemy.name} falls!`);
+  }
+
+  // SNATCH's gold given back (victory, foeFalls), popped where the "-9G" went
+  // (enemyMove), with no line of its own: the payout's page is next and a key
+  // here was one more in every such fight. "BACK": a bare "+23G" read as the
+  // payout's own "+23G" on the line under it. "+9999G BACK" is 11 x 24 =
+  // 264px at size 6, x 18..282.
+  private snatchBack(gold: number): void {
+    const back = GameState.gainGold(gold);
+    if (back > 0) this.flashStatus(`+${back}G BACK`, "#fbbf24", this.playerSprite.x - 170, this.playerSprite.y - 80, 6);
   }
 
   // A pack's foe out of the fight (felled, fled): its gauge stops for good,
@@ -5383,15 +5399,11 @@ export class BattleScene extends Phaser.Scene {
     if (this.practice) return this.practiceVictory(this.practice);
     // SNATCH's gold comes back with the foe, felled or caught (one of a pack
     // that fled took its own with it)
+    // (one felled mid-fight gave its own back then, foeFalls)
     const held = this.foes.reduce((n, f) => n + (f.fled ? 0 : f.snatched), 0);
     if (held > 0) {
-      const back = GameState.gainGold(held);
+      this.snatchBack(held);
       for (const f of this.foes) if (!f.fled) f.snatched = 0;
-      // back where the "-9G" went (enemyMove), with no line of its own: the
-      // payout's page is next and a key here was one more in every such fight
-      // "BACK": a bare "+23G" read as the payout's own "+23G" on the line
-      // under it. "+9999G BACK" is 11 x 24 = 264px at size 6, x 18..282.
-      if (back > 0) this.flashStatus(`+${back}G BACK`, "#fbbf24", this.playerSprite.x - 170, this.playerSprite.y - 80, 6);
     }
     // the TROLL KING's flag (arena.ts: what puts it in the ARENA lineup) for
     // beating it or catching it, which takes beating it down first; never
