@@ -713,6 +713,11 @@ const REGION_BATTLE_THEMES: Record<string, typeof BATTLE_THEME> = {
 // far one's damage number (popNumber, 40px right) is centred at 1140, a
 // five-glyph crit's 280px ending at the screen's edge.
 const FOE_XS: Record<number, readonly number[]> = { 1: [GAME_WIDTH - 320], 2: [870, 1050], 3: [820, 960, 1100] };
+// how far a pack's foe's tap box (foeAt) reaches past its body across and up,
+// for a finger: three foes' textures are 12px apart and a BAT's or a FIRE
+// IMP's body is its whole texture's width, so 6px a side and two boxes at
+// most touch
+const FOE_TAP_PAD = 6;
 
 // A pack's payout finds (victory) when they run past the one row its page
 // has for them, three foes' loot and materials: "Found a POTION & ..." broken
@@ -831,6 +836,9 @@ export class BattleScene extends Phaser.Scene {
   private target = 0;
   // a pack's plates over each foe's head (ui/FoePlates.ts), none for one foe
   private plates: FoePlates | null = null;
+  // the pack's foe felled last mid-fight (foeFalls): the window's at the
+  // payout when the rest fled (settleFoes)
+  private lastDown: Foe | null = null;
   // the pack's HP all told, the LIMIT gauge's measure of a fight's dealing
   // (syncLimit): felling a pack fills it as felling one foe does
   private packHp = 1;
@@ -1107,6 +1115,27 @@ export class BattleScene extends Phaser.Scene {
     this.unstowMenu();
   }
 
+  // The standing foe of a pack whose body is at (x, y), if any: its opaque
+  // pixels' box (Footing), FOE_TAP_PAD wider each side and taller, never
+  // under its feet. Its texture's frame was the box at first, and ran 20px
+  // under the SALAMANDER's feet (to y 478) onto the ITEM and SKILL lists'
+  // first row (from y 466): a tap meant for an item picked the foe (QA).
+  // A lone foe is never picked: it is the target already.
+  private foeAt(x: number, y: number): Foe | undefined {
+    if (this.foes.length < 2) return undefined;
+    return this.foes.find((f) => {
+      if (!standing(f)) return false;
+      const { sprite } = f;
+      const body = footingOf(this, battleSource(sprite.texture.key));
+      const k = sprite.scaleX;
+      const left = sprite.x + (body.bodyX - body.bodyW / 2) * k - FOE_TAP_PAD;
+      const right = sprite.x + (body.bodyX + body.bodyW / 2) * k + FOE_TAP_PAD;
+      const top = sprite.y + body.head * k - FOE_TAP_PAD;
+      const bottom = sprite.y + body.feet * k;
+      return x >= left && x <= right && y >= top && y <= bottom;
+    });
+  }
+
   // A pack's opening line: the one met, or the nearest left if FIRST STRIKE
   // felled it, and how many more. A pack's longest name is MAGMA SLIME (pack.ts
   // FIELD_FOES; a rare one, CURSED GOBLIN's 13, never leads or joins one):
@@ -1137,8 +1166,13 @@ export class BattleScene extends Phaser.Scene {
       if (!this.running) return false;
       changed = true;
     }
-    // all out with some felled: the rest fled (enemyFlee), and the felled pay
-    if (!this.foes.some(standing)) return true;
+    // all out with some felled: the rest fled (enemyFlee), and the felled
+    // pay, the window on the last one felled, not on one that ran with full
+    // HP over the payout (QA)
+    if (!this.foes.some(standing)) {
+      if (this.lastDown) this.foe = this.lastDown;
+      return true;
+    }
     if (!standing(this.foes[this.target])) {
       const xs = FOE_XS[this.foes.length];
       const from = xs[this.target];
@@ -1159,6 +1193,7 @@ export class BattleScene extends Phaser.Scene {
   // for victory() it was lost to a RUN or a fall after.
   private async foeFalls(f: Foe): Promise<void> {
     f.down = true;
+    this.lastDown = f;
     if (f.snatched > 0) {
       this.snatchBack(f.snatched);
       f.snatched = 0;
@@ -1331,6 +1366,7 @@ export class BattleScene extends Phaser.Scene {
     this.foes = [new Foe(0, enemy, seen(def)), ...rest.map((d, i) => new Foe(i + 1, scaleEnemy(d, scaling), seen(d)))];
     this.foe = this.foes[0];
     this.target = 0;
+    this.lastDown = null;
     this.packHp = this.foes.reduce((n, f) => n + f.enemy.hp, 0);
     const met = [def, ...rest].filter((d, i, all) => !seen(d) && all.findIndex((o) => o.name === d.name) === i);
     if (met.length > 0) {
@@ -2199,14 +2235,13 @@ export class BattleScene extends Phaser.Scene {
       this.renderMenu();
       return;
     }
-    // a pack's foe tapped, the menu up or a list: that foe the target, the
-    // menu or list left open (each foe's art its own box, FOE_XS)
-    if (this.foes.length > 1) {
-      const hit = this.foes.find((f) => standing(f) && f.sprite.getBounds().contains(pointer.x, pointer.y));
-      if (hit) {
-        this.pickTarget(hit);
-        return;
-      }
+    // A pack's foe tapped: that foe the target, the menu or list left open.
+    // An open list's own taps go first (below): a foe's box may still reach
+    // its first row's padding.
+    const foe = this.foeAt(pointer.x, pointer.y);
+    if (foe && !this.inSkills && !this.inItems) {
+      this.pickTarget(foe);
+      return;
     }
     // the hint line's HELP, a finger's box round it (the word is 64 x 16);
     // not a refusal's reason there, whose box would reach the menu's buttons
@@ -2240,6 +2275,10 @@ export class BattleScene extends Phaser.Scene {
         this.pickSkill();
         return;
       }
+      if (foe) {
+        this.pickTarget(foe);
+        return;
+      }
       // off the list (the message box under it too): back to the menu
       this.closeSkills();
       return;
@@ -2266,6 +2305,10 @@ export class BattleScene extends Phaser.Scene {
         this.inItems = false;
         this.hideItems();
         this.resolveAction(slot.action);
+        return;
+      }
+      if (foe) {
+        this.pickTarget(foe);
         return;
       }
       // a tap anywhere off the list goes back to the menu, as ESC does: a
@@ -2661,6 +2704,8 @@ export class BattleScene extends Phaser.Scene {
     if (this.poisonTurns > 0) await this.poisonTick();
     // what the gauges mean, before anything else the first menu explains
     await this.tip("atb");
+    // ...and a pack's target, the first time there is more than one to pick
+    await this.tip("target");
     // the full LIMIT gauge explained, the first time the menu comes up
     // with one (a gauge that filled on a fight's last blow is full at the
     // next fight's start: said at a round's end, most fights never did)
@@ -2877,32 +2922,42 @@ export class BattleScene extends Phaser.Scene {
   // the first menu that has one; and what the foe's blinking tag is, before
   // the first menu under one. 52, 46 and 49 (">SNATCH", the longest) glyphs of a row's
   // 54 (touch: 42, 45, the same). Not in the yard, whose gauge is always full.
-  // The CHG tag's answers, before the first menu under one: 50 glyphs, 49 for
-  // a breath, which no PARRY meets (bossStrike). PERFECT's FIGHT timing,
+  // The CHG tag's answers, before the first menu under one (any foe's, a
+  // pack's on its plate): 50 glyphs, 49 for a breath, which no PARRY meets
+  // (bossStrike). PERFECT's FIGHT timing,
   // before the first menu of a later fight than PARRY's, and of one that has
   // said no other yet: the first fight already stops for PARRY (and often
   // the foe's tag), and its own hint, ANY KEY:PERFECT, has been up over
   // every FIGHT since; 51 glyphs (touch 47), in the battle help's words,
   // the MP a PERFECT gives back with them. The ATB gauges, at the first READY
   // (heroReady), before every other: 42 glyphs on either input, the foe's
-  // own gauge being why a menu left up gets hit.
-  private async tip(id: "atb" | "parry" | "limit" | "intent" | "react" | "charge" | "perfect"): Promise<void> {
+  // own gauge being why a menu left up gets hit; and right after it, at a
+  // pack's first READY, how to pick the target (`target`).
+  private async tip(id: "atb" | "target" | "parry" | "limit" | "intent" | "react" | "charge" | "perfect"): Promise<void> {
     const seen = GameState.seenTips;
     if (!seen || seen.includes(id) || this.practice || !this.running || GameState.player.hp <= 0) return;
+    // a pack's foe winding up, the target or not: its plate's CHG is the sign
+    // the window can't give for one that isn't (chargeTag)
+    const charging = this.foes.find((f) => standing(f) && f.charging);
+    if (id === "target" && this.foes.filter(standing).length < 2) return;
     if (id === "limit" && !limitFull(this.limit)) return;
     if (id === "intent" && !this.foe.intent) return;
     if (id === "react" && !this.reacted) return;
-    if (id === "charge" && !this.foe.charging) return;
+    if (id === "charge" && !charging) return;
     if (id === "perfect" && (this.tipped || !seen.includes("parry"))) return;
     seen.push(id);
     this.tipped = true;
     if (id === "charge")
       return this.say(
-        BREATHS[this.enemy.name]
+        BREATHS[(charging ?? this.foe).enemy.name]
           ? "TIP: CHG: DEFEND halves the breath and hits back."
           : "TIP: CHG: DEFEND halves it; PARRY it and it reels.",
         true,
       );
+    // A pack's first READY: picking another foe has no word on the screen
+    // but the help's TARGET row (QA). 40 glyphs, touch 39.
+    if (id === "target")
+      return this.say(keyHint("TIP: T or a click picks the foe you hit.", "TIP: tap a foe to pick the one you hit."), true);
     if (id === "perfect")
       return this.say(
         keyHint("TIP: any key as the frame shuts gold: PERFECT, +MP.", "TIP: tap as the frame shuts gold: PERFECT, +MP."),
@@ -4481,6 +4536,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
     this.foe.charging = true;
     this.updateEnemyStatus();
+    this.chargeTag();
     Sfx.charge();
     this.enemySprite.setTint(tell.color).setTintMode(Phaser.TintModes.FILL);
     this.pulseEnemy(1.08, 160);
@@ -4489,6 +4545,15 @@ export class BattleScene extends Phaser.Scene {
     shake(this.cameras.main, 200, 0.004);
     await this.say(tell.warn, true);
     this.restoreEnemyTint();
+  }
+
+  // A pack's foe's wind-up on its plate (FoePlates tag), up from its CHG to
+  // the strike: the foe window shows the target's alone (updateEnemyStatus),
+  // and one that isn't the target winding up left nothing on screen once its
+  // warning had gone by and its tint had cleared (QA). Its plate goes when
+  // it falls or flees (dropFoe), and every plate at the fight's end (endAtb).
+  private chargeTag(): void {
+    this.plates?.tag(this.foe.slot, this.foe.charging ? "CHG" : null);
   }
 
   // the strike: ATK x tell.mult before DEF, no crit, capped at
@@ -4500,6 +4565,7 @@ export class BattleScene extends Phaser.Scene {
     this.foe.charging = false;
     this.foe.tellCooldown = BOSS_TELL_COOLDOWN;
     this.updateEnemyStatus();
+    this.chargeTag();
     // a breath streams out of the mouth where a blow lunges in
     const breath = BREATHS[this.enemy.name];
     if (breath) {
@@ -5207,6 +5273,10 @@ export class BattleScene extends Phaser.Scene {
       .setStroke("#1a1028", 4)
       // over an effect sheet, even one started after it
       .setDepth(1);
+    // kept on the screen, outline and all: over a pack's far foe (x 1100) a
+    // five-glyph crit's ran 2px past its right edge
+    const half = t.getBounds().width / 2;
+    t.setX(Phaser.Math.Clamp(t.x, half, GAME_WIDTH - half));
     const endY = Math.max(y - rise, POPUP_TOP + t.height / 2);
     t.setY(Math.max(y - 80, endY + POPUP_MIN_RISE));
     this.tweens.add({
