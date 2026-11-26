@@ -95,11 +95,12 @@ describe("createAtb", () => {
     expect(filling(5)).toEqual(["foe", "foe1", "foe2"]);
   });
 
-  test("a foeMult not over 0 or not finite counts as 1, a non-finite stagger as 0", () => {
+  test("a foeMult not over 0 or not finite counts as 1, a non-finite or negative stagger as 0", () => {
     for (const foeMult of [0, -FOE_MULT, Number.NaN, Infinity]) {
       expect(createAtb({ companion: false, foeMult }).ms.foe).toBe(FOE_FILL_MS);
     }
-    for (const stagger of [Number.NaN, Infinity]) {
+    // a negative one would start slot 1 over FOE_START, slot 2 at 1 or over: never filling
+    for (const stagger of [Number.NaN, Infinity, -STAGGER * 4]) {
       const clock = createAtb({ companion: false, foes: 2, stagger });
       expect([clock.fill.foe, clock.fill.foe1]).toEqual([FOE_START, FOE_START]);
     }

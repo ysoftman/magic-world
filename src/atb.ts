@@ -67,13 +67,15 @@ export function foeActor(slot: number): AtbActor {
  * - `foeMult`: every foe's fill time multiplier (default 1; a non-finite one
  *   or one not over 0 is taken as 1: a 0ms gauge would fill on every step).
  * - `stagger`: pack slot i starts at FOE_START - i * stagger (default 0; a
- *   non-finite one is taken as 0), so a pack's foes do not all strike at once.
+ *   non-finite or negative one is taken as 0: a gauge started at 1 or over
+ *   is never seen to fill and never acts), so a pack's foes do not all
+ *   strike at once.
  */
 export function createAtb(opts: { companion: boolean; boss?: boolean; foes?: number; foeMult?: number; stagger?: number }): AtbClock {
   const asked = Math.floor(opts.foes ?? 1);
   const foes = asked >= 1 ? Math.min(asked, FOE_ACTORS.length) : 1;
   const foeMult = opts.foeMult !== undefined && Number.isFinite(opts.foeMult) && opts.foeMult > 0 ? opts.foeMult : 1;
-  const stagger = opts.stagger !== undefined && Number.isFinite(opts.stagger) ? opts.stagger : 0;
+  const stagger = opts.stagger !== undefined && Number.isFinite(opts.stagger) ? Math.max(0, opts.stagger) : 0;
   const foeMs = FOE_FILL_MS * (opts.boss ? BOSS_FILL_MULT : 1) * foeMult;
   const clock: AtbClock = {
     fill: { hero: HERO_START, companion: opts.companion ? COMPANION_START : 0, foe: 0, foe1: 0, foe2: 0 },
