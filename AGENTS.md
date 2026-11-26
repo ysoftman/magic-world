@@ -9,6 +9,11 @@
     이미 쓰이면 다른 포트로 가지 않고 실패한다)
 - 여러 서버가 떠 있으면 사용자가 옛 탭/옛 코드를 볼 수 있어 혼란을 준다(실제 사례: hjkl 미동작 원인이 예전 탭의 예전 번들이었음).
 - 사용자에게는 항상 `http://localhost:5199/` 한 URL만 안내한다.
+- 타이틀·엔딩 오른쪽 위의 버전 표시는 `v0.1.0-<커밋 해시>`(`git rev-parse --short HEAD`)다. dev 서버(`bunfig.toml`)와
+  `bun run build` 가 같은 플러그인(`scripts/buildInfoPlugin.ts`)으로 넣고, git 이 없거나 저장소 사본이 아니면(압축본)
+  `v0.1.0` 만 나온다. dev 서버는 처음 번들할 때 읽은 해시를 계속 보여 주니(커밋해도, 다른 파일을 고쳐 다시 번들해도
+  다시 읽지 않는다) 커밋 뒤에는 다시 띄운다.
+- 배포: `main` 에 push 하면 GitHub Actions(`.github/workflows/deploy.yml`)가 빌드해 GitHub Pages 로 배포한다.
 
 ## 커밋은 의미 단위로 그때그때
 
@@ -50,7 +55,14 @@ Phaser 4 API 를 쓰거나 고칠 때는 프로젝트에 설치된 Phaser 공식
 
 - 설치는 저장소 루트에서 아래 명령으로 한다(사용자가 설치한 그대로). 출처와 내용 해시는
   `skills-lock.json` 에 남는다. `.claude` 가 개인 전역 gitignore 에 걸린 환경이면 스킬 파일은 git 에
-  안 잡히니 체크아웃마다 다시 설치한다(README "Claude Code 스킬(선택)" 절).
+  안 잡히니 체크아웃마다 다시 설치한다.
+  `-a claude-code` 는 Claude Code 에만 설치하고(다른 에이전트 폴더는 만들지 않는다), `--copy` 는 링크 대신
+  파일을 복사하며, `-s`(`--skill`)는 설치할 스킬 이름(여러 개), `-y` 는 확인 질문을 건너뛴다. 명령 앞의 두
+  환경변수는 CLI 가 기본으로 보내는 익명 사용 통계와 보안 감사 요청을 끈다. bun 이 없으면 `bunx` 를 `npx` 로
+  바꾸고, `-g` 를 붙이면 `~/.claude/skills/` 에 전역 설치한다. 고를 수 있는 전체 목록은
+  `bunx skills add phaserjs/phaser -l` 로 본다. 설치하면 `.claude/skills/<스킬 이름>/` 에 생기고 새로 연 Claude
+  Code 세션부터 불러온다. 설치한 것 보기·업데이트 확인·업데이트·삭제는 `bunx skills list`, `bunx skills check`,
+  `bunx skills update`, `bunx skills remove <스킬 이름>` 이다(같은 환경변수를 앞에 붙인다).
 
   ```bash
   DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 bunx skills add phaserjs/phaser -a claude-code --copy -y \
@@ -278,7 +290,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 프로젝트에 설치된 Phaser 공식
 
 - `키: 동작` 묶음을 공백 3칸으로 잇는다. 예: `JK: MOVE   Z: COOK   ESC: CLOSE`.
 - 이동 키는 그 패널에 실제로 걸린 vim 글자를 슬래시 없이 붙여 쓴다: 격자 `HJKL`, 한 줄
-  목록 `JK`, 좌우 `HL`. 방향키는 늘 같이 동작하므로 적지 않는다(README 의 "방향키 / HJKL").
+  목록 `JK`, 좌우 `HL`. 방향키는 늘 같이 동작하므로 적지 않는다.
 - 커서 이동의 동작 이름은 `MOVE` 다. 축마다 하는 일이 다르면 그 일을 쓴다: FARM
   `JK: PLOT   HL/TAB: SEED`, 설정 `JK: SELECT   HL: ADJUST`, 업적 `HL: PAGE`.
 - 슬래시는 같은 동작의 대체 키에만 쓴다: `U/ESC: CLOSE`, `ESC/O: CLOSE`, `Z/CLICK: SET COMPANION`.
@@ -473,8 +485,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   패드로 못 누르고 키 안내 줄의 패드 표기에서 그 묶음이 빠지는 것을 감수한다.
 - 필드의 패널 키나 전투 키를 새로 만들면 터치도 같이 본다. 터치 오른쪽 세로 줄은
   `TouchControls` 의 `MENU`(씬이 등록한 키만 버튼이 됨)다. `sendKey` 로 키보드 이벤트를 합성해
-  보내서 씬은 키보드만 처리하면 되지만, 표에 없는 키는 터치로 누를 방법이 없다. README 의 조작 표도
-  같이 고친다.
+  보내서 씬은 키보드만 처리하면 되지만, 표에 없는 키는 터치로 누를 방법이 없다.
 - 맵 오른쪽 아래 모서리(카메라가 붙는 자리)에 지점을 두면 터치 원판(Z (1128,584) r52, ESC (1000,668) r40,
   D-pad (150,616)±64 r44)과 화면 좌표로 겹치는지 계산한다. 실제 사례: 동굴 ABYSS 계단의 보라 홈(화면
   y 636..648)이 ESC 밑에 있었다. 한 타일 내리면 ESC 는 비켜도 Z 밑에 상자가 남아(동굴 (22,14), 화산
@@ -508,7 +519,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   840px, x 220 부터) 안, 줄 간격 28px(`ROW_GAP` 2), 수치는 규칙 상수에서 읽는다. 패널은 x 24..1256·y 16..596 으로 두 상태창을 통째로 덮고(좁았을 때 창 테두리와 이름 윗부분이 둘레로 삐져나왔다), 지금 16행이 y 84..530(26 x 16 + 2 x 15 = 446, 15행·30px 때 실측 446 과 같은 높이), 닫기 안내가 560(552..568)이라 더는 안 들어간다(행을 더하려면 두 행을 합친다. 줄 간격 2px 는 더 줄이지 않는다: 0 이면 행이 한 덩어리로 읽힌다).
   ATB 게이지 행(`READY`)을 넣으며 15행·30px 이 꽉 차 있어 두 행을 합치는 대신 줄 간격 4→2px 를 택했다(합칠 만한 두 행이 모두 다른 화면 요소다).
   무리의 `TARGET` 행은 `EVADE` 행을 `ATK+ DEF+` 행에 합쳐(`Its buff. Spells cut DEF+. EVADE: next hit misses.`) 자리를 냈다: 셋 다 적의
-  버프 한 칸(`Foe.buff`)이다. 잃은 말은 EVADE 의 "combo too; a multi-hit loses 1" 이다(README 의 몬스터 기술 표에는 남아 있다).
+  버프 한 칸(`Foe.buff`)이다. 잃은 말은 EVADE 의 "combo too; a multi-hit loses 1" 이다.
   메뉴 버튼이 아니라 힌트 줄을 쓴 이유: 여섯째 버튼은 Lv2~4 의 한 줄 메뉴를 두 줄로 쪼갠다. 열려 있는 동안 메뉴는 숨긴다(패널
   양옆으로 메뉴 끝 글자가 삐져나왔다).
 - 전투 메뉴에 버튼을 더하면 BattleScene `layoutMenu()` 위 폭 주석을 다시 잰다. 실제 사례: D:DEFEND
@@ -544,8 +555,8 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   승리의 +2 뿐인데 기술 값은 레벨을 따라 커져(무기 기술 = 최대 MP 20%) 평소 전투(2~3라운드)는 FIGHT 연타였고, 기술 한 번에 Lv13 은
   3.5판·Lv30 은 7판을 모아야 했다. 실측(하네스 봇, Lv13 의도 장비, FIGHT 만, ORC·SPIDER·WOLF·WASP·YETI·FROST MOTH 39판, 솔로 19·WOLF 20): 판당 FIGHT 2.2번, PERFECT 85번 중 41번(48%), MP 는 판당 +2.0 → +4.1 이라 무기 기술(7 MP) 한 번이 1.7판이다. 같은 FIGHT 수로 40% 면 +3.7(1.9판), 80% 면 +5.5(1.3판)이고, Lv30(PERFECT 당 3, 기술 14 MP)은 계산으로 40% 3.2판·80% 2.1판이다. 보스전은 MP 가득에서 시작해
   그대로다(sim 8000판, 보스 다섯의 의도 레벨, `--perfect 0.4/0.8` 에 `--skills`·`--parry 0.4 --limit 50` 조합: 승률 그대로, 라운드 ±0.3,
-  잃는 HP ±4%p 로 전/후가 잡음 안). sim 은 `--perfect P` 의 PERFECT 마다 같은 MP 를 더한다. 비율이나 최대 MP 성장(레벨당 +2)을 바꾸면
-  README 의 레벨 구간(1·2·3)을 다시 적는다. 타이밍 입력을 다른 행동에
+  잃는 HP ±4%p 로 전/후가 잡음 안). sim 은 `--perfect P` 의 PERFECT 마다 같은 MP 를 더한다.
+  타이밍 입력을 다른 행동에
   더하면 `timedPress` 를 null 로 여는 곳과 닿는 순간 undefined 로 닫는 곳을 짝지어 둔다(열린 채 남으면 다음 키가 그 입력으로
   먹힌다, `init` 이 한 번 더 닫는다).
 - 원소 반응(`battleRules.ts` 의 `REACTIONS`·`reactionOf`·`reactionDamage`)은 BattleScene `react(element)` 한 곳에서 난다:
@@ -569,7 +580,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   이름이 상태 이름(`POISON`·`FREEZE`)이라 태그와 도감 CAN 줄이 같은 말을 쓰고, 걸릴 수 없을 때(`moveReady` 의 `immune`)는
   예고하지 않는다. `special` 은 강타 예고나 보스 기술이 이미 있는 YETI·MOSS GOLEM·GLACIER GOLEM 에만 남았다. 일반 전투는 약 2라운드라 적이 한두 번만 움직인다. 실제 사례: 턴을 쓰는 HOWL 은 WOLF 를 오히려 쉽게 만들어(Lv3
   받는 피해 7→4%) 같은 턴에 물게 했다.
-- 일곱 종(GOBLIN·BAT·WASP·SPIDER·FROST MOTH·MAGMA SLIME·FIRE IMP)은 두 번째 기술(`move2`)이 있다. 목적은 어렵게가 아니라 지역마다 받는 법을 다르게 하는 것이다: 동굴은 빨리 끝내기(FLEE)·여러 대짜리(EVADE), 숲은 연속 PARRY(STINGS)·MP 지키기(SIPHON), 설원은 MP 지키기(DUST), 화산은 DEFEND(ERUPT)·여러 대짜리(BLINK). 한 턴의 예고는 `battleRules.nextMove` 한 곳이 정한다: 쓸 수 있는 것 중 하나를 반반으로 고른 뒤 제 확률을 굴리므로 예고 빈도는 기술이 하나일 때와 같다. EVADE(BAT·FIRE IMP)가 떠 있는 동안은 아무것도 예고하지 않는다(영웅의 다음 한 대에 사라지고, `>FLURRY` 와 EVADE 가 PSN·CHL·정예와 같이 뜨면 정예 태그가 x 952..1072 로 밀려 `WEAK:ICE`(x 816..976)를 덮는다). 전투 끝까지 남는 CRUST 의 DEF+ 는 CRUST 만 막고(`moveReady`) ERUPT 는 계속 예고된다. 실제 사례: 둘 다 막았더니 CRUST 를 먼저 쓴 MAGMA SLIME(절반)이 그 전투에서 다시는 ERUPT 를 쓰지 않았다. `>ERUPT`·DEF+·PSN·CHL·정예가 다 뜨면 정예 태그는 셋째 줄 x 1032..1152 로 밀리지만 `WEAK:ICE` 와 56px 떨어진다(BRN 은 BURN_PROOF 라 뜨지 않는다). EVADE 는 `foeBuff` 의 한 값이라 태그 칸을 새로 쓰지 않고, 영웅의 한 대를 `dodged()` 가 받는다(FIGHT·주문·스킬 첫 대. LIMIT·동료는 묻지 않는다). 빗나간 FIGHT·주문과 통째로 빗나간 한 대짜리 스킬은 콤보가 끊기고 부가 효과도 없다(FIGHT 는 맞을 때 콤보에 들어가, 빗나간 대가 COMBO MASTER 를 세우지 않는다. sim 도 같다). FLEE 는 보통의 필드 전투에서만 예고된다(`MoveState.field`: 둥지 연전·봉인 강적·아레나·훈련장·심연(저주받은 상자 포함)에서는 후보에서 빠져 GOBLIN 이 SNATCH 만 쓴다. 실제 사례: 동굴 둥지의 둘째 적이 FIERCE GOBLIN 이라, 달아나면 플레이어 잘못 없이 하루 한 번인 둥지 연전이 끝났다). `enemyFlee` 가 `end()` 로 RUN 과 같은 길을 타고, `runBattle` 은 적 턴 뒤 `running` 을 본다(무리면 그 적만 빠지고 전투가 이어진다, "무리 전투" 절). 새 종에 둘째 기술을 줄 때: 이름 6글자, 도감 `CAN:` 줄이 17글자 안(`BestiaryUI.speciesNotes`. PARTNER 줄은 11글자라 `+` 로 줄인다), `MoveState` 에 준비 조건, `enemyMove`·sim 의 분기, README 표, `--foe 종 --level 입장레벨 --gear ...` 전/후(지금 일곱 종 모두 승률 100% 그대로, 잃는 HP ±2%p, 라운드 +0.3 안). 강타 예고가 있는 ORC·YETI·SALAMANDER 와 보스·거인·희귀종에는 주지 않았다. sim 영웅은 새 기술에 대응하지 않는다(EVADE 에도 FIGHT 하고, FLEE 는 패배로 센다).
+- 일곱 종(GOBLIN·BAT·WASP·SPIDER·FROST MOTH·MAGMA SLIME·FIRE IMP)은 두 번째 기술(`move2`)이 있다. 목적은 어렵게가 아니라 지역마다 받는 법을 다르게 하는 것이다: 동굴은 빨리 끝내기(FLEE)·여러 대짜리(EVADE), 숲은 연속 PARRY(STINGS)·MP 지키기(SIPHON), 설원은 MP 지키기(DUST), 화산은 DEFEND(ERUPT)·여러 대짜리(BLINK). 한 턴의 예고는 `battleRules.nextMove` 한 곳이 정한다: 쓸 수 있는 것 중 하나를 반반으로 고른 뒤 제 확률을 굴리므로 예고 빈도는 기술이 하나일 때와 같다. EVADE(BAT·FIRE IMP)가 떠 있는 동안은 아무것도 예고하지 않는다(영웅의 다음 한 대에 사라지고, `>FLURRY` 와 EVADE 가 PSN·CHL·정예와 같이 뜨면 정예 태그가 x 952..1072 로 밀려 `WEAK:ICE`(x 816..976)를 덮는다). 전투 끝까지 남는 CRUST 의 DEF+ 는 CRUST 만 막고(`moveReady`) ERUPT 는 계속 예고된다. 실제 사례: 둘 다 막았더니 CRUST 를 먼저 쓴 MAGMA SLIME(절반)이 그 전투에서 다시는 ERUPT 를 쓰지 않았다. `>ERUPT`·DEF+·PSN·CHL·정예가 다 뜨면 정예 태그는 셋째 줄 x 1032..1152 로 밀리지만 `WEAK:ICE` 와 56px 떨어진다(BRN 은 BURN_PROOF 라 뜨지 않는다). EVADE 는 `foeBuff` 의 한 값이라 태그 칸을 새로 쓰지 않고, 영웅의 한 대를 `dodged()` 가 받는다(FIGHT·주문·스킬 첫 대. LIMIT·동료는 묻지 않는다). 빗나간 FIGHT·주문과 통째로 빗나간 한 대짜리 스킬은 콤보가 끊기고 부가 효과도 없다(FIGHT 는 맞을 때 콤보에 들어가, 빗나간 대가 COMBO MASTER 를 세우지 않는다. sim 도 같다). FLEE 는 보통의 필드 전투에서만 예고된다(`MoveState.field`: 둥지 연전·봉인 강적·아레나·훈련장·심연(저주받은 상자 포함)에서는 후보에서 빠져 GOBLIN 이 SNATCH 만 쓴다. 실제 사례: 동굴 둥지의 둘째 적이 FIERCE GOBLIN 이라, 달아나면 플레이어 잘못 없이 하루 한 번인 둥지 연전이 끝났다). `enemyFlee` 가 `end()` 로 RUN 과 같은 길을 타고, `runBattle` 은 적 턴 뒤 `running` 을 본다(무리면 그 적만 빠지고 전투가 이어진다, "무리 전투" 절). 새 종에 둘째 기술을 줄 때: 이름 6글자, 도감 `CAN:` 줄이 17글자 안(`BestiaryUI.speciesNotes`. PARTNER 줄은 11글자라 `+` 로 줄인다), `MoveState` 에 준비 조건, `enemyMove`·sim 의 분기, `--foe 종 --level 입장레벨 --gear ...` 전/후(지금 일곱 종 모두 승률 100% 그대로, 잃는 HP ±2%p, 라운드 +0.3 안). 강타 예고가 있는 ORC·YETI·SALAMANDER 와 보스·거인·희귀종에는 주지 않았다. sim 영웅은 새 기술에 대응하지 않는다(EVADE 에도 FIGHT 하고, FLEE 는 패배로 센다).
 - 보스·거인의 두 번째 패턴도 같은 `move` 다. `chance` 0 에 `at`(HP 비율 목록)을 주면 HP 가 그 선에 처음 닿을 때마다 한 번씩
   예고되고(`battleRules.moveDue`, `movesUsed`), 기 모으는 중(CHG)에는 예고하지 않고 강타 뒤로 미룬다. 보스의 기술은 그 턴의
   행동을 대신하지 않고 얹힌다(`enemyAct` 가 `move.at` 이면 이어서 평소 행동). 실제 사례: 대신하게 했더니 그 턴의 공격·강타
@@ -582,16 +593,16 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   이득이 없었다. 새 예고 공격을 넣으면 PARRY 가 되는 일격인지(`enemyBlow`), DEFEND 로 받는 큰 한 방인지(`heavy`) 둘 중
   하나로 정한다. COUNTER 가 적을 쓰러뜨릴 수 있어 `runBattle` 은 적 턴 뒤에도 승리를 본다. 보스 기술 이름은 도감 CAN 줄에 넣지
   않는다(`CAN:REGEN,SPORES,ENRAGE` 368px 가 이름 칸을 넘는다).
-- 정예(`src/elite.ts`)는 전투가 시작될 때 `BattleScene.init` 이 굴린다(`rollElite`, 필드 씬의 조우 굴림은 모른다). 수치는 `battleRules.scaleEnemy` 의 `elite` 옵션이 종의 HP·ATK·골드·EXP 에 먼저 곱하고(`eliteDef`), 그 위에 밤·HARD MODE 가 얹힌다. 이름은 바꾸지 않는다: 도감·퀘스트·드롭표·결산 줄이 모두 이름으로 종을 찾고 이름 길이로 폭을 쟀기 때문이다. 표시는 적 창 이름 색과 상태 태그 줄의 태그(6글자까지 120px, 태그 칸 x 1072..1232), 전투 첫 줄의 접두와 둘째 줄 `ELITE: <note>!`(note 13글자까지, WELL RESTED 문구와 한 줄 51글자)다. SWIFT 의 두 번째 행동은 `foeTurn` 이 `enemyTurn` 을 한 번 더 부르는 것이고, 묶인 턴(`stuck`)과 방금 기를 모은 턴(`charging`)에는 없다. 새 정예는 `ELITES` 한 줄과 README 표, 수치는 `bun run sim:battle --foe <키> --elite <종류> --level <입장 레벨> --gear <무기,방어구>` 로 그 지역 입장 레벨의 SOLO+GEAR 승률·잃는 HP 를 본다(지금 값: 일반 전투의 약 3배 HP 를 잃고, 설원 입장 Lv13 의 FIERCE YETI 가 97%·최대 HP 만큼으로 가장 빡빡하다). `scaleEnemy` 를 부르는 곳(`scripts/sim-battle.ts`)도 같은 옵션을 받는다.
+- 정예(`src/elite.ts`)는 전투가 시작될 때 `BattleScene.init` 이 굴린다(`rollElite`, 필드 씬의 조우 굴림은 모른다). 수치는 `battleRules.scaleEnemy` 의 `elite` 옵션이 종의 HP·ATK·골드·EXP 에 먼저 곱하고(`eliteDef`), 그 위에 밤·HARD MODE 가 얹힌다. 이름은 바꾸지 않는다: 도감·퀘스트·드롭표·결산 줄이 모두 이름으로 종을 찾고 이름 길이로 폭을 쟀기 때문이다. 표시는 적 창 이름 색과 상태 태그 줄의 태그(6글자까지 120px, 태그 칸 x 1072..1232), 전투 첫 줄의 접두와 둘째 줄 `ELITE: <note>!`(note 13글자까지, WELL RESTED 문구와 한 줄 51글자)다. SWIFT 의 두 번째 행동은 `foeTurn` 이 `enemyTurn` 을 한 번 더 부르는 것이고, 묶인 턴(`stuck`)과 방금 기를 모은 턴(`charging`)에는 없다. 새 정예는 `ELITES` 한 줄, 수치는 `bun run sim:battle --foe <키> --elite <종류> --level <입장 레벨> --gear <무기,방어구>` 로 그 지역 입장 레벨의 SOLO+GEAR 승률·잃는 HP 를 본다(지금 값: 일반 전투의 약 3배 HP 를 잃고, 설원 입장 Lv13 의 FIERCE YETI 가 97%·최대 HP 만큼으로 가장 빡빡하다). `scaleEnemy` 를 부르는 곳(`scripts/sim-battle.ts`)도 같은 옵션을 받는다.
 - LIMIT 게이지(`src/limit.ts`, `GameState.limit` 0..100, 저장됨)는 메뉴 버튼이 아니라 영웅 창의 게이지 자체가 버튼이다(L, 터치는 `LIMIT_TAP` 상자). 그래서 `layoutMenu()` 폭은 그대로다. 자리는 이름(y 68 까지)과 HP 줄(y 88 부터) 사이의 제 줄(y 70..86, retroStyle(4))로, 라벨 `LIMIT` x 64..144 · 막대 x 156..276·y 74..82(4등분 눈금) · 오른쪽 글자 x 288 부터다(차는 중 `45%`, 가득 차면 `L:BREAK!`, 터치 `TAP:BREAK!` 10글자 160px, x 448 까지, `LIMIT_TAP` 은 그 줄에 12px 여유). 실제 사례: 라벨이 막대 뒤에 있던 때는 빈 게이지가 바로 아래 `HP` 의 막대로, 바탕 없는 초록 HP 막대가 그 아래 `MP` 의 막대로 읽혔다. 그래서 영웅·적 창의 HP/MP 막대는 제 글자 바로 아래 2px(`statBar`, 글자 최대 폭 240px 의 어두운 바탕 위, 다음 줄과는 6px 이상)에 두고, 채움은 `StatusHud` 의 `barShare`(2px 격자, 0 이 아니면 한 칸 이상·가득이 아니면 한 칸 비움)로 잰다. 영웅 창의 줄은 이름 40 · LIMIT 70 · HP 88(막대 114..122) · MP 128(막대 154..162) · STREAK 170, 요리 태그 y 136 · 축복 태그 y 178(둘 다 retroStyle(4), 제 줄 숫자와 아래 끝을 맞춤)이다. 충전은 피해 지점마다 훅을 두지 않고 `updateEnemyHp()`·`updatePlayerStats()` 끝의 `syncLimit()` 이 두 HP 가 지난번보다 줄어든 만큼을 센다(동료 타격·지속 피해·독 포함, 회복은 0). 그래서 HP 를 바꾸는 새 코드는 지금처럼 그 두 함수로 화면을 갱신하기만 하면 된다. PARRY 보너스만 `enemyLunge` 의 `syncLimit(LIMIT_PARRY)` 한 줄이다. LIMIT 일격(`limitBreak`)은 제 피해를 그 적의 `Foe.seenHp` 에 먼저 반영해 스스로를 채우지 않는다. 가한 몫의 분모는 무리면 무리 최대 HP 의 합(`packHp`)이다. 훈련장은 늘 가득이고 `GameState.limit` 을 쓰지 않는다. 수치를 바꾸면 `bun run sim:battle --foe <키> --level <입장 레벨> --gear <무기,방어구> --limit 0` 의 `L+nn`(한 판에 차는 양, 지금 22~40)과 `--boss <이름> --limit 100` 대 옵션 없는 실행의 라운드 차(지금 1.5~2.5 라운드)를 다시 본다. PARRY·PERFECT 를 쓰는 플레이어는 `--parry P --perfect P`(성공 비율, 0.4 가 평균·0.8 이 숙련 가정)로 넣고, 새 전투 요소를 더하면 보스 다섯의 의도 레벨에서 옵션 없는 실행과 `--parry 0.4 --perfect 0.4 --limit 50 --perks <그 레벨의 특성>` 을 견준다(2026-11 통합 점검: 솔로+의도 장비로 잃는 HP 가 53~104% → 31~49%, 그래서 `LIMIT_MULT` 3→2.5·`LIMIT_TAKEN` 150→120).
 - 검의 성질(`battleRules.ts` 의 `WEAPON_NATURE`·`edgeOf`·`edgedDef`)은 검마다 하나고 FIGHT(`playerAttack`)와 무기 기술(`skillHit` 의 weapon 분기, `SkillTarget.edge`)에만 듣는다: HEAVY(IRON SWORD)는 적 DEF 의 절반만 만나고 KEEN(MYTHRIL SWORD)은 치명타 20% 다. QUICK(SWORD)은 그 전투의 첫 FIGHT x1.5, SEAR(DRAKE BLADE)는 적이 버틴 FIGHT 마다 15% 로 FIRE 의 화상을 건다(`spellEffectCanLand("burn")` 그대로). 이 둘은 FIGHT 에만 듣는다(`playerAttack` 의 `opened`). 실제 사례: SWORD 는 윗단보다 ATK 가 4~6 낮아 긴 전투에서 메울 성질이 없었다(콤보 보너스 x1.5 는 다섯 타에 +14%, 차이는 25%). 그래서 QUICK 은 초반 두 방짜리 전투용이다(SLIME Lv1 2.6 → 2.0 라운드). 단 사이 ATK 차가 2 라 성질 하나가 그만큼의 값이 되게 잰다: `/tmp/pwcheck/` 의 일회용 표(레벨·DEF 별 FIGHT 평균)로 "제 상황에서는 윗단을 이기고 평소에는 조금 진다"를 본다(지금 값: DEF 6 이하 KEEN 이 1.5~6 위, DEF 8 같음, DEF 12·16 HEAVY 가 2~6 위). 새 성질은 `WEAPON_NATURE` 한 줄(이름·`info`·`edge`)이고, INFO 줄(`itemInfo.ts` 의 `equipInfo`)에 `이름: info` 로 붙으니 가장 긴 줄이 55글자(bodyStyle(22) 770px, 가방·상점 패널 1160) 안인지 잰다. sim 은 `--gear` 의 무기로 같은 표를 읽는다(`Hero.edge`). 전투 화면에는 표시를 더하지 않고, 성질이 일한 순간만 기존 줄에 붙인다(`DEF+` 를 벤 FIGHT 줄 끝의 ` HEAVY!`, 50글자). 실제 사례: 무기는 검 넷이 한 줄로 선 것뿐이라 "무기 계열"은 없었다. 새 무기는 아이콘·필드 겹침·HD 격자 세 벌이 든다.
-- 특성(`src/perks.ts`, `GameState.perks` 는 고른 키를 단계 순서대로 담은 배열, 저장됨·HARD MODE 유지)은 마을 ELDER 가 다른 말보다 먼저 묻는다(`TownScene.offerPerk`: 쌍 질문 → `TAKE <이름> FOR GOOD?` YES/NO. 되돌리기가 없고 대화창의 ESC 는 마지막 선택지를 고르기 때문에 한 번 더 묻는다). 터치 질문 한 줄(42글자)에 두 효과가 들어가야 해서 이름은 5글자, 효과 문구는 12글자까지다(최장 38글자). MIGHT·WALL 은 `GameState.effAtk/effDef` 안에서, VIGOR·FOCUS 는 고르는 순간 `takePerk` 가 영웅의 최대치에 더하고, 나머지는 `GameState.perk(키)`(안 골랐으면 0)를 그 수치를 쓰는 한 줄이 읽는다: `BattleScene` 의 RUN 굴림·`throwCandy`·`companionAttack`·`comboBonus()`·`syncLimit`·`limitBreak`·`victory()` 의 골드/회복/MP/EXP. 새 단계나 특성은 `PERK_TIERS`·`PERKS`, 읽는 곳 한 줄, README 표, `scripts/sim-battle.ts` 의 `--perks`(MIGHT·WALL·VIGOR·FOCUS·FLOW·SURGE·BREAK·PACK 만 반영)를 같이 고친다. 안내는 LEVEL UP 줄 끝의 `PERK: see the ELDER!`(`perkOpened`, 제 줄이 아니다), 마을 토스트(단계마다 한 번), 퀘스트 일지 제목 아래 줄(일곱 개 46글자 736px)이다.
+- 특성(`src/perks.ts`, `GameState.perks` 는 고른 키를 단계 순서대로 담은 배열, 저장됨·HARD MODE 유지)은 마을 ELDER 가 다른 말보다 먼저 묻는다(`TownScene.offerPerk`: 쌍 질문 → `TAKE <이름> FOR GOOD?` YES/NO. 되돌리기가 없고 대화창의 ESC 는 마지막 선택지를 고르기 때문에 한 번 더 묻는다). 터치 질문 한 줄(42글자)에 두 효과가 들어가야 해서 이름은 5글자, 효과 문구는 12글자까지다(최장 38글자). MIGHT·WALL 은 `GameState.effAtk/effDef` 안에서, VIGOR·FOCUS 는 고르는 순간 `takePerk` 가 영웅의 최대치에 더하고, 나머지는 `GameState.perk(키)`(안 골랐으면 0)를 그 수치를 쓰는 한 줄이 읽는다: `BattleScene` 의 RUN 굴림·`throwCandy`·`companionAttack`·`comboBonus()`·`syncLimit`·`limitBreak`·`victory()` 의 골드/회복/MP/EXP. 새 단계나 특성은 `PERK_TIERS`·`PERKS`, 읽는 곳 한 줄, `scripts/sim-battle.ts` 의 `--perks`(MIGHT·WALL·VIGOR·FOCUS·FLOW·SURGE·BREAK·PACK 만 반영)를 같이 고친다. 안내는 LEVEL UP 줄 끝의 `PERK: see the ELDER!`(`perkOpened`, 제 줄이 아니다), 마을 토스트(단계마다 한 번), 퀘스트 일지 제목 아래 줄(일곱 개 46글자 736px)이다.
 - 새 전투 요소의 업적 집계는 `GameState.feats`(`src/feats.ts`, 저장됨·HARD MODE 유지) 한 객체에 모은다: PARRY 횟수는 `BattleScene.syncLimit` 이 bonus 를 받을 때(PARRY 뿐이라 `enemyLunge` 에 줄을 더하지 않았다), 정예 종류와 LIMIT 마무리는 `payout.ts` `settleWin` 안의 `noteWin` 한 줄(쓰러뜨린 적마다, `victory()` 가 부른다), 유물 최다·저주 상자는 `AbyssScene` 에서 센다. 제단(PILGRIM)과 특성(WELL ROUNDED)은 이미 저장된 `shrineDays` 의 키 수와 `perks` 길이를 읽어 훅이 없다. 새 집계는 `Feats`·`noFeats`·`loadFeats` 세 곳에 더한다. 외형 문턱 `LOOK_MILESTONES` 의 마지막은 "전체"가 아니라 38 로 고정이다(업적을 늘려도 GOLD 를 연 세이브가 잠기지 않게). 업적을 더하면 이름 15글자·설명 34글자 안인지(`AchievementsUI` 의 `TEXT_W`, 넘으면 패널이 넓어져 터치 메뉴 열에 닿는다)와 쪽 수(14개씩)를 본다. 전투의 첫 안내(`BattleScene.tip`: PARRY 는 PARRY 할 수 있는 첫 타격 앞(`enemyLunge` 맨 앞, 녹은 뒤 다음 READY 까지(`thawing`) 제외. 실제 사례: 적 턴 앞에 두었을 때는 HARDEN·FLEE·EVADE·ERUPT 같은 타격 없는 턴에도 나와 그대로 소모됐다. 새 세이브 첫 전투의 약 1/3), LIMIT 은 가득 찬 게이지로 처음 메뉴가 뜨기 직전, CHG 는 CHG 가 걸린 뒤 처음 메뉴가 뜨기 직전, PERFECT 는 PARRY 안내를 본 뒤의 전투 중 다른 안내가 아직 없는 전투의 첫 메뉴 직전)는 `GameState.seenTips` 에 id(`atb`·`parry`·`limit`·`intent`·`react`·`charge`·`perfect`. `atb` 는 첫 READY, 위 "실시간 전투(ATB)" 절)를 같이 적어 세이브당 한 번이고, 문구는 한 줄 54글자 안이다. CHG 안내는 숨결(`BREATHS`: GLACIER GOLEM·FLAME DRAKE·SALAMANDER)이면 PARRY 를 말하지 않는다(`TIP: CHG: DEFEND halves the breath and hits back.` 49글자, 몸으로 치면 `TIP: CHG: DEFEND halves it; PARRY it and it reels.` 50글자). 전투 도움말의 CHG 행도 숨결을 뺀다(`Big hit next: DEFEND; PARRY (no breath): it reels.`, 50글자). 실제 사례: `DEFEND, or PARRY it: it reels.` 는 숨결 보스에게 틀렸고, 도움말의 PARRY 행이 적의 공격을 모두 "blow" 라 불러서 `PARRY a blow` 로는 숨결과 갈리지 않았다. PERFECT 안내를 PARRY 와 다른 전투로 미룬 이유: 첫 전투는 이미 PARRY 와(대개) 적의 `>기술` 안내로 두 번 멈춘다(ATB 뒤로는 첫 READY 의 게이지 안내까지 세 번). 그래서 둘째 전투 첫 메뉴 앞이 되는 일이 많고, 그때까지 `ANY KEY:PERFECT` 힌트를 몇 번 본 뒤라 전투 도움말과 같은 말("frame shuts gold")로 설명하고 MP 가 돌아온다는 것도 같이 말한다(`... PERFECT, +MP.` 키보드 51·터치 47글자). 실제 사례: CHG 강타 예고·DEFEND 의 COUNTER·PARRY 한 강타의 `It reels!` 와 `ANY KEY:PERFECT` 는 안내 없이 처음 나왔다.
 - 전투 화면에는 `TouchControls` 가 없다(메뉴를 바로 탭한다). 그래서 전투에서 키(ESC 등)에만
   묶인 동작은 탭 경로를 함께 만든다. 실제 사례: 아이템 목록을 닫는 길이 ESC 뿐이라 터치에서는
   아이템을 쓰지 않고는 나올 수 없었고, 재고가 0 이면 전투가 멈췄다 → 지금은 목록 밖을 탭하면
   메뉴로 돌아간다(`BattleScene` 의 `closeItems`).
-- 심연 유물(`src/relics.ts`)은 다이브 동안만 메모리에 있고 저장하지 않는다. `AbyssScene` 이 새 다이브를 만들 때 `resetRelics()` 하고, 제안(`run.offer`, 시작할 때와 계단 `RELIC_EVERY` 번마다)은 update() 에서 대화창 질문 하나로 묻는다. 터치 질문은 선택지 둘·본문 한 줄(42글자)이라 유물 이름은 5글자, 효과 문구는 11글자까지다(`"이름: 효과. 이름: 효과."` 최장 39글자). 전투는 `BattleScene` 의 네 곳(init 의 `openRelicBout`, `heroAtk`·`heroDef` 의 `relicAtk`·`relicDef`, `victory()` 의 `relicWinHeal`)만 읽고, 넷 다 `this.abyss` 가 없으면 중립이라 패배·타이틀로 끝난 다이브의 유물이 마을 전투에 닿지 않는다. 새 유물은 `RELICS` 에 한 줄과 그 값을 읽는 곳, README 의 유물 표를 같이 넣고, HUD 줄(`RELIC_TAG_*`, 모두 최대일 때 67글자 1072px)의 폭 주석을 다시 잰다. `scripts/sim-battle.ts` 에는 유물이 없다. 저주받은 상자(`abyss.ts` 의 `CURSED_CHANCE`·`CURSED_DEPTH`, `AbyssBout.cursed`)의 전투는 `battleRules.scaleEnemy` 가 `boutDepth` 로 8층 깊게(최소 `CURSED_MIN_DEPTH` B13, 적도 그 층 명단에서) 재고, 전투 라벨·드롭 배수는 실제 층 그대로다. 승패는 GUARDIAN 처럼 `GameState.battles` 가 늘었는지로 보고, 포획은 그 수를 올리지 않아 `GameState.caught.length` 도 같이 본다.
+- 심연 유물(`src/relics.ts`)은 다이브 동안만 메모리에 있고 저장하지 않는다. `AbyssScene` 이 새 다이브를 만들 때 `resetRelics()` 하고, 제안(`run.offer`, 시작할 때와 계단 `RELIC_EVERY` 번마다)은 update() 에서 대화창 질문 하나로 묻는다. 터치 질문은 선택지 둘·본문 한 줄(42글자)이라 유물 이름은 5글자, 효과 문구는 11글자까지다(`"이름: 효과. 이름: 효과."` 최장 39글자). 전투는 `BattleScene` 의 네 곳(init 의 `openRelicBout`, `heroAtk`·`heroDef` 의 `relicAtk`·`relicDef`, `victory()` 의 `relicWinHeal`)만 읽고, 넷 다 `this.abyss` 가 없으면 중립이라 패배·타이틀로 끝난 다이브의 유물이 마을 전투에 닿지 않는다. 새 유물은 `RELICS` 에 한 줄과 그 값을 읽는 곳을 같이 넣고, HUD 줄(`RELIC_TAG_*`, 모두 최대일 때 67글자 1072px)의 폭 주석을 다시 잰다. `scripts/sim-battle.ts` 에는 유물이 없다. 저주받은 상자(`abyss.ts` 의 `CURSED_CHANCE`·`CURSED_DEPTH`, `AbyssBout.cursed`)의 전투는 `battleRules.scaleEnemy` 가 `boutDepth` 로 8층 깊게(최소 `CURSED_MIN_DEPTH` B13, 적도 그 층 명단에서) 재고, 전투 라벨·드롭 배수는 실제 층 그대로다. 승패는 GUARDIAN 처럼 `GameState.battles` 가 늘었는지로 보고, 포획은 그 수를 올리지 않아 `GameState.caught.length` 도 같이 본다.
 - 마을 TRAINING YARD(ARENA 관리인의 TRAIN, `src/practice.ts`)는 `Battle { practice }` 로 시작한다. HP/MP 는 매 프레임 채우고(`refillHero`), 적이 쓰러지면 `practiceVictory` 가 보상·집계 없이 `scene.restart` 로 무작위(`randomStep`, 방금 그 적은 빼고) 다른 적을 넣는다. 적 HP 는 `practiceHp`(원래의 10배와 영웅 공격력 x25 중 큰 쪽, 네 자리까지)이고 도감(`seenMonsters`)에는 올리지 않는다. 메뉴 C:FOE(`practiceFoe`, S:STEAL 자리, 스펠 첫 글자 F/H/I/B/W/N 과 안 겹침)가 원하는 적을 고르게 명단(`practiceEnemy`, 보스·거인 뺀 순서)의 다음 적으로 바꾸고, ESC:EXIT(`exitPractice`)만 끝낸다. 들어갈 때의 HP/MP·가방을 `endPracticeRun` 이 돌려놓아 힐·소모·비축에 못 쓴다. 식사 충전·휴식 효과·잡기·훔치기·밤 안내는 꺼진다. 새 전투 보상·집계를 `victory()` 에 더하면 `practice` 가 그 앞에서 빠지는지 본다. 관리인 첫 질문은 `ARENA`/`TRAIN` 둘이고 ESC 는 `escPick` 2 로 떠난다.
 - 전투 SKILL 목록 안에서 X 를 한 번 더 누르면 Z 처럼 커서의 기술을 쓴다(`X X`). 목록이 마지막에 쓴 기술에서 열려서
   같은 기술의 반복이 두 번 누름이다. 키 안내는 `Z/X:OK` 다.
@@ -701,8 +712,8 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   태그는 최대 넷(FRZ·PSN·WRD·DEF)이 두 줄 x 336..476·y 90..134 에 들고, 셋째 줄은 비어 식사 태그(y 136)와 2px 떨어진다. 맨 끝에
   둔 것은 DEFEND 마다 나고 들어 다른 태그의 자리를 흔들지 않게 하려는 것이다. 실제 사례: 다음 READY 에서 끊었더니 행동 뒤 2초만 남아 그보다 늦게 오는 보스 강타를 막지 못했고, WARD 를 배우기 전인 GLACIER GOLEM Lv14 승률(WOLF+GEAR, `--think 1000`)이
   턴제 91% → 17% 였다(지금 규칙 96%). "적의 다음 행동까지" 는 택하지 않았다: 빠른 플레이어가 DEFEND 뒤 적이 오기 전에 FIGHT 까지
-  넣어 막기와 공격을 함께 얻는다. 초가 아니라 행동으로 세서 횟수가 턴제 때와 같아 README 의 "3턴" 표가 그대로 맞고, sim 은 `--turns`
-  와 `--think 1000` 이 같은 수치를 낸다(위 표, GLACIER GOLEM 만 빼고). 이 문서와 README 의 "N턴"·"다음 턴"·"적 턴" 은 이제 그 주체의 행동 한 번이다.
+  넣어 막기와 공격을 함께 얻는다. 초가 아니라 행동으로 세서 횟수가 턴제 때와 같아 "3턴" 이 그대로 맞고, sim 은 `--turns`
+  와 `--think 1000` 이 같은 수치를 낸다(위 표, GLACIER GOLEM 만 빼고). 이 문서의 "N턴"·"다음 턴"·"적 턴" 은 이제 그 주체의 행동 한 번이다.
 - 빙결: 얼면(얼 때의 `FROZEN! You'll lose your next turn.` 줄) 영웅의 다음 READY 하나를 잃는다(`loseTurn`: 해동 팝업, 행동 없이
   게이지만 0, DEFEND 도 끝남). 메뉴가 열린 채 얼면 그 READY 를 바로 잃는다(메뉴가 닫힌다). 녹은 뒤 다음 READY 까지는 PARRY 가 안
   된다(`thawing`, `heroReady` 맨 앞에서 풀림). 다음 행동까지로 하지 않은 이유: 녹은 뒤 메뉴를 오래 볼수록 PARRY 를 못 하는 시간이
@@ -918,7 +929,7 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   출구(서쪽 1~2행, 남쪽 17~20열)가 모두 IMP 의 알아채는 거리 안이다. 그래도 그곳은 상자·별 조각·봉인 발판이 하나씩인
   곁가지이고, 매번 지나는 길은 통로라 그대로 둔다(결정). 다시 만든 봇은 위 표의 봇보다 많이 닿아(동굴 5.75·숲 11.0·
   설원 4.75, 분당) 위 수치와 견주지 않는다.
-- 새 종을 넣으면 `TEMPERS` 한 줄(없으면 기질 없음)과 README 의 표를 같이 넣는다. 지역마다 하나는 일부러 비워 둔다(SLIME 류).
+- 새 종을 넣으면 `TEMPERS` 한 줄(없으면 기질 없음)을 같이 넣는다. 지역마다 하나는 일부러 비워 둔다(SLIME 류).
   희귀 변종은 원종과 같은 줄을 쓴다.
 
 ## 오늘의 이변 (`src/omen.ts`)
@@ -956,7 +967,7 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   +30%. 풀밭 무작위 조우와 로머 접촉은 둘 다 `startBattle` → `meetFoe` 라 같이 적용된다. 아레나·심연·훈련장·마을은 무관.
 - 벌이: GOLD RUSH 는 그 필드 그날 사냥 골드의 +30%. 이틀에 하루 꼴이라 일지를 따라 그 필드만 도는 영웅은 길게 봐 +15%
   쯤이다. WILD HUNT 는 정예가 x2.5 를 줘 사냥의 골드·EXP 가 +12% 에서 +36% 로(대신 전투가 길고 아프다). 수치를 바꾸면 이
-  줄과 README 를 고친다.
+  줄을 고친다.
 - 알리는 곳: 퀘스트 일지 왼쪽 위 둘째 줄 `GOLD: VOLCANO`(태그 GOLD·WILD·CALM·HOLY 4글자 + 지역 7글자 = 13글자 208px, x 84..292, y 36..52.
   상인 줄 y 10..26 아래, perks 줄 66..82 위. 제목 `QUEST JOURNAL` 은 x 432..848 이고 회차의 `HARD n` 은 제목 뒤 작은 태그(x 864~)라 왼쪽 줄과 140px 떨어진다), 지역 제목 아래 줄 맨 앞의 이름, 위 두 토스트. 새 이변은 이름 9글자·태그
   4글자·토스트 문구(`<이름>: <says>!` 52글자) 한도를 지킨다. 일지의 이 줄은 해금 팁 `omens`(GLACIER GOLEM 처치) 뒤부터
@@ -1017,8 +1028,8 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   실제 사례: 한 문단으로 이어 쓰던 때 터치에서 동굴·설원의 쌍이 `GREED:` / `GOLD +50%.` 로 갈렸고, 42글자 꼭 맞는 줄은
   다음 줄로 넘어갔다(대화창은 줄 끝 공백까지 센다: 한 줄은 폭보다 한 글자 짧게). 값이나 문구를 바꾸면 네 지역 다 평소·HOLY
   를 터치와 키보드로 다시 본다.
-- 축복을 더하거나 수치를 바꾸면: 이름은 5글자까지(선택지·HUD 태그 `STONE 6` 140px, 전투 창 태그는 retroStyle(4)라 112px), `info` 는 24글자까지,
-  README 의 제단 표를 같은 커밋에서 고친다. 효과를 새로 만들면 `BlessingEffect` 와 BattleScene 의 훅(`this.blessing`:
+- 축복을 더하거나 수치를 바꾸면: 이름은 5글자까지(선택지·HUD 태그 `STONE 6` 140px, 전투 창 태그는 retroStyle(4)라 112px), `info` 는 24글자까지다.
+  효과를 새로 만들면 `BlessingEffect` 와 BattleScene 의 훅(`this.blessing`:
   `heroAtk`·`heroDef`, `victory()` 의 골드·EXP)을 같이 본다. HUD 2행은 요리·축복 태그가 EXP 막대 오른쪽 끝을
   나눠 쓴다(`StatusHud` 의 `expBarW`, 요리 태그는 쌓인 `FEAST 14` 160px·축복 태그는 140px, 둘 다 있으면 막대 404px). `scripts/sim-battle.ts` 에는 축복이 없다.
 - GREED 는 그 전투의 골드(연승 보너스 포함, PUMPKIN PIE 와 더해짐)에만 걸리고 재대결·아레나 상금에는 안 걸린다.
@@ -1113,7 +1124,6 @@ HARD MODE 에서 조각은 `reset()` 으로 다시 놓인다.
   980px), 열두째는 그 뒤에 `STARFALL! ALL 12 SHARDS: ATK +2 DEF +2`. 지역 이름(`SHARD_REGION_NAMES`)은 7글자까지.
 - 첫 판(커밋 하나 동안)은 지역마다 ATK +1·DEF +1 이었다. 그때 별을 완성한 세이브는 그 능력치를 그대로 갖고 새 보상은
   받지 않는다.
-- 보상을 바꾸면 README 의 별 조각 줄을 같은 커밋에서 고친다.
 
 ## 떠돌이 상인 (`src/peddler.ts`, `src/ui/Peddler.ts`)
 
@@ -1123,7 +1133,7 @@ PIECES, 소모품 묶음 DEAL)를 하나씩 한 번 판다(`GameState.peddler` =
 
 - 값은 되팔아 남지 않게 둔다. PIECES 는 납품 단가(`delivery.ts` 의 `PIECE_GOLD`)의 1.5배라 납품하면 1/3 을 잃고,
   DEAL 은 상점 정가의 절반(상점 매입가)보다 비싸다. `PIECE_GOLD`·상점 정가(`shopItems.ts`)를 바꾸면 `DEALS` 의 값과
-  주석의 정가를 다시 맞추고 README 의 줄도 고친다.
+  주석의 정가를 다시 맞춘다.
 - 대화는 제단과 같은 꼴이다(선택지 둘 PIECES/DEAL, ESC 는 `escPick` 2 로 떠남, 고른 뒤 YES/NO). Z 처리도 같다(`ownKey`
   는 keydown 에서 `blocked()` 가 아닐 때만 담아 POST_UPDATE 에서 열고, 설원은 씬의 Z 에서 `tryPray()` 다음에
   `tryTalk()`). 새 필드 씬은 제단 다음에 `if (Peddler.here(region)) new Peddler(...)` 를 넣고, 자리를 `treasure.ts` 의
@@ -1179,8 +1189,7 @@ PIECES, 소모품 묶음 DEAL)를 하나씩 한 번 판다(`GameState.peddler` =
   한 타일 밖·입구/상자/제단/상인/별 조각에서 180px 밖인지 스크립트로 확인한다. Seal 은 늘 제 Z 리스너를 쓰므로 씬이 Z
   를 직접 받는 설원에서는 얼음 낚시·제단·상인 자리에서 두 대화 반경(96+120px)보다 멀리 둔다.
 - 보상을 최대 MP 로 둔 것은 별 조각(최대 HP·ATK·DEF)·제단(전투 수 제한 축복)과 겹치지 않게 하려는 결정이다. 업적은
-  하나(SEALBREAKER, 하나라도)뿐이고 넷 전부는 업적이 아니라 최대 MP +5 다(결정). 수치를 바꾸면 README 의 봉인 표를
-  같이 고친다.
+  하나(SEALBREAKER, 하나라도)뿐이고 넷 전부는 업적이 아니라 최대 MP +5 다(결정).
 - 틀린 발판은 밟는 순간 한 번 `Sfx.error()` 와 붉은 깜빡임(`Seal.refuse`, 280ms)으로 답한다. 켜진 것이 없을 때의 틀린
   첫 발판도 같다. 실제 사례: 그때는 `lit` 이 0 에서 0 이라 소리도 없어 발판이 아무것도 안 하는 것으로 읽혔다. 이미 켜진
   발판은 조용하다.
@@ -1240,7 +1249,7 @@ NEST 는 필드의 굴에서 세 전투를 연달아 하는 곳이다(동굴·�
   하루치(24분, 380·1200·2590·3290G)의 1/3 쯤(화산은 1/4)이고 상은 소재 3개다. 동굴·숲·설원의 purse(1승·2승에 물러날 때의
   몫 포함, 15·38·60 / 45·113·180 / 113·270·450G)는 셋째 적을 올리며 1.5배로 올렸다(반올림, 2026-11): 쓰러진 적 없던 런이 열 번에
   한 번쯤 쓰러지게 됐기 때문이다. 화산은 셋째도 purse 도 그대로라 purse 만 보면 설원이 더 크지만 정예 골드를 더한 합은 화산이
-  크다(825 대 790G). 종·배율·purse 나 몬스터 수치를 바꾸면 다시 재고 README 표를 고친다.
+  크다(825 대 790G). 종·배율·purse 나 몬스터 수치를 바꾸면 다시 잰다.
 - 새 지역에 넣을 때: `NestRegion`·`NESTS` 한 항목, 씬에 `new Nest(this, region, this.player, this.dialogue, { back: !!back,
   fight: (f) => { this.encounterCooldown = 0; this.startBattle(f.enemy, f.bout); }, blocked, found })`, 굴 칸을 러너 `walls`·
   `treasure.ts` 의 `keep`·미니맵 표식에 넣는다. `areaLeft` 는 `NESTS` 에 있는 지역이면 알아서 `NEST` 를 넣는다. 칸은 제단과
@@ -1264,7 +1273,7 @@ NEST 는 필드의 굴에서 세 전투를 연달아 하는 곳이다(동굴·�
   치명타가 영웅 최대 HP 의 10%(`OVERRUN_HURT_SHARE`) 이하. 실제 사례: 최소 굴림(x0.8)으로 재면 SLIME 이 Lv12 부터였고 다섯 종뿐이라
   평균으로 넓혔다(SLIME 9·BAT 11·GOBLIN 14·WASP 18·WOLF 20, 의도 장비·낮). 그래도 "한 방"이 조건이라 숲 중반부터는 거의 안 된다
   (Lv30 미스릴 ATK 41, SPIDER HP 40·DEF 2). 영웅 ATK·몬스터 HP 를 바꾸면 `/tmp/pwcheck/` 의 일회용 표(종마다 `outmatched` 가 처음
-  참이 되는 레벨)로 다시 뽑아 README 의 레벨을 고친다.
+  참이 되는 레벨)로 다시 뽑아 이 항목의 레벨(SLIME 9·BAT 11·…)을 고친다.
 - 정예는 `meet` 이 전투와 같은 `rollElite` 를 먼저 굴리고, 정예면 늘 싸우며 그 굴림을 Battle data 의 `elite` 로 넘긴다(BattleScene
   `init` 은 data 에 `elite` 키가 있으면 다시 굴리지 않는다). 그래서 정예 빈도와 정예 과제·업적이 압도 때문에 줄지 않는다. 이변이 걸린 필드는 예외가 아니라 그 위에
   얹힌다("오늘의 이변" 절): WILD HUNT 의 추가 굴림(약 17.4%, 평소 8% 와 합쳐 24%)은 `meetFoe` 에서 `meet` 보다 먼저 굴리고 안 걸리면
@@ -1273,7 +1282,7 @@ NEST 는 필드의 굴에서 세 전투를 연달아 하는 곳이다(동굴·�
   그대로 싸움으로 돌려준다).
 - 못 잡은 종도 압도한다. 실제 사례: "CANDY 를 들고 있고 못 잡은 종이면 싸운다"는 첫 규칙은 압도를 거의 다 막았다. 일곱 번에 한 번
   CANDY 가 떨어져 가방에 늘 있기 때문이다(실게임 검증 중 첫 압도가 CANDY 를 줘서 다음 조우가 전투가 됐다). 잡으려는 사람은 설정에서
-  끈다(README).
+  끈다.
 - 보상 비율(`OVERRUN_SHARE` 0.8)은 실측으로 정했다(`overrun.ts` 머리 주석): 한 방 전투는 닿은 순간부터 필드로 돌아오기까지 봇으로
   1.8~2.6초(키 3~4번, 사람은 약 3초)에 입장 유예 1.2초, 압도는 영웅을 세우지 않고 쿨다운 0.6초만 남긴다. 풀밭 조우는 걷는 동안 초당
   6% 라 약 17초에 한 번이니 0.8 x (17 + 1.2 + 3) / (17 + 0.6) = 시간당 0.96배다(봇 기준 0.92배). 요리·축복은 충전을 쓰지 않고 보너스도
@@ -1389,7 +1398,7 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
   그래서 전투·필드에 훅이 없고, 등급 전 세이브는 그동안의 건수가 밀려 있다(일지 `READY`, HUD `SEE BOUNTY`). 게시판은 대화 한 번에 한
   등급만 건넨다(결정: 줄 수를 늘리지 않고 등급마다 한 번씩 보상을 읽게). 주민 부탁은 세지 않는다(게시판의 일이 아니다).
 - 속도: 보상일(`econDay`, 24분) 하루에 바운티 하나·납품 하나이고 납품은 남는 소재가 있어야 해 하루 약 1.5건이다. SCOUT 는 둘째 날,
-  LEGEND 는 20일쯤(약 8시간). 문턱을 바꾸면 이 줄과 README 표를 고친다.
+  LEGEND 는 20일쯤(약 8시간). 문턱을 바꾸면 이 줄을 고친다.
 - 능력치 합(최대 HP +5·최대 MP +5·ATK +3·DEF +3)은 별 조각(최대 HP +20·ATK/DEF +2)·봉인(최대 MP +17)보다 작게 두었고 ATK·DEF 의 마지막
   2 는 LEGEND 에만 있다. `sim-battle.ts` 에는 없다(별 조각·봉인도 없다).
 - 골드 배율은 바운티에만 건다. 납품에 +50% 를 걸면 상인의 PIECES(납품 단가의 1.5배, "떠돌이 상인" 절)를 사서 납품해도 본전이라 되팔이
@@ -1437,10 +1446,6 @@ BOUNTY BOARD 의 일(끝낸 바운티 + 넘긴 납품)이 쌓여 ROOKIE → SCOU
   남는다. dev 전용 코드는 `process.env.NODE_ENV !== "production"` 으로 가른다. Bun 은 dev 서버와
   빌드 양쪽에서 이 값을 상수로 바꿔 넣지만 `import.meta.env` 는 그대로 둬서, Vite 를 걷어낼 때
   `import.meta.env.DEV` 를 남긴 배포판이 마을 진입에서 죽었다.
-- README "게임 기능" 절의 수치(아레나 상금 비율, 강타 상한, 주문 부가 효과 확률, 제작 장비·REFINE 수치,
-  시간 배속, 심연·밤·HARD MODE 배율 등)는 코드 상수를 옮겨 적은 것이다. `battleRules.ts`·`arena.ts`·
-  `abyss.ts`·`drops.ts`·`gameState.ts`·`home.ts`·`cooking.ts`·`events.ts` 의 상수를 바꾸면 같은 커밋에서
-  README 의 그 줄도 고친다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/`에 둔다 (png.mjs 디코더는 Paeth 필터 4 버그 수정본 사용)
 - playwright 의 `page.evaluate` 에서 `scene.start(...)` 처럼 Phaser 객체를 돌려주는 호출은
   `void` 로 감싼다. 실제 사례: 반환값(ScenePlugin)을 직렬화하느라 evaluate 가 끝나지 않아
