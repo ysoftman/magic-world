@@ -14,8 +14,10 @@
 // foe may act before the hero's move lands; the hero picks once it is up.
 // Gauges filling together act hero, WOLF, foe. The hero's poison ticks at
 // each of its READYs; WARD, the foe's burn or poison and a wind-up count the
-// foe's actions; a SWIFT elite's AGAIN! follows its action at once. A frozen
-// hero's READY is spent with no menu. No ambush or first strike.
+// foe's actions; a SWIFT elite's AGAIN! follows its action at once. A hero
+// frozen as its gauge fills, or with its menu open, loses that READY at
+// once: it thaws, makes no move, and its gauge starts again (BattleScene).
+// No ambush or first strike.
 // A DEFEND holds until the hero's next move. Ended at its next READY, it
 // lasted HERO_FILL_MS after the move, and a wind-up's strike landing later
 // went unbraced: before WARD (Lv18) the GLACIER GOLEM at Lv14 beside the WOLF
@@ -1010,8 +1012,10 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
   for (;;) {
     const end = over();
     if (end) return end;
-    // the menu closing as a gauge fills is a tie, the hero's move first
-    if (menu !== null && menu <= ATB_TIE_MS) {
+    // the menu closing as a gauge fills is a tie, the hero's move first; a
+    // hero frozen with its menu open, or frozen when its gauge fills, loses
+    // the READY then and there (heroAct thaws it, no move)
+    if (menu !== null && (menu <= ATB_TIE_MS || frozen)) {
       menu = null;
       heroAct();
       spendAtb(clock, "hero");
@@ -1020,7 +1024,7 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     const actor = queue.shift();
     if (actor === "hero") {
       heroReady();
-      menu = frozen ? 0 : THINK;
+      menu = THINK;
     } else if (actor) {
       if (actor === "companion") companion();
       else foeAct();
