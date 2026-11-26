@@ -910,39 +910,52 @@ function volcano(g: G): void {
     [300, 0x4c1810],
     [370, 0x5c1e12],
   ]);
-  // far: the cone, its crater lighting the smoke above it
-  glow(g, 640, 200, 220, 0xf97316, 0.14);
+  // Far: the cone, its crater lighting the smoke above it. The crater's lip
+  // is at y 268..276, under the ATB window (ui/AtbGauges.ts, its outline to
+  // y 202) with its first puff of smoke (rows 208..258, r 36, 10px over the
+  // lip as the old first puff was): with the lip at 192..200 the window hid
+  // both and the lava seemed to run out of its bottom edge. The summit, its
+  // glow and the lava came down 76px as they were, the cone's half-width cut
+  // from 380 to 262 to keep its flanks' slope (244px high then, 168 now), so
+  // the ground hides what was its base and the streams keep their lean,
+  // ending at x 550 and 717, clear of the hero (to 384) and the foe (from
+  // 864). The puffs over it grow as they rise, into and behind the window
+  // and on up through the gap over it. What crosses it for a moment: AMBUSH!
+  // / OFF GUARD! (y 216..262, x 480..800) over the smoke above the lip, and
+  // PARRY! / PERFECT! rising from y 292 to 232 over the dark face and the
+  // dulled streams, all black-outlined (BattleScene flashStatus).
+  glow(g, 640, 276, 220, 0xf97316, 0.14);
   for (const [x, y, r] of [
-    [620, 150, 44],
-    [668, 112, 56],
-    [612, 72, 64],
-    [690, 28, 72],
+    [620, 234, 36],
+    [668, 188, 56],
+    [612, 148, 64],
+    [690, 104, 72],
   ] as const)
     blob(g, x, y, r, r * 0.7, 0x3a2626, 0.55);
   peaks(
     g,
     [
-      [600, 196, 380],
-      [680, 196, 380],
+      [600, 272, 262],
+      [680, 272, 262],
     ],
     0x3a2222,
     0x2c1a1a,
   );
   g.fillStyle(0x2c1a1a, 1);
-  g.fillRect(600, 196, 80, P * 2);
+  g.fillRect(600, 272, 80, P * 2);
   // the crater lip, and lava down the near face, dulled so it stays behind,
   // narrowing as it goes (it stepped from 12px to 8px halfway, a notch at 2px)
   g.fillStyle(0xc2410c, 1);
-  g.fillRect(588, 192, 104, P * 2);
+  g.fillRect(588, 268, 104, P * 2);
   g.fillStyle(0xf59e57, 1);
-  g.fillRect(608, 192, 64, C);
+  g.fillRect(608, 268, 64, C);
   g.fillStyle(0xa8401a, 1);
   for (const [x0, x1] of [
-    [616, 520],
-    [668, 740],
+    [616, 550],
+    [668, 717],
   ] as const)
-    for (let y = 200; y < GROUND; y += C) {
-      const t = (y - 200) / (GROUND - 200);
+    for (let y = 276; y < GROUND; y += C) {
+      const t = (y - 276) / (GROUND - 276);
       g.fillRect(snap(x0 + (x1 - x0) * t), y, snap(P * (3 - t)), C);
     }
   // mid: jagged dark ridges, a rim of glow along their crests
