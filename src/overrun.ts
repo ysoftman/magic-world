@@ -51,6 +51,10 @@
 // way out and in): a zone's pack pays once, 15 kills or so, and then it is
 // the grass's rate. And a foe that can be overrun is far under the hero (the
 // levels in README), so its purse is small change either way.
+// That 0.96 was measured before pack battles (5beadcd, aacd708): in the cave,
+// the forest, the snow field and the volcano a meeting not overrun is now a
+// fight of 2.4 foes on average, which pays and lasts more, so there it must
+// be measured again and is not grounds for the share until it is.
 import { CRIT_MULT, MIN_DAMAGE_SHARE, SKILLS, SPELLS, scaleEnemy } from "./battleRules";
 import { MEALS, type MealDef } from "./cooking";
 import { type EliteKind, rollElite } from "./elite";
