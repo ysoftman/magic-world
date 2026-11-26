@@ -411,7 +411,11 @@ const ENEMY_STATUS_RIGHT = GAME_WIDTH - 48;
 // Player tags are size 5, 3 glyphs = 60px with 20px between. "HP 999/999"
 // (MAX_HP) ends at x=304, so a row holds two (336..476); a third (WRD with
 // PSN and FRZ up) wraps to a second row beside the HP bar (which ends at
-// x=304 too, 20px short of the tags).
+// x=304 too, 20px short of the tags). DEF makes four at most (FRZ, PSN, WRD
+// and DEF are all up when a WARDed, poisoned hero DEFENDs and is frozen
+// before its READY), the second row full (y 114..134, x 336..476, "MP
+// 999/999" ending at x 304 under it): the third (y 138) stays empty, the
+// meal tag's (y 136..152) clear by 2px as it was.
 const PLAYER_STATUS_MIN_X = 324;
 const STATUS_ROWS = [90, 114, 138];
 // Each window's rows: the figures, and their bar 2px under them on a dark
@@ -897,6 +901,7 @@ export class BattleScene extends Phaser.Scene {
   private poisonText!: PixelText;
   private frozenText!: PixelText;
   private wardText!: PixelText;
+  private defendText!: PixelText;
   // the meal from HOME this battle is fought on (cooking.ts)
   private meal: { def: MealDef; left: number } | null = null;
   // ...and the field shrine's blessing beside it (shrine.ts)
@@ -1272,6 +1277,11 @@ export class BattleScene extends Phaser.Scene {
     this.poisonText = this.add.pixelText(0, 90, "PSN", retroStyle(5, "#c084fc")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     this.frozenText = this.add.pixelText(0, 90, "FRZ", retroStyle(5, "#67e8f9")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     this.wardText = this.add.pixelText(0, 90, "WRD", retroStyle(5, "#93c5fd")).setOrigin(1, 0).setDepth(STAT_DEPTH);
+    // DEFEND held (heroAct): it spans the foe's actions to the hero's next,
+    // the pop at the pick its only other sign. In the pop's own #e2e8f0, a
+    // grey where WRD is blue: 15.5:1 on the window, 14.4:1 with the
+    // window's 4% over pure white (DIM_TEXT's 4.96 and 4.59 by the same sums)
+    this.defendText = this.add.pixelText(0, 90, "DEF", retroStyle(5, "#e2e8f0")).setOrigin(1, 0).setDepth(STAT_DEPTH);
     // the meal's tag and battles left, this one counted, on the MP row
     // right-aligned in the window: "MP 999/999" and its bar end at x=304.
     // Size 4, as the LIMIT row is: a stacked meal's longest, "FEAST 14" or
@@ -2345,6 +2355,7 @@ export class BattleScene extends Phaser.Scene {
   // turn-based (and as sim-battle has it): DEFEND ends here as in heroAct.
   private async loseTurn(): Promise<void> {
     this.defending = false;
+    this.updateStatus();
     await this.thaw();
     spendAtb(this.atb, "hero");
   }
@@ -2373,6 +2384,7 @@ export class BattleScene extends Phaser.Scene {
     // quick hand could DEFEND and FIGHT again before the blow came, braced
     // and striking both.
     this.defending = false;
+    this.updateStatus();
     switch (action) {
       case "foe":
         return this.practiceFoe(this.practice!, 1);
@@ -3347,6 +3359,7 @@ export class BattleScene extends Phaser.Scene {
   // defending well).
   private async defend(): Promise<void> {
     this.defending = true;
+    this.updateStatus();
     Sfx.ward();
     this.flashStatus("DEFEND", "#e2e8f0");
     // no line: "You brace for the blow!" said what the pop does, for a key
@@ -4318,6 +4331,8 @@ export class BattleScene extends Phaser.Scene {
         [this.frozenText, this.frozen],
         [this.poisonText, this.poisonTurns > 0],
         [this.wardText, this.wardTurns > 0],
+        // last: it comes and goes with each DEFEND, and the rest keep their places
+        [this.defendText, this.defending],
       ],
       PLAYER_STATUS_RIGHT,
       PLAYER_STATUS_MIN_X,
