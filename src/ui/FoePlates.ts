@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { GAME_WIDTH } from "../config";
-import { ART_PX, gridOutline } from "../pixelart";
+import { ART_PX, gridOutline, retroStyle } from "../pixelart";
+import type { PixelText } from "../pixelText";
 import { BAR_TRACK, barShare } from "./StatusHud";
 
 // Where a plate goes: over the foe's head, not under its feet. Under the feet
@@ -59,11 +60,39 @@ const MARK_EDGE = 0x1a1028;
 // its chrome (as the fighters' breathing and the READY blink).
 const MARK_BOB_PX = 4;
 const MARK_BOB_MS = 500;
-// The whole stack, the bobbing mark at its peak included, stays from y 208
-// down: 6px under the stat windows' outline (to 202). Over a pack's highest
-// heads (296) it peaks at 240, 32px clear, so no pack foe moves it; a head
-// over 264 (none in a pack) would push the stack down onto it rather than
-// into the foe window.
+// A foe's tag (tag(): "CHG" while it winds up a big blow), so a pack's foe
+// that is not the target, and so not in the foe window, still shows it. In
+// the foe window's CHG orange (#f97316), on a chip of its own: a little
+// window as the plate is (#0b0b2b, white band), TAG_GAP over the plate, the
+// mark moving up over the chip when the target has one. A chip, not outlined
+// letters on the art: the tag pulses as the window's CHG does, and only over
+// an opaque ground can its dim end be measured. 6.83:1 at full; at alpha a
+// it blends to a x #f97316 + (1 - a) x #0b0b2b, 4.5:1 from a 0.784, so it
+// pulses to 0.82 (209/255, 4.84:1), its luminance 0.33 to 0.22. (The window's
+// own CHG pulses to 0.35, 1.74:1; left as it is.) At the window's pace, 320ms
+// each way, real ms; still under the OS's reduced motion.
+// retroStyle(4), not the window's 5: new lines are 4 or 6 (AGENTS.md: an odd
+// size puts the glyphs' pixels on half pixels), and at 16px a glyph the most
+// letters (TAG_MAX) make 64px, a chip 72 inside and 76 with its band, the
+// plate's own width, so two chips are never nearer than their plates. 4px
+// each side of the glyph cells and over them, 2 under: a cell's last row and
+// column are blank, so the ink has 4px over and under it, 4 left and 6
+// right (measured). 22px tall inside, 26 with the band.
+const TAG_MAX = 4;
+const TAG_GLYPH = 16;
+const TAG_PAD_X = 4;
+const TAG_PAD_TOP = 4;
+const TAG_H = TAG_GLYPH + TAG_PAD_TOP + 2;
+const TAG_GAP = 4;
+const TAG_COLOR = "#f97316";
+const TAG_BLINK_ALPHA = 0.82;
+const TAG_BLINK_MS = 320;
+// The whole stack, a tag's chip and the mark bobbing over it at its peak
+// included, stays from y 208 down: 6px under the stat windows' outline (to
+// 202). Over a pack's highest heads (296) it peaks at 210, so no pack foe
+// moves it; a head higher than y 294 (none in a pack) would push the stack
+// down onto it rather than into the foe window. The chip's room is kept with
+// no tag up, so a plate never moves as a tag comes and goes.
 const STACK_TOP_MIN = 208;
 // Left and right: a plate's band keeps from x 808, 8px right of FIRST
 // STRIKE's OFF GUARD! (x 480..800, centred at x 640, y 216..264 as it rises,
@@ -91,16 +120,21 @@ export interface PlateLayout {
   x: number;
   /** the plate's fill top (its outline band starts 2px over it) */
   plateTop: number;
+  /** a tag chip's fill top (tag()), its band 2px over it */
+  tagTop: number;
   /** the mark's top, its outline included, at rest (it bobs up from here) */
   markTop: number;
+  /** the mark's top at rest over a tag's chip, when the target has a tag */
+  markTagTop: number;
 }
 
 /**
- * Lays out the plate and the target mark over a foe whose art is centred on
- * `x` with its top opaque row at `topY` (at rest): the plate HEAD_GAP over the
- * head, the mark MARK_GAP over the plate, the stack moved down to keep from
- * STACK_TOP_MIN and right/left to keep between PLATE_LEFT_MIN and the screen's
- * edge. Pure, for checks without a scene.
+ * Lays out the plate, a tag's chip and the target mark over a foe whose art
+ * is centred on `x` with its top opaque row at `topY` (at rest): the plate
+ * HEAD_GAP over the head, the chip TAG_GAP over the plate, the mark MARK_GAP
+ * over the plate or the chip, the stack moved down to keep from STACK_TOP_MIN
+ * and right/left to keep between PLATE_LEFT_MIN and the screen's edge. Pure,
+ * for checks without a scene.
  */
 export function foePlateLayout(x: number, topY: number): PlateLayout {
   const half = PLATE_W / 2 + OUTLINE;
@@ -108,9 +142,11 @@ export function foePlateLayout(x: number, topY: number): PlateLayout {
   // rounded up the screen: the plate never nears the head by the rounding
   const head = Math.floor(topY / ART_PX) * ART_PX;
   const plateTop = head - HEAD_GAP - OUTLINE - PLATE_H;
-  const markTop = plateTop - OUTLINE - MARK_GAP - (MARK_H + OUTLINE * 2);
-  const down = Math.max(0, STACK_TOP_MIN - (markTop - MARK_BOB_PX));
-  return { x: cx, plateTop: plateTop + down, markTop: markTop + down };
+  const tagTop = plateTop - OUTLINE - TAG_GAP - OUTLINE - TAG_H;
+  const markOver = (top: number): number => top - OUTLINE - MARK_GAP - (MARK_H + OUTLINE * 2);
+  const markTagTop = markOver(tagTop);
+  const down = Math.max(0, STACK_TOP_MIN - (markTagTop - MARK_BOB_PX));
+  return { x: cx, plateTop: plateTop + down, tagTop: tagTop + down, markTop: markOver(plateTop) + down, markTagTop: markTagTop + down };
 }
 
 interface Plate {
@@ -123,15 +159,20 @@ interface Plate {
   // what is drawn: each bar's share in whole cells
   hpShare: number;
   atbShare: number;
+  // the tag shown (null: none), and its chip and letters while it is
+  tagLabel: string | null;
+  chip?: Phaser.GameObjects.Rectangle;
+  tagText?: PixelText;
 }
 
 /**
  * A pack battle's foe plates: over each foe's head a small window with its HP
- * bar and its ATB gauge, and over the target's plate a gold mark (▼) that
- * bobs. Display only: BattleScene says where each foe stands (add), what its
- * bars show (set), which one is the target (target) and when one is gone
- * (remove). Slots are the pack's (0..2), as atb.ts foeActor numbers them. Its
- * objects are the scene's and go with its SHUTDOWN.
+ * bar and its ATB gauge, a short tag on a chip over it while there is one
+ * (CHG), and over the target's a gold mark (▼) that bobs. Display only:
+ * BattleScene says where each foe stands (add), what its bars show (set),
+ * what its tag says (tag), which one is the target (target) and when one is
+ * gone (remove). Slots are the pack's (0..2), as atb.ts foeActor numbers
+ * them. Its objects are the scene's and go with its SHUTDOWN.
  */
 export class FoePlates {
   private readonly plates = new Map<number, Plate>();
@@ -162,11 +203,12 @@ export class FoePlates {
    * (a flier's feet are its lowest pixel, FLY_LIFT over the ground). Made
    * over what was made before it (DEPTH): add it after the foe's sprite. Its
    * HP starts full and its gauge empty, till set(). A slot added again moves
-   * its plate. The feet (`_feetY`) place nothing today: the plates go over
-   * the head (see the note at the top of this file); the argument is kept so
-   * a layout under the feet needs no new call.
+   * its plate, its tag with it. The feet (`_feetY`) place nothing today: the
+   * plates go over the head (see the note at the top of this file); the
+   * argument is kept so a layout under the feet needs no new call.
    */
   add(slot: number, x: number, _feetY: number, topY: number): void {
+    const label = this.plates.get(slot)?.tagLabel ?? null;
     this.removePlate(slot);
     const layout = foePlateLayout(x, topY);
     const left = layout.x - PLATE_W / 2;
@@ -188,9 +230,11 @@ export class FoePlates {
       atb: rect(atbY, ATB_H, ATB_COLOR).setScale(0, 1),
       hpShare: 1,
       atbShare: 0,
+      tagLabel: null,
     };
     this.plates.set(slot, plate);
     this.showPlate(plate);
+    if (label) this.makeTag(plate, label);
     if (this.targetSlot === slot) this.placeMark();
   }
 
@@ -212,6 +256,24 @@ export class FoePlates {
   }
 
   /**
+   * A short tag on slot `slot`'s plate, on a chip over it: `label`, its first
+   * TAG_MAX letters ("CHG" while the foe winds up a big blow), pulsing as the
+   * foe window's CHG does (still under the OS's reduced motion); null or ""
+   * takes it away. The same label again changes nothing. If the foe is the
+   * target, the mark moves up over the chip and back down when it goes. A slot
+   * with no plate is ignored.
+   */
+  tag(slot: number, label: string | null): void {
+    const plate = this.plates.get(slot);
+    if (!plate) return;
+    const text = label ? label.slice(0, TAG_MAX) : null;
+    if (text === plate.tagLabel) return;
+    this.dropTag(plate);
+    if (text) this.makeTag(plate, text);
+    if (this.targetSlot === slot) this.placeMark();
+  }
+
+  /**
    * The gold mark over slot `slot`'s plate, the hero's target; null, or a slot
    * with no plate, hides it. It follows the plate if the slot is added again.
    */
@@ -222,22 +284,23 @@ export class FoePlates {
   }
 
   /**
-   * Takes away slot `slot`'s plate (a foe felled or fled). The mark goes with
-   * it if that foe was the target, till target() names the next one.
+   * Takes away slot `slot`'s plate and its tag (a foe felled or fled). The
+   * mark goes with it if that foe was the target, till target() names the
+   * next one.
    */
   remove(slot: number): void {
     if (!this.removePlate(slot)) return;
     if (this.targetSlot === slot) this.target(null);
   }
 
-  /** shows or hides every plate and the mark, each as it was last set */
+  /** shows or hides every plate, tag and the mark, each as it was last set */
   setVisible(visible: boolean): void {
     this.visible = visible;
     for (const plate of this.plates.values()) this.showPlate(plate);
     this.mark.setVisible(this.markShown());
   }
 
-  /** destroys every plate and the mark; the instance is not used again */
+  /** destroys every plate, tag and the mark; the instance is not used again */
   destroy(): void {
     for (const slot of [...this.plates.keys()]) this.removePlate(slot);
     this.bob?.remove();
@@ -249,29 +312,60 @@ export class FoePlates {
   private removePlate(slot: number): boolean {
     const plate = this.plates.get(slot);
     if (!plate) return false;
+    this.dropTag(plate);
     for (const obj of [plate.back, plate.hpTrack, plate.hp, plate.atbTrack, plate.atb]) obj.destroy();
     this.plates.delete(slot);
     return true;
   }
 
   private showPlate(plate: Plate): void {
-    for (const obj of [plate.back, plate.hpTrack, plate.hp, plate.atbTrack, plate.atb]) obj.setVisible(this.visible);
+    for (const obj of [plate.back, plate.hpTrack, plate.hp, plate.atbTrack, plate.atb, plate.chip, plate.tagText])
+      obj?.setVisible(this.visible);
+  }
+
+  // The tag's chip (as wide as its letters, 4px each side) and its letters,
+  // made over the plate when the tag comes up (the letters after the chip,
+  // over it), with a pulse of their own, made new each time as READY's is
+  private makeTag(plate: Plate, text: string): void {
+    const { x, tagTop } = plate.layout;
+    const w = text.length * TAG_GLYPH + TAG_PAD_X * 2;
+    plate.chip = gridOutline(this.scene.add.rectangle(x - w / 2, tagTop, w, TAG_H, PLATE_COLOR).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
+    plate.tagText = this.scene.add
+      .pixelText(x, tagTop + TAG_PAD_TOP, text, retroStyle(4, TAG_COLOR))
+      .setOrigin(0.5, 0)
+      .setDepth(DEPTH);
+    plate.tagLabel = text;
+    if (this.motion) {
+      this.scene.tweens.add({ targets: plate.tagText, alpha: TAG_BLINK_ALPHA, duration: TAG_BLINK_MS, yoyo: true, repeat: -1 });
+    }
+    this.showPlate(plate);
+  }
+
+  private dropTag(plate: Plate): void {
+    if (plate.tagText) this.scene.tweens.killTweensOf(plate.tagText);
+    plate.tagText?.destroy();
+    plate.chip?.destroy();
+    plate.tagText = undefined;
+    plate.chip = undefined;
+    plate.tagLabel = null;
   }
 
   private markShown(): boolean {
     return this.visible && this.targetSlot !== null && this.plates.has(this.targetSlot);
   }
 
-  // Puts the mark over the target's plate with a bob of its own, made new
-  // each time: a tween made once and restart()ed took 0 for a start value
-  // it never read (Phaser 4.2.1 TweenData.reset, as AtbGauges' READY blink)
+  // Puts the mark over the target's plate, or over its tag's chip while it
+  // has one, with a bob of its own, made new each time: a tween made once and
+  // restart()ed took 0 for a start value it never read (Phaser 4.2.1
+  // TweenData.reset, as AtbGauges' READY blink)
   private placeMark(): void {
     this.bob?.remove();
     this.bob = undefined;
     const plate = this.targetSlot === null ? undefined : this.plates.get(this.targetSlot);
     this.mark.setVisible(this.markShown());
     if (!plate) return;
-    const { x, markTop } = plate.layout;
+    const x = plate.layout.x;
+    const markTop = plate.tagLabel ? plate.layout.markTagTop : plate.layout.markTop;
     this.mark.setPosition(x, markTop);
     if (!this.motion) return;
     this.bob = this.scene.tweens.addCounter({
