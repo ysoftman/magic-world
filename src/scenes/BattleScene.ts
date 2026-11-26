@@ -705,13 +705,14 @@ const REGION_BATTLE_THEMES: Record<string, typeof BATTLE_THEME> = {
 };
 
 // Where a fight's foes stand, by how many: one at x 960 as it always has, a
-// pack's (pack.ts) in x 820..1120 from the hero's side, the leader nearest
-// and the row centred on 960 as the one was. A pack has no boss or giant, so
-// its art is 128px at 2x: a pair 180px apart (x 806..934, 986..1114), three
-// 140px (756..884, 896..1024, 1036..1164), their textures 12px apart at the
-// least, so no two overlap and each is its own tap box (onPointerDown). The
-// far one's damage number (popNumber, 40px right) is centred at 1140, a
-// five-glyph crit's 280px ending at the screen's edge.
+// pack's (pack.ts) centred in x 820..1100 from the hero's side, the leader
+// nearest and the row centred on 960 as the one was. A pack has no boss or
+// giant, so its art is 128px at 2x: a pair 180px apart (x 806..934,
+// 986..1114), three 140px (756..884, 896..1024, 1036..1164), their textures
+// 12px apart at the least, so no two overlap. A tap picks a foe by its body,
+// not its texture (foeAt, FOE_TAP_PAD). The far one's damage number
+// (popNumber, 40px right) is centred at 1140, and a five-glyph crit's 280px
+// with its outline would end past the screen's edge: popNumber keeps it in.
 const FOE_XS: Record<number, readonly number[]> = { 1: [GAME_WIDTH - 320], 2: [870, 1050], 3: [820, 960, 1100] };
 // how far a pack's foe's tap box (foeAt) reaches past its body across and up,
 // for a finger: three foes' textures are 12px apart and a BAT's or a FIRE
