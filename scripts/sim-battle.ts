@@ -89,10 +89,32 @@
 // Reactions (battleRules REACTIONS: MELT, SHATTER, DETONATE, a crit on a
 // stuck foe) happen whenever a cast meets the status, in every run; only the
 // --skills / --greedy hero counts one's damage when it picks its move.
+//
+// --pack N (or a list, 1,2,3,mix) fights N foes at once, a field meeting's
+// pack (pack.ts): N of --foe's kind, the first N of --pack-foes a,b,c, or a
+// --region's table (pack.ts FIELD_FOES) rolled a foe each fight, its leader
+// too, no rare variant or elite; `mix` draws N by PACK_SIZE_WEIGHTS each
+// fight (packSize). Each foe has its own ATB gauge (atb.ts foeActor), its
+// fill time x PACK_FILL_MULT[N] and slot i starting i x PACK_STAGGER behind.
+// The hero and the WOLF hit the first foe still up, the next once it falls.
+// As BattleScene: the hero falling is judged before the foes; a foe felled
+// or fled leaves the clock (dropAtb) and the line of full gauges; the fight
+// is won once none is left and one was felled (all fled: lost, as a lone
+// GOBLIN's FLEE). A foe's statuses, intent and wind-up are its own; the
+// hero's poison, freeze, WARD, DEFEND and combo are the fight's, so every
+// foe's action counts WARD and the freeze's grace down, and any foe's
+// wind-up is braced for. A COUNTER strikes the foe that struck; LIMIT fills
+// on the pack's HP all told (BattleScene packHp). No CANDY, as anywhere in
+// the sim. --pack-fill, --pack-stagger, --pack-hp and
+// --pack-weights override the knobs to search them. A pack prints its own
+// table (the GEAR columns, a row a size: KO% beside win%, the HP lost a
+// fight and a foe, the foe's share against the lone fight's, the clock's
+// seconds); --pack 1 alone is the run above.
 
-import { type AtbActor, advanceAtb, createAtb, MAX_STEP_MS, spendAtb } from "../src/atb";
-import type { Edge, Skill, Spell } from "../src/battleRules";
+import { type AtbActor, advanceAtb, createAtb, dropAtb, FOE_ACTORS, foeActor, MAX_STEP_MS, spendAtb } from "../src/atb";
+import type { BossTell, Edge, Skill, Spell } from "../src/battleRules";
 import type { EquipmentKey } from "../src/gameState";
+import type { PackRegion } from "../src/pack";
 
 // gameState.ts reads localStorage inside its save/load helpers; nothing here
 // saves, but the module must import — so the game modules are imported after
@@ -167,8 +189,10 @@ const { abyssGuardian } = await import("../src/abyss");
 const { actsAgain, ELITES } = await import("../src/elite");
 const { PERKS } = await import("../src/perks");
 const { LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitTaken } = await import("../src/limit");
+const { FIELD_FOES, fieldFoe, PACK_FILL_MULT, PACK_MAX, PACK_SIZE_WEIGHTS, PACK_STAGGER, packSize } = await import("../src/pack");
 
 type Foe = ReturnType<typeof scaleEnemy>;
+type FoeKey = keyof typeof ENEMIES;
 type Elem = Spell["element"];
 
 // (Everything below was measured in the turn-based order, --turns now.)
@@ -228,7 +252,9 @@ const BOSSES: BossCase[] = [
 ];
 const WOLF = ENEMIES.wolf;
 const HP_LOW_SHARE = 0.35;
-const ATB_ACTORS: AtbActor[] = ["hero", "companion", "foe"];
+// every gauge: an absent companion, an unused pack slot and a dropped foe
+// never fill (their ms Infinity)
+const ATB_ACTORS: AtbActor[] = ["hero", "companion", ...FOE_ACTORS];
 // the hero's menu this close to closing (ms) closes: float noise from summing
 // the clock's waits, as atb.ts's own fill tolerance
 const ATB_TIE_MS = 1e-6;
@@ -241,6 +267,8 @@ if (args.includes("--help") || args.includes("-h")) {
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
                     [--think MS | --turns]
+                    [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y]] [--pack-stagger S]
+                     [--pack-hp H] [--pack-weights 2:W,3:W]]
        bun run sim:battle --skill-table
   --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
@@ -270,7 +298,17 @@ if (args.includes("--help") || args.includes("-h")) {
   --hipotions  HI-POTIONs carried too, drunk before POTIONs
   --elixirs    ELIXIRs carried too (full HP and MP), drunk before either
   --talisman   the TALISMAN worn: no poison, no freeze
-  --meal       GRILLED FISH (atk, ATK +10%) or BEAN SOUP (def, DEF +15%)`);
+  --meal       GRILLED FISH (atk, ATK +10%) or BEAN SOUP (def, DEF +15%)
+  packs (a field's meeting, pack.ts; its own table, the GEAR columns; --pack 1 alone changes nothing):
+  --pack       N foes at once, 1..${PACK_MAX}, a comma list, mix (N drawn by the size weights a fight); default 1..${PACK_MAX} with the two below
+  --pack-foes  the pack's kinds in slot order, the leader first, e.g. orc,wasp,spider (N takes the first N)
+  --region     dungeon|forest|snow|volcano: each foe rolled from that field's table (FIELD_FOES)
+  --pack-fill  each pack foe's ATB fill multiplier, for 2 and 3 foes (one value: both; default ${PACK_FILL_MULT[2]},${PACK_FILL_MULT[3]})
+  --pack-stagger  slot i starts this many gauges x i behind (default ${PACK_STAGGER})
+  --pack-hp    each pack foe's HP multiplier (default 1)
+  --pack-weights  mix's size weights, 2:W,3:W (default ${Object.entries(PACK_SIZE_WEIGHTS)
+    .map(([n, w]) => `${n}:${w}`)
+    .join(",")})`);
   process.exit(0);
 }
 const opt = (name: string): string | undefined => {
@@ -357,6 +395,52 @@ if (FOE !== undefined) {
     },
   ];
 }
+
+// --- the pack (pack.ts) ------------------------------------------------------
+
+const fail = (message: string): never => {
+  console.error(message);
+  process.exit(1);
+};
+// a row's pack size, or mix: drawn by SIZE_WEIGHTS each fight
+type PackSize = number | "mix";
+const packArg = opt("pack");
+const PACK_FOES = opt("pack-foes")?.split(",") as FoeKey[] | undefined;
+for (const key of PACK_FOES ?? []) if (!(key in ENEMIES)) fail(`unknown foe ${key}; one of ${Object.keys(ENEMIES).join(", ")}`);
+const regionArg = opt("region");
+if (regionArg !== undefined && !(regionArg in FIELD_FOES))
+  fail(`unknown region ${regionArg}; one of ${Object.keys(FIELD_FOES).join(", ")}`);
+const REGION = regionArg as PackRegion | undefined;
+const PACK_SIZES: PackSize[] =
+  packArg?.split(",").map((s) => (s === "mix" ? "mix" : Number(s))) ??
+  (PACK_FOES || REGION ? Array.from({ length: PACK_FOES?.length ?? PACK_MAX }, (_, i) => i + 1) : [1]);
+for (const size of PACK_SIZES)
+  if (size !== "mix" && !(Number.isInteger(size) && size >= 1 && size <= Math.min(PACK_MAX, PACK_FOES?.length ?? PACK_MAX)))
+    fail(`--pack takes 1..${PACK_FOES?.length ?? PACK_MAX} or mix: ${packArg}`);
+// a pack's table: any size but 1, or the pack's kinds asked for; --pack 1 is the run above
+const PACK_MODE = PACK_FOES !== undefined || REGION !== undefined || PACK_SIZES.some((s) => s !== 1);
+const fillArg = opt("pack-fill")?.split(",").map(Number);
+const FILL_MULT: Record<number, number> = fillArg ? { 2: fillArg[0], 3: fillArg[1] ?? fillArg[0] } : { ...PACK_FILL_MULT };
+const STAGGER = Number(opt("pack-stagger") ?? PACK_STAGGER);
+const PACK_HP = Number(opt("pack-hp") ?? 1);
+const SIZE_WEIGHTS: Record<number, number> = opt("pack-weights")
+  ? Object.fromEntries((opt("pack-weights") ?? "").split(",").map((w) => w.split(":").map(Number)))
+  : { ...PACK_SIZE_WEIGHTS };
+if (PACK_MODE) {
+  if ([FOE, PACK_FOES, REGION].filter((x) => x !== undefined).length !== 1)
+    fail("a pack is a field's ordinary foes: one of --foe, --pack-foes or --region");
+  if (ELITE !== undefined || ABYSS !== null) fail("a pack has no elite and no ABYSS: the field's ordinary fights only");
+  if (PACK_SIZES.includes("mix") && (PACK_FOES?.length ?? PACK_MAX) < PACK_MAX) fail(`mix needs ${PACK_MAX} --pack-foes`);
+  if (![FILL_MULT[2], FILL_MULT[3], PACK_HP].every((x) => x > 0) || !(STAGGER >= 0))
+    fail("--pack-fill and --pack-hp take over 0, --pack-stagger 0 or more");
+}
+// one fight's foes in slot order, the leader first
+const packOf = (size: PackSize): FoeKey[] => {
+  const n = size === "mix" ? packSize(Math.random, SIZE_WEIGHTS) : size;
+  if (REGION) return Array.from({ length: n }, () => fieldFoe(REGION, Math.random()) as FoeKey);
+  if (PACK_FOES) return PACK_FOES.slice(0, n);
+  return Array.from({ length: n }, () => FOE as FoeKey);
+};
 
 // --- the hero ----------------------------------------------------------------
 
@@ -461,6 +545,9 @@ interface Outcome {
   rounds: number;
   taken: number; // damage the hero took, poison ticks included
   gauge: number; // LIMIT the fight filled (limit.ts), uncapped
+  ko: boolean; // the hero fell (a fight lost to a FLEE is not one)
+  foes: number; // how many it was fought against
+  ms: number; // the ATB clock's run, the actions' own time left out (0 --turns)
 }
 
 type Action =
@@ -473,103 +560,157 @@ type Action =
   | { kind: "magic"; spell: Spell }
   | { kind: "skill"; skill: Skill };
 
-function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome {
-  const foe: Foe = scaleEnemy(ENEMIES[boss.key], {
-    night: false,
-    arena: false,
-    abyss: ABYSS === null ? null : { floor: ABYSS, guardian: true },
-    ng: NG_SCALE,
-    elite: eliteKind,
-  });
-  const tell = BOSS_TELLS[foe.name];
+// one foe and BattleScene's per-battle state on it (init()): a pack's foes
+// have each their own, the hero's side is the fight's
+interface FoeState {
+  foe: Foe;
+  actor: AtbActor; // its ATB gauge (atb.ts foeActor)
+  tell: BossTell | undefined;
   // BattleScene BREATHS: a breath streams out where a blow lunges in, so it
   // can't be PARRIED (the guard as ever)
-  const breath = BREATHERS.has(foe.name);
+  breath: boolean;
+  enraged: boolean;
+  charging: boolean;
+  tellCooldown: number;
+  enemyDot: number | null; // turns left (burn: FIRE's effect)
+  dotKind: "PSN" | "BRN" | null;
+  chillLost: number;
+  chilled: boolean;
+  stuck: boolean;
+  // BattleScene staggered: a parried wind-up strike costs the foe its next turn
+  staggered: boolean;
+  // the foe's move (BattleScene rollIntent(), enemyMove()): no gold in the
+  // sim, so SNATCH is its half blow and is only kept from repeating
+  intent: boolean;
+  moved: boolean;
+  buffed: boolean;
+  snatched: boolean;
+  movesUsed: number;
+  armor: { def: number; turns: number } | null;
+  // the one announced (battleRules nextMove: a species' first or second)
+  intentMove: ReturnType<typeof nextMove>;
+  // EVADE up (BattleScene foeBuff "EVADE", dodged()): the hero's next hit misses
+  evading: boolean;
+  // FLEE: the foe ran with the gold, out of the fight unfelled
+  fled: boolean;
+  // the LIMIT blow's own damage on it, which fills nothing
+  limitDmg: number;
+  // off the ATB clock, felled or fled (atb.ts dropAtb)
+  dropped: boolean;
+}
+
+function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome {
+  const n = keys.length;
+  const foes: FoeState[] = keys.map((key, slot): FoeState => {
+    const foe: Foe = scaleEnemy(ENEMIES[key], {
+      night: false,
+      arena: false,
+      abyss: ABYSS === null ? null : { floor: ABYSS, guardian: true },
+      ng: NG_SCALE,
+      elite: eliteKind,
+    });
+    // --pack-hp: each foe of a pack that much sturdier
+    if (n > 1 && PACK_HP !== 1) foe.hp = foe.curHp = Math.max(1, Math.round(foe.hp * PACK_HP));
+    return {
+      foe,
+      actor: foeActor(slot),
+      tell: BOSS_TELLS[foe.name],
+      breath: BREATHERS.has(foe.name),
+      enraged: false,
+      charging: false,
+      tellCooldown: 0,
+      enemyDot: null,
+      dotKind: null,
+      chillLost: 0,
+      chilled: false,
+      stuck: false,
+      staggered: false,
+      intent: false,
+      moved: false,
+      buffed: false,
+      snatched: false,
+      movesUsed: 0,
+      armor: null,
+      intentMove: null,
+      evading: false,
+      fled: false,
+      limitDmg: 0,
+      dropped: false,
+    };
+  });
   let hp = hero.maxHp;
   let mp = hero.maxMp;
   let potions = POTIONS;
   let hiPotions = HIPOTIONS;
   let elixirs = ELIXIRS;
-  // BattleScene's per-battle state (init())
+  // BattleScene's per-battle state (init()), the hero's side
   let combo = 0;
   let opened = false;
   let poisonTurns = 0;
   let frozen = false;
   let freezeGrace = 0;
-  let enraged = false;
-  let charging = false;
-  let tellCooldown = 0;
   let wardTurns = 0;
   let defending = false;
-  let enemyDot: number | null = null; // turns left (burn: FIRE's effect)
-  let dotKind: "PSN" | "BRN" | null = null;
-  let chillLost = 0;
+  // still in the fight: neither felled nor fled
+  const live = (f: FoeState): boolean => !f.fled && f.foe.curHp > 0;
+  // the hero's and the WOLF's mark: the first foe still up, the next once it
+  // falls (with none left the fight is over before anyone asks). BattleScene
+  // hands a fallen mark to the nearest foe left by x (FOE_XS), the same one
+  // here since the sim's hero never picks a mark of its own: from the leader
+  // on, the nearest standing is the lowest slot standing.
+  const target = (): FoeState => foes.find(live) ?? foes[0];
   // BattleScene react(): the status spent, the cast's multiplier and what it adds
-  const react = (element: Elem): { mult: number; extra: number } => {
-    const kind = reactionOf(element, { dot: enemyDot === null ? null : dotKind, chilled });
+  const react = (f: FoeState, element: Elem): { mult: number; extra: number } => {
+    const kind = reactionOf(element, { dot: f.enemyDot === null ? null : f.dotKind, chilled: f.chilled });
     if (!kind) return { mult: 1, extra: 0 };
-    const out = reactionDamage(kind, Math.max(1, Math.round(foe.hp * COMPANION_DOT_PCT)), enemyDot ?? 0);
+    const out = reactionDamage(kind, Math.max(1, Math.round(f.foe.hp * COMPANION_DOT_PCT)), f.enemyDot ?? 0);
     if (kind === "shatter") {
-      chilled = false;
-      foe.atk += chillLost;
-      chillLost = 0;
+      f.chilled = false;
+      f.foe.atk += f.chillLost;
+      f.chillLost = 0;
     } else {
-      enemyDot = null;
-      dotKind = null;
+      f.enemyDot = null;
+      f.dotKind = null;
     }
     return out;
   };
-  const chill = (): void => {
-    const before = foe.atk;
-    chilled = true;
-    foe.atk = Math.max(1, Math.round(before * COMPANION_CHILL_MULT));
-    chillLost = before - foe.atk;
+  const chill = (f: FoeState): void => {
+    const before = f.foe.atk;
+    f.chilled = true;
+    f.foe.atk = Math.max(1, Math.round(before * COMPANION_CHILL_MULT));
+    f.chillLost = before - f.foe.atk;
   };
-  let stuck = false;
-  // BattleScene staggered: a parried wind-up strike costs the foe its next turn
-  let staggered = false;
-  let chilled = false;
-  // the foe's move (BattleScene rollIntent(), enemyMove()): no gold in the
-  // sim, so SNATCH is its half blow and is only kept from repeating
-  let intent = false;
-  let moved = false;
-  let buffed = false;
-  let snatched = false;
-  let movesUsed = 0;
-  let armor: { def: number; turns: number } | null = null;
-  // the one announced (battleRules nextMove: a species' first or second)
-  let intentMove: ReturnType<typeof nextMove> = null;
-  // EVADE up (BattleScene foeBuff "EVADE", dodged()): the hero's next hit misses
-  let evading = false;
-  // FLEE: the foe ran with the gold; the fight ends unwon (counted as lost)
-  let fled = false;
-  const dodged = (): boolean => {
-    if (!evading) return false;
-    evading = false;
-    buffed = false;
+  const dodged = (f: FoeState): boolean => {
+    if (!f.evading) return false;
+    f.evading = false;
+    f.buffed = false;
     return true;
   };
-  const rollIntent = (): void => {
+  const rollIntent = (f: FoeState): void => {
     const immune = (status?: "poison" | "freeze"): boolean => (status === "poison" ? poisonTurns > 0 : frozen || freezeGrace > 0);
-    const state = { moved, buffed, snatched, gold: 1, immune, mp, field: ABYSS === null };
-    moved = false;
-    intentMove = charging ? null : nextMove(foe, state, { used: movesUsed, curHp: foe.curHp, hp: foe.hp });
-    intent = intentMove !== null;
-    if (intentMove?.at) movesUsed += 1;
+    const state = { moved: f.moved, buffed: f.buffed, snatched: f.snatched, gold: 1, immune, mp, field: ABYSS === null };
+    f.moved = false;
+    f.intentMove = f.charging ? null : nextMove(f.foe, state, { used: f.movesUsed, curHp: f.foe.curHp, hp: f.foe.hp });
+    f.intent = f.intentMove !== null;
+    if (f.intentMove?.at) f.movesUsed += 1;
   };
-  rollIntent();
+  for (const f of foes) rollIntent(f);
   let rounds = 0;
   let taken = 0;
-  // the LIMIT blow's own damage, which fills nothing, and whether it is spent
-  let limitDmg = 0;
   let parries = 0;
   let limitSpent = false;
-  // what the fight has filled so far: the foe's HP gone (regrowth not
-  // counted twice here, as BattleScene's syncLimit would) and the hero's
-  const gauge = (): number =>
-    (limitDealt(foe.hp - Math.max(0, foe.curHp) - limitDmg, foe.hp) + limitTaken(taken, hero.maxHp) + parries * LIMIT_PARRY) *
-    (1 + perk("surge"));
-  const done = (won: boolean): Outcome => ({ won, rounds, taken, gauge: gauge() });
+  // the ATB clock's run so far (ms)
+  let clockMs = 0;
+  // what the fight has filled so far: the foes' HP gone over their HP all
+  // told (BattleScene packHp: a pack felled fills it as one foe does;
+  // regrowth not counted twice here, as its syncLimit would) and the hero's
+  const packHp = foes.reduce((sum, f) => sum + f.foe.hp, 0);
+  const gauge = (): number => {
+    let dealt = 0;
+    for (const f of foes) dealt += f.foe.hp - Math.max(0, f.foe.curHp) - f.limitDmg;
+    return (limitDealt(dealt, packHp) + limitTaken(taken, hero.maxHp) + parries * LIMIT_PARRY) * (1 + perk("surge"));
+  };
+  const done = (won: boolean): Outcome => ({ won, rounds, taken, gauge: gauge(), ko: hp <= 0, foes: n, ms: clockMs });
 
   const hurt = (dmg: number): void => {
     hp = Math.max(0, hp - dmg);
@@ -579,7 +720,7 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
   // else DEFEND takes its share
   // (PARRY x0.7 and FIGHT's PERFECT x1.25 are the player's timing, left out: these are the numbers with neither)
   // (a heavy hit by DEFEND's heavy share, and COUNTERed: a FIGHT once the
-  // hit is in, BattleScene counter(), `riposte` here)
+  // hit is in, BattleScene counter(), `riposte` here, at the foe that struck)
   let counter = false;
   const guard = (raw: number, heavy = false): number => {
     if (wardTurns > 0) return guardedDamage(raw, true);
@@ -587,8 +728,8 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     if (heavy) counter = true;
     return defendedDamage(raw, heavy);
   };
-  const riposte = (frozenNow = false): void => {
-    if (counter && hp > 0 && !frozenNow) playerAttack();
+  const riposte = (f: FoeState, frozenNow = false): void => {
+    if (counter && hp > 0 && !frozenNow) playerAttack(f);
     counter = false;
   };
   // BattleScene enemyLunge(): the blow parried or not, on top of the guard
@@ -600,7 +741,7 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     return parried;
   };
 
-  const choose = (): Action => {
+  const choose = (t: FoeState): Action => {
     if (hp <= hero.maxHp * HP_LOW_SHARE) {
       if (elixirs > 0) return { kind: "elixir" };
       if (hiPotions > 0) return { kind: "hiPotion" };
@@ -609,24 +750,25 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       if (heal && mp >= grownCost(heal, hero.level)) return { kind: "magic", spell: heal };
     }
     const ward = hero.spells.find((s) => s.kind === "ward");
-    // a boss's announced blast or flurry is braced for as its wind-up is
-    const brace = !NOBRACE && (charging || (BRACE && intent && intentMove?.kind === "blast"));
+    // a boss's announced blast or flurry is braced for as its wind-up is; in
+    // a pack any foe's, the CHG line naming whoever's it is
+    const brace = !NOBRACE && foes.some((f) => live(f) && (f.charging || (BRACE && f.intent && f.intentMove?.kind === "blast")));
     if (brace && ward && !NOWARD && mp >= ward.cost && wardTurns === 0) return { kind: "magic", spell: ward };
     if (brace && wardTurns === 0) return { kind: "defend" };
     if (LIMIT !== null && !limitSpent && LIMIT + gauge() >= LIMIT_MAX) return { kind: "limit" };
-    if (GREEDY) return greedy();
-    const weak = hero.spells.find((s) => s.kind === "attack" && s.element !== undefined && s.element === foe.weakness);
+    if (GREEDY) return greedy(t);
+    const weak = hero.spells.find((s) => s.kind === "attack" && s.element !== undefined && s.element === t.foe.weakness);
     if (weak && mp >= grownCost(weak, hero.level)) return { kind: "magic", spell: weak };
     return { kind: "fight" };
   };
 
   // --skills: the most damage this turn (a poison or burn it would leave
   // counted whole, at its odds), else FIGHT
-  const dotValue = (effect: Skill["effect"] | Spell["effect"], weak: boolean): number => {
-    if (!effect || enemyDot !== null || (effect.kind !== "burn" && effect.kind !== "poison")) return 0;
-    if (effect.kind === "burn" && BURN_PROOF.includes(foe.name)) return 0;
+  const dotValue = (f: FoeState, effect: Skill["effect"] | Spell["effect"], weak: boolean): number => {
+    if (!effect || f.enemyDot !== null || (effect.kind !== "burn" && effect.kind !== "poison")) return 0;
+    if (effect.kind === "burn" && BURN_PROOF.includes(f.foe.name)) return 0;
     const odds = Math.min(1, effect.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1));
-    return odds * COMPANION_DOT_TURNS * Math.max(1, Math.round(foe.hp * COMPANION_DOT_PCT));
+    return odds * COMPANION_DOT_TURNS * Math.max(1, Math.round(f.foe.hp * COMPANION_DOT_PCT));
   };
   // a cast's damage with the reaction it would set off now (battleRules
   // REACTIONS), less what the status it spends had left to tick: the greedy
@@ -634,28 +776,29 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
   // skill list's INFO line would, and never plays a set-up for one (a hero
   // that did, THORNS then FIRE and the like, lost as much as one that never
   // used the list: MOSS 86% of max HP against 58%)
-  const reacted = (mean: number, element: Elem): number => {
-    const kind = reactionOf(element, { dot: enemyDot === null ? null : dotKind, chilled });
+  const reacted = (f: FoeState, mean: number, element: Elem): number => {
+    const kind = reactionOf(element, { dot: f.enemyDot === null ? null : f.dotKind, chilled: f.chilled });
     if (!kind) return mean;
-    const tick = Math.max(1, Math.round(foe.hp * COMPANION_DOT_PCT));
-    const { mult, extra } = reactionDamage(kind, tick, enemyDot ?? 0);
-    return mean * mult + extra - (kind === "shatter" ? 0 : tick * (enemyDot ?? 0));
+    const tick = Math.max(1, Math.round(f.foe.hp * COMPANION_DOT_PCT));
+    const { mult, extra } = reactionDamage(kind, tick, f.enemyDot ?? 0);
+    return mean * mult + extra - (kind === "shatter" ? 0 : tick * (f.enemyDot ?? 0));
   };
-  const greedy = (): Action => {
+  const greedy = (t: FoeState): Action => {
+    const foe = t.foe;
     let best: Action = { kind: "fight" };
     let most = fightMean(hero.atk, edgedDef(foe.def, hero.edge), hero.edge.crit) * (1 + comboBonus(combo + 1) * (1 + perk("flow")));
     for (const spell of hero.spells) {
       if (spell.kind !== "attack" || mp < grownCost(spell, hero.level)) continue;
       const weak = spell.element !== undefined && spell.element === foe.weakness;
-      const value = reacted(spellMean(spell, weak, hero.level), spell.element) + dotValue(spell.effect, weak);
+      const value = reacted(t, spellMean(spell, weak, hero.level), spell.element) + dotValue(t, spell.effect, weak);
       if (value > most) [best, most] = [{ kind: "magic", spell }, value];
     }
     for (const skill of hero.skills) {
       if (mp < skillCost(skill, hero.maxMp, hero.level) || (skill.grounded && foe.flying)) continue;
       const weak = skill.element !== undefined && skill.element === foe.weakness;
       const value =
-        reacted(skillMean(skill, hero.level, hero.atk, foe.def, weak, !!foe.flying, hero.edge), skill.element) +
-        dotValue(skill.effect, weak);
+        reacted(t, skillMean(skill, hero.level, hero.atk, foe.def, weak, !!foe.flying, hero.edge), skill.element) +
+        dotValue(t, skill.effect, weak);
       if (value > most) [best, most] = [{ kind: "skill", skill }, value];
     }
     return best;
@@ -663,14 +806,15 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
 
   // BattleScene playerAttack(): the blow counts in the combo once it lands,
   // and an EVADE's miss breaks it, as a dodged spell's does
-  const playerAttack = (): void => {
+  const playerAttack = (t: FoeState): void => {
+    const foe = t.foe;
     // a stuck foe takes it as a crit
     const roll = rollDamage(hero.atk, edgedDef(foe.def, hero.edge), Math.random, hero.edge.crit);
-    const dmg = roll.crit || !stuck ? roll.dmg : roll.dmg * CRIT_MULT;
+    const dmg = roll.crit || !t.stuck ? roll.dmg : roll.dmg * CRIT_MULT;
     // QUICK's first FIGHT, SEAR's burn (battleRules WEAPON_NATURE)
     const opener = opened ? 1 : hero.edge.opener;
     opened = true;
-    if (dodged()) {
+    if (dodged(t)) {
       combo = 0;
       return;
     }
@@ -679,14 +823,15 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     const perfect = Math.random() < PERFECT;
     foe.curHp = Math.max(0, foe.curHp - (perfect ? perfectDamage(total) : total));
     if (perfect) mp = Math.min(hero.maxMp, mp + perfectMp(hero.maxMp));
-    if (foe.curHp > 0 && enemyDot === null && !BURN_PROOF.includes(foe.name) && Math.random() < hero.edge.burn) {
-      enemyDot = COMPANION_DOT_TURNS;
-      dotKind = "BRN";
+    if (foe.curHp > 0 && t.enemyDot === null && !BURN_PROOF.includes(foe.name) && Math.random() < hero.edge.burn) {
+      t.enemyDot = COMPANION_DOT_TURNS;
+      t.dotKind = "BRN";
     }
   };
 
   // BattleScene castSpell() + spellEffectCanLand() + landSpellEffect()
-  const cast = (spell: Spell): void => {
+  const cast = (spell: Spell, t: FoeState): void => {
+    const foe = t.foe;
     mp -= grownCost(spell, hero.level);
     if (spell.kind === "heal") {
       combo = 0;
@@ -699,7 +844,7 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       wardTurns = WARD_TURNS;
       return;
     }
-    if (dodged()) {
+    if (dodged(t)) {
       combo = 0;
       return;
     }
@@ -710,45 +855,46 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     const canLand =
       fx &&
       (fx.kind === "burn"
-        ? enemyDot === null && !BURN_PROOF.includes(foe.name)
+        ? t.enemyDot === null && !BURN_PROOF.includes(foe.name)
         : fx.kind === "chill"
-          ? !chilled && !CHILL_PROOF.includes(foe.name)
-          : !stuck && !foe.boss && !foe.giant);
+          ? !t.chilled && !CHILL_PROOF.includes(foe.name)
+          : !t.stuck && !foe.boss && !foe.giant);
     const effect = fx && canLand && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
-    const reaction = react(spell.element);
+    const reaction = react(t, spell.element);
     foe.curHp = Math.max(0, foe.curHp - (Math.round(dmg * reaction.mult) + reaction.extra));
     if (!effect || foe.curHp <= 0) return;
     if (effect === "burn") {
-      enemyDot = COMPANION_DOT_TURNS;
-      dotKind = "BRN";
+      t.enemyDot = COMPANION_DOT_TURNS;
+      t.dotKind = "BRN";
     } else if (effect === "chill") {
-      chill();
-    } else stuck = true;
+      chill(t);
+    } else t.stuck = true;
   };
 
   // BattleScene castSkill() + spellEffectCanLand() + landSkillEffect(): the
   // effect rolled before the hits, landed if the foe outlives them; a hit
   // the foe is already down for isn't thrown
-  const useSkill = (skill: Skill): void => {
+  const useSkill = (skill: Skill, t: FoeState): void => {
+    const foe = t.foe;
     mp -= skillCost(skill, hero.maxMp, hero.level);
     const weak = skill.element !== undefined && skill.element === foe.weakness;
     const fx = skill.effect;
     const canLand =
       fx &&
       (fx.kind === "burn"
-        ? enemyDot === null && !BURN_PROOF.includes(foe.name)
+        ? t.enemyDot === null && !BURN_PROOF.includes(foe.name)
         : fx.kind === "poison"
-          ? enemyDot === null
+          ? t.enemyDot === null
           : fx.kind === "chill"
-            ? !chilled && !CHILL_PROOF.includes(foe.name)
-            : !stuck && !foe.boss && !foe.giant);
+            ? !t.chilled && !CHILL_PROOF.includes(foe.name)
+            : !t.stuck && !foe.boss && !foe.giant);
     const effect = fx && canLand && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
     let total = 0;
     let landed = 0;
     let reaction: { mult: number; extra: number } | undefined;
     for (let i = 0; i < skill.hits && foe.curHp > 0; i++) {
       // BattleScene castSkill(): an EVADE takes the first hit
-      if (i === 0 && dodged()) continue;
+      if (i === 0 && dodged(t)) continue;
       landed += 1;
       const rolled = skillHit(skill, {
         atk: hero.atk,
@@ -758,7 +904,7 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
         flying: foe.flying,
         edge: hero.edge,
       }).dmg;
-      reaction ??= react(skill.element);
+      reaction ??= react(t, skill.element);
       const dmg = Math.round(rolled * reaction.mult) + (i === 0 ? reaction.extra : 0);
       foe.curHp = Math.max(0, foe.curHp - dmg);
       total += dmg;
@@ -773,15 +919,16 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     if (skill.drain) hp += Math.min(hero.maxHp - hp, Math.ceil(total * skill.drain));
     if (!effect || foe.curHp <= 0) return;
     if (effect === "burn" || effect === "poison") {
-      enemyDot = COMPANION_DOT_TURNS;
-      dotKind = effect === "burn" ? "BRN" : "PSN";
+      t.enemyDot = COMPANION_DOT_TURNS;
+      t.dotKind = effect === "burn" ? "BRN" : "PSN";
     } else if (effect === "chill") {
-      chill();
-    } else stuck = true;
+      chill(t);
+    } else t.stuck = true;
   };
 
   // BattleScene companionAttack() + companionSkill("double"): a WOLF only
-  const companion = (): void => {
+  const companion = (t: FoeState): void => {
+    const foe = t.foe;
     const atk = Math.round(companionAtk(WOLF, hero.level, bond) * (1 + perk("pack")));
     if (COMPANION_SKILLS[WOLF.name].kind !== "double") throw new Error("the sim only knows the WOLF's DOUBLE BITE");
     if (Math.random() < companionSkillChance(bond)) {
@@ -795,52 +942,54 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
   };
 
   // BattleScene rollSpecial()
-  const rollSpecial = (): string | undefined => {
-    const special = foe.special;
+  const rollSpecial = (f: FoeState): string | undefined => {
+    const special = f.foe.special;
     if (!special || Math.random() >= special.chance) return undefined;
     if (special.kind === "poison" && poisonTurns > 0) return undefined;
     if (special.kind === "freeze" && (frozen || freezeGrace > 0)) return undefined;
-    if (special.kind === "regen" && foe.curHp >= foe.hp) return undefined;
+    if (special.kind === "regen" && f.foe.curHp >= f.foe.hp) return undefined;
     return special.kind;
   };
 
   // BattleScene enemyTurn(), with enemyDotTick(), enrage(), bossTell(),
   // bossStrike() and regenerate() inlined in the order it calls them
-  const enemyTurn = (): void => {
-    if (enemyDot !== null) {
-      enemyDot -= 1;
+  const enemyTurn = (f: FoeState): void => {
+    const foe = f.foe;
+    const tell = f.tell;
+    if (f.enemyDot !== null) {
+      f.enemyDot -= 1;
       const dot = Math.min(Math.max(1, Math.round(foe.hp * COMPANION_DOT_PCT)), foe.curHp - 1);
       if (dot > 0) foe.curHp -= dot;
-      if (enemyDot === 0) enemyDot = null;
+      if (f.enemyDot === 0) f.enemyDot = null;
     }
-    if ((foe.boss || foe.giant) && !enraged && foe.curHp <= foe.hp * ENRAGE_HP_SHARE) {
-      enraged = true;
+    if ((foe.boss || foe.giant) && !f.enraged && foe.curHp <= foe.hp * ENRAGE_HP_SHARE) {
+      f.enraged = true;
       foe.atk = Math.round(foe.atk * ENRAGE_ATK_MULT);
     }
-    if (stuck) {
-      stuck = false;
+    if (f.stuck) {
+      f.stuck = false;
       return;
     }
-    if (staggered) {
-      staggered = false;
+    if (f.staggered) {
+      f.staggered = false;
       return;
     }
-    const move = intentMove;
-    if (intent && move) {
-      intent = false;
-      intentMove = null;
-      moved = true;
+    const move = f.intentMove;
+    if (f.intent && move) {
+      f.intent = false;
+      f.intentMove = null;
+      f.moved = true;
       if (freezeGrace > 0) freezeGrace -= 1;
       const kind = move.kind;
       if (kind === "howl") {
         foe.atk = Math.round(foe.atk * MOVE_HOWL_ATK);
-        buffed = true;
+        f.buffed = true;
         blow(rollDamage(foe.atk, hero.def).dmg);
       } else if (kind === "harden" || kind === "armor") {
         const def = hardenDef(foe.atk);
         foe.def += def;
-        buffed = true;
-        if (kind === "armor") armor = { def, turns: move.turns ?? 2 };
+        f.buffed = true;
+        if (kind === "armor") f.armor = { def, turns: move.turns ?? 2 };
       } else if (kind === "flurry") {
         // a boss's blows stop at their share of the move's cap
         const hits = move.hits ?? 2;
@@ -856,19 +1005,20 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
         // BattleScene enemyBlast(): no PARRY, the guard as ever
         hurt(guard(bossBlastDamage(foe.atk, (move.mult ?? 1) * foe.heavy, hero.def, hero.maxHp), true));
         if (move.poison && hp > 0 && poisonTurns === 0 && !hero.resists.poison) poisonTurns = POISON_TURNS;
-        riposte();
+        riposte(f);
         if (foe.curHp <= 0) return;
       } else if (kind === "flee") {
-        // BattleScene enemyFlee(): gone, and the fight with it
-        fled = true;
+        // BattleScene enemyFlee(): gone, out of the fight (a lone foe's
+        // takes the fight with it)
+        f.fled = true;
         return;
       } else if (kind === "evade") {
-        evading = true;
-        buffed = true;
+        f.evading = true;
+        f.buffed = true;
       } else if (kind === "sap") {
         if (!blow(rollDamage(foe.atk, hero.def).dmg)) mp -= sapMp(mp, hero.maxMp);
       } else if (kind === "snatch") {
-        if (!blow(moveDamage(rollDamage(foe.atk, hero.def).dmg, MOVE_SNATCH_MULT))) snatched = true;
+        if (!blow(moveDamage(rollDamage(foe.atk, hero.def).dmg, MOVE_SNATCH_MULT))) f.snatched = true;
       } else {
         const before = hp;
         if (!blow(rollDamage(foe.atk, hero.def).dmg) && hp > 0) foe.curHp += Math.min(before - hp, foe.hp - foe.curHp);
@@ -876,27 +1026,27 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       // a boss's is on top of its turn
       if (!move.at || hp <= 0) return;
     }
-    if (tell && charging) {
+    if (tell && f.charging) {
       const canFreeze = !!tell.freezes && !frozen && freezeGrace === 0;
       if (freezeGrace > 0) freezeGrace -= 1;
-      charging = false;
-      tellCooldown = BOSS_TELL_COOLDOWN;
+      f.charging = false;
+      f.tellCooldown = BOSS_TELL_COOLDOWN;
       const raw = bossStrikeDamage(foe.atk, tell.mult * foe.heavy, hero.def, hero.maxHp);
       let parried = false;
-      if (breath) hurt(guard(raw, true));
+      if (f.breath) hurt(guard(raw, true));
       else parried = blow(raw, true);
-      if (parried && hp > 0) staggered = true;
+      if (parried && hp > 0) f.staggered = true;
       if (hp > 0 && canFreeze && !parried && !hero.resists.freeze) frozen = true;
-      riposte(frozen);
+      riposte(f, frozen);
       return;
     }
-    if (tell && tellCooldown > 0) tellCooldown -= 1;
+    if (tell && f.tellCooldown > 0) f.tellCooldown -= 1;
     else if (tell && !frozen && Math.random() < (tell.chance ?? BOSS_TELL_CHANCE)) {
       if (freezeGrace > 0) freezeGrace -= 1;
-      charging = true;
+      f.charging = true;
       return;
     }
-    const special = rollSpecial();
+    const special = rollSpecial(f);
     if (freezeGrace > 0) freezeGrace -= 1;
     if (special === "regen") {
       foe.curHp += regenAmount(foe.hp, foe.curHp);
@@ -909,15 +1059,15 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
   };
 
   // BattleScene enemyTurn(): the act, ARMOR's count, the next intent
-  const foeTurn = (): void => {
-    const armored = armor;
-    enemyTurn();
-    if (armored && armor === armored && --armored.turns <= 0) {
-      foe.def -= armored.def;
-      armor = null;
-      buffed = false;
+  const foeTurn = (f: FoeState): void => {
+    const armored = f.armor;
+    enemyTurn(f);
+    if (armored && f.armor === armored && --armored.turns <= 0) {
+      f.foe.def -= armored.def;
+      f.armor = null;
+      f.buffed = false;
     }
-    if (!intent && hp > 0 && foe.curHp > 0) rollIntent();
+    if (!f.intent && hp > 0 && f.foe.curHp > 0) rollIntent(f);
   };
 
   // the hero's gauge full (the turn's start --turns): its poison ticks (never
@@ -938,16 +1088,17 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       frozen = false;
       freezeGrace = FREEZE_GRACE_TURNS;
     } else {
-      const action = choose();
-      if (action.kind === "fight") playerAttack();
-      else if (action.kind === "magic") cast(action.spell);
-      else if (action.kind === "skill") useSkill(action.skill);
+      const t = target();
+      const action = choose(t);
+      if (action.kind === "fight") playerAttack(t);
+      else if (action.kind === "magic") cast(action.spell, t);
+      else if (action.kind === "skill") useSkill(action.skill, t);
       else if (action.kind === "limit") {
         // BattleScene limitBreak(): the combo is left as it is
         limitSpent = true;
-        const dmg = Math.min(foe.curHp, Math.round(limitDamage(hero.atk, foe.def) * (1 + perk("break"))));
-        limitDmg += dmg;
-        foe.curHp -= dmg;
+        const dmg = Math.min(t.foe.curHp, Math.round(limitDamage(hero.atk, t.foe.def) * (1 + perk("break"))));
+        t.limitDmg += dmg;
+        t.foe.curHp -= dmg;
       } else if (action.kind === "defend") {
         // BattleScene defend(): the combo holds
         defending = true;
@@ -971,31 +1122,40 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     }
   };
 
-  // the foe's action: a SWIFT elite may act again at once (BattleScene
-  // runBattle()), then WARD counts it
-  const foeAct = (): void => {
-    const again = !stuck && !staggered && actsAgain(eliteKind);
-    foeTurn();
-    if (!fled && again && !charging && !staggered && hp > 0 && foe.curHp > 0) foeTurn();
-    if (wardTurns > 0) wardTurns -= 1;
+  // the foe's action: a SWIFT elite may act again at once, then WARD counts
+  // it if both are still standing (BattleScene foeTurn(), tickWard(): in a
+  // pack every foe's action counts)
+  const foeAct = (f: FoeState): void => {
+    const again = !f.stuck && !f.staggered && actsAgain(eliteKind);
+    foeTurn(f);
+    if (!f.fled && again && !f.charging && !f.staggered && hp > 0 && f.foe.curHp > 0) foeTurn(f);
+    if (wardTurns > 0 && hp > 0 && live(f)) wardTurns -= 1;
   };
 
-  // the fight's end once it has come: the foe ran with the gold (FLEE) or the
-  // hero fell, lost; the foe fell (a COUNTER's blow too), won
-  const over = (): Outcome | null => (fled || hp <= 0 ? done(false) : foe.curHp <= 0 ? done(true) : null);
+  // the fight's end once it has come: the hero fell, lost, judged first as
+  // BattleScene does; else none left, won if one was felled (a COUNTER's
+  // blow too) and lost if all ran (FLEE, with the gold)
+  const over = (): Outcome | null => {
+    if (hp <= 0) return done(false);
+    if (foes.some(live)) return null;
+    return done(foes.some((f) => !f.fled));
+  };
 
   if (TURNS) {
-    // the turn-based order from before ATB: poison tick, hero, companion, foe, WARD tick
+    // the turn-based order from before ATB: poison tick, hero, companion, the
+    // foes in their slots' order, WARD ticking at each
     for (;;) {
       heroReady();
       heroAct();
       let end = over();
       if (!end && wolf) {
-        companion();
+        companion(target());
         end = over();
       }
-      if (!end) {
-        foeAct();
+      for (const f of foes) {
+        if (end) break;
+        if (!live(f)) continue;
+        foeAct(f);
         end = over();
       }
       if (end) return end;
@@ -1004,14 +1164,27 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
 
   // BattleScene's ATB loop: the clock runs to the next gauge to fill or to
   // the close of the hero's menu, whichever comes first, and stops while one
-  // acts. The fills come in advanceAtb's order (hero, companion, foe on a tie).
-  const clock = createAtb({ companion: wolf, boss: !!(foe.boss || foe.giant) });
+  // acts. The fills come in advanceAtb's order (hero, companion, foe, foe1,
+  // foe2 on a tie). A pack's foes fill slower and start staggered (pack.ts).
+  const clock = createAtb({
+    companion: wolf,
+    boss: foes.some((f) => !!(f.foe.boss || f.foe.giant)),
+    ...(n > 1 ? { foes: n, foeMult: FILL_MULT[n], stagger: STAGGER } : {}),
+  });
   const queue: AtbActor[] = [];
   // ms the hero's open menu has left (--think); null while its gauge fills
   let menu: number | null = null;
   for (;;) {
     const end = over();
     if (end) return end;
+    // a foe felled or fled leaves the clock and the line of full gauges
+    for (const f of foes) {
+      if (f.dropped || live(f)) continue;
+      f.dropped = true;
+      dropAtb(clock, f.actor);
+      const waiting = queue.indexOf(f.actor);
+      if (waiting >= 0) queue.splice(waiting, 1);
+    }
     // the menu closing as a gauge fills is a tie, the hero's move first; a
     // hero frozen with its menu open, or frozen when its gauge fills, loses
     // the READY then and there (heroAct thaws it, no move)
@@ -1026,13 +1199,14 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
       heroReady();
       menu = THINK;
     } else if (actor) {
-      if (actor === "companion") companion();
-      else foeAct();
+      if (actor === "companion") companion(target());
+      else foeAct(foes.find((f) => f.actor === actor) ?? foes[0]);
       spendAtb(clock, actor);
     } else {
       let dt = menu ?? Infinity;
       for (const a of ATB_ACTORS) if (clock.fill[a] < 1) dt = Math.min(dt, (1 - clock.fill[a]) * clock.ms[a]);
       if (menu !== null) menu -= dt;
+      clockMs += dt;
       // advanceAtb moves at most MAX_STEP_MS a call: the wait in steps
       let left = dt;
       do {
@@ -1061,13 +1235,45 @@ function cell(boss: BossCase, level: number, gear: boolean, wolf: boolean): Cell
   let lost = 0;
   let gauge = 0;
   for (let i = 0; i < N; i++) {
-    const o = fight(hero, boss, wolf, bond);
+    const o = fight(hero, [boss.key], wolf, bond);
     if (o.won) wins += 1;
     rounds += o.rounds;
     lost += o.taken / hero.maxHp;
     gauge += o.gauge;
   }
   return { win: wins / N, rounds: rounds / N, lost: lost / N, gauge: gauge / N };
+}
+
+interface PackCell extends Cell {
+  ko: number; // 0..1, the hero fell
+  perFoe: number; // mean damage taken / max HP / the foes fought, all fights
+  secs: number; // mean ATB clock a fight, s (the actions' own time left out)
+}
+
+// a pack's cell: N fights against packOf(size), the hero in `gear` or none
+function packCell(size: PackSize, level: number, gear: BossCase["gear"] | null, wolf: boolean): PackCell {
+  const hero = makeHero(level, gear);
+  const bond = BOND ?? Math.min(5, Math.floor(level / 4));
+  const sum = { win: 0, ko: 0, rounds: 0, lost: 0, perFoe: 0, gauge: 0, ms: 0 };
+  for (let i = 0; i < N; i++) {
+    const o = fight(hero, packOf(size), wolf, bond);
+    if (o.won) sum.win += 1;
+    if (o.ko) sum.ko += 1;
+    sum.rounds += o.rounds;
+    sum.lost += o.taken / hero.maxHp;
+    sum.perFoe += o.taken / hero.maxHp / o.foes;
+    sum.gauge += o.gauge;
+    sum.ms += o.ms;
+  }
+  return {
+    win: sum.win / N,
+    ko: sum.ko / N,
+    rounds: sum.rounds / N,
+    lost: sum.lost / N,
+    perFoe: sum.perFoe / N,
+    gauge: sum.gauge / N,
+    secs: sum.ms / N / 1000,
+  };
 }
 
 const COLS = [
@@ -1079,6 +1285,44 @@ const COLS = [
 const pct = (x: number): string => `${Math.round(x * 100)}%`.padStart(4);
 const fmt = (c: Cell): string =>
   `${pct(c.win)} ${c.rounds.toFixed(1).padStart(5)} ${pct(c.lost)}${LIMIT === null ? "" : ` L+${Math.round(c.gauge)}`.padEnd(6)}`;
+
+// --pack's table: under each level a row a pack size, the GEAR columns. `xN`
+// is a foe's share of the HP lost against the lone fight's (the size-1 row),
+// which pack.ts aims at 1.3 or under with the win as sure as a lone fight's.
+const share = (x: number): string => `${(x * 100).toFixed(1)}%`.padStart(6);
+const packFmt = (c: PackCell, lone: PackCell | undefined): string =>
+  `${pct(c.win)} ${pct(c.ko)} ${c.rounds.toFixed(1).padStart(5)} ${share(c.lost)} ${share(c.perFoe)} ` +
+  `${lone && lone.perFoe > 0 ? `x${(c.perFoe / lone.perFoe).toFixed(2)}` : "    -"} ` +
+  `${TURNS ? "     -" : `${c.secs.toFixed(1).padStart(5)}s`}${LIMIT === null ? "" : ` L+${Math.round(c.gauge)}`}`;
+function packTables(): void {
+  const [weapon, armor] = (opt("gear") ?? "sword,shield").split(",") as [EquipmentKey, EquipmentKey];
+  const cols = COLS.filter((c) => c.gear);
+  const field = REGION && (FIELD_FOES[REGION] as readonly (readonly [string, number])[]);
+  const foe = ENEMIES[FOE ?? ""];
+  const what = field
+    ? `${REGION?.toUpperCase()}: ${field.map(([key, upTo], i) => `${ENEMIES[key].name} ${Math.round((upTo - (field[i - 1]?.[1] ?? 0)) * 100)}%`).join(", ")}, each foe rolled`
+    : PACK_FOES
+      ? `${PACK_FOES.map((key) => ENEMIES[key].name).join(", ")} (the first N)`
+      : `${foe.name} x N  HP ${foe.hp} ATK ${foe.atk} DEF ${foe.def} weak ${foe.weakness ?? "-"}`;
+  const weights = Object.entries(SIZE_WEIGHTS)
+    .map(([n, w]) => `${n}:${w}`)
+    .join(" ");
+  console.log(`PACK  fill x${FILL_MULT[2]} (2 foes) x${FILL_MULT[3]} (3), stagger ${STAGGER}, HP x${PACK_HP}, mix ${weights}`);
+  console.log(
+    "each cell: win%  KO% (the hero fell)  mean rounds  HP lost a fight, and a foe (% of max HP)  a foe's against the lone fight's  ATB clock a fight",
+  );
+  console.log(`\n== ${what}  ${weapon}+${armor} ==`);
+  console.log(`LV  N    ${cols.map((c) => c.label.padEnd(42)).join("  ")}`);
+  for (const level of levels) {
+    const rows = PACK_SIZES.map((size) => ({
+      size,
+      cells: cols.map((c) => packCell(size, level, c.gear ? { weapon, armor } : null, c.wolf)),
+    }));
+    const lone = rows.find((r) => r.size === 1)?.cells;
+    for (const { size, cells } of rows)
+      console.log(`${String(level).padStart(2)}  ${String(size).padEnd(3)}  ${cells.map((c, i) => packFmt(c, lone?.[i])).join("  ")}`);
+  }
+}
 
 // --skill-table: what each attack spell and SKILL-list move deals a cast
 // (all its hits), against what a FIGHT (no combo) would: at the level it is
@@ -1173,6 +1417,11 @@ console.log(
     `${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
     `${POTIONS} POTION(s), WOLF bond ${BOND ?? "min(5, floor(level/4))"}${kit.length > 0 ? ` | ${kit.join(", ")}` : ""}`,
 );
+if (PACK_MODE) {
+  packTables();
+  console.log(`\n${((Date.now() - started) / 1000).toFixed(1)}s`);
+  process.exit(0);
+}
 console.log("each cell: win%  mean rounds (the hero's turns)  damage taken as % of max HP (heals not subtracted)");
 const gearName = (g: BossCase["gear"]): string => `${g.weapon}+${g.armor}`;
 const summary: string[] = [];
