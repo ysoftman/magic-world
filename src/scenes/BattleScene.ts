@@ -2775,7 +2775,9 @@ export class BattleScene extends Phaser.Scene {
     else await this.asFoe(foe, () => this.foeTurn());
     spendAtb(this.atb, who);
     if (!open || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
-    if (this.foes.some((f) => f.enemy.curHp <= 0 && !f.down)) return;
+    // none standing (the last one fled, the felled won: settleFoes, victory)
+    // or one felled: the scheduler's to settle before any menu comes back
+    if (!this.foes.some(standing) || this.foes.some((f) => f.enemy.curHp <= 0 && !f.down)) return;
     await this.reopenMenu();
   }
 
@@ -2825,6 +2827,12 @@ export class BattleScene extends Phaser.Scene {
   private endAtb(): void {
     this.decided = true;
     this.menuOpen = false;
+    // the menu or a list put away for good, the message box back: a pack
+    // won as its last one fled (enemyFlee, settleFoes) came here with the
+    // menu up, and an open ITEM or SKILL list hid the payout behind it
+    this.stowMenu();
+    this.inItems = false;
+    this.inSkills = false;
     this.gauges.setVisible(false);
     this.plates?.setVisible(false);
   }
