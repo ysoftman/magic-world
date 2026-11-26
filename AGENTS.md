@@ -1,17 +1,5 @@
 # Magic World 개발 규칙
 
-## Dev 서버 관리
-
-- dev 서버는 **항상 1개만** 띄운다. 포트는 5199 고정이다(`scripts/dev.ts`, 이미 쓰이면 다른 포트로 가지 않고 실패한다).
-- 코드 수정 후에는 **기존 서버를 먼저 종료하고 새로 시작**한다:
-  - 종료: `lsof -iTCP:5199-5206 -sTCP:LISTEN -P | awk 'NR>1 {print $2}' | sort -u | xargs kill`
-  - 시작: `nohup bun run dev > /tmp/pwcheck/devserver.log 2>&1 &`
-- 여러 서버가 떠 있으면 사용자가 옛 탭의 옛 번들을 본다.
-- 사용자에게는 항상 `http://localhost:5199/` 한 URL만 안내한다.
-- 타이틀·엔딩 오른쪽 위 버전 표시는 `v0.1.0-<커밋 해시>` 다(`scripts/buildInfoPlugin.ts`, git 이 없으면 `v0.1.0`). dev
-  서버는 처음 번들할 때 읽은 해시를 계속 쓰니 커밋 뒤에는 다시 띄운다.
-- 배포: `main` 에 push 하면 GitHub Actions(`.github/workflows/deploy.yml`)가 빌드해 GitHub Pages 로 배포한다.
-
 ## 커밋은 의미 단위로 그때그때
 
 - 기능·수정·문서 한 단위가 끝나고 검증(`bunx tsc --noEmit`, `scripts/` 를 고쳤으면 `bunx tsc -p scripts --noEmit`,
