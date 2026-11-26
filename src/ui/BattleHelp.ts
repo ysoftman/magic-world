@@ -51,7 +51,7 @@ const rows = (): [string, string][] => [
     "LIMIT",
     keyHint(`The bar under your name. Full: L, a x${LIMIT_MULT} blow.`, `The bar under your name. Full: tap it for x${LIMIT_MULT}.`),
   ],
-  ["DEFEND", `A CHG strike or a blast does ${pct(DEFEND_HEAVY_MULT)}; you COUNTER.`],
+  ["DEFEND", `DEF tag till you act: CHG or blast ${pct(DEFEND_HEAVY_MULT)}; COUNTER.`],
   [">MOVE", "Blinks in the foe's window: its next move."],
   ["CHG", "Big hit next: DEFEND; PARRY (no breath): it reels."],
   ["ATK+ DEF+", "The foe's buff. Spells cut through its DEF up."],
