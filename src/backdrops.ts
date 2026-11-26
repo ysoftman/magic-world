@@ -21,8 +21,9 @@ import { ART_PX } from "./pixelart";
 // check:art's limit on terrain), and nothing bright sits behind where they
 // stand (hero x 256..384, y 336..464; foe x 864..1056, y 256..466, shadows
 // included), behind the two stat windows (x 32..496 and 784..1248, y
-// 24..200; their 0.85 fill lets the backdrop through) or behind the NIGHT /
-// ARENA / ABYSS note between them (x 520..760, y 40..116).
+// 24..200; their 0.85 fill lets the backdrop through), behind the NIGHT /
+// ARENA / ABYSS note between them (x 520..760, y 40..116) or behind the ATB
+// window under it (ui/AtbGauges.ts, x 510..770, y 122..202).
 //
 // Fixed lines the rest of the battle relies on:
 // - the horizon is y 440: BattleWeather splashes rain below it, and the
@@ -490,11 +491,19 @@ const TOWN_WINTER: TownLook = {
 
 function town(g: G, look: TownLook): void {
   sky(g, look.sky);
-  // the sun in the clear sky between the stat windows, under the note there:
-  // at 240,176 its 120px halo glowed through the hero's window behind the MP
-  // line, and a cloud that sat at 640,112 lay right behind the note
-  glow(g, 640, 160, 38, look.halo, 0.45);
-  blob(g, 640, 160, 22, 22, look.sun);
+  // The sun (the moon, under BattleScene's night sky) up on the left, over the
+  // first peak's summit (x 120, top y 300), where it lights the peaks' left
+  // faces: disc y 226..270, halo x 82..158 and y 210..286, 8px under the
+  // hero's window (to 202) and 14px over the peak's snow. Between the stat
+  // windows, at 640,160, the ATB window (ui/AtbGauges.ts, y 122..202) hid all
+  // but its halo's top arc. Here nothing stays over it; what passes is the
+  // hero's black-outlined -MP / -G / +G BACK, centred on x 150 and rising
+  // from about y 318 to 258 (the hero breathing at y 398) as they fade: on
+  // the halo at alpha 0.75 or so, on the disc 0.5. The damage numbers keep right of x 248,
+  // AMBUSH! and PARRY! to the middle. (At 240,176 its 120px halo glowed
+  // through the hero's window behind the MP line.)
+  glow(g, 120, 248, 38, look.halo, 0.45);
+  blob(g, 120, 248, 22, 22, look.sun);
   cloud(g, 1160, 244, 150, look.cloud, look.cloudShade, look.cloudAlpha);
   cloud(g, 470, 236, 130, look.cloud, look.cloudShade, look.cloudAlpha * 0.8);
   // far: a blue range under snow
@@ -854,10 +863,11 @@ function snow(g: G): void {
     [300, 0xa4c8e2],
     [360, 0xb8d8ec],
   ]);
-  // between the stat windows as in town(), left of the big peak's white
-  // summit (640,160), which would swallow a white sun
-  glow(g, 560, 160, 34, 0xffffff, 0.4);
-  blob(g, 560, 160, 20, 20, 0xffffff);
+  // where town()'s is and for the same reasons, in the sky left of the first
+  // peak (x 240, top y 240), whose slope is at y 306 under the halo's right
+  // edge (x 154): clear of any white summit, which would swallow a white sun
+  glow(g, 120, 248, 34, 0xffffff, 0.4);
+  blob(g, 120, 248, 20, 20, 0xffffff);
   // far: the big peaks, snow to their shoulders
   peaks(
     g,
