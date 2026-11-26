@@ -1108,8 +1108,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // A pack's opening line: the one met, or the nearest left if FIRST STRIKE
-  // felled it, and how many more ("CURSED GOBLIN and 2 more block your
-  // way!", 41 glyphs at the longest name, of a row's 54). Null for a lone foe.
+  // felled it, and how many more. A pack's longest name is MAGMA SLIME (pack.ts
+  // FIELD_FOES; a rare one, CURSED GOBLIN's 13, never leads or joins one):
+  // "MAGMA SLIME and 2 more block your way!" is 38 glyphs of a row's 54. Null
+  // for a lone foe.
   private packIntro(): string | null {
     if (this.foes.length < 2) return null;
     const up = this.foes.filter(standing);
@@ -1150,11 +1152,11 @@ export class BattleScene extends Phaser.Scene {
 
   // One of a pack felled while another stands: its fall as a lone foe's
   // (fell(), its coins on the ground), out of the clock and its plate gone
-  // (dropFoe), and a plain line of its own ("CURSED GOBLIN falls!", 20
-  // glyphs). Its gold, EXP and loot are victory()'s, with the rest, so a
-  // RUN after it pays nothing, as a RUN always has. The gold its SNATCH
-  // took comes back here, as a lone one's does as it falls: held for
-  // victory() it was lost to a RUN or a fall after.
+  // (dropFoe), and a plain line of its own ("MAGMA SLIME falls!", 18 glyphs
+  // at a pack's longest name). Its gold, EXP and loot are victory()'s, with
+  // the rest, so a RUN after it pays nothing, as a RUN always has. The gold
+  // its SNATCH took comes back here, as a lone one's does as it falls: held
+  // for victory() it was lost to a RUN or a fall after.
   private async foeFalls(f: Foe): Promise<void> {
     f.down = true;
     if (f.snatched > 0) {
