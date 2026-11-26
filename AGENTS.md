@@ -586,7 +586,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
 - LIMIT 게이지(`src/limit.ts`, `GameState.limit` 0..100, 저장됨)는 메뉴 버튼이 아니라 영웅 창의 게이지 자체가 버튼이다(L, 터치는 `LIMIT_TAP` 상자). 그래서 `layoutMenu()` 폭은 그대로다. 자리는 이름(y 68 까지)과 HP 줄(y 88 부터) 사이의 제 줄(y 70..86, retroStyle(4))로, 라벨 `LIMIT` x 64..144 · 막대 x 156..276·y 74..82(4등분 눈금) · 오른쪽 글자 x 288 부터다(차는 중 `45%`, 가득 차면 `L:BREAK!`, 터치 `TAP:BREAK!` 10글자 160px, x 448 까지, `LIMIT_TAP` 은 그 줄에 12px 여유). 실제 사례: 라벨이 막대 뒤에 있던 때는 빈 게이지가 바로 아래 `HP` 의 막대로, 바탕 없는 초록 HP 막대가 그 아래 `MP` 의 막대로 읽혔다. 그래서 영웅·적 창의 HP/MP 막대는 제 글자 바로 아래 2px(`statBar`, 글자 최대 폭 240px 의 어두운 바탕 위, 다음 줄과는 6px 이상)에 두고, 채움은 `StatusHud` 의 `barShare`(2px 격자, 0 이 아니면 한 칸 이상·가득이 아니면 한 칸 비움)로 잰다. 영웅 창의 줄은 이름 40 · LIMIT 70 · HP 88(막대 114..122) · MP 128(막대 154..162) · STREAK 170, 요리 태그 y 136 · 축복 태그 y 178(둘 다 retroStyle(4), 제 줄 숫자와 아래 끝을 맞춤)이다. 충전은 피해 지점마다 훅을 두지 않고 `updateEnemyHp()`·`updatePlayerStats()` 끝의 `syncLimit()` 이 두 HP 가 지난번보다 줄어든 만큼을 센다(동료 타격·지속 피해·독 포함, 회복은 0). 그래서 HP 를 바꾸는 새 코드는 지금처럼 그 두 함수로 화면을 갱신하기만 하면 된다. PARRY 보너스만 `enemyLunge` 의 `syncLimit(LIMIT_PARRY)` 한 줄이다. LIMIT 일격(`limitBreak`)은 제 피해를 그 적의 `Foe.seenHp` 에 먼저 반영해 스스로를 채우지 않는다. 가한 몫의 분모는 무리면 무리 최대 HP 의 합(`packHp`)이다. 훈련장은 늘 가득이고 `GameState.limit` 을 쓰지 않는다. 수치를 바꾸면 `bun run sim:battle --foe <키> --level <입장 레벨> --gear <무기,방어구> --limit 0` 의 `L+nn`(한 판에 차는 양, 지금 22~40)과 `--boss <이름> --limit 100` 대 옵션 없는 실행의 라운드 차(지금 1.5~2.5 라운드)를 다시 본다. PARRY·PERFECT 를 쓰는 플레이어는 `--parry P --perfect P`(성공 비율, 0.4 가 평균·0.8 이 숙련 가정)로 넣고, 새 전투 요소를 더하면 보스 다섯의 의도 레벨에서 옵션 없는 실행과 `--parry 0.4 --perfect 0.4 --limit 50 --perks <그 레벨의 특성>` 을 견준다(2026-11 통합 점검: 솔로+의도 장비로 잃는 HP 가 53~104% → 31~49%, 그래서 `LIMIT_MULT` 3→2.5·`LIMIT_TAKEN` 150→120).
 - 검의 성질(`battleRules.ts` 의 `WEAPON_NATURE`·`edgeOf`·`edgedDef`)은 검마다 하나고 FIGHT(`playerAttack`)와 무기 기술(`skillHit` 의 weapon 분기, `SkillTarget.edge`)에만 듣는다: HEAVY(IRON SWORD)는 적 DEF 의 절반만 만나고 KEEN(MYTHRIL SWORD)은 치명타 20% 다. QUICK(SWORD)은 그 전투의 첫 FIGHT x1.5, SEAR(DRAKE BLADE)는 적이 버틴 FIGHT 마다 15% 로 FIRE 의 화상을 건다(`spellEffectCanLand("burn")` 그대로). 이 둘은 FIGHT 에만 듣는다(`playerAttack` 의 `opened`). 실제 사례: SWORD 는 윗단보다 ATK 가 4~6 낮아 긴 전투에서 메울 성질이 없었다(콤보 보너스 x1.5 는 다섯 타에 +14%, 차이는 25%). 그래서 QUICK 은 초반 두 방짜리 전투용이다(SLIME Lv1 2.6 → 2.0 라운드). 단 사이 ATK 차가 2 라 성질 하나가 그만큼의 값이 되게 잰다: `/tmp/pwcheck/` 의 일회용 표(레벨·DEF 별 FIGHT 평균)로 "제 상황에서는 윗단을 이기고 평소에는 조금 진다"를 본다(지금 값: DEF 6 이하 KEEN 이 1.5~6 위, DEF 8 같음, DEF 12·16 HEAVY 가 2~6 위). 새 성질은 `WEAPON_NATURE` 한 줄(이름·`info`·`edge`)이고, INFO 줄(`itemInfo.ts` 의 `equipInfo`)에 `이름: info` 로 붙으니 가장 긴 줄이 55글자(bodyStyle(22) 770px, 가방·상점 패널 1160) 안인지 잰다. sim 은 `--gear` 의 무기로 같은 표를 읽는다(`Hero.edge`). 전투 화면에는 표시를 더하지 않고, 성질이 일한 순간만 기존 줄에 붙인다(`DEF+` 를 벤 FIGHT 줄 끝의 ` HEAVY!`, 50글자). 실제 사례: 무기는 검 넷이 한 줄로 선 것뿐이라 "무기 계열"은 없었다. 새 무기는 아이콘·필드 겹침·HD 격자 세 벌이 든다.
 - 특성(`src/perks.ts`, `GameState.perks` 는 고른 키를 단계 순서대로 담은 배열, 저장됨·HARD MODE 유지)은 마을 ELDER 가 다른 말보다 먼저 묻는다(`TownScene.offerPerk`: 쌍 질문 → `TAKE <이름> FOR GOOD?` YES/NO. 되돌리기가 없고 대화창의 ESC 는 마지막 선택지를 고르기 때문에 한 번 더 묻는다). 터치 질문 한 줄(42글자)에 두 효과가 들어가야 해서 이름은 5글자, 효과 문구는 12글자까지다(최장 38글자). MIGHT·WALL 은 `GameState.effAtk/effDef` 안에서, VIGOR·FOCUS 는 고르는 순간 `takePerk` 가 영웅의 최대치에 더하고, 나머지는 `GameState.perk(키)`(안 골랐으면 0)를 그 수치를 쓰는 한 줄이 읽는다: `BattleScene` 의 RUN 굴림·`throwCandy`·`companionAttack`·`comboBonus()`·`syncLimit`·`limitBreak`·`victory()` 의 골드/회복/MP/EXP. 새 단계나 특성은 `PERK_TIERS`·`PERKS`, 읽는 곳 한 줄, README 표, `scripts/sim-battle.ts` 의 `--perks`(MIGHT·WALL·VIGOR·FOCUS·FLOW·SURGE·BREAK·PACK 만 반영)를 같이 고친다. 안내는 LEVEL UP 줄 끝의 `PERK: see the ELDER!`(`perkOpened`, 제 줄이 아니다), 마을 토스트(단계마다 한 번), 퀘스트 일지 제목 아래 줄(일곱 개 46글자 736px)이다.
-- 새 전투 요소의 업적 집계는 `GameState.feats`(`src/feats.ts`, 저장됨·HARD MODE 유지) 한 객체에 모은다: PARRY 횟수는 `BattleScene.syncLimit` 이 bonus 를 받을 때(PARRY 뿐이라 `enemyLunge` 에 줄을 더하지 않았다), 정예 종류와 LIMIT 마무리는 `victory()` 의 `noteWin` 한 줄, 유물 최다·저주 상자는 `AbyssScene` 에서 센다. 제단(PILGRIM)과 특성(WELL ROUNDED)은 이미 저장된 `shrineDays` 의 키 수와 `perks` 길이를 읽어 훅이 없다. 새 집계는 `Feats`·`noFeats`·`loadFeats` 세 곳에 더한다. 외형 문턱 `LOOK_MILESTONES` 의 마지막은 "전체"가 아니라 38 로 고정이다(업적을 늘려도 GOLD 를 연 세이브가 잠기지 않게). 업적을 더하면 이름 15글자·설명 34글자 안인지(`AchievementsUI` 의 `TEXT_W`, 넘으면 패널이 넓어져 터치 메뉴 열에 닿는다)와 쪽 수(14개씩)를 본다. 전투의 첫 안내(`BattleScene.tip`: PARRY 는 PARRY 할 수 있는 첫 타격 앞(`enemyLunge` 맨 앞, 녹은 뒤 다음 READY 까지(`thawing`) 제외. 실제 사례: 적 턴 앞에 두었을 때는 HARDEN·FLEE·EVADE·ERUPT 같은 타격 없는 턴에도 나와 그대로 소모됐다. 새 세이브 첫 전투의 약 1/3), LIMIT 은 가득 찬 게이지로 처음 메뉴가 뜨기 직전, CHG 는 CHG 가 걸린 뒤 처음 메뉴가 뜨기 직전, PERFECT 는 PARRY 안내를 본 뒤의 전투 중 다른 안내가 아직 없는 전투의 첫 메뉴 직전)는 `GameState.seenTips` 에 id(`atb`·`parry`·`limit`·`intent`·`react`·`charge`·`perfect`. `atb` 는 첫 READY, 위 "실시간 전투(ATB)" 절)를 같이 적어 세이브당 한 번이고, 문구는 한 줄 54글자 안이다. CHG 안내는 숨결(`BREATHS`: GLACIER GOLEM·FLAME DRAKE·SALAMANDER)이면 PARRY 를 말하지 않는다(`TIP: CHG: DEFEND halves the breath and hits back.` 49글자, 몸으로 치면 `TIP: CHG: DEFEND halves it; PARRY it and it reels.` 50글자). 전투 도움말의 CHG 행도 숨결을 뺀다(`Big hit next: DEFEND; PARRY (no breath): it reels.`, 50글자). 실제 사례: `DEFEND, or PARRY it: it reels.` 는 숨결 보스에게 틀렸고, 도움말의 PARRY 행이 적의 공격을 모두 "blow" 라 불러서 `PARRY a blow` 로는 숨결과 갈리지 않았다. PERFECT 안내를 PARRY 와 다른 전투로 미룬 이유: 첫 전투는 이미 PARRY 와(대개) 적의 `>기술` 안내로 두 번 멈춘다(ATB 뒤로는 첫 READY 의 게이지 안내까지 세 번). 그래서 둘째 전투 첫 메뉴 앞이 되는 일이 많고, 그때까지 `ANY KEY:PERFECT` 힌트를 몇 번 본 뒤라 전투 도움말과 같은 말("frame shuts gold")로 설명하고 MP 가 돌아온다는 것도 같이 말한다(`... PERFECT, +MP.` 키보드 51·터치 47글자). 실제 사례: CHG 강타 예고·DEFEND 의 COUNTER·PARRY 한 강타의 `It reels!` 와 `ANY KEY:PERFECT` 는 안내 없이 처음 나왔다.
+- 새 전투 요소의 업적 집계는 `GameState.feats`(`src/feats.ts`, 저장됨·HARD MODE 유지) 한 객체에 모은다: PARRY 횟수는 `BattleScene.syncLimit` 이 bonus 를 받을 때(PARRY 뿐이라 `enemyLunge` 에 줄을 더하지 않았다), 정예 종류와 LIMIT 마무리는 `payout.ts` `settleWin` 안의 `noteWin` 한 줄(쓰러뜨린 적마다, `victory()` 가 부른다), 유물 최다·저주 상자는 `AbyssScene` 에서 센다. 제단(PILGRIM)과 특성(WELL ROUNDED)은 이미 저장된 `shrineDays` 의 키 수와 `perks` 길이를 읽어 훅이 없다. 새 집계는 `Feats`·`noFeats`·`loadFeats` 세 곳에 더한다. 외형 문턱 `LOOK_MILESTONES` 의 마지막은 "전체"가 아니라 38 로 고정이다(업적을 늘려도 GOLD 를 연 세이브가 잠기지 않게). 업적을 더하면 이름 15글자·설명 34글자 안인지(`AchievementsUI` 의 `TEXT_W`, 넘으면 패널이 넓어져 터치 메뉴 열에 닿는다)와 쪽 수(14개씩)를 본다. 전투의 첫 안내(`BattleScene.tip`: PARRY 는 PARRY 할 수 있는 첫 타격 앞(`enemyLunge` 맨 앞, 녹은 뒤 다음 READY 까지(`thawing`) 제외. 실제 사례: 적 턴 앞에 두었을 때는 HARDEN·FLEE·EVADE·ERUPT 같은 타격 없는 턴에도 나와 그대로 소모됐다. 새 세이브 첫 전투의 약 1/3), LIMIT 은 가득 찬 게이지로 처음 메뉴가 뜨기 직전, CHG 는 CHG 가 걸린 뒤 처음 메뉴가 뜨기 직전, PERFECT 는 PARRY 안내를 본 뒤의 전투 중 다른 안내가 아직 없는 전투의 첫 메뉴 직전)는 `GameState.seenTips` 에 id(`atb`·`parry`·`limit`·`intent`·`react`·`charge`·`perfect`. `atb` 는 첫 READY, 위 "실시간 전투(ATB)" 절)를 같이 적어 세이브당 한 번이고, 문구는 한 줄 54글자 안이다. CHG 안내는 숨결(`BREATHS`: GLACIER GOLEM·FLAME DRAKE·SALAMANDER)이면 PARRY 를 말하지 않는다(`TIP: CHG: DEFEND halves the breath and hits back.` 49글자, 몸으로 치면 `TIP: CHG: DEFEND halves it; PARRY it and it reels.` 50글자). 전투 도움말의 CHG 행도 숨결을 뺀다(`Big hit next: DEFEND; PARRY (no breath): it reels.`, 50글자). 실제 사례: `DEFEND, or PARRY it: it reels.` 는 숨결 보스에게 틀렸고, 도움말의 PARRY 행이 적의 공격을 모두 "blow" 라 불러서 `PARRY a blow` 로는 숨결과 갈리지 않았다. PERFECT 안내를 PARRY 와 다른 전투로 미룬 이유: 첫 전투는 이미 PARRY 와(대개) 적의 `>기술` 안내로 두 번 멈춘다(ATB 뒤로는 첫 READY 의 게이지 안내까지 세 번). 그래서 둘째 전투 첫 메뉴 앞이 되는 일이 많고, 그때까지 `ANY KEY:PERFECT` 힌트를 몇 번 본 뒤라 전투 도움말과 같은 말("frame shuts gold")로 설명하고 MP 가 돌아온다는 것도 같이 말한다(`... PERFECT, +MP.` 키보드 51·터치 47글자). 실제 사례: CHG 강타 예고·DEFEND 의 COUNTER·PARRY 한 강타의 `It reels!` 와 `ANY KEY:PERFECT` 는 안내 없이 처음 나왔다.
 - 전투 화면에는 `TouchControls` 가 없다(메뉴를 바로 탭한다). 그래서 전투에서 키(ESC 등)에만
   묶인 동작은 탭 경로를 함께 만든다. 실제 사례: 아이템 목록을 닫는 길이 ESC 뿐이라 터치에서는
   아이템을 쓰지 않고는 나올 수 없었고, 재고가 0 이면 전투가 멈췄다 → 지금은 목록 밖을 탭하면
@@ -684,14 +684,17 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   줄마다 키를 기다리면 그때마다 시계가 서서 흐름이 끊긴다. 놓치면 안 되는 소식 줄(`say(text, true)`: 첫 안내·결산(보상)·레벨업·
   보물 지도·보스 이야기·CHG 경고·격노(ENRAGE)·적의 도주(FLEE))은 지금처럼 키를 기다린다(위 "전투 줄(`say`)" 항목). 결판이 난
   뒤(승리·패배·도망·ARENA 종료와 이탈·포획·훈련장의 다음 상대)의 줄도 모두 키를 기다린다: `endAtb` 가 `decided` 를 켜고 게이지 창을
-  숨기며, `say` 가 그 뒤의 줄을 소식 줄처럼 다룬다. 저절로 넘기는 것은 경기 중의 일반 줄뿐이다(ARENA 의 첫 ESC 질문과
+  숨기고 메뉴와 ITEM/SKILL 목록을 닫아 메시지 창을 다시 보이며(무리의 사례는 "무리 전투" 절), `say` 가 그 뒤의 줄을 소식 줄처럼 다룬다.
+  저절로 넘기는 것은 경기 중의 일반 줄뿐이다(ARENA 의 첫 ESC 질문과
   `Can't escape!` 포함). 실제 사례(QA): 결판 뒤에도 저절로 넘기던 때 `ARENA CLEARED! 1/1 bouts won!`·`Prize: +45G` 가 키 없이
   1.4초 만에 마을로 넘어갔고, 쓰러질 때의 세 줄도 그랬다. 저절로 넘기는 까닭이 시계를 붙잡지 않으려는 것이라, 시계가 끝난 뒤에는
   넘길 까닭이 없다.
 - 턴 단위였던 지속은 그 주체의 행동 횟수로 센다: 영웅의 독(PSN 3회)은 영웅의 READY 마다(얼어서 잃는 READY 포함), WARD(3회)·적에게
   건 지속 피해(BRN·PSN)·CHG·ARMOR 는 적이 행동할 때마다 하나씩 준다(WARD 는 적의 일격을 막는 것이라 적의 행동으로 세고, SWIFT 의
   `AGAIN!` 이 붙은 행동은 한 번으로 센다). 무리면 WARD 는 어느 적의 행동이든 하나씩 줄고(`tickWard` 는 씬의 것), 지속 피해·CHG·
-  ARMOR 는 그것이 걸린 적(`Foe`)의 행동으로만 준다. 동료의 bond 는 동료가 행동할 때마다 는다. DEFEND 는 영웅이 다음 행동을 고를 때까지다: 다음
+  ARMOR 는 그것이 걸린 적(`Foe`)의 행동으로만 준다. WARD 를 적의 행동마다 세는 것은 의도다(결정): 막는 공격 수(3)는 1마리 전투와 같고,
+  무리에서는 공격이 잦은 만큼 실제 시간으로만 빨리 닳는다.
+  동료의 bond 는 동료가 행동할 때마다 는다. DEFEND 는 영웅이 다음 행동을 고를 때까지다: 다음
   행동이 시작할 때(`heroAct`)나 얼어서 READY 를 잃을 때(`loseTurn`, 턴제가 "한 턴 잃음" 을 한 차례로 세던 것과 같음) 끝나고, 다음
   READY 뒤 메뉴에서 기다리는 동안과 ARENA 의 첫 ESC:QUIT(묻기만 함)에는 이어진다. 이어지는 동안 영웅 창 상태 태그의 맨 끝에
   `DEF`(retroStyle(5), DEFEND 팝과 같은 `#e2e8f0`, 창 위 15.5:1)가 뜬다. 여러 적 행동에 걸쳐 남으니 고를 때의 팝 하나로는 모자라서다.
@@ -737,6 +740,7 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   읽어 둘이 어긋날 수 없다. 지역의 일반 종을 바꾸면 이 표 하나를 고친다.
 - ATB: 적 칸은 무리의 자리(slot) 순으로 `foeActor(0..2)` = `foe`(리더)·`foe1`·`foe2` 다. 무리일 때 각 적의 채움 시간에 `PACK_FILL_MULT`
   (2마리 1.5, 3마리 2)를 곱하고, 칸 i 는 `FOE_START - i x PACK_STAGGER`(0.25)에서 출발한다(그리기는 `atbShare` 가 0..1 로 자른다).
+  `createAtb` 는 음수 stagger 를 0 으로 자른다: 1 이상에서 출발한 칸은 차는 순간이 없어 영영 행동하지 않는다.
   혼자일 때의 속도면 n 마리가 적 하나의 시간에 n 번 치는데, 1.5배면 둘이 1.33번, 2배면 셋이 1.5번이라 압박이 마릿수보다 천천히 는다.
   엇갈림이 없으면 무리의 첫 공격들이 한 프레임에 겹쳐 세 대짜리 한 번으로 읽힌다. 정확히 동시에 차면 hero → companion → foe → foe1 →
   foe2 다. 쓰러지거나 달아난 적은 `dropFoe` 가 `dropAtb`(fill 0, ms Infinity: 다시 차지 않음)하고 대기열(`atbQueue`)의 그 차례와 판을 뺀다.
@@ -784,19 +788,28 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   TRADE·GOLD RUSH·STUDY 의 % 는 무리 합계에 한 번 곱한다. 리더 골드에만 걸면 연승 8 에서 같은 골드 셋의 무리가 한 마리당 혼자 싸울
   때의 70% 를 줘서 무리가 손해로 읽힌다. 내는 것은 쓰러뜨린 적뿐이고(잡힌 적·달아난 적 제외), 같은 종류의 드롭은 합쳐 `2 POTION`·
   `3 SLIME GEL` 로 말한다. 압도 경로(`share < 1`)는 `pack` 이 없어 rand 를 부르는 순서까지 예전 그대로다(400판 바이트 비교).
+  `tests/unit/payout/payout.test.ts`(7개)가 적마다의 합산, 연승 % 가 합계에 붙는 것, 같은 종류 드롭의 묶음, `pack: []` 가 1마리 전투와
+  같은 것을 본다.
 - LIMIT: 가한 몫(`limitDealt`)의 분모가 무리 최대 HP 의 합(`packHp`)이다. 적마다 제 HP 로 세면 3마리 무리가 LIMIT 을 두세 배 자주
   채운다(`limit.ts` 의 "평범한 전투 한 번 = 22" 를 지킴). 맞은 몫은 그대로라 무리의 공격이 많은 만큼은 더 찬다. 적마다 지난번에 본 HP 는
   `Foe.seenHp` 다.
 - RUN 이 되면 무리 전체에서 도망치고 이미 쓰러뜨린 적의 몫도 없다(골드·EXP·드롭은 `victory()` 에서만 나온다, RUN 이 늘 그랬듯). 적의
   FLEE(GOBLIN)는 그 적만 빠진다(`dropFoe`). 서 있는 적이 남으면 계속하고, 모두 빠졌는데 쓰러뜨린 적이 있으면 그 몫으로 승리, 하나도
-  없으면 예전처럼 보상 없이 끝난다. 달아난 적의 SNATCH 골드는 돌아오지 않는다(쓰러뜨린 적의 것은 돌아온다). CANDY 는 서 있는 적이 하나일
-  때만 쓰인다(그 전에는 흐리고 거절 `TOO MANY FOES TO CATCH`, 22글자: 가장 긴 거절 23 안). 무리의 마지막 하나를 잡으면 앞서 쓰러뜨린
-  적의 몫은 받는다. STEAL 은 목표에게 하고, 훔쳤는지(`stolen`)는 적마다다.
+  없으면 예전처럼 보상 없이 끝난다. 그 승리도 결판이라 `endAtb` 가 메뉴와 ITEM/SKILL 목록을 닫고 메시지 창을 다시 보인다. 실제
+  사례(리뷰): 목록을 연 채 무리의 마지막 적이 달아나면 `othersTurn` 이 메뉴를 다시 열고 `endAtb` 는 목록을 닫지 않아, 결산이 목록
+  뒤에 숨었다(지금 `othersTurn` 은 서 있는 적이 없으면 메뉴를 다시 열지 않는다).
+  무리의 적이 도중에 쓰러지면 그 적이 SNATCH 한 골드는 쓰러지는 그 자리에서 `+NG BACK` 으로 돌아온다(`foeFalls` → `snatchBack`).
+  그래서 뒤에 RUN 하거나 쓰러져도 남는다. 마지막 적과 잡힌 적의 것은 `victory()` 에서, 달아난 적의 것은 돌아오지 않는다.
+  실제 사례(리뷰): 처음에는 `victory()` 에서만 돌려줘서, GOBLIN 을 먼저 쓰러뜨린 뒤 남은 적에게서 RUN 하거나 쓰러지면 그 골드가 사라졌다.
+  1마리 GOBLIN 이 SNATCH 한 채 RUN 하면 돌아오지 않는 것은 예전 그대로다.
+  CANDY 는 서 있는 적이 하나일 때만 쓰인다(그 전에는 흐리고 거절 `TOO MANY FOES TO CATCH`, 22글자: 가장 긴 거절 23 안).
+  무리의 마지막 하나를 잡으면 앞서 쓰러뜨린 적의 몫은 받는다. STEAL 은 목표에게 하고, 훔쳤는지(`stolen`)는 적마다다.
 - 무리의 각 적은 리더와 같은 `scaleEnemy` 옵션(밤·HARD MODE)으로 커진다. 도감은 `init` 에서 무리의 종을 모두 기록하고 곧바로 저장한다
   (RUN 으로 끝나도 남게). WEAK 표시는 전투 전에 도감에 있던 종만이다(적마다 `weakKnown`).
-- 대사: 첫 줄은 `X and N more block your way!`(13글자 이름이면 40글자)이고, 기습 일격이 리더를 쓰러뜨려 하나만 남으면
+- 대사: 첫 줄은 `X and N more block your way!`(무리 최장 이름 MAGMA SLIME 으로 38글자, 한 줄 54. CURSED GOBLIN 같은
+  희귀종은 무리를 이끌지도 끼지도 않는다)이고, 기습 일격이 리더를 쓰러뜨려 하나만 남으면
   `X blocks your way!`(X 는 남은 가장 앞 적)다. 기습은 AMBUSH 의 FIGHT 도 OFF GUARD 의 일격도 리더의 것이다. 무리 도중의 쓰러짐
-  `X falls!`(최장 20글자)는 일반 줄이라 저절로 넘어가고, 마지막 적의 쓰러짐은 결산이 말한다. 결산 머리는
+  `X falls!`(최장 18글자, `MAGMA SLIME falls!`)는 일반 줄이라 저절로 넘어가고, 마지막 적의 쓰러짐은 결산이 말한다. 결산 머리는
   `3 foes fall! +9999G (STREAK +9999)  EXP +9999`(45글자)이고, 셋의 드롭·소재가 둘째 줄 54글자를 넘으면 `packRows` 가 아이템 사이에서
   끊어 다음 쪽(한 쪽 두 줄)에 잇는다.
 - 전투 도움말의 `TARGET` 행(키보드 `T, SHIFT+T or a click: the gold-marked foe is hit.`, 터치
@@ -1303,8 +1316,8 @@ BOUNTY BOARD 의 일일 바운티는 `DEED_SHARE`(절반)로 처치 의뢰 대�
 - 전투 안에서 세는 과제는 카운터를 `feats.ts`(`Feats`·`noFeats`·`loadFeats`)에 두고 BattleScene 에서 한 줄로 올린다:
   PARRY 는 `syncLimit`, PERFECT 는 `playerAttack` 의 `perfectDamage` 다음 줄, 반응은 `react()` 끝, LIMIT 마무리는
   `limitBreak` 의 `limitKill` 다음 줄(어떤 적이든 센다. 업적 FINISHER 의 `limitFinishes` 는 보스·거인만이라 따로다).
-  넷 다 훈련장(`practice`)에서는 안 세고 아레나·심연에서는 센다. 정예는 `victory()` 의 `noteWin` 이라 쓰러뜨린 것만 센다
-  (잡으면 안 셈).
+  넷 다 훈련장(`practice`)에서는 안 세고 아레나·심연에서는 센다. 정예는 `victory()` 가 쓰러뜨린 적이 있을 때 부르는
+  `payout.ts` `settleWin` 안의 `noteWin` 이라 쓰러뜨린 것만 센다(잡으면 안 셈).
 - 나오는 조건(`open`): 정예는 KING SLIME 처치 뒤(`DeedCounters.elites`), LIMIT FINISH 는 5승 뒤(게이지가 한 번은 찼을 때), REACTIONS 는 Lv4 부터(THORNS 의
   독 뒤 FIRE 로 혼자 DETONATE 를 낼 수 있는 레벨, `REACTION_MIN_LEVEL`). THORNS 의 learnLevel 이나 반응 표
   (`battleRules.ts` 의 `reactionOf`)를 바꾸면 이 레벨과 힌트(`FIRE ON POISON, ICE ON BURN`)를 다시 맞춘다.
