@@ -8,8 +8,10 @@ import {
   COMPANION_FILL_MS,
   COMPANION_START,
   createAtb,
+  dropAtb,
   FOE_FILL_MS,
   FOE_START,
+  foeActor,
   HERO_FILL_MS,
   HERO_START,
   MAX_STEP_MS,
@@ -18,6 +20,9 @@ import {
 
 // a frame step that divides every expected fill time below evenly
 const STEP_MS = 10;
+// a pack's start stagger and fill time multiplier: test inputs, not the game's tuning
+const STAGGER = 0.25;
+const FOE_MULT = 2;
 
 /** advances the clock totalMs in STEP_MS frames; each actor's first fill and the clock time it came at */
 function run(clock: AtbClock, totalMs: number): { actor: AtbActor; at: number }[] {
@@ -34,8 +39,15 @@ const fillFrame = (start: number, fillMs: number): number => Math.ceil(((1 - sta
 describe("createAtb", () => {
   test("starts each gauge at its START share with its fill time", () => {
     const clock = createAtb({ companion: true });
-    expect(clock.fill).toEqual({ hero: HERO_START, companion: COMPANION_START, foe: FOE_START });
-    expect(clock.ms).toEqual({ hero: HERO_FILL_MS, companion: COMPANION_FILL_MS, foe: FOE_FILL_MS });
+    expect(clock.fill).toEqual({ hero: HERO_START, companion: COMPANION_START, foe: FOE_START, foe1: 0, foe2: 0 });
+    // a one-foe fight's unused pack slots never fill
+    expect(clock.ms).toEqual({
+      hero: HERO_FILL_MS,
+      companion: COMPANION_FILL_MS,
+      foe: FOE_FILL_MS,
+      foe1: Infinity,
+      foe2: Infinity,
+    });
   });
 
   test("an absent companion has no fill time and an empty gauge", () => {
@@ -47,6 +59,60 @@ describe("createAtb", () => {
   test("a boss foe's fill time takes BOSS_FILL_MULT", () => {
     expect(createAtb({ companion: false, boss: true }).ms.foe).toBe(FOE_FILL_MS * BOSS_FILL_MULT);
     expect(createAtb({ companion: false, boss: false }).ms.foe).toBe(FOE_FILL_MS);
+  });
+
+  test("a pack of three starts slot i at FOE_START - i * stagger, each with the foe's fill time", () => {
+    const clock = createAtb({ companion: false, foes: 3, stagger: STAGGER });
+    expect(clock.fill.foe).toBe(FOE_START);
+    expect(clock.fill.foe1).toBe(FOE_START - STAGGER);
+    expect(clock.fill.foe2).toBe(FOE_START - 2 * STAGGER);
+    expect([clock.ms.foe, clock.ms.foe1, clock.ms.foe2]).toEqual([FOE_FILL_MS, FOE_FILL_MS, FOE_FILL_MS]);
+  });
+
+  test("a pack of two leaves the third slot empty and never filling", () => {
+    const clock = createAtb({ companion: false, foes: 2, stagger: STAGGER });
+    expect(clock.ms.foe1).toBe(FOE_FILL_MS);
+    expect(clock.ms.foe2).toBe(Infinity);
+    expect(clock.fill.foe2).toBe(0);
+  });
+
+  test("foeMult multiplies every foe's fill time, on top of BOSS_FILL_MULT, and no one else's", () => {
+    const pack = createAtb({ companion: true, foes: 3, foeMult: FOE_MULT });
+    const mult = FOE_FILL_MS * FOE_MULT;
+    expect([pack.ms.foe, pack.ms.foe1, pack.ms.foe2]).toEqual([mult, mult, mult]);
+    expect(pack.ms.hero).toBe(HERO_FILL_MS);
+    expect(pack.ms.companion).toBe(COMPANION_FILL_MS);
+    const boss = createAtb({ companion: false, boss: true, foeMult: FOE_MULT });
+    expect(boss.ms.foe).toBe(FOE_FILL_MS * BOSS_FILL_MULT * FOE_MULT);
+  });
+
+  test("foes outside 1..3 clamp to that range and a fraction floors", () => {
+    const filling = (foes: number): AtbActor[] =>
+      (["foe", "foe1", "foe2"] as const).filter((a) => createAtb({ companion: false, foes }).ms[a] !== Infinity);
+    expect(filling(0)).toEqual(["foe"]);
+    expect(filling(Number.NaN)).toEqual(["foe"]);
+    expect(filling(2.7)).toEqual(["foe", "foe1"]);
+    expect(filling(5)).toEqual(["foe", "foe1", "foe2"]);
+  });
+
+  test("a foeMult not over 0 or not finite counts as 1, a non-finite stagger as 0", () => {
+    for (const foeMult of [0, -FOE_MULT, Number.NaN, Infinity]) {
+      expect(createAtb({ companion: false, foeMult }).ms.foe).toBe(FOE_FILL_MS);
+    }
+    for (const stagger of [Number.NaN, Infinity]) {
+      const clock = createAtb({ companion: false, foes: 2, stagger });
+      expect([clock.fill.foe, clock.fill.foe1]).toEqual([FOE_START, FOE_START]);
+    }
+  });
+});
+
+describe("foeActor", () => {
+  test("maps pack slots 0, 1, 2 to foe, foe1, foe2", () => {
+    expect([0, 1, 2].map(foeActor)).toEqual(["foe", "foe1", "foe2"]);
+  });
+
+  test("throws for a slot without a gauge", () => {
+    for (const slot of [-1, 3, 1.5]) expect(() => foeActor(slot)).toThrow(RangeError);
   });
 });
 
@@ -135,13 +201,67 @@ describe("advanceAtb", () => {
     const clock = createAtb({ companion: true });
     expect(advanceAtb(clock, -MAX_STEP_MS)).toEqual([]);
     expect(advanceAtb(clock, Number.NaN)).toEqual([]);
-    expect(clock.fill).toEqual({ hero: HERO_START, companion: COMPANION_START, foe: FOE_START });
+    expect(clock.fill).toEqual({ hero: HERO_START, companion: COMPANION_START, foe: FOE_START, foe1: 0, foe2: 0 });
   });
 
   test("a boss foe fills in FOE_FILL_MS * BOSS_FILL_MULT", () => {
     const clock = createAtb({ companion: false, boss: true });
     const foe = run(clock, FOE_FILL_MS * BOSS_FILL_MULT).find((f) => f.actor === "foe");
     expect(foe?.at).toBe(fillFrame(FOE_START, FOE_FILL_MS * BOSS_FILL_MULT));
+  });
+
+  test("a staggered pack's foes fill one after another, foe, foe1, foe2", () => {
+    const clock = createAtb({ companion: false, foes: 3, stagger: STAGGER });
+    const fills = run(clock, fillFrame(FOE_START - 2 * STAGGER, FOE_FILL_MS)).filter((f) => f.actor !== "hero");
+    expect(fills).toEqual([
+      { actor: "foe", at: fillFrame(FOE_START, FOE_FILL_MS) },
+      { actor: "foe1", at: fillFrame(FOE_START - STAGGER, FOE_FILL_MS) },
+      { actor: "foe2", at: fillFrame(FOE_START - 2 * STAGGER, FOE_FILL_MS) },
+    ]);
+  });
+
+  test("foeMult lengthens every foe's fill time", () => {
+    const clock = createAtb({ companion: false, foes: 3, foeMult: FOE_MULT });
+    const at = fillFrame(FOE_START, FOE_FILL_MS * FOE_MULT);
+    expect(at).toBeGreaterThan(fillFrame(FOE_START, FOE_FILL_MS));
+    const fills = run(clock, at).filter((f) => f.actor !== "hero");
+    expect(fills).toEqual([
+      { actor: "foe", at },
+      { actor: "foe1", at },
+      { actor: "foe2", at },
+    ]);
+  });
+
+  test("gauges filling at the same moment come hero, companion, foe, foe1, foe2", () => {
+    const clock = createAtb({ companion: true, foes: 3 });
+    clock.fill.hero = 1 - 60 / HERO_FILL_MS;
+    clock.fill.companion = 1 - 60 / COMPANION_FILL_MS;
+    clock.fill.foe = 1 - 60 / FOE_FILL_MS;
+    clock.fill.foe1 = 1 - 60 / FOE_FILL_MS;
+    clock.fill.foe2 = 1 - 60 / FOE_FILL_MS;
+    expect(advanceAtb(clock, MAX_STEP_MS)).toEqual(["hero", "companion", "foe", "foe1", "foe2"]);
+  });
+
+  test("pack gauges filling in one step come earliest-filled first", () => {
+    const clock = createAtb({ companion: false, foes: 3 });
+    // foe2 is 10ms from full, foe1 30ms, foe 50ms
+    clock.fill.foe = 1 - 50 / FOE_FILL_MS;
+    clock.fill.foe1 = 1 - 30 / FOE_FILL_MS;
+    clock.fill.foe2 = 1 - 10 / FOE_FILL_MS;
+    expect(advanceAtb(clock, MAX_STEP_MS)).toEqual(["foe2", "foe1", "foe"]);
+  });
+
+  test("unused pack slots never fill", () => {
+    const one = createAtb({ companion: true });
+    const two = createAtb({ companion: true, foes: 2 });
+    const fillsOne = run(one, FOE_FILL_MS * 10).map((f) => f.actor);
+    const fillsTwo = run(two, FOE_FILL_MS * 10).map((f) => f.actor);
+    expect(fillsOne).not.toContain("foe1");
+    expect(fillsOne).not.toContain("foe2");
+    expect(fillsTwo).toContain("foe1");
+    expect(fillsTwo).not.toContain("foe2");
+    expect(atbShare(one, "foe1")).toBe(0);
+    expect(atbShare(two, "foe2")).toBe(0);
   });
 });
 
@@ -154,5 +274,51 @@ describe("spendAtb", () => {
     expect(atbShare(clock, "hero")).toBe(0);
     const hero = run(clock, HERO_FILL_MS).find((f) => f.actor === "hero");
     expect(hero?.at).toBe(HERO_FILL_MS);
+  });
+});
+
+describe("dropAtb", () => {
+  test("a dropped foe's gauge empties and never fills again, full or mid-fill, while the rest go on", () => {
+    const clock = createAtb({ companion: false, foes: 3, stagger: STAGGER });
+    run(clock, fillFrame(FOE_START, FOE_FILL_MS));
+    // foe full and waiting, foe2 part way up
+    expect(clock.fill.foe).toBe(1);
+    expect(clock.fill.foe2).toBeGreaterThan(0);
+    expect(clock.fill.foe2).toBeLessThan(1);
+    dropAtb(clock, "foe");
+    dropAtb(clock, "foe2");
+    expect(atbShare(clock, "foe")).toBe(0);
+    expect(atbShare(clock, "foe2")).toBe(0);
+    const later: AtbActor[] = [];
+    for (let t = STEP_MS; t <= FOE_FILL_MS * 10; t += STEP_MS) {
+      for (const actor of advanceAtb(clock, STEP_MS)) {
+        later.push(actor);
+        spendAtb(clock, actor);
+      }
+    }
+    expect(later).not.toContain("foe");
+    expect(later).not.toContain("foe2");
+    expect(later).toContain("foe1");
+    expect(atbShare(clock, "foe")).toBe(0);
+    expect(atbShare(clock, "foe2")).toBe(0);
+  });
+});
+
+describe("atbShare", () => {
+  test("a staggered gauge below 0 draws as 0 until it rises past 0", () => {
+    const clock = createAtb({ companion: false, foes: 3, stagger: STAGGER });
+    expect(clock.fill.foe2).toBeLessThan(0);
+    expect(atbShare(clock, "foe2")).toBe(0);
+    run(clock, STAGGER * FOE_FILL_MS);
+    expect(clock.fill.foe2).toBeLessThan(0);
+    expect(atbShare(clock, "foe2")).toBe(0);
+    run(clock, STAGGER * FOE_FILL_MS + STEP_MS);
+    expect(atbShare(clock, "foe2")).toBeCloseTo(STEP_MS / FOE_FILL_MS, 12);
+  });
+
+  test("a gauge written above 1 draws as 1", () => {
+    const clock = createAtb({ companion: false });
+    clock.fill.foe = 1 + STAGGER;
+    expect(atbShare(clock, "foe")).toBe(1);
   });
 });

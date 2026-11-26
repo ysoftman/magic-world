@@ -39,10 +39,17 @@ const BAR_X = LABEL_X + 64 + 12;
 const BAR_W = 140;
 const BAR_H = 8;
 const BAR_DY = 4;
+/**
+ * The window's rows: the hero, the companion and one FOE row. In a pack the
+ * FOE row is the hero's target (BattleScene passes that foe's share as
+ * "foe"); the pack's other gauges are on their plates (FoePlates), not here.
+ */
+export type GaugeRow = Extract<AtbActor, "hero" | "companion" | "foe">;
+
 // Who each row is, coloured as the stat windows name them: the hero's name
 // (#ffd166, 13.3:1 on the window), the foe's (#ff5555, 6.1:1), and a
 // friendly green for the companion, which has no window (#86efac, 13.6:1).
-const LABELS: Record<AtbActor, readonly [string, string]> = {
+const LABELS: Record<GaugeRow, readonly [string, string]> = {
   hero: ["HERO", "#ffd166"],
   companion: ["ALLY", "#86efac"],
   foe: ["FOE", "#ff5555"],
@@ -87,7 +94,7 @@ interface Row {
  */
 export class AtbGauges {
   private readonly panel: Phaser.GameObjects.Rectangle;
-  private readonly rows: Partial<Record<AtbActor, Row>> = {};
+  private readonly rows: Partial<Record<GaugeRow, Row>> = {};
   private visible = true;
   private readonly motion = !reducedMotion();
 
@@ -96,7 +103,7 @@ export class AtbGauges {
     private readonly scene: Phaser.Scene,
     companion: boolean,
   ) {
-    const actors: AtbActor[] = companion ? ["hero", "companion", "foe"] : ["hero", "foe"];
+    const actors: GaugeRow[] = companion ? ["hero", "companion", "foe"] : ["hero", "foe"];
     const h = PAD_Y * 2 + ROW_H + ROW_PITCH * (actors.length - 1);
     const top = PANEL_BOTTOM - h;
     this.panel = gridOutline(scene.add.rectangle(PANEL_X, top, PANEL_W, h, 0x0b0b2b).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
@@ -122,7 +129,7 @@ export class AtbGauges {
   }
 
   /** share 0..1; ready: full and waiting to act (the hero's menu is up) */
-  set(actor: AtbActor, share: number, ready: boolean): void {
+  set(actor: GaugeRow, share: number, ready: boolean): void {
     const row = this.rows[actor];
     if (!row) return;
     const snapped = barShare(share, 1, BAR_W);
