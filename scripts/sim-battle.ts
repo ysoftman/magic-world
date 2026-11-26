@@ -2,10 +2,28 @@
 // numbers in the abyss/cooking/treasure/home comments ("balance sim ...")
 // come from a sim like this; this one lives in the repo so a
 // retune can be checked again. It imports the game's own rules
-// (battleRules.ts, monsters.ts, companionSkills.ts, gameState.ts) and
-// replays only what BattleScene keeps to itself — the turn order and the
+// (battleRules.ts, monsters.ts, companionSkills.ts, gameState.ts, atb.ts)
+// and replays only what BattleScene keeps to itself — who acts when and the
 // level-up gains — each marked with where it comes from, so a change there
 // has to be mirrored here.
+//
+// Who acts when: the ATB clock (atb.ts), as BattleScene runs it. The hero,
+// the WOLF and the foe act as their gauges fill, and the clock stops while
+// one acts. A full hero gauge opens the menu and the clock runs on while the
+// player picks: --think MS (default 1000) is that pick, so the WOLF or the
+// foe may act before the hero's move lands; the hero picks once it is up.
+// Gauges filling together act hero, WOLF, foe. The hero's poison ticks at
+// each of its READYs; WARD, the foe's burn or poison and a wind-up count the
+// foe's actions; a SWIFT elite's AGAIN! follows its action at once. A frozen
+// hero's READY is spent with no menu. No ambush or first strike.
+// A DEFEND holds until the hero's next move. Ended at its next READY, it
+// lasted HERO_FILL_MS after the move, and a wind-up's strike landing later
+// went unbraced: before WARD (Lv18) the GLACIER GOLEM at Lv14 beside the WOLF
+// fell from 91% won to 16% at a 1s pick. Ended by the foe's next action, a
+// quick player could DEFEND and FIGHT again before the blow came, both.
+// --turns plays the turn-based order from before ATB instead
+// (poison tick, hero, WOLF, foe, WARD tick a round), to set the two side by
+// side; "rounds" in the tables are the hero's turns either way.
 //
 // The model, kept simple: day, HARD 0, no meal, not rested, no accessory, no
 // bestiary bonus. The hero FIGHTs; at 35% HP or less drinks a POTION (while
@@ -70,6 +88,7 @@
 // stuck foe) happen whenever a cast meets the status, in every run; only the
 // --skills / --greedy hero counts one's damage when it picks its move.
 
+import { type AtbActor, advanceAtb, createAtb, MAX_STEP_MS, spendAtb } from "../src/atb";
 import type { Edge, Skill, Spell } from "../src/battleRules";
 import type { EquipmentKey } from "../src/gameState";
 
@@ -150,6 +169,7 @@ const { LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitTaken } = await im
 type Foe = ReturnType<typeof scaleEnemy>;
 type Elem = Spell["element"];
 
+// (Everything below was measured in the turn-based order, --turns now.)
 // the bosses, their intended level and gear (battleRules.ts BOSS_TELLS note:
 // "KING Lv6 + SHIELD, TROLL Lv8 + IRON SHIELD, MOSS Lv12 + IRON, GLACIER
 // Lv18 + MYTHRIL, DRAKE Lv24 + MYTHRIL"), and the first levels at a 90% win
@@ -206,6 +226,10 @@ const BOSSES: BossCase[] = [
 ];
 const WOLF = ENEMIES.wolf;
 const HP_LOW_SHARE = 0.35;
+const ATB_ACTORS: AtbActor[] = ["hero", "companion", "foe"];
+// the hero's menu this close to closing (ms) closes: float noise from summing
+// the clock's waits, as atb.ts's own fill tolerance
+const ATB_TIE_MS = 1e-6;
 
 // --- options -----------------------------------------------------------------
 
@@ -214,7 +238,10 @@ if (args.includes("--help") || args.includes("-h")) {
   console.log(`bun run sim:battle [--boss KING|TROLL|MOSS|GLACIER|DRAKE] [--level 8 | --level 6,12,18] [--n 2000] [--potions 3] [--bond N]
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
+                    [--think MS | --turns]
        bun run sim:battle --skill-table
+  --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
+  --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
   --boss       one boss instead of all five
   --foe        any ENEMIES key instead (slime, orc, yeti...), its row's intended level the first --level
   --gear       that fight's GEAR columns, EQUIPMENT keys "weapon,armor" (default sword,shield)
@@ -260,6 +287,13 @@ const TALISMAN = args.includes("--talisman");
 const MEAL = opt("meal");
 const MEAL_ATK = MEAL === "atk" ? 0.1 : 0;
 const MEAL_DEF = MEAL === "def" ? 0.15 : 0;
+const THINK = Number(opt("think") ?? 1000);
+// NaN would hold the hero's menu open for good
+if (!(THINK >= 0)) {
+  console.error(`--think takes ms, 0 or more: ${opt("think")}`);
+  process.exit(1);
+}
+const TURNS = args.includes("--turns");
 const SKILLS_ON = args.includes("--skills");
 const GREEDY = SKILLS_ON || args.includes("--greedy");
 const FORGED: BossCase["gear"] = { weapon: "drakeBlade", armor: "glacierMail" };
@@ -884,14 +918,20 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
     if (!intent && hp > 0 && foe.curHp > 0) rollIntent();
   };
 
-  // BattleScene runBattle(): poison tick, hero, companion, foe, WARD tick
-  for (;;) {
-    if (hp <= 0) return done(false);
+  // the hero's gauge full (the turn's start --turns): its poison ticks (never
+  // to 0 HP, poisonTickDamage)
+  const heroReady = (): void => {
     if (poisonTurns > 0) {
       hurt(poisonTickDamage(hero.maxHp, hp));
       poisonTurns -= 1;
     }
+  };
+
+  // the hero's move, which ends its last DEFEND (thawing too): a frozen
+  // hero's turn spent thawing
+  const heroAct = (): void => {
     rounds += 1;
+    defending = false;
     if (frozen) {
       frozen = false;
       freezeGrace = FREEZE_GRACE_TURNS;
@@ -927,22 +967,76 @@ function fight(hero: Hero, boss: BossCase, wolf: boolean, bond: number): Outcome
         poisonTurns = 0;
       }
     }
-    if (foe.curHp <= 0) return done(true);
-    if (wolf) {
-      companion();
-      if (foe.curHp <= 0) return done(true);
-    }
-    // BattleScene runBattle(): a SWIFT elite may act again
+  };
+
+  // the foe's action: a SWIFT elite may act again at once (BattleScene
+  // runBattle()), then WARD counts it
+  const foeAct = (): void => {
     const again = !stuck && !staggered && actsAgain(eliteKind);
     foeTurn();
-    // the foe ran with the gold (FLEE): no win
-    if (fled) return done(false);
-    if (again && !charging && !staggered && hp > 0 && foe.curHp > 0) foeTurn();
-    if (fled) return done(false);
-    // felled by a COUNTER
-    if (foe.curHp <= 0 && hp > 0) return done(true);
-    defending = false;
+    if (!fled && again && !charging && !staggered && hp > 0 && foe.curHp > 0) foeTurn();
     if (wardTurns > 0) wardTurns -= 1;
+  };
+
+  // the fight's end once it has come: the foe ran with the gold (FLEE) or the
+  // hero fell, lost; the foe fell (a COUNTER's blow too), won
+  const over = (): Outcome | null => (fled || hp <= 0 ? done(false) : foe.curHp <= 0 ? done(true) : null);
+
+  if (TURNS) {
+    // the turn-based order from before ATB: poison tick, hero, companion, foe, WARD tick
+    for (;;) {
+      heroReady();
+      heroAct();
+      let end = over();
+      if (!end && wolf) {
+        companion();
+        end = over();
+      }
+      if (!end) {
+        foeAct();
+        end = over();
+      }
+      if (end) return end;
+    }
+  }
+
+  // BattleScene's ATB loop: the clock runs to the next gauge to fill or to
+  // the close of the hero's menu, whichever comes first, and stops while one
+  // acts. The fills come in advanceAtb's order (hero, companion, foe on a tie).
+  const clock = createAtb({ companion: wolf, boss: !!(foe.boss || foe.giant) });
+  const queue: AtbActor[] = [];
+  // ms the hero's open menu has left (--think); null while its gauge fills
+  let menu: number | null = null;
+  for (;;) {
+    const end = over();
+    if (end) return end;
+    // the menu closing as a gauge fills is a tie, the hero's move first
+    if (menu !== null && menu <= ATB_TIE_MS) {
+      menu = null;
+      heroAct();
+      spendAtb(clock, "hero");
+      continue;
+    }
+    const actor = queue.shift();
+    if (actor === "hero") {
+      heroReady();
+      menu = frozen ? 0 : THINK;
+    } else if (actor) {
+      if (actor === "companion") companion();
+      else foeAct();
+      spendAtb(clock, actor);
+    } else {
+      let dt = menu ?? Infinity;
+      for (const a of ATB_ACTORS) if (clock.fill[a] < 1) dt = Math.min(dt, (1 - clock.fill[a]) * clock.ms[a]);
+      if (menu !== null) menu -= dt;
+      // advanceAtb moves at most MAX_STEP_MS a call: the wait in steps
+      let left = dt;
+      do {
+        const step = Math.min(left, MAX_STEP_MS);
+        queue.push(...advanceAtb(clock, step));
+        left -= step;
+      } while (left > 0);
+    }
   }
 }
 
@@ -1071,10 +1165,11 @@ const kit = [
   GREEDY && (SKILLS_ON ? "greedy, SKILLs" : "greedy, spells only"),
 ].filter(Boolean);
 console.log(
-  `BATTLE SIM  ${N} fights a cell, day, HARD ${NG}, ${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
+  `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}ms to pick`}, ${N} fights a cell, day, HARD ${NG}, ` +
+    `${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
     `${POTIONS} POTION(s), WOLF bond ${BOND ?? "min(5, floor(level/4))"}${kit.length > 0 ? ` | ${kit.join(", ")}` : ""}`,
 );
-console.log("each cell: win%  mean rounds  damage taken as % of max HP (heals not subtracted)");
+console.log("each cell: win%  mean rounds (the hero's turns)  damage taken as % of max HP (heals not subtracted)");
 const gearName = (g: BossCase["gear"]): string => `${g.weapon}+${g.armor}`;
 const summary: string[] = [];
 for (const boss of bosses) {
