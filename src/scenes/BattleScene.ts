@@ -754,7 +754,10 @@ export class BattleScene extends Phaser.Scene {
   private timedLate = 0;
   private timedStrike = false;
   // from a frozen hero's thaw to its next READY: no PARRY against the foe's
-  // blows meanwhile (the thaw's round had none, turn-based)
+  // blows meanwhile (the thaw's round had none, turn-based). To the READY,
+  // not the next action: held to the action, the longer a hand looked at
+  // the menu after a thaw the longer it went without PARRY, the slow one
+  // punished the more.
   private thawing = false;
 
   private playerHpBar!: Phaser.GameObjects.Rectangle;
@@ -2334,8 +2337,8 @@ export class BattleScene extends Phaser.Scene {
 
   // A frozen hero's READY lost, the turn-based "lose your next turn": the
   // thaw (no PARRY until the next READY) and the gauge spent with nothing
-  // done. It counts as the hero's action, as sim-battle has it: DEFEND ends
-  // here as in heroAct.
+  // done. It counts as the hero's action, as the lost turn counted as one
+  // turn-based (and as sim-battle has it): DEFEND ends here as in heroAct.
   private async loseTurn(): Promise<void> {
     this.defending = false;
     await this.thaw();
@@ -2355,10 +2358,11 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     if (action !== "run") this.leaveArmed = false;
-    // DEFEND holds until here, the next action (the ARENA's asking above is
-    // none), the wait on the menu at the READY before it included. Ended at
-    // that READY it held only HERO_FILL_MS (2s) after the brace, and a boss's
-    // wound-up strike that came later went through it: sim-battle, before
+    // DEFEND holds until here, the next action (or a READY lost frozen,
+    // loseTurn; the ARENA's asking above is none), the wait on the menu at
+    // the READY before it included. Ended at that READY it held only
+    // HERO_FILL_MS (2s) after the brace, and a boss's wound-up strike that
+    // came later went through it: sim-battle, before
     // WARD, a Lv14 hero with the WOLF and its gear beat the GLACIER GOLEM in
     // 91% of fights turn-based; in ATB 17% with DEFEND ended at the READY,
     // 91% with it held to here. Held to the foe's next action instead, a
