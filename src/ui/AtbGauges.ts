@@ -70,7 +70,6 @@ interface Row {
   track: Phaser.GameObjects.Rectangle;
   bar: Phaser.GameObjects.Rectangle;
   ready: PixelText;
-  blink?: Phaser.Tweens.Tween;
   // what is drawn: the bar's share in whole cells, and READY or the bar
   share: number;
   isReady: boolean;
@@ -86,18 +85,20 @@ export class AtbGauges {
   private readonly panel: Phaser.GameObjects.Rectangle;
   private readonly rows: Partial<Record<AtbActor, Row>> = {};
   private visible = true;
+  private readonly motion = !reducedMotion();
 
   /** builds the gauges on `scene`; `companion` false: no companion gauge */
-  constructor(scene: Phaser.Scene, companion: boolean) {
+  constructor(
+    private readonly scene: Phaser.Scene,
+    companion: boolean,
+  ) {
     const actors: AtbActor[] = companion ? ["hero", "companion", "foe"] : ["hero", "foe"];
     const h = PAD_Y * 2 + ROW_H + ROW_PITCH * (actors.length - 1);
     const top = PANEL_BOTTOM - h;
     this.panel = gridOutline(scene.add.rectangle(PANEL_X, top, PANEL_W, h, 0x0b0b2b).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
-    const motion = !reducedMotion();
     actors.forEach((actor, i) => {
       const y = top + PAD_Y + i * ROW_PITCH;
       const [name, color] = LABELS[actor];
-      const ready = scene.add.pixelText(BAR_X, y, "READY", retroStyle(4, READY_COLOR)).setDepth(DEPTH).setVisible(false);
       this.rows[actor] = {
         label: scene.add.pixelText(LABEL_X, y, name, retroStyle(4, color)).setDepth(DEPTH),
         track: scene.add
@@ -109,10 +110,7 @@ export class AtbGauges {
           .setOrigin(0, 0)
           .setScale(0, 1)
           .setDepth(DEPTH),
-        ready,
-        blink: motion
-          ? scene.tweens.add({ targets: ready, alpha: BLINK_ALPHA, duration: BLINK_MS, yoyo: true, repeat: -1, paused: true })
-          : undefined,
+        ready: scene.add.pixelText(BAR_X, y, "READY", retroStyle(4, READY_COLOR)).setDepth(DEPTH).setVisible(false),
         share: 0,
         isReady: false,
       };
@@ -127,11 +125,14 @@ export class AtbGauges {
     if (snapped === row.share && ready === row.isReady) return;
     if (snapped !== row.share) row.bar.setScale(snapped, 1);
     if (ready !== row.isReady) {
-      // READY comes up at full alpha, the blink from its start
-      if (ready) row.blink?.restart();
-      else {
-        row.blink?.pause();
-        row.ready.setAlpha(1);
+      // READY comes up at full alpha with a blink of its own, made new each
+      // time: a tween made paused and never played has no start value yet,
+      // and restart() wrote that 0 to the alpha and blinked 0..0.45 from it
+      // (Phaser 4.2.1 TweenData.reset)
+      this.scene.tweens.killTweensOf(row.ready);
+      row.ready.setAlpha(1);
+      if (ready && this.motion) {
+        this.scene.tweens.add({ targets: row.ready, alpha: BLINK_ALPHA, duration: BLINK_MS, yoyo: true, repeat: -1 });
       }
     }
     row.share = snapped;
