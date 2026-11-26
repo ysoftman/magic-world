@@ -1129,7 +1129,8 @@ export class BattleScene extends Phaser.Scene {
     // the night note was 1.37:1 at its worst on the snow's night sky and
     // "ARENA 1/2" 3.22:1 on the town's daytime one. The outline makes a line
     // 24px tall, so 4px between lines keeps the glyphs' 28px pitch and the
-    // note in y 36..116, over the town's moon (from y 116).
+    // note in y 36..116, over the ATB window (ui/AtbGauges.ts, its outline
+    // from y 122).
     if (this.night && !this.arena && !this.practice) {
       this.add
         .pixelText(
