@@ -25,6 +25,7 @@ import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
 import { objectiveLine } from "../objective";
 import { omenFightRate } from "../omen";
+import { fieldFoe, rollPack } from "../pack";
 import { addGroundShadow, FIELD_TOAST_Y, retroStyle } from "../pixelart";
 import {
   addBorderDressing,
@@ -659,7 +660,7 @@ export class DungeonScene extends Phaser.Scene {
     // reached while a battle fades, started both scenes at once.
     if (this.encounterCooldown > 0 || this.exitingDungeon) return false; // already fading into a battle
     const roll = Math.random();
-    const kind = enemy ?? (roll < 0.35 ? "slime" : roll < 0.7 ? "goblin" : "bat");
+    const kind = enemy ?? fieldFoe("dungeon", roll);
     // far under the hero it falls here, no battle (overrun.ts); else the
     // elite roll made for the meeting goes to the battle with it
     const met = keeper ? null : meetFoe(this, this.toasts, kind, this.player, this.roamers);
@@ -667,12 +668,15 @@ export class DungeonScene extends Phaser.Scene {
       this.encounterCooldown = ENCOUNTER_COOLDOWN;
       return true;
     }
+    // an ordinary fight brings one or two more out of the grass (pack.ts);
+    // a boss, the cursed one, an elite or the seal's or nest's keeper comes alone
+    const pack = rollPack("dungeon", { kind, elite: met, keeper: !!keeper });
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     this.exitingDungeon = true;
     encounterOut(this.cameras.main, 300, () => {
       noteFightSpot(this, { x: this.player.x, y: this.player.y, weather: weatherToday("dungeon") });
-      this.scene.start("Battle", { enemy: kind, from: "Dungeon", keeper, elite: met, opening });
+      this.scene.start("Battle", { enemy: kind, from: "Dungeon", keeper, elite: met, opening, pack });
     });
     return true;
   }

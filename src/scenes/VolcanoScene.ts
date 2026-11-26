@@ -22,6 +22,7 @@ import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
 import { objectiveLine } from "../objective";
 import { omenFightRate } from "../omen";
+import { fieldFoe, rollPack } from "../pack";
 import { addGroundShadow, FIELD_TOAST_Y, retroStyle } from "../pixelart";
 import {
   addBorderDressing,
@@ -552,7 +553,7 @@ export class VolcanoScene extends Phaser.Scene {
     // at once and left the town running under the battle.
     if (this.encounterCooldown > 0 || this.exitingVolcano) return false; // already fading into a battle
     const roll = Math.random();
-    const kind = enemy ?? (roll < 0.4 ? "magmaSlime" : roll < 0.75 ? "fireImp" : "salamander");
+    const kind = enemy ?? fieldFoe("volcano", roll);
     // far under the hero it falls here, no battle (overrun.ts); else the
     // elite roll made for the meeting goes to the battle with it
     const met = keeper ? null : meetFoe(this, this.toasts, kind, this.player, this.roamers);
@@ -560,12 +561,15 @@ export class VolcanoScene extends Phaser.Scene {
       this.encounterCooldown = ENCOUNTER_COOLDOWN;
       return true;
     }
+    // an ordinary fight brings one or two more out of the rock (pack.ts);
+    // a boss, the gilded one, an elite or the seal's or nest's keeper comes alone
+    const pack = rollPack("volcano", { kind, elite: met, keeper: !!keeper });
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     this.exitingVolcano = true;
     encounterOut(this.cameras.main, 300, () => {
       noteFightSpot(this, { x: this.player.x, y: this.player.y, weather: weatherToday("volcano") });
-      this.scene.start("Battle", { enemy: kind, from: "Volcano", keeper, elite: met, opening });
+      this.scene.start("Battle", { enemy: kind, from: "Volcano", keeper, elite: met, opening, pack });
     });
     return true;
   }

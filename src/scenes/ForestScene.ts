@@ -19,6 +19,7 @@ import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
 import { objectiveLine } from "../objective";
 import { omenFightRate } from "../omen";
+import { fieldFoe, rollPack } from "../pack";
 import { addGroundShadow, FIELD_TOAST_Y, retroStyle } from "../pixelart";
 import {
   addBorderDressing,
@@ -592,7 +593,7 @@ export class ForestScene extends Phaser.Scene {
     // at once and left the town running under the battle.
     if (this.encounterCooldown > 0 || this.exitingForest) return false; // already fading into a battle
     const roll = Math.random();
-    const rolled = roll < 0.35 ? "wasp" : roll < 0.7 ? "spider" : "orc";
+    const rolled = fieldFoe("forest", roll);
     const kind = enemy ?? (rolled === "wasp" && Math.random() < SILVER_WASP_CHANCE ? "silverWasp" : rolled);
     // far under the hero it falls here, no battle (overrun.ts); else the
     // elite roll made for the meeting goes to the battle with it
@@ -601,12 +602,15 @@ export class ForestScene extends Phaser.Scene {
       this.encounterCooldown = ENCOUNTER_COOLDOWN;
       return true;
     }
+    // an ordinary fight brings one or two more out of the grass (pack.ts);
+    // a boss, the silver one, an elite or the seal's or nest's keeper comes alone
+    const pack = rollPack("forest", { kind, elite: met, keeper: !!keeper });
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     this.exitingForest = true;
     encounterOut(this.cameras.main, 300, () => {
       noteFightSpot(this, { x: this.player.x, y: this.player.y, weather: weatherToday("forest") });
-      this.scene.start("Battle", { enemy: kind, from: "Forest", keeper, elite: met, opening });
+      this.scene.start("Battle", { enemy: kind, from: "Forest", keeper, elite: met, opening, pack });
     });
     return true;
   }

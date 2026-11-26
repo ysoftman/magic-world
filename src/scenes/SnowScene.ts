@@ -20,6 +20,7 @@ import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
 import { objectiveLine } from "../objective";
 import { omenFightRate } from "../omen";
+import { fieldFoe, rollPack } from "../pack";
 import { addGroundShadow, FIELD_TOAST_Y, retroStyle } from "../pixelart";
 import {
   addBorderDressing,
@@ -601,7 +602,7 @@ export class SnowScene extends Phaser.Scene {
     // at once and left the town running under the battle.
     if (this.encounterCooldown > 0 || this.exitingSnow) return false; // already fading into a battle
     const roll = Math.random();
-    const rolled = roll < 0.5 ? "frostMoth" : "yeti";
+    const rolled = fieldFoe("snow", roll);
     const kind = enemy ?? (rolled === "frostMoth" && Math.random() < AURORA_MOTH_CHANCE ? "auroraMoth" : rolled);
     // far under the hero it falls here, no battle (overrun.ts); else the
     // elite roll made for the meeting goes to the battle with it
@@ -610,12 +611,15 @@ export class SnowScene extends Phaser.Scene {
       this.encounterCooldown = ENCOUNTER_COOLDOWN;
       return true;
     }
+    // an ordinary fight brings one or two more out of the snow (pack.ts);
+    // a boss, the aurora one, an elite or the seal's or nest's keeper comes alone
+    const pack = rollPack("snow", { kind, elite: met, keeper: !!keeper });
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     this.exitingSnow = true;
     encounterOut(this.cameras.main, 300, () => {
       noteFightSpot(this, { x: this.player.x, y: this.player.y, weather: weatherToday("snow") });
-      this.scene.start("Battle", { enemy: kind, from: "Snow", keeper, elite: met, opening });
+      this.scene.start("Battle", { enemy: kind, from: "Snow", keeper, elite: met, opening, pack });
     });
     return true;
   }
