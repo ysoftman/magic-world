@@ -6,7 +6,7 @@ import { type AbyssBout, abyssDropMult } from "./abyss";
 import { BOSS_LOOT, FIELD_LOOT, STREAK_CAP, STREAK_MIN } from "./battleRules";
 import { MAX_HP, MAX_LEVEL, MAX_MP } from "./config";
 import type { MealDef } from "./cooking";
-import { MATERIALS, rollDrop } from "./drops";
+import { MATERIALS, type MaterialKey, rollDrop } from "./drops";
 import { ELITE_DROP_MULT, type EliteKind } from "./elite";
 import { noteWin } from "./feats";
 import { econDay, expToNext, GameState } from "./gameState";
@@ -36,6 +36,24 @@ export interface Win {
    * ends on (+5 HP, +2 MP, MEND, CALM). A battle leaves it out.
    */
   share?: number;
+  /**
+   * The rest of a pack felled in the same fight (BattleScene, pack.ts), each
+   * as `enemy` is: its own gold, EXP, loot roll and material, and its count
+   * for the quests, the bounty and the feats. What the fight ends on is the
+   * fight's, once: the streak's step, the battle count, the rest after it
+   * (+5 HP, +2 MP, MEND, CALM, a relic's) and the FISH STEW's heal. The streak
+   * bonus and the gold and EXP shares (a meal, a blessing, TRADE, GOLD RUSH,
+   * STUDY) are rates on the fight's purse, the whole pack's. An overrun has
+   * none.
+   */
+  pack?: PackKill[];
+}
+
+/** one more foe of a pack felled in the fight (Win.pack) */
+export interface PackKill {
+  enemy: Win["enemy"];
+  weakFinish: boolean;
+  limitKill: boolean;
 }
 
 export interface Payout {
@@ -44,7 +62,7 @@ export interface Payout {
   exp: number;
   /** "a POTION", "2 SLIME GEL" */
   found: string[];
-  /** the item a full bag left behind (itemCaps.ts), bare ("HI-POTION"), or null */
+  /** what a full bag left behind (itemCaps.ts), bare ("HI-POTION"; a pack's kinds joined, "2 POTION & CANDY"), or null */
   lost: string | null;
   /** FISH STEW's HP */
   mealHeal: number;
@@ -84,26 +102,32 @@ function tallyQuestKill(enemy: Win["enemy"]): void {
  * material and the EXP. Levels are settleLevels', after the payout is said.
  */
 export function settleWin(win: Win, rand: () => number = Math.random): Payout {
-  const { enemy, meal, blessing } = win;
+  const { meal, blessing } = win;
   const share = win.share ?? 1;
   const cut = (n: number): number => (share < 1 && n > 0 ? Math.max(1, Math.round(n * share)) : n);
+  // the one met first, then a pack's rest (Win.pack): one fight, its foes'
+  // gold and EXP summed, each foe's loot and counts its own
+  const kills: PackKill[] = [{ enemy: win.enemy, weakFinish: win.weakFinish, limitKill: win.limitKill }, ...(win.pack ?? [])];
+  const sum = (f: (k: PackKill) => number): number => kills.reduce((n, k) => n + f(k), 0);
   GameState.streak += 1;
   // streak bonus rewards pushing on without fleeing; capped so a long run
   // can't outpace the boss/chest economy; a rematch pays neither bonus,
   // as its ARENA bout doesn't (BattleScene init)
   const streakPct = GameState.streak >= STREAK_MIN && !win.rematch ? Math.min(GameState.streak, STREAK_CAP) * 0.1 : 0;
-  const streakBonus = cut(Math.floor(enemy.gold * streakPct));
+  const streakBonus = cut(Math.floor(sum((k) => k.enemy.gold) * streakPct));
   // PUMPKIN PIE (cooking.ts) adds to the battle's own payout, not the loot
   // ...and so does the field's GOLD RUSH (omen.ts), never the ABYSS's fights
   const mealGold = win.rematch
     ? 0
     : (meal?.effect.gold ?? 0) + (blessing?.effect.gold ?? 0) + GameState.perk("trade") + (win.abyss ? 0 : omenGold());
-  const gold = GameState.gainGold(Math.round((cut(enemy.gold) + streakBonus) * (1 + mealGold)));
+  const gold = GameState.gainGold(Math.round((sum((k) => cut(k.enemy.gold)) + streakBonus) * (1 + mealGold)));
   GameState.battles += 1;
-  // nothing fought in the ABYSS counts toward a quest, the bounty or a
-  // boss's flag (abyss.ts)
-  if (!win.abyss) tallyQuestKill(enemy);
-  noteWin(GameState.feats, win.elite, win.limitKill && !!(enemy.boss || enemy.giant));
+  for (const k of kills) {
+    // nothing fought in the ABYSS counts toward a quest, the bounty or a
+    // boss's flag (abyss.ts)
+    if (!win.abyss) tallyQuestKill(k.enemy);
+    noteWin(GameState.feats, win.elite, k.limitKill && !!(k.enemy.boss || k.enemy.giant));
+  }
   let mealHeal = 0;
   if (share >= 1) {
     // the usual +5 HP and +2 MP, with a relic's share (relics.ts) and MEND's and CALM's (perks.ts)
@@ -114,37 +138,54 @@ export function settleWin(win: Win, rand: () => number = Math.random): Payout {
     mealHeal = Math.min(GameState.effMaxHp() - GameState.player.hp, Math.ceil(GameState.effMaxHp() * (meal?.effect.heal ?? 0)));
     GameState.player.hp += mealHeal;
   }
-  // a boss's first kill always leaves a HI-POTION; anything else, a
-  // rematch too, rolls FIELD_LOOT
-  const roll = rand();
-  let edge = 0;
-  const rolled =
-    enemy.boss && !win.rematch
-      ? BOSS_LOOT
-      : FIELD_LOOT.find((l) => {
-          edge += l.chance;
-          return roll < edge;
-        });
-  const loot = rolled && (share >= 1 || rand() < share) ? rolled : undefined;
-  // a bag at the item's cap (itemCaps.ts) leaves it behind: not `found`, but
-  // named in `lost` for the line to say so
-  const kept = !!loot && GameState.gainItem(loot.key) > 0;
-  const lost = loot && !kept ? loot.name.replace(/^(a|an|some) /, "") : null;
-  // monster materials for the BLACKSMITH (drops.ts), likelier after a
-  // WEAK FINISH, more of them deep in the ABYSS (abyss.ts, at most x3)
-  const dropped = rollDrop(enemy, false, rand, win.weakFinish);
-  const drop = dropped && (share >= 1 || rand() < share) ? dropped : null;
-  if (drop && win.abyss) drop.count *= abyssDropMult(win.abyss.floor);
-  // an elite's (elite.ts), never in the ABYSS
-  if (drop && win.elite) drop.count *= ELITE_DROP_MULT;
-  // the KOI FEAST's doubling (cooking.ts), on top of the depth's
-  if (drop) drop.count *= 1 + (meal?.effect.drops ?? 0);
-  if (drop) GameState.inventory[drop.material] += drop.count;
-  const found = [kept && loot?.name, drop && `${drop.count > 1 ? drop.count : "a"} ${MATERIALS[drop.material].name}`].filter(
-    (s): s is string => !!s,
-  );
+  // What each foe left, a pack's like kinds counted together ("2 POTION",
+  // "3 SLIME GEL"): one foe's loot and material are never the same kind, so
+  // its words are as they always were ("a POTION", "2 SLIME GEL").
+  const kept = new Map<string, { name: string; count: number }>();
+  const left = new Map<string, { name: string; count: number }>();
+  const materials = new Map<MaterialKey, number>();
+  const tally = (into: Map<string, { name: string; count: number }>, key: string, name: string): void => {
+    const had = into.get(key);
+    if (had) had.count += 1;
+    else into.set(key, { name, count: 1 });
+  };
+  for (const { enemy, weakFinish } of kills) {
+    // a boss's first kill always leaves a HI-POTION; anything else, a
+    // rematch too, rolls FIELD_LOOT
+    const roll = rand();
+    let edge = 0;
+    const rolled =
+      enemy.boss && !win.rematch
+        ? BOSS_LOOT
+        : FIELD_LOOT.find((l) => {
+            edge += l.chance;
+            return roll < edge;
+          });
+    const loot = rolled && (share >= 1 || rand() < share) ? rolled : undefined;
+    // a bag at the item's cap (itemCaps.ts) leaves it behind: not `found`, but
+    // named in `lost` for the line to say so
+    if (loot) tally(GameState.gainItem(loot.key) > 0 ? kept : left, loot.key, loot.name);
+    // monster materials for the BLACKSMITH (drops.ts), likelier after a
+    // WEAK FINISH, more of them deep in the ABYSS (abyss.ts, at most x3)
+    const dropped = rollDrop(enemy, false, rand, weakFinish);
+    const drop = dropped && (share >= 1 || rand() < share) ? dropped : null;
+    if (drop && win.abyss) drop.count *= abyssDropMult(win.abyss.floor);
+    // an elite's (elite.ts), never in the ABYSS
+    if (drop && win.elite) drop.count *= ELITE_DROP_MULT;
+    // the KOI FEAST's doubling (cooking.ts), on top of the depth's
+    if (drop) drop.count *= 1 + (meal?.effect.drops ?? 0);
+    if (drop) GameState.inventory[drop.material] += drop.count;
+    if (drop) materials.set(drop.material, (materials.get(drop.material) ?? 0) + drop.count);
+  }
+  const bare = (name: string): string => name.replace(/^(a|an|some) /, "");
+  const found = [
+    ...[...kept.values()].map(({ name, count }) => (count > 1 ? `${count} ${bare(name)}` : name)),
+    ...[...materials].map(([m, count]) => `${count > 1 ? count : "a"} ${MATERIALS[m].name}`),
+  ];
+  const lost =
+    left.size > 0 ? [...left.values()].map(({ name, count }) => `${count > 1 ? `${count} ` : ""}${bare(name)}`).join(" & ") : null;
   const expBonus = (meal?.effect.exp ?? 0) + (blessing?.effect.exp ?? 0) + GameState.perk("study");
-  const exp = Math.round(cut(enemy.exp) * (1 + expBonus));
+  const exp = Math.round(sum((k) => cut(k.enemy.exp)) * (1 + expBonus));
   GameState.player.exp += exp;
   return { gold, streakBonus, exp, found, mealHeal, lost };
 }

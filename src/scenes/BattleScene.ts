@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { AbyssBout } from "../abyss";
 import { ARENA_BOSSES, ARENA_CLEAR_BONUS, ARENA_GOLD_SHARE, ARENA_RECOVER_PCT, type ArenaRun } from "../arena";
-import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, spendAtb } from "../atb";
+import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, dropAtb, FOE_ACTORS, foeActor, spendAtb } from "../atb";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
 import {
@@ -85,6 +85,7 @@ import { BOMB_DAMAGE, ETHER_MP, HI_POTION_HP, ITEM_INFO, MPOTION_MP, POTION_HP }
 import { chargeLimit, LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitFull, limitTaken } from "../limit";
 import { ENEMIES, type EnemyDef, type EnemyMove, type EnemySpecial } from "../monsters";
 import { nestFightOn } from "../nest";
+import { PACK_FILL_MULT, PACK_MAX, PACK_STAGGER } from "../pack";
 import { settleLevels, settleWin } from "../payout";
 import { perkOpened } from "../perks";
 import { ART_PX, bodyStyle, DIM_TEXT, gridOutline, retroStyle, showToast, texelsOf } from "../pixelart";
@@ -103,6 +104,7 @@ import { rollTreasureMap } from "../treasure";
 import { AtbGauges } from "../ui/AtbGauges";
 import { BattleHelp } from "../ui/BattleHelp";
 import { addBattleWeather } from "../ui/BattleWeather";
+import { FoePlates } from "../ui/FoePlates";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { skyOverlay } from "../ui/NightOverlay";
@@ -621,13 +623,15 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // A fighter's feet on its texture, read off the pixels once per texture: how
-// far under the centre its lowest opaque row ends, and the middle and width
+// far under the centre its lowest opaque row ends (and how far over it its
+// highest starts, where a pack's plate goes), and the middle and width
 // of its bottom FOOT_ROWS rows (its feet) and of its whole body, in texture
 // pixels from the centre. The grids leave different margins under the feet
 // (the SLIME none, the GOBLIN 8px, the BAT 26px), so a centre puts no two on
 // the same ground.
 interface Footing {
   feet: number;
+  head: number;
   footX: number;
   footW: number;
   bodyX: number;
@@ -641,7 +645,7 @@ function footingOf(scene: Phaser.Scene, key: string): Footing {
   if (known) return known;
   const src = scene.textures.get(key).getSourceImage();
   const { width: w, height: h } = src;
-  let footing: Footing = { feet: h / 2, footX: 0, footW: w, bodyX: 0, bodyW: w };
+  let footing: Footing = { feet: h / 2, head: -h / 2, footX: 0, footW: w, bodyX: 0, bodyW: w };
   // off the art's own canvas (texelsOf): copied into a new canvas first, the
   // read waited on the GPU for both, up to 17ms of the first battle's create
   const data = src instanceof HTMLCanvasElement || src instanceof HTMLImageElement ? texelsOf(src, 0, 0, w, h) : null;
@@ -660,9 +664,18 @@ function footingOf(scene: Phaser.Scene, key: string): Footing {
     let bottom = h - 1;
     while (bottom >= 0 && span(bottom, bottom)[1] === 0) bottom--;
     if (bottom >= 0) {
+      let top = 0;
+      while (span(top, top)[1] === 0) top++;
       const [fl, fr] = span(Math.max(0, bottom - FOOT_ROWS + 1), bottom);
       const [bl, br] = span(0, bottom);
-      footing = { feet: bottom + 1 - h / 2, footX: (fl + fr - w) / 2, footW: fr - fl, bodyX: (bl + br - w) / 2, bodyW: br - bl };
+      footing = {
+        feet: bottom + 1 - h / 2,
+        head: top - h / 2,
+        footX: (fl + fr - w) / 2,
+        footW: fr - fl,
+        bodyX: (bl + br - w) / 2,
+        bodyW: br - bl,
+      };
     }
   }
   footings.set(key, footing);
@@ -691,9 +704,142 @@ const REGION_BATTLE_THEMES: Record<string, typeof BATTLE_THEME> = {
   Volcano: VOLCANO_BATTLE_THEME,
 };
 
+// Where a fight's foes stand, by how many: one at x 960 as it always has, a
+// pack's (pack.ts) in x 820..1120 from the hero's side, the leader nearest
+// and the row centred on 960 as the one was. A pack has no boss or giant, so
+// its art is 128px at 2x: a pair 180px apart (x 806..934, 986..1114), three
+// 140px (756..884, 896..1024, 1036..1164), their textures 12px apart at the
+// least, so no two overlap and each is its own tap box (onPointerDown). The
+// far one's damage number (popNumber, 40px right) is centred at 1140, a
+// five-glyph crit's 280px ending at the screen's edge.
+const FOE_XS: Record<number, readonly number[]> = { 1: [GAME_WIDTH - 320], 2: [870, 1050], 3: [820, 960, 1100] };
+
+// A pack's payout finds (victory) when they run past the one row its page
+// has for them, three foes' loot and materials: "Found a POTION & ..." broken
+// between its items ("& a YETI FUR!" goes on the next row), then the meal's
+// heal and a NO ROOM, each row a message row's 54 glyphs at most.
+const packRows = (found: string[], meal: string, lost: string | null): string[] => {
+  const parts = found.map((f, i) => (i === 0 ? `Found ${f}` : ` & ${f}`) + (i === found.length - 1 ? "!" : ""));
+  if (meal) parts.push(`  ${meal}`);
+  if (lost) parts.push(`  NO ROOM: ${lost}`);
+  const rows: string[] = [];
+  for (const part of parts) {
+    const last = rows.length - 1;
+    if (last >= 0 && rows[last].length + part.length <= 54) rows[last] += part;
+    else rows.push(part.trimStart());
+  }
+  return rows;
+};
+
+// A foe on the battlefield: a lone fight's one, or each of a pack's. All that
+// was the foe's while a battle had one is here, and the scene reads and writes
+// the one in focus (`foe`, `enemy`, `enemySprite`): the target (`target`)
+// while the hero or the companion acts or nothing does, and a foe whose gauge
+// filled while it acts (othersTurn). The hero's side and the fight's own
+// (the combo, the hero's statuses, WARD, DEFEND, LIMIT, the meal) stay on the
+// scene. Made in init, its sprite and stance in create.
+class Foe {
+  sprite!: Phaser.GameObjects.Sprite;
+  // its footing and shadow (stand()), its breathing (idleBob, stopped when it
+  // falls) and the throb running now, if any (pulseEnemy)
+  stance!: Stance;
+  idle?: Phaser.Tweens.Tween;
+  pulse?: Phaser.Tweens.Tween;
+  // Its move (monsters.ts EnemyMove): `intent`, it comes next turn, its tag
+  // (">HOWL") pulsing in the foe's window from the moment it is rolled
+  // (rollIntent: before the first turn and after each of the foe's);
+  // `moved`, it was last turn's, so not this one's; `buff`, what a HOWL or
+  // HARDEN left ("ATK+" / "DEF+"); `snatched`, the gold a SNATCH holds until
+  // the foe falls.
+  intent = false;
+  moved = false;
+  // a boss's move: how many of its HP marks (EnemyMove.at) it has announced,
+  // and what an ARMOR has left: the DEF it put on and the foe's turns to go
+  movesUsed = 0;
+  armor: { def: number; turns: number } | null = null;
+  buff: "ATK+" | "DEF+" | "EVADE" | null = null;
+  // the move `intent` announces (the species' first or second: battleRules nextMove)
+  intentMove: EnemyMove | null = null;
+  snatched = 0;
+  // out of the fight, caught or fled (a felled one's HP says so): its window
+  // keeps its name, HP and elite tag, not its next move or state
+  gone = false;
+  // ...fled (enemyFlee): out with the gold it snatched, and nothing paid for it
+  fled = false;
+  // its fall played out mid-fight (foeFalls): a pack's but the last, whose
+  // fall is victory()'s
+  down = false;
+  // companion skill state on it (see companionSkills.ts), which the elemental
+  // spells' side effects share: a poison or burn ticking down, a web or a
+  // BOLT's shock costing its next turn
+  dot: { label: "PSN" | "BRN"; turns: number } | null = null;
+  stuck: "web" | "shock" | null = null;
+  // a wind-up's strike PARRIED (bossStrike): the foe, boss or not, reels and
+  // loses its next turn as a stuck one does, the stars round its head the
+  // while. The CHG blow was the one answer to it, DEFEND's x0.5 and COUNTER;
+  // timing it now pays as well (sim: what a boss fight takes off the hero
+  // falls 1-5 points of max HP at --parry 0.4, 2-7 at 0.8)
+  staggered = false;
+  // the stars round a stuck foe's head (statusFx's stun loop): what fades them out
+  stunStars?: () => void;
+  chilled = false;
+  // the ATK a chill took, given back when a SHATTER spends it
+  chillLost = 0;
+  enraged = false;
+  // a boss, giant or big foe mid wind-up (its strike lands on its next
+  // turn), and the turns left before it may wind up again (see BOSS_TELLS)
+  charging = false;
+  tellCooldown = 0;
+  // one successful steal per foe; failed attempts don't count against it
+  stolen = false;
+  // the companion's PILFER spent on it
+  pilfered = false;
+  // the killing blow was a weakness spell's (WEAK FINISH, drops.ts), or a
+  // LIMIT BREAK's (the FINISHER trophy, feats.ts)
+  weakFinish = false;
+  limitKill = false;
+  // its HP as the LIMIT gauge last brought itself up to date with (syncLimit)
+  seenHp: number;
+
+  /**
+   * `slot`: its place in the pack, 0 the leader (its ATB gauge, atb.ts
+   * foeActor, its x and its plate); `enemy`: it as scaled for this fight;
+   * `weakKnown`: the bestiary had its species before the fight (see init).
+   */
+  constructor(
+    readonly slot: number,
+    readonly enemy: EnemyDef & { curHp: number; heavy: number },
+    readonly weakKnown: boolean,
+  ) {
+    this.seenHp = enemy.curHp;
+  }
+}
+
+// still in the fight: not felled, caught or fled
+const standing = (f: Foe): boolean => f.enemy.curHp > 0 && !f.gone;
+
 export class BattleScene extends Phaser.Scene {
-  private enemy!: EnemyDef & { curHp: number; heavy: number };
-  private enemySprite!: Phaser.GameObjects.Sprite;
+  // The fight's foes by slot (Foe), the one in focus, and the hero's target:
+  // what FIGHT, a spell or skill aimed at the foe, STEAL, a BOMB, a LIMIT
+  // BREAK and the companion's blows go to, and what the foe window and the
+  // ATB window's FOE row show. The leader at first; T, SHIFT+T or a tap on a
+  // foe while the menu is up picks another (retarget), and one that falls or
+  // flees hands it to the nearest left standing (settleFoes). A lone fight's
+  // foe is all three.
+  private foes: Foe[] = [];
+  private foe!: Foe;
+  private target = 0;
+  // a pack's plates over each foe's head (ui/FoePlates.ts), none for one foe
+  private plates: FoePlates | null = null;
+  // the pack's HP all told, the LIMIT gauge's measure of a fight's dealing
+  // (syncLimit): felling a pack fills it as felling one foe does
+  private packHp = 1;
+  private get enemy(): Foe["enemy"] {
+    return this.foe.enemy;
+  }
+  private get enemySprite(): Phaser.GameObjects.Sprite {
+    return this.foe.sprite;
+  }
   private playerSprite!: Phaser.GameObjects.Sprite;
   private weaponOverlay!: Phaser.GameObjects.Sprite;
   private readonly nudging = new Map<Phaser.GameObjects.Sprite, { home: number; tween: Phaser.Tweens.Tween }>();
@@ -731,16 +877,12 @@ export class BattleScene extends Phaser.Scene {
   // the breathing tweens (idleBob), stopped when their fighter falls and
   // paused while the hero is frozen or the companion dashes
   private heroIdle?: Phaser.Tweens.Tween;
-  private enemyIdle?: Phaser.Tweens.Tween;
-  // the foe's size as made (2, a boss's or giant's too: their 48-cell art is
-  // the size), which every throb grows from and returns to; the throb running
-  // now, if any
+  // a foe's size as made (2, a boss's or giant's too: their 48-cell art is
+  // the size), which every throb grows from and returns to
   private enemyBaseScale = 2;
-  private enemyPulse?: Phaser.Tweens.Tween;
   private companionIdle?: Phaser.Tweens.Tween;
   // each fighter's footing and shadow (stand())
   private heroStance!: Stance;
-  private enemyStance!: Stance;
   private companionStance?: Stance;
   private hintText!: PixelText;
   private help!: BattleHelp;
@@ -770,6 +912,9 @@ export class BattleScene extends Phaser.Scene {
   private playerHpText!: PixelText;
   private playerMpText!: PixelText;
   private enemyHpText!: PixelText;
+  // the foe window's name and WEAK line, the target's (showTarget)
+  private enemyNameText!: PixelText;
+  private weakText!: PixelText;
 
   private running = false;
   private night = false;
@@ -808,9 +953,7 @@ export class BattleScene extends Phaser.Scene {
   // yard, and the two HP figures it was last brought up to date with
   // (syncLimit); its bar and label under the hero's name
   private limit = 0;
-  // the foe fell to a LIMIT BREAK's blow (the FINISHER trophy, feats.ts)
-  private limitKill = false;
-  private limitSeen = { foe: 0, hero: 0 };
+  private limitSeenHero = 0;
   private limitBar!: Phaser.GameObjects.Rectangle;
   private limitText!: PixelText;
   private limitLabel!: PixelText;
@@ -829,73 +972,26 @@ export class BattleScene extends Phaser.Scene {
   private tipped = false;
   private combo = 0;
   private comboText!: PixelText;
-  // one successful steal per battle; failed attempts don't count against it
-  private stolen = false;
-  // whether the bestiary had this species before the fight (see init)
-  private weakKnown = false;
   private poisonTurns = 0;
   private frozen = false;
   private freezeGrace = 0;
-  private enraged = false;
-  // a boss, giant or big foe mid wind-up (its strike lands on its next
-  // turn), and the turns left before it may wind up again (see BOSS_TELLS)
-  private charging = false;
-  private tellCooldown = 0;
   private chargeText!: PixelText;
-  // The foe's move (monsters.ts EnemyMove): `intent`, it comes next turn, its
-  // tag (">HOWL") pulsing in the foe's window from the moment it is rolled
-  // (rollIntent: before the first turn and after each of the foe's);
-  // `moved`, it was last turn's, so not this one's; `foeBuff`, what a HOWL or
-  // HARDEN left ("ATK+" / "DEF+"); `snatched`, the gold a SNATCH holds until
-  // the foe falls.
-  private intent = false;
-  private moved = false;
-  // a boss's move: how many of its HP marks (EnemyMove.at) it has announced,
-  // and what an ARMOR has left: the DEF it put on and the foe's turns to go
-  private movesUsed = 0;
-  private armor: { def: number; turns: number } | null = null;
-  private foeBuff: "ATK+" | "DEF+" | "EVADE" | null = null;
-  // the move `intent` announces (the species' first or second: battleRules nextMove)
-  private intentMove: EnemyMove | null = null;
-  private snatched = 0;
-  // the foe is out of the fight, caught or fled (a felled one's HP says so):
-  // its window keeps its name, HP and elite tag, not its next move or state
-  private foeGone = false;
   private intentText!: PixelText;
   private eliteText!: PixelText;
   private buffText!: PixelText;
   private wardTurns = 0;
-  // companion skill state on the enemy (see companionSkills.ts), which the
-  // elemental spells' side effects share: a poison or burn ticking down, a
-  // web or a BOLT's shock costing its next turn, CHILL/PILFER spent
-  private enemyDot: { label: "PSN" | "BRN"; turns: number } | null = null;
-  private stuck: "web" | "shock" | null = null;
-  // a wind-up's strike PARRIED (bossStrike): the foe, boss or not, reels and
-  // loses its next turn as a stuck one does, the stars round its head the
-  // while. The CHG blow was the one answer to it, DEFEND's x0.5 and COUNTER;
-  // timing it now pays as well (sim: what a boss fight takes off the hero
-  // falls 1-5 points of max HP at --parry 0.4, 2-7 at 0.8)
-  private staggered = false;
-  // the stars round a stuck foe's head (statusFx's stun loop): what fades them out
-  private stunStars?: () => void;
-  private chilled = false;
-  // the ATK a chill took, given back when a SHATTER spends it
-  private chillLost = 0;
   // a reaction went off this cast: the first one a save sees gets its tip
   private reacted = false;
   // a FIGHT has been struck this battle (QUICK's is the first)
   private opened = false;
   // the poison's cure has been said this battle (afflict)
   private poisonTold = false;
-  private pilfered = false;
   // ORC's BULWARK: halves the next enemy hit, then it's gone
   private guarded = false;
   // DEFEND, for every foe action until the hero next acts, the wait on the
   // menu at its next READY included (battleRules DEFEND_MULT; heroAct and
   // loseTurn end it, heroAct says why)
   private defending = false;
-  // the killing blow was a weakness spell's (WEAK FINISH, drops.ts)
-  private weakFinish = false;
   private dotText!: PixelText;
   private chillText!: PixelText;
   private poisonText!: PixelText;
@@ -931,6 +1027,163 @@ export class BattleScene extends Phaser.Scene {
     return this.menuOpen && !this.busy;
   }
 
+  // the foe in focus is the hero's target: its window is the foe window
+  private get onTarget(): boolean {
+    return this.foe === this.foes[this.target];
+  }
+
+  // `act` with `f` in focus, then the focus back as it was
+  private withFoe<T>(f: Foe, act: () => T): T {
+    const was = this.foe;
+    this.foe = f;
+    try {
+      return act();
+    } finally {
+      this.foe = was;
+    }
+  }
+
+  // A pack foe's action (othersTurn) with it in focus, then the focus back on
+  // the target: everything a foe does to itself (its tags, its moves, a DOT
+  // ticking, a COUNTER struck back at it) is that foe's, and its window is
+  // left as the target's (onTarget)
+  private async asFoe(f: Foe, act: () => Promise<void>): Promise<void> {
+    this.foe = f;
+    try {
+      await act();
+    } finally {
+      this.foe = this.foes[this.target];
+    }
+  }
+
+  // The foe window's WEAK line for `f`: its weakness worded and coloured as
+  // the bestiary has it once an earlier fight has put the species there
+  private weakOf(f: Foe): { text: string; color: string } {
+    const weak = f.enemy.weakness;
+    return {
+      text: !f.weakKnown ? "WEAK:?" : weak ? `WEAK:${weak.toUpperCase()}` : "WEAK:-",
+      color: f.weakKnown && weak ? "#fdba74" : DIM_TEXT,
+    };
+  }
+
+  // The target into the foe window (its name, WEAK line, HP and tags; the
+  // ATB window's FOE row follows it in tickAtb) and the gold mark over its
+  // plate. A pack has no elite, so the name keeps the one red.
+  private showTarget(): void {
+    this.withFoe(this.foes[this.target], () => {
+      const weak = this.weakOf(this.foe);
+      this.enemyNameText.setText(this.enemy.name);
+      this.weakText.setText(weak.text).setColor(weak.color);
+      this.updateEnemyHp();
+      this.updateEnemyStatus();
+    });
+    this.plates?.target(this.target);
+  }
+
+  // the target, and the focus with it (between actions the two are one)
+  private retarget(slot: number): void {
+    this.target = slot;
+    this.foe = this.foes[slot];
+    this.showTarget();
+  }
+
+  // T or SHIFT+T while the menu takes a press (a list open over it or not):
+  // the next standing foe to the right, or to the left, round the row's end.
+  // Nothing with one foe standing, a lone fight's always.
+  private cycleTarget(by: 1 | -1): void {
+    const up = this.foes.filter(standing);
+    if (up.length < 2) return;
+    const at = up.indexOf(this.foes[this.target]);
+    this.pickTarget(up[(at + by + up.length) % up.length]);
+  }
+
+  // `f` the target, picked off the menu (T, a tap on it): the menu or the
+  // list open redrawn for it, as what can be done is the target's (STEAL
+  // spent on it, a QUAKE on a flier, a reaction its status sets off)
+  private pickTarget(f: Foe): void {
+    if (f.slot === this.target) return;
+    Sfx.move();
+    this.retarget(f.slot);
+    this.unstowMenu();
+  }
+
+  // A pack's opening line: the one met, or the nearest left if FIRST STRIKE
+  // felled it, and how many more ("CURSED GOBLIN and 2 more block your
+  // way!", 41 glyphs at the longest name, of a row's 54). Null for a lone foe.
+  private packIntro(): string | null {
+    if (this.foes.length < 2) return null;
+    const up = this.foes.filter(standing);
+    return up.length > 1 ? `${up[0].enemy.name} and ${up.length - 1} more block your way!` : `${up[0].enemy.name} blocks your way!`;
+  }
+
+  // After every event (runBattle, the opening blow): a foe of a pack the
+  // event felled falls (foeFalls), while another still stands; the target
+  // moves off a foe out of the fight to the nearest one standing; and a
+  // menu put away for the event (othersTurn) comes back for the new target.
+  // True when none stands, the fight won: the last one's fall is victory()'s,
+  // in focus for it. A lone foe goes straight to that, as it always did.
+  private async settleFoes(): Promise<boolean> {
+    let changed = false;
+    for (;;) {
+      const f = this.foes.find((o) => o.enemy.curHp <= 0 && !o.down);
+      if (!f) break;
+      if (!this.foes.some((o) => o !== f && standing(o))) {
+        this.foe = f;
+        return true;
+      }
+      await this.foeFalls(f);
+      if (!this.running) return false;
+      changed = true;
+    }
+    // all out with some felled: the rest fled (enemyFlee), and the felled pay
+    if (!this.foes.some(standing)) return true;
+    if (!standing(this.foes[this.target])) {
+      const xs = FOE_XS[this.foes.length];
+      const from = xs[this.target];
+      const near = this.foes.filter(standing).sort((a, b) => Math.abs(xs[a.slot] - from) - Math.abs(xs[b.slot] - from) || a.slot - b.slot);
+      this.retarget(near[0].slot);
+      changed = true;
+    }
+    if (changed && this.menuOpen) await this.reopenMenu();
+    return false;
+  }
+
+  // One of a pack felled while another stands: its fall as a lone foe's
+  // (fell(), its coins on the ground), out of the clock and its plate gone
+  // (dropFoe), and a plain line of its own ("CURSED GOBLIN falls!", 20
+  // glyphs). Its gold, EXP and loot are victory()'s, with the rest, so a
+  // RUN after it pays nothing, as a RUN always has.
+  private async foeFalls(f: Foe): Promise<void> {
+    f.down = true;
+    this.withFoe(f, () => {
+      f.idle?.stop();
+      this.hideStun();
+      this.updateEnemyStatus();
+      this.dropFoe(f);
+      this.time.delayedCall(this.fell(), () => playFx(this, "fx-coins", f.sprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale));
+    });
+    await this.say(`${f.enemy.name} falls!`);
+  }
+
+  // A pack's foe out of the fight (felled, fled): its gauge stops for good,
+  // a turn it had waiting in the queue goes, and its plate with it
+  private dropFoe(f: Foe): void {
+    const actor = foeActor(f.slot);
+    dropAtb(this.atb, actor);
+    this.atbQueue = this.atbQueue.filter((e) => e !== actor);
+    this.plates?.remove(f.slot);
+  }
+
+  // The menu put away for another's action (othersTurn) back as it was, its
+  // greys redone; or, the hero frozen meanwhile, the READY it was up for lost
+  private async reopenMenu(): Promise<void> {
+    if (!this.frozen) return this.unstowMenu();
+    this.menuOpen = false;
+    this.inItems = false;
+    this.inSkills = false;
+    await this.loseTurn();
+  }
+
   init(data: {
     enemy: string;
     from?: "Town" | "Dungeon" | "Forest" | "Snow" | "Volcano" | "Abyss";
@@ -946,6 +1199,9 @@ export class BattleScene extends Phaser.Scene {
     // FIRST STRIKE (sceneCommon firstStrike): who gets a blow in before the
     // first turn, by how the hero and a roamer met in the field
     opening?: "hero" | "foe";
+    // a pack's rest (pack.ts rollPack): species keys fought beside `enemy`,
+    // none or absent for a lone fight
+    pack?: string[];
   }): void {
     // Phaser reuses the scene instance across scene.start(), so per-battle
     // counters must reset here rather than in the field initializer
@@ -958,43 +1214,22 @@ export class BattleScene extends Phaser.Scene {
     // a shrine's blessing is counted the same way
     this.blessing = this.practice ? null : takeBlessingCharge(GameState);
     this.combo = 0;
-    this.stolen = false;
     this.poisonTurns = 0;
     this.frozen = false;
-    this.intent = false;
-    this.intentMove = null;
-    this.foeGone = false;
-    this.moved = false;
-    this.movesUsed = 0;
-    this.armor = null;
-    this.foeBuff = null;
-    this.snatched = 0;
     this.thawing = false;
     this.timedPress = undefined;
     this.freezeGrace = 0;
-    this.enraged = false;
-    this.charging = false;
     this.tipped = false;
-    this.tellCooldown = 0;
     this.wardTurns = 0;
     // spent by this battle, whatever it is
     this.rested = !this.practice && GameState.rested;
     if (!this.practice) GameState.rested = false;
     if (this.rested) this.wardTurns = RESTED_WARD_TURNS;
-    this.enemyDot = null;
-    this.stuck = null;
-    this.staggered = false;
-    // the last battle's, gone with its scene
-    this.stunStars = undefined;
-    this.chilled = false;
-    this.chillLost = 0;
     this.reacted = false;
     this.opened = false;
     this.poisonTold = false;
-    this.pilfered = false;
     this.guarded = false;
     this.defending = false;
-    this.weakFinish = false;
     const def = keeperDef(ENEMIES[data?.enemy ?? ""] ?? ENEMIES.slime, data?.keeper);
     // Night is the risk/reward shift: tougher enemies, richer payout. Applied
     // to the copy, so ENEMIES stays the daytime baseline. Two exceptions, from
@@ -1042,28 +1277,46 @@ export class BattleScene extends Phaser.Scene {
     const plain = !!this.arena || !!this.abyss || !!this.practice || !!data?.keeper || !!this.elite || this.rematch;
     this.story = plain ? null : bossStory(data?.enemy ?? "");
     this.opening = data?.opening ?? null;
-    this.enemy = scaleEnemy(def, {
+    const scaling = {
       night: this.night,
       arena: !!this.arena,
       abyss: this.abyss,
       ng: GameState.enemyScale(),
       rematch: this.rematch,
       elite: this.elite,
-    });
+    };
+    const enemy = scaleEnemy(def, scaling);
     if (this.practice) {
-      this.enemy.hp = practiceHp(this.enemy.hp, GameState.effAtk());
-      this.enemy.curHp = this.enemy.hp;
+      enemy.hp = practiceHp(enemy.hp, GameState.effAtk());
+      enemy.curHp = enemy.hp;
     }
     // the dive's relics (relics.ts), nothing outside the ABYSS
-    this.wardTurns = Math.max(this.wardTurns, openRelicBout(this.abyss, this.enemy, GameState.player));
+    this.wardTurns = Math.max(this.wardTurns, openRelicBout(this.abyss, enemy, GameState.player));
     const from = data?.from;
     this.origin = from === "Dungeon" || from === "Forest" || from === "Snow" || from === "Volcano" || from === "Abyss" ? from : "Town";
-    // read before this fight puts the species in the bestiary, below: the
-    // enemy window shows its weakness only once an earlier fight has
-    this.weakKnown = this.practice !== null || GameState.seenMonsters.includes(def.name);
-    // the yard's foes aren't met for the bestiary, a weakness shown from the start
-    if (!this.practice && !GameState.seenMonsters.includes(def.name)) {
-      GameState.seenMonsters.push(def.name);
+    // A pack's rest (pack.ts), scaled as the one met is (night, HARD MODE),
+    // at most PACK_MAX all told. Never beside a boss, a giant, an elite or a
+    // keeper, nor in the ARENA, the ABYSS or the yard, whatever the data
+    // says: each of those is tuned as one foe.
+    const alone = !!this.arena || !!this.abyss || !!this.practice || !!data?.keeper || !!this.elite || !!def.boss || !!def.giant;
+    const rest = alone
+      ? []
+      : (data?.pack ?? [])
+          .map((key) => ENEMIES[key])
+          .filter((d): d is EnemyDef => !!d)
+          .slice(0, PACK_MAX - 1);
+    // Each one's weakness is known if the bestiary had its species before
+    // this fight puts it there, below: the enemy window shows a weakness only
+    // once an earlier fight has. The yard's foes aren't met for the bestiary,
+    // a weakness shown from the start.
+    const seen = (d: EnemyDef): boolean => this.practice !== null || GameState.seenMonsters.includes(d.name);
+    this.foes = [new Foe(0, enemy, seen(def)), ...rest.map((d, i) => new Foe(i + 1, scaleEnemy(d, scaling), seen(d)))];
+    this.foe = this.foes[0];
+    this.target = 0;
+    this.packHp = this.foes.reduce((n, f) => n + f.enemy.hp, 0);
+    const met = [def, ...rest].filter((d, i, all) => !seen(d) && all.findIndex((o) => o.name === d.name) === i);
+    if (met.length > 0) {
+      GameState.seenMonsters.push(...met.map((d) => d.name));
       // persist immediately: a battle ended by RUN never reaches the
       // victory-path save, which would lose the bestiary entry on reload
       GameState.save();
@@ -1180,10 +1433,15 @@ export class BattleScene extends Phaser.Scene {
     // which a boss centred at 280 ran under, hiding the drake's horns. The
     // fliers' tops are at 256 at most.
     this.enemyBaseScale = 2;
-    this.enemySprite = this.add.sprite(GAME_WIDTH - 320, 0, battleTexture(this, this.enemy.texture)).setScale(this.enemyBaseScale);
+    // each foe in its place (FOE_XS), made before the hero, whose lunge then
+    // passes over a pack's near ones to reach a far one
+    const xs = FOE_XS[this.foes.length];
+    for (const f of this.foes)
+      f.sprite = this.add.sprite(xs[f.slot], 0, battleTexture(this, f.enemy.texture)).setScale(this.enemyBaseScale);
     this.playerSprite = this.add.sprite(320, 0, battleTexture(this, "hero-down-0")).setScale(2);
     this.playerSprite.setFlipX(true);
-    this.enemyStance = this.stand(this.enemySprite, GROUND_Y, !!this.enemy.flying);
+    // every shadow goes under the first foe made (stand), so under every fighter
+    for (const f of this.foes) f.stance = this.stand(f.sprite, GROUND_Y, !!f.enemy.flying);
     this.heroStance = this.stand(this.playerSprite, GROUND_Y);
     // the gear in the hero's hands as on the field facing the camera (ui/HeroGear.ts), at the battle's 2x
     this.weaponOverlay = this.add.sprite(0, 0, battleTexture(this, GameState.weaponTexture())).setScale(2);
@@ -1198,12 +1456,35 @@ export class BattleScene extends Phaser.Scene {
     this.companionSprite = companionDef ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE) : undefined;
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
     // the ATB clock (a boss's or giant's foe gauge at BOSS_FILL_MULT), a
-    // companion's gauge only with one along
-    this.atb = createAtb({ companion: !!this.companionSprite, boss: !!(this.enemy.boss || this.enemy.giant) });
+    // companion's gauge only with one along, and a gauge a foe: a pack's
+    // slower each (PACK_FILL_MULT) and a beat apart (PACK_STAGGER), so its
+    // blows come one by one and fewer than its count in one foe's time
+    const n = this.foes.length;
+    this.atb = createAtb({
+      companion: !!this.companionSprite,
+      boss: !!(this.enemy.boss || this.enemy.giant),
+      foes: n,
+      foeMult: PACK_FILL_MULT[n] ?? 1,
+      stagger: n > 1 ? PACK_STAGGER : 0,
+    });
     this.gauges = new AtbGauges(this, !!this.companionSprite);
+    // A pack's plates, over each foe's head, made after the fighters to draw
+    // over them (ui/FoePlates.ts), the target's marked; none for one foe,
+    // whose window says it all
+    this.plates = null;
+    if (n > 1) {
+      const plates = new FoePlates(this);
+      for (const f of this.foes) {
+        const head = f.stance.restY + footingOf(this, battleSource(f.sprite.texture.key)).head * f.sprite.scaleY;
+        plates.add(f.slot, f.sprite.x, GROUND_Y - (f.enemy.flying ? FLY_LIFT : 0), head);
+      }
+      plates.target(this.target);
+      this.plates = plates;
+    }
 
     this.heroIdle = this.idleBob(this.playerSprite, 1400, 0);
-    this.enemyIdle = this.idleBob(this.enemySprite, 1700, 500, this.enemy.flying);
+    // each foe at a pace and offset of its own, so a pack breathes out of step
+    for (const f of this.foes) f.idle = this.idleBob(f.sprite, 1700 + f.slot * 230, 500 + f.slot * 410, f.enemy.flying);
     this.companionIdle = this.companionSprite && this.idleBob(this.companionSprite, 1200, 900, companionDef?.flying);
 
     this.window(32, 24, 464, 176);
@@ -1229,7 +1510,7 @@ export class BattleScene extends Phaser.Scene {
     this.playerMpBar = this.statBar(64, MP_ROW_Y, MP_COLOR);
     this.addLimitGauge();
 
-    this.add
+    this.enemyNameText = this.add
       .pixelText(GAME_WIDTH - 464, 40, this.enemy.name, retroStyle(7, this.elite ? ELITES[this.elite].color : "#ff5555"))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
@@ -1261,15 +1542,10 @@ export class BattleScene extends Phaser.Scene {
     // "WEAK:-" for one with none. Between the HP bar (to y=122) and the COMBO
     // line (from 168), y 138..158, level with the status tags' third row;
     // "WEAK:FIRE" is 9 x 20 = 180px from x=816, clear of that row (from
-    // x=1072, ENEMY_STATUS_MIN_X).
-    const weak = this.enemy.weakness;
-    this.add
-      .pixelText(
-        GAME_WIDTH - 464,
-        138,
-        !this.weakKnown ? "WEAK:?" : weak ? `WEAK:${weak.toUpperCase()}` : "WEAK:-",
-        retroStyle(5, this.weakKnown && weak ? "#fdba74" : DIM_TEXT),
-      )
+    // x=1072, ENEMY_STATUS_MIN_X). The target's (weakOf).
+    const weak = this.weakOf(this.foe);
+    this.weakText = this.add
+      .pixelText(GAME_WIDTH - 464, 138, weak.text, retroStyle(5, weak.color))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
 
@@ -1495,7 +1771,7 @@ export class BattleScene extends Phaser.Scene {
     bakeBattleFx(this);
     this.statusFx = new StatusFx(this);
     // a flier's death lands its debris on the ground, FLY_LIFT under it
-    if (this.enemy.flying) this.statusFx.hover(this.enemySprite, Math.round(FLY_LIFT / (ART_PX * this.enemyBaseScale)));
+    for (const f of this.foes) if (f.enemy.flying) this.statusFx.hover(f.sprite, Math.round(FLY_LIFT / (ART_PX * this.enemyBaseScale)));
     this.warmStatuses();
     this.hitBurst = this.add.particles(0, 0, "spark", {
       speed: { min: 40, max: 120 },
@@ -1559,6 +1835,13 @@ export class BattleScene extends Phaser.Scene {
     if (e.code === "Slash" && !this.inSkills && !this.inItems) {
       this.hideMenu();
       this.help.show();
+      return;
+    }
+    // a pack's next target (SHIFT: the one before), from the menu or a list
+    // alike: no key of either is T (the lists' HJKL, Z, X and ESC, the
+    // menu's A D L C E X S, the spells' F H I B W N, ESC)
+    if (e.code === "KeyT") {
+      this.cycleTarget(e.shiftKey ? -1 : 1);
       return;
     }
 
@@ -1690,12 +1973,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private stealAvailable(): boolean {
-    return !this.enemy.boss && !this.stolen && !this.arena && !this.practice;
+    return !this.enemy.boss && !this.foe.stolen && !this.arena && !this.practice;
   }
 
   // why STEAL is out (stealAvailable false), worded as attemptSteal's lines
   private stealRefusal(): string {
-    if (this.stolen) return "NOTHING LEFT TO STEAL";
+    if (this.foe.stolen) return "NOTHING LEFT TO STEAL";
     if (this.arena || this.practice) return "CAN'T STEAL HERE";
     return "CAN'T STEAL FROM A BOSS";
   }
@@ -1723,7 +2006,13 @@ export class BattleScene extends Phaser.Scene {
   // none left, a cure for what is already full, or a CANDY that can't catch
   private itemRefusal(slot: ItemSlot): string {
     if (GameState.inventory[slot.key] <= 0) return "NONE LEFT";
-    if (slot.key === "candy") return this.arena || this.practice ? "CAN'T CATCH HERE" : "CAN'T CATCH THIS FOE";
+    if (slot.key === "candy") {
+      if (this.arena || this.practice) return "CAN'T CATCH HERE";
+      // a pack's last one may be caught, never one of two or three: "TOO
+      // MANY FOES TO CATCH" is 22 glyphs, under the longest reason's 23
+      // (see REFUSE_COLOR)
+      return this.foes.filter(standing).length > 1 ? "TOO MANY FOES TO CATCH" : "CAN'T CATCH THIS FOE";
+    }
     if (slot.key === "mPotion" || slot.key === "ether") return "MP FULL";
     return slot.key === "elixir" ? "HP AND MP FULL" : "HP FULL";
   }
@@ -1891,6 +2180,15 @@ export class BattleScene extends Phaser.Scene {
       this.help.hide();
       this.renderMenu();
       return;
+    }
+    // a pack's foe tapped, the menu up or a list: that foe the target, the
+    // menu or list left open (each foe's art its own box, FOE_XS)
+    if (this.foes.length > 1) {
+      const hit = this.foes.find((f) => standing(f) && f.sprite.getBounds().contains(pointer.x, pointer.y));
+      if (hit) {
+        this.pickTarget(hit);
+        return;
+      }
     }
     // the hint line's HELP, a finger's box round it (the word is 64 x 16);
     // not a refusal's reason there, whose box would reach the menu's buttons
@@ -2129,7 +2427,8 @@ export class BattleScene extends Phaser.Scene {
     if (slot.key === "potion" || slot.key === "hiPotion") return !this.hpFull();
     if (slot.key === "mPotion" || slot.key === "ether") return !mpFull;
     if (slot.key === "elixir") return !(this.hpFull() && mpFull);
-    if (slot.key === "candy") return !this.enemy.boss && !this.practice && !this.arena && !this.abyss?.guardian;
+    if (slot.key === "candy")
+      return !this.enemy.boss && !this.practice && !this.arena && !this.abyss?.guardian && this.foes.filter(standing).length === 1;
     return true;
   }
 
@@ -2225,7 +2524,7 @@ export class BattleScene extends Phaser.Scene {
     const skill = skills[this.skillIndex];
     this.msgText.setVisible(false);
     // what it would set off on the foe as it stands, in place of its own note
-    const reaction = reactionOf(skill.element, { dot: this.enemyDot?.label ?? null, chilled: this.chilled });
+    const reaction = reactionOf(skill.element, { dot: this.foe.dot?.label ?? null, chilled: this.foe.chilled });
     const info = reaction ? REACTIONS[reaction].info : skill.info;
     this.skillInfoText.setText(`${skill.name}  ${this.skillCost(skill)} MP  ${info}`).setVisible(true);
     this.skillHintText.setVisible(true);
@@ -2266,33 +2565,38 @@ export class BattleScene extends Phaser.Scene {
 
   private async runBattle(): Promise<void> {
     if (this.enemy.boss || this.enemy.giant) Sfx.boss();
+    if (this.opening) {
+      await this.openingBlow(this.opening);
+      if (!this.running) return;
+      // the blow may fell the one met: a lone foe's fight is won, a pack's
+      // goes on without it (settleFoes)
+      if (await this.settleFoes()) return this.victory();
+      if (GameState.player.hp <= 0) return this.defeat();
+    }
     // The opening line types out with no Z to wait for: nothing has happened
     // yet to read past, and it was one press more in every fight. It stays in
     // the box, the menu coming up under it at the hero's first READY (1s in,
     // atb.ts HERO_START), until the first line said.
-    const intro = this.arena
-      ? `ROUND ${this.arena.round + 1}: ${this.enemy.name}!`
-      : (this.story?.intro ?? `${this.keeperName ?? this.enemy.name} ${this.keeperName ? "rises" : "blocks your way"}!`);
     // An elite (elite.ts) is named in the line and says what it does under it,
     // beside the rest's note: "ELITE: much tougher!  Well rested: your WARD
     // is up!" is 51 of a row's 54 glyphs, "STURDY MAGMA SLIME blocks your
     // way!" 35.
-    if (this.opening) {
-      await this.openingBlow(this.opening);
-      if (!this.running) return;
-      if (this.enemy.curHp <= 0) return this.victory();
-      if (GameState.player.hp <= 0) return this.defeat();
-    }
+    const intro = this.arena
+      ? `ROUND ${this.arena.round + 1}: ${this.enemy.name}!`
+      : (this.story?.intro ??
+        this.packIntro() ??
+        `${this.keeperName ?? this.enemy.name} ${this.keeperName ? "rises" : "blocks your way"}!`);
     const elite = this.elite && ELITES[this.elite];
     const notes = [elite && `ELITE: ${elite.note}!`, this.rested && "Well rested: your WARD is up!"].filter(Boolean);
     this.type([elite && !this.keeperName ? `${elite.tag} ${intro}` : intro, ...(notes.length > 0 ? [notes.join("  ")] : [])].join("\n"));
 
-    this.rollIntent();
+    // each foe's first move, a pack's each its own
+    for (const f of this.foes) if (standing(f)) this.withFoe(f, () => this.rollIntent());
     this.leaveArmed = false;
     // The ATB scheduler: wait for the next event (nextAtbEvent, the clock
     // running only meanwhile), play it out busy, then see whether the fight
     // is over. The hero's READY opens its menu (heroReady), a pick acts on it
-    // (heroAct), and the companion's and the foe's full gauges act at once,
+    // (heroAct), and the companion's and each foe's full gauges act at once,
     // the menu up or not (othersTurn). Gauges that fill in one frame go in
     // the order they filled (atb.ts advanceAtb), all before the clock runs on.
     while (this.running) {
@@ -2305,7 +2609,8 @@ export class BattleScene extends Phaser.Scene {
       if (!this.running) return;
       // a COUNTER that felled the foe needs the hero standing
       if (GameState.player.hp <= 0) return this.defeat();
-      if (this.enemy.curHp <= 0) return this.victory();
+      // a foe felled: the fight won, or a pack's one down and on (settleFoes)
+      if (await this.settleFoes()) return this.victory();
     }
   }
 
@@ -2453,31 +2758,34 @@ export class BattleScene extends Phaser.Scene {
     spendAtb(this.atb, "hero");
   }
 
-  // The companion's or the foe's gauge full: its action at once. The hero's
-  // menu, if up, is put away for it, its list and cursor kept (stowMenu), and
-  // comes back as it was (unstowMenu): a press meanwhile is only a PARRY's
-  // (onKey). A hero frozen meanwhile loses the READY it had (loseTurn).
-  private async othersTurn(who: "companion" | "foe"): Promise<void> {
+  // The companion's or a foe's gauge full: its action at once, a pack's foe
+  // in focus for it (asFoe). The hero's menu, if up, is put away for it, its
+  // list and cursor kept (stowMenu), and comes back as it was (reopenMenu): a
+  // press meanwhile is only a PARRY's (onKey). A hero frozen meanwhile loses
+  // the READY it had (loseTurn). Once a foe has fallen in it, the menu waits
+  // for the scheduler to settle that (settleFoes, which may end the fight).
+  private async othersTurn(who: Exclude<AtbActor, "hero">): Promise<void> {
+    const foe = who === "companion" ? undefined : this.foes[FOE_ACTORS.indexOf(who)];
+    // out of the fight since its gauge filled: dropFoe takes its turn out of
+    // the queue as it goes, and this is the guard if anything ever misses it
+    if (foe && !standing(foe)) return;
     const open = this.menuOpen;
     if (open) this.stowMenu();
-    if (who === "companion") await this.companionAttack();
-    else await this.foeTurn();
+    if (!foe) await this.companionAttack();
+    else await this.asFoe(foe, () => this.foeTurn());
     spendAtb(this.atb, who);
-    if (!open || !this.menuOpen || !this.running || GameState.player.hp <= 0 || this.enemy.curHp <= 0) return;
-    if (!this.frozen) return this.unstowMenu();
-    this.menuOpen = false;
-    this.inItems = false;
-    this.inSkills = false;
-    await this.loseTurn();
+    if (!open || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
+    if (this.foes.some((f) => f.enemy.curHp <= 0 && !f.down)) return;
+    await this.reopenMenu();
   }
 
   // The foe's action: its turn, a SWIFT elite's second, and one off WARD
   private async foeTurn(): Promise<void> {
     // a SWIFT elite (elite.ts) may act again: not out of a turn it lost
     // (stuck), nor to loose the strike it has just wound up
-    const again = !this.stuck && !this.staggered && actsAgain(this.elite);
+    const again = !this.foe.stuck && !this.foe.staggered && actsAgain(this.elite);
     await this.enemyTurn();
-    if (again && this.running && !this.charging && !this.staggered && GameState.player.hp > 0 && this.enemy.curHp > 0) {
+    if (again && this.running && !this.foe.charging && !this.foe.staggered && GameState.player.hp > 0 && this.enemy.curHp > 0) {
       // no line of its own (it was a key between the two blows): the tag
       // pops as it gathers itself (a row over where a move's ATK+ or DEF+
       // would, and from x 684: at 664 it shared 14px with the second blow's
@@ -2518,6 +2826,7 @@ export class BattleScene extends Phaser.Scene {
     this.decided = true;
     this.menuOpen = false;
     this.gauges.setVisible(false);
+    this.plates?.setVisible(false);
   }
 
   // FIRST STRIKE: the blow before the fight's first turn. The hero's is a
@@ -2555,9 +2864,9 @@ export class BattleScene extends Phaser.Scene {
     const seen = GameState.seenTips;
     if (!seen || seen.includes(id) || this.practice || !this.running || GameState.player.hp <= 0) return;
     if (id === "limit" && !limitFull(this.limit)) return;
-    if (id === "intent" && !this.intent) return;
+    if (id === "intent" && !this.foe.intent) return;
     if (id === "react" && !this.reacted) return;
-    if (id === "charge" && !this.charging) return;
+    if (id === "charge" && !this.foe.charging) return;
     if (id === "perfect" && (this.tipped || !seen.includes("parry"))) return;
     seen.push(id);
     this.tipped = true;
@@ -2576,7 +2885,7 @@ export class BattleScene extends Phaser.Scene {
     if (id === "atb") return this.say("TIP: act when your bar fills. Foes do too!", true);
     // 52 glyphs
     if (id === "react") return this.say("TIP: BRN+ice, CHL+bolt, PSN+fire: a status reacts!", true);
-    if (id === "intent") return this.say(`TIP: the blinking >${this.intentMove?.name} is the foe's next move.`, true);
+    if (id === "intent") return this.say(`TIP: the blinking >${this.foe.intentMove?.name} is the foe's next move.`, true);
     await this.say(
       id === "parry"
         ? keyHint("TIP: press any key just as a blow lands to PARRY it.", "TIP: tap just as a blow lands to PARRY it.")
@@ -2605,8 +2914,8 @@ export class BattleScene extends Phaser.Scene {
     // the worn sword's nature (battleRules WEAPON_NATURE): HEAVY's share of the DEF, KEEN's odds
     const edge = edgeOf(GameState.equipped.weapon);
     const roll = rollDamage(this.heroAtk(), edgedDef(this.enemy.def, edge), Math.random, edge.crit);
-    const crit = roll.crit || this.stuck !== null;
-    const dmg = roll.crit || !this.stuck ? roll.dmg : roll.dmg * CRIT_MULT;
+    const crit = roll.crit || this.foe.stuck !== null;
+    const dmg = roll.crit || !this.foe.stuck ? roll.dmg : roll.dmg * CRIT_MULT;
     // QUICK: the fight's first FIGHT, whoever it is aimed by (a COUNTER, a first strike)
     const quick = !this.opened && edge.opener > 1;
     this.opened = true;
@@ -2672,7 +2981,7 @@ export class BattleScene extends Phaser.Scene {
         ? this.landSpellEffect("burn")
         : quick
           ? " QUICK!"
-          : edge.defShare < 1 && this.foeBuff === "DEF+"
+          : edge.defShare < 1 && this.foe.buff === "DEF+"
             ? " HEAVY!"
             : "";
       line = this.say(`${crit ? "CRITICAL HIT! " : ""}You strike for ${total}!${comboNote}${nature}`);
@@ -2795,7 +3104,7 @@ export class BattleScene extends Phaser.Scene {
     else this.resetCombo();
     // WEAK FINISH (drops.ts): the weakness hit that fells the foe betters the
     // odds of its material
-    this.weakFinish = weak && this.enemy.curHp <= 0;
+    this.foe.weakFinish = weak && this.enemy.curHp <= 0;
     if (weak) {
       Sfx.critical();
       shake(this.cameras.main, 120, 0.01);
@@ -2803,7 +3112,7 @@ export class BattleScene extends Phaser.Scene {
     // worst case "WEAKNESS! BOLT hits for 99! SHATTER! STUN! CHAIN x99!", 53 glyphs
     const tail = reaction.tail + (effect && this.enemy.curHp > 0 ? this.landSpellEffect(effect) : "");
     const chain = weak && this.enemy.curHp > 0 && this.combo >= 2 ? ` CHAIN x${this.combo}!` : "";
-    const finish = this.weakFinish ? " WEAK FINISH!" : "";
+    const finish = this.foe.weakFinish ? " WEAK FINISH!" : "";
     await this.say(`${weak ? `WEAKNESS! ${spell.name} hits for ${dmg}!` : `${spell.name}! ${dmg} damage!`}${tail}${chain}${finish}`);
     this.restoreEnemyTint();
     await this.tip("react");
@@ -2915,11 +3224,11 @@ export class BattleScene extends Phaser.Scene {
     }
     if (weak || melee) this.addCombo();
     else this.resetCombo();
-    this.weakFinish = weak && down;
+    this.foe.weakFinish = weak && down;
     const tail = (reaction?.tail ?? "") + (effect && !down ? this.landSkillEffect(effect) : "");
     const chain = weak && !down && this.combo >= 2 ? ` CHAIN x${this.combo}!` : "";
     const combo = melee && !down && this.combo >= 2 ? ` COMBO x${this.combo}!` : "";
-    const finish = this.weakFinish ? " WEAK FINISH!" : "";
+    const finish = this.foe.weakFinish ? " WEAK FINISH!" : "";
     const drained = healed > 0 ? ` +${healed} HP` : "";
     const head = `${crit ? "CRITICAL! " : ""}${weak ? "WEAKNESS! " : ""}${skill.name}!`;
     await this.say(`${head} ${dealt.join("+")} damage!${drained}${tail}${chain}${combo}${finish}`);
@@ -3045,7 +3354,7 @@ export class BattleScene extends Phaser.Scene {
   // spell's
   private landSkillEffect(kind: SkillEffect): string {
     if (kind !== "poison") return this.landSpellEffect(kind);
-    this.enemyDot = { label: "PSN", turns: COMPANION_DOT_TURNS };
+    this.foe.dot = { label: "PSN", turns: COMPANION_DOT_TURNS };
     this.updateEnemyStatus();
     Sfx.poison();
     this.enemySprite.setTint(PSN_TINT).setTintMode(Phaser.TintModes.FILL);
@@ -3057,9 +3366,9 @@ export class BattleScene extends Phaser.Scene {
   // CHL on the foe: its ATK down until the fight ends or a SHATTER spends it
   private chill(): void {
     const before = this.enemy.atk;
-    this.chilled = true;
+    this.foe.chilled = true;
     this.enemy.atk = Math.max(1, Math.round(before * COMPANION_CHILL_MULT));
-    this.chillLost = before - this.enemy.atk;
+    this.foe.chillLost = before - this.enemy.atk;
   }
 
   // The reaction (battleRules REACTIONS) a cast of `element` sets off on the
@@ -3068,20 +3377,20 @@ export class BattleScene extends Phaser.Scene {
   // pops over the status labels' spot (landSpellEffect), which the cast's own
   // side effect may fill the same moment.
   private react(element: Spell["element"]): { mult: number; extra: number; tail: string } {
-    const kind = reactionOf(element, { dot: this.enemyDot?.label ?? null, chilled: this.chilled });
+    const kind = reactionOf(element, { dot: this.foe.dot?.label ?? null, chilled: this.foe.chilled });
     if (!kind) return { mult: 1, extra: 0, tail: "" };
     const tick = Math.max(1, Math.round(this.enemy.hp * COMPANION_DOT_PCT));
-    const { mult, extra } = reactionDamage(kind, tick, this.enemyDot?.turns ?? 0);
+    const { mult, extra } = reactionDamage(kind, tick, this.foe.dot?.turns ?? 0);
     if (kind === "shatter") {
-      this.chilled = false;
-      this.enemy.atk += this.chillLost;
-      this.chillLost = 0;
+      this.foe.chilled = false;
+      this.enemy.atk += this.foe.chillLost;
+      this.foe.chillLost = 0;
       Sfx.freeze();
       this.fxOn(this.enemySprite, "fx-ice", HIT_FX_MS);
     } else {
       if (kind === "detonate") Sfx.poison();
       else Sfx.spark();
-      this.enemyDot = null;
+      this.foe.dot = null;
       this.fxOn(this.enemySprite, "fx-fire", HIT_FX_MS);
     }
     this.updateEnemyStatus();
@@ -3102,10 +3411,10 @@ export class BattleScene extends Phaser.Scene {
   // VENOM STING's
   private spellEffectCanLand(kind: SkillEffect): boolean {
     const name = this.enemy.name;
-    if (kind === "burn") return this.enemyDot === null && !BURN_PROOF.includes(name);
-    if (kind === "poison") return this.enemyDot === null;
-    if (kind === "chill") return !this.chilled && !CHILL_PROOF.includes(name);
-    return !this.stuck && !this.enemy.boss && !this.enemy.giant;
+    if (kind === "burn") return this.foe.dot === null && !BURN_PROOF.includes(name);
+    if (kind === "poison") return this.foe.dot === null;
+    if (kind === "chill") return !this.foe.chilled && !CHILL_PROOF.includes(name);
+    return !this.foe.stuck && !this.enemy.boss && !this.enemy.giant;
   }
 
   // Applies a landed side effect; returns the tail for the spell's message.
@@ -3117,7 +3426,7 @@ export class BattleScene extends Phaser.Scene {
     const x = this.enemySprite.x - 200;
     const y = this.enemySprite.y;
     if (kind === "burn") {
-      this.enemyDot = { label: "BRN", turns: COMPANION_DOT_TURNS };
+      this.foe.dot = { label: "BRN", turns: COMPANION_DOT_TURNS };
       this.updateEnemyStatus();
       Sfx.spark();
       this.statusOn(this.enemySprite, "burn", STATUS_FX_MS, STATUS_POP_MIN_MS);
@@ -3132,7 +3441,7 @@ export class BattleScene extends Phaser.Scene {
       this.flashStatus("CHL", "#67e8f9", x, y);
       return " ATK DN!";
     }
-    this.stuck = "shock";
+    this.foe.stuck = "shock";
     Sfx.shock();
     this.statusOn(this.enemySprite, "shock", STATUS_FX_MS, STATUS_POP_MIN_MS);
     this.showStun();
@@ -3247,7 +3556,7 @@ export class BattleScene extends Phaser.Scene {
     if (Math.random() < captureChance(this.enemy.curHp, this.enemy.hp)) {
       // caught, it is out of the fight: its tags go as it is drawn in, not
       // after the line that says so (victory)
-      this.foeGone = true;
+      this.foe.gone = true;
       this.updateEnemyStatus();
       const name = this.enemy.name;
       GameState.caught.push(name);
@@ -3285,12 +3594,12 @@ export class BattleScene extends Phaser.Scene {
   // at 1x.
   private async catchFx(joins: boolean): Promise<void> {
     const sprite = this.enemySprite;
-    this.enemyIdle?.stop();
+    this.foe.idle?.stop();
     this.settleEnemyScale();
     sprite.setTint(CANDY_PINK).setTintMode(Phaser.TintModes.FILL);
     this.catchBurst.explode(14, sprite.x, sprite.y);
     // lifted off the ground as it goes, so its shadow goes with the glow
-    this.tweens.add({ targets: this.enemyStance, fade: 0, duration: this.anim(200) });
+    this.tweens.add({ targets: this.foe.stance, fade: 0, duration: this.anim(200) });
     const flying = !!this.enemy.flying;
     const toY = this.restY(this.enemy.texture, COMPANION_SCALE, COMPANION_GROUND_Y, flying);
     const hop = 140 - (flying ? FLY_LIFT : 0);
@@ -3378,7 +3687,7 @@ export class BattleScene extends Phaser.Scene {
       await this.say(`You can't steal from the ${this.enemy.name}!`);
       return;
     }
-    if (this.stolen) {
+    if (this.foe.stolen) {
       Sfx.error();
       await this.say("There's nothing left to steal!");
       return;
@@ -3388,7 +3697,7 @@ export class BattleScene extends Phaser.Scene {
       // only latch the once-per-battle flag if gold actually landed — at the
       // gold cap gainGold() clamps to 0, and the roll shouldn't be spent on
       // nothing (same MAX_GOLD edge the shop sell fix guards against)
-      if (stolenGold > 0) this.stolen = true;
+      if (stolenGold > 0) this.foe.stolen = true;
       Sfx.pickup();
       this.coinBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
       this.coinBurst.explode(8);
@@ -3489,7 +3798,8 @@ export class BattleScene extends Phaser.Scene {
     this.hitBurst.explode(crit ? 12 : 6);
     if (tint !== undefined) {
       this.enemySprite.setTint(tint).setTintMode(Phaser.TintModes.FILL);
-      this.time.delayedCall(this.anim(200), () => this.restoreEnemyTint());
+      const foe = this.foe;
+      this.time.delayedCall(this.anim(200), () => this.withFoe(foe, () => this.restoreEnemyTint()));
     }
     this.flashDamage(this.enemySprite.x, this.enemySprite.y, dmg, crit);
     this.updateEnemyHp();
@@ -3573,15 +3883,15 @@ export class BattleScene extends Phaser.Scene {
         return GameState.player.hp < GameState.effMaxHp();
       case "pilfer":
         // no gold out of a repeatable gauntlet but the prize (see arena.ts)
-        return !this.pilfered && !this.arena && !this.practice;
+        return !this.foe.pilfered && !this.arena && !this.practice;
       case "dot":
-        return this.enemyDot === null;
+        return this.foe.dot === null;
       case "snare":
-        return !this.stuck && !this.enemy.boss && !this.enemy.giant;
+        return !this.foe.stuck && !this.enemy.boss && !this.enemy.giant;
       case "guard":
         return !this.guarded && this.wardTurns === 0;
       case "chill":
-        return !this.chilled;
+        return !this.foe.chilled;
       default:
         return true;
     }
@@ -3654,17 +3964,17 @@ export class BattleScene extends Phaser.Scene {
       this.updatePlayerStats();
       tail = `${dmg} dmg +${healed} HP`;
     } else if (skill.kind === "pilfer") {
-      this.pilfered = true;
+      this.foe.pilfered = true;
       const gold = GameState.gainGold(Math.max(1, Math.round(this.enemy.gold * COMPANION_PILFER_PCT)));
       Sfx.pickup();
       this.pilferCoins();
       tail = `${dmg} dmg +${gold}G`;
     } else if (skill.kind === "dot" && skill.dot && this.enemy.curHp > 0) {
-      this.enemyDot = { label: skill.dot, turns: COMPANION_DOT_TURNS };
+      this.foe.dot = { label: skill.dot, turns: COMPANION_DOT_TURNS };
       this.updateEnemyStatus();
       tail = `${dmg} dmg, ${skill.dot}`;
     } else if (skill.kind === "snare" && this.enemy.curHp > 0) {
-      this.stuck = "web";
+      this.foe.stuck = "web";
       this.showStun();
       tail = `${dmg}, foe stuck`;
     } else if (skill.kind === "guard") {
@@ -3686,7 +3996,7 @@ export class BattleScene extends Phaser.Scene {
   // start of the enemy's turn, the companion-skill twin of poisonTick(): it
   // can't take the last HP either, so a fight is still won by a blow
   private async enemyDotTick(): Promise<void> {
-    const dot = this.enemyDot;
+    const dot = this.foe.dot;
     if (!dot) return;
     dot.turns -= 1;
     const dmg = Math.min(Math.max(1, Math.round(this.enemy.hp * COMPANION_DOT_PCT)), this.enemy.curHp - 1);
@@ -3705,7 +4015,7 @@ export class BattleScene extends Phaser.Scene {
     // 53 glyphs. No tick (the foe at 1 HP), only the wearing off.
     const over = dot.turns === 0;
     if (over) {
-      this.enemyDot = null;
+      this.foe.dot = null;
       this.updateEnemyStatus();
     }
     const tick = dmg > 0 ? `${this.enemy.name} takes ${dmg} ${word.toLowerCase()}!` : "";
@@ -3717,38 +4027,38 @@ export class BattleScene extends Phaser.Scene {
   // the foe's turn, then what it will do with its next (the intent tag)
   private async enemyTurn(): Promise<void> {
     // ARMOR lasts so many of its turns, the one it went up in not counted
-    const armored = this.armor;
+    const armored = this.foe.armor;
     await this.enemyAct();
-    if (armored && this.armor === armored && --armored.turns <= 0) {
+    if (armored && this.foe.armor === armored && --armored.turns <= 0) {
       this.enemy.def -= armored.def;
-      this.armor = null;
-      this.foeBuff = null;
+      this.foe.armor = null;
+      this.foe.buff = null;
       this.updateEnemyStatus();
     }
     // one a lost turn (web, shock) left unused stays up for the next
-    if (this.running && !this.intent && GameState.player.hp > 0 && this.enemy.curHp > 0) this.rollIntent();
+    if (this.running && !this.foe.intent && GameState.player.hp > 0 && this.enemy.curHp > 0) this.rollIntent();
   }
 
   // Whether the foe's next turn is its move, shown from now on. A practice
   // bout has no gold to take.
   private rollIntent(): void {
     const state = {
-      moved: this.moved,
-      buffed: this.foeBuff !== null,
-      snatched: this.snatched > 0,
+      moved: this.foe.moved,
+      buffed: this.foe.buff !== null,
+      snatched: this.foe.snatched > 0,
       gold: this.practice ? 0 : GameState.gold,
       immune: (status: EnemyMove["status"]) => (status === "poison" ? this.poisonTurns > 0 : this.frozen || this.freezeGrace > 0),
       mp: GameState.player.mp,
       field: !this.arena && !this.practice && !this.abyss && !this.keeperName && !nestFightOn(),
     };
-    this.moved = false;
+    this.foe.moved = false;
     // a boss winding up has its CHG up: one warning at a time, and the mark
     // its HP has passed is announced after the strike
-    this.intentMove = this.charging
+    this.foe.intentMove = this.foe.charging
       ? null
-      : nextMove(this.enemy, state, { used: this.movesUsed, curHp: this.enemy.curHp, hp: this.enemy.hp });
-    this.intent = this.intentMove !== null;
-    if (this.intentMove?.at) this.movesUsed += 1;
+      : nextMove(this.enemy, state, { used: this.foe.movesUsed, curHp: this.enemy.curHp, hp: this.enemy.hp });
+    this.foe.intent = this.foe.intentMove !== null;
+    if (this.foe.intentMove?.at) this.foe.movesUsed += 1;
     this.updateEnemyStatus();
   }
 
@@ -3756,35 +4066,35 @@ export class BattleScene extends Phaser.Scene {
     await this.enemyDotTick();
     // checked here rather than after each hit: whatever brought the boss low
     // (FIGHT, spell, bomb, companion), it snaps right before it next acts
-    if ((this.enemy.boss || this.enemy.giant) && !this.enraged && this.enemy.curHp <= this.enemy.hp * ENRAGE_HP_SHARE) {
+    if ((this.enemy.boss || this.enemy.giant) && !this.foe.enraged && this.enemy.curHp <= this.enemy.hp * ENRAGE_HP_SHARE) {
       await this.enrage();
     }
     // SPIDER's web or BOLT's shock: this whole turn is lost (never on a boss
     // or giant). "CURSED GOBLIN is shocked stiff!" is 31 glyphs.
-    if (this.stuck) {
-      const line = this.stuck === "web" ? "is stuck in the web!" : "is shocked stiff!";
-      this.stuck = null;
+    if (this.foe.stuck) {
+      const line = this.foe.stuck === "web" ? "is stuck in the web!" : "is shocked stiff!";
+      this.foe.stuck = null;
       await this.say(`${this.enemy.name} ${line}`);
       // the stars stay round its head for the line that spends the turn
       // (and on, over a foe that is off balance too and loses the next)
-      if (!this.staggered) this.hideStun();
+      if (!this.foe.staggered) this.hideStun();
       return;
     }
     // ...as does a parried wind-up's strike (bossStrike); an announced move
     // keeps too. "GLACIER GOLEM is off balance!" would be 29 glyphs
-    if (this.staggered) {
-      this.staggered = false;
+    if (this.foe.staggered) {
+      this.foe.staggered = false;
       await this.say(`${this.enemy.name} is off balance!`);
       this.hideStun();
       return;
     }
     // its announced move, an ordinary foe's in place of everything below (a
     // turn lost above keeps it for the next)
-    const move = this.intentMove;
-    if (this.intent && move) {
-      this.intent = false;
-      this.intentMove = null;
-      this.moved = true;
+    const move = this.foe.intentMove;
+    if (this.foe.intent && move) {
+      this.foe.intent = false;
+      this.foe.intentMove = null;
+      this.foe.moved = true;
       this.updateEnemyStatus();
       // the turns since a thaw count through a move's turn as any other's
       // (a boss's move rides on its turn, which counts it below: counted here
@@ -3800,8 +4110,8 @@ export class BattleScene extends Phaser.Scene {
     // a wound-up strike lands before anything else this turn could; a fresh
     // wind-up only once the cooldown has run out (see BOSS_TELLS)
     const tell = BOSS_TELLS[this.enemy.name];
-    if (tell && this.charging) return this.bossStrike(tell);
-    if (tell && this.tellCooldown > 0) this.tellCooldown -= 1;
+    if (tell && this.foe.charging) return this.bossStrike(tell);
+    if (tell && this.foe.tellCooldown > 0) this.foe.tellCooldown -= 1;
     else if (tell && !this.frozen && Math.random() < (tell.chance ?? BOSS_TELL_CHANCE)) return this.bossTell(tell);
     const special = this.rollSpecial();
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
@@ -3886,7 +4196,7 @@ export class BattleScene extends Phaser.Scene {
       // No blow: it gets set to slip the next hit (dodged()). Its tag takes
       // the buff's place, and nothing is announced while it is up (nextMove).
       // "FIRE IMP uses BLINK! Your next hit will miss." is 44 glyphs.
-      this.foeBuff = "EVADE";
+      this.foe.buff = "EVADE";
       this.updateEnemyStatus();
       Sfx.run();
       this.pulseEnemy(1.08, 160);
@@ -3899,8 +4209,8 @@ export class BattleScene extends Phaser.Scene {
       const def = hardenDef(this.enemy.atk);
       if (howl) this.enemy.atk = Math.round(this.enemy.atk * MOVE_HOWL_ATK);
       else this.enemy.def += def;
-      if (move.kind === "armor") this.armor = { def, turns: move.turns ?? 2 };
-      this.foeBuff = howl ? "ATK+" : "DEF+";
+      if (move.kind === "armor") this.foe.armor = { def, turns: move.turns ?? 2 };
+      this.foe.buff = howl ? "ATK+" : "DEF+";
       this.updateEnemyStatus();
       const fx = MOVE_FX[move.name];
       if (fx) {
@@ -3912,7 +4222,7 @@ export class BattleScene extends Phaser.Scene {
       this.pulseEnemy(1.08, 160);
       this.glowBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
       this.glowBurst.explode(12);
-      this.flashStatus(this.foeBuff, howl ? "#fca5a5" : "#cbd5e1", this.enemySprite.x - 200, this.enemySprite.y);
+      this.flashStatus(this.foe.buff, howl ? "#fca5a5" : "#cbd5e1", this.enemySprite.x - 200, this.enemySprite.y);
       if (!howl) {
         await this.say(`${name} uses ${move.name}! DEF up: spells cut through.`);
         this.restoreEnemyTint();
@@ -3989,7 +4299,7 @@ export class BattleScene extends Phaser.Scene {
       const gold = landed && !this.practice ? snatchGold(GameState.gold, this.enemy.gold) : 0;
       if (gold > 0) {
         GameState.gold -= gold;
-        this.snatched = gold;
+        this.foe.snatched = gold;
         Sfx.pickup();
         // left of the hero: over its head the blow's own number is up ("-9999G"
         // is 192px, x 54..246; a crit's number starts at 248)
@@ -4003,17 +4313,24 @@ export class BattleScene extends Phaser.Scene {
   // FLEE (the GOBLIN's, once its SNATCH has the gold): it runs off the right
   // edge with it and the fight ends as a RUN does, nothing paid, the streak
   // kept (the hero didn't run). "CURSED GOBLIN flees with your 9999G!" is 36
-  // glyphs.
+  // glyphs. One of a pack goes alone: the rest fight on (settleFoes moves the
+  // target off it), or, none left standing, the ones felled are won
+  // (victory) and only a pack that lost none ends as a lone one does.
   private async enemyFlee(): Promise<void> {
-    const gold = this.snatched;
-    this.snatched = 0;
-    this.endAtb();
+    const gold = this.foe.snatched;
+    this.foe.snatched = 0;
+    const fled = this.foe;
+    const goesOn = this.foes.some((f) => f !== fled && (standing(f) || f.enemy.curHp <= 0));
+    if (!goesOn) this.endAtb();
     // off the screen, its tags with it
-    this.foeGone = true;
+    this.foe.gone = true;
+    this.foe.fled = true;
     this.updateEnemyStatus();
+    if (goesOn) this.dropFoe(fled);
     Sfx.run();
     this.tweens.add({ targets: this.enemySprite, x: GAME_WIDTH + 200, alpha: 0, duration: this.anim(420), ease: "Quad.easeIn" });
     await this.say(`${this.enemy.name} flees with your ${gold}G!`, true);
+    if (goesOn) return;
     GameState.save();
     this.end();
   }
@@ -4022,8 +4339,8 @@ export class BattleScene extends Phaser.Scene {
   // is gone. FIGHT, a spell and a skill's first hit ask; LIMIT and the
   // companion don't.
   private dodged(): boolean {
-    if (this.foeBuff !== "EVADE") return false;
-    this.foeBuff = null;
+    if (this.foe.buff !== "EVADE") return false;
+    this.foe.buff = null;
     this.updateEnemyStatus();
     Sfx.run();
     this.flashStatus("MISS", "#cbd5e1", this.enemySprite.x, this.enemySprite.y - 90, 8);
@@ -4136,7 +4453,7 @@ export class BattleScene extends Phaser.Scene {
   // the wind-up turn: no attack, a warning, the CHG tag (see BOSS_TELLS)
   private async bossTell(tell: BossTell): Promise<void> {
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
-    this.charging = true;
+    this.foe.charging = true;
     this.updateEnemyStatus();
     Sfx.charge();
     this.enemySprite.setTint(tell.color).setTintMode(Phaser.TintModes.FILL);
@@ -4154,8 +4471,8 @@ export class BattleScene extends Phaser.Scene {
     // checked before this turn spends the grace, as rollSpecial() does
     const canFreeze = !!tell.freezes && !this.frozen && this.freezeGrace === 0;
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
-    this.charging = false;
-    this.tellCooldown = BOSS_TELL_COOLDOWN;
+    this.foe.charging = false;
+    this.foe.tellCooldown = BOSS_TELL_COOLDOWN;
     this.updateEnemyStatus();
     // a breath streams out of the mouth where a blow lunges in
     const breath = BREATHS[this.enemy.name];
@@ -4182,9 +4499,9 @@ export class BattleScene extends Phaser.Scene {
     this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, true);
     // parried, it reels (staggered): "CLUB SMASH! 9999 damage! (DEFEND) It
     // reels!" is 43 glyphs
-    this.staggered = parried && GameState.player.hp > 0;
-    if (this.staggered) this.showStun();
-    await this.say(`${tell.strike}! ${dmg} damage!${note}${this.staggered ? " It reels!" : ""}`);
+    this.foe.staggered = parried && GameState.player.hp > 0;
+    if (this.foe.staggered) this.showStun();
+    await this.say(`${tell.strike}! ${dmg} damage!${note}${this.foe.staggered ? " It reels!" : ""}`);
     this.setPlayerTint(undefined);
     if (GameState.player.hp > 0 && canFreeze && !parried) {
       if (GameState.resists("freeze")) await this.say("EMBER RING blocks freezing!");
@@ -4216,7 +4533,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async enrage(): Promise<void> {
-    this.enraged = true;
+    this.foe.enraged = true;
     this.enemy.atk = Math.round(this.enemy.atk * ENRAGE_ATK_MULT);
     Sfx.enrage();
     this.restoreEnemyTint();
@@ -4237,14 +4554,16 @@ export class BattleScene extends Phaser.Scene {
   // for the rest of the fight.
   private pulseEnemy(by: number, ms: number): void {
     this.settleEnemyScale();
-    this.enemyPulse = this.tweens.add({
-      targets: this.enemySprite,
+    // its own foe's, which a pack's may no longer have in focus as it ends
+    const foe = this.foe;
+    foe.pulse = this.tweens.add({
+      targets: foe.sprite,
       scale: this.enemyBaseScale * by,
       duration: this.anim(ms),
       yoyo: true,
       repeat: 2,
       onComplete: () => {
-        this.enemyPulse = undefined;
+        foe.pulse = undefined;
       },
     });
   }
@@ -4252,8 +4571,8 @@ export class BattleScene extends Phaser.Scene {
   // ends a throb at once, back at the foe's own size: before the next throb,
   // and before the defeat fade or the catch read the size to tween from
   private settleEnemyScale(): void {
-    this.enemyPulse?.stop();
-    this.enemyPulse = undefined;
+    this.foe.pulse?.stop();
+    this.foe.pulse = undefined;
     this.enemySprite.setScale(this.enemyBaseScale);
   }
 
@@ -4341,27 +4660,33 @@ export class BattleScene extends Phaser.Scene {
     this.wardRing.setVisible(this.wardTurns > 0);
   }
 
-  // The foe's tags. Once it is out of the fight (felled, caught, fled) only
-  // the elite's stays, what it is rather than what it does: a foe felled on
-  // the menu turn its >SPLASH was rolled went on blinking it, RAGE beside it,
-  // over "HP 0/100" through the whole payout.
+  // The foe's tags, the target's: another foe of a pack acting (othersTurn)
+  // leaves them as they are. Once it is out of the fight (felled, caught,
+  // fled) only the elite's stays, what it is rather than what it does: a foe
+  // felled on the menu turn its >SPLASH was rolled went on blinking it, RAGE
+  // beside it, over "HP 0/100" through the whole payout.
   private updateEnemyStatus(): void {
-    if (this.enemyDot) this.dotText.setText(this.enemyDot.label).setColor(DOT_COLOR[this.enemyDot.label]);
-    if (this.foeBuff) this.buffText.setText(this.foeBuff).setColor(this.foeBuff === "ATK+" ? "#fca5a5" : "#cbd5e1");
-    if (this.intentMove) this.intentText.setText(`>${this.intentMove.name}`);
-    const fighting = !this.foeGone && this.enemy.curHp > 0;
-    // the blinks stop with them (nothing brings a foe back in this scene: the
-    // ARENA and the yard restart it for the next)
-    if (!fighting) for (const t of [this.chargeText, this.intentText]) for (const tw of this.tweens.getTweensOf(t)) tw.pause();
+    if (!this.onTarget) return;
+    if (this.foe.dot) this.dotText.setText(this.foe.dot.label).setColor(DOT_COLOR[this.foe.dot.label]);
+    if (this.foe.buff) this.buffText.setText(this.foe.buff).setColor(this.foe.buff === "ATK+" ? "#fca5a5" : "#cbd5e1");
+    if (this.foe.intentMove) this.intentText.setText(`>${this.foe.intentMove.name}`);
+    const fighting = !this.foe.gone && this.enemy.curHp > 0;
+    // the blinks stop with them, and start again for the next target of a
+    // pack (the ARENA and the yard restart the scene for their next)
+    for (const t of [this.chargeText, this.intentText])
+      for (const tw of this.tweens.getTweensOf(t)) {
+        if (fighting) tw.resume();
+        else tw.pause();
+      }
     this.layoutTags(
       [
         // first, so an incoming strike always holds the top row
-        [this.chargeText, fighting && this.charging],
-        [this.intentText, fighting && this.intent],
-        [this.buffText, fighting && this.foeBuff !== null],
-        [this.rageText, fighting && this.enraged],
-        [this.dotText, fighting && this.enemyDot !== null],
-        [this.chillText, fighting && this.chilled],
+        [this.chargeText, fighting && this.foe.charging],
+        [this.intentText, fighting && this.foe.intent],
+        [this.buffText, fighting && this.foe.buff !== null],
+        [this.rageText, fighting && this.foe.enraged],
+        [this.dotText, fighting && this.foe.dot !== null],
+        [this.chillText, fighting && this.foe.chilled],
         [this.eliteText, this.elite !== null],
       ],
       ENEMY_STATUS_RIGHT,
@@ -4477,7 +4802,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.practice) this.refillHero();
     this.syncGear();
     this.syncShadow(this.heroStance);
-    this.syncShadow(this.enemyStance);
+    for (const f of this.foes) this.syncShadow(f.stance);
     if (this.companionStance) this.syncShadow(this.companionStance);
     this.tickAtb(delta);
   }
@@ -4499,7 +4824,11 @@ export class BattleScene extends Phaser.Scene {
     }
     this.gauges.set("hero", atbShare(this.atb, "hero"), this.menuOpen);
     this.gauges.set("companion", atbShare(this.atb, "companion"), this.atbQueue.includes("companion"));
-    this.gauges.set("foe", atbShare(this.atb, "foe"), this.atbQueue.includes("foe"));
+    // the FOE row is the target's gauge, and each of a pack's on its plate
+    const aim = foeActor(this.target);
+    this.gauges.set("foe", atbShare(this.atb, aim), this.atbQueue.includes(aim));
+    if (this.plates)
+      for (const f of this.foes) if (standing(f)) this.plates.set(f.slot, f.enemy.curHp / f.enemy.hp, atbShare(this.atb, foeActor(f.slot)));
   }
 
   // Puts a fighter, already at its scale, on the ground at groundY (a flier
@@ -4669,12 +4998,7 @@ export class BattleScene extends Phaser.Scene {
   // the hero's poison untinted where it lands and multiplied purple on its
   // ticks (poisonTick).
   private warmStatuses(): void {
-    const foe = this.enemySprite;
     const hero = this.playerSprite;
-    const { name, special } = this.enemy;
-    // a status the foe's move leaves (monsters.ts "afflict") or its special
-    const status = this.enemy.move?.status ?? this.enemy.move2?.status ?? special?.kind;
-    const big = this.enemy.boss || this.enemy.giant;
     const spells = this.knownSpells();
     const skills = this.knownSkills();
     // a spell's or skill's side effect, where spellEffectCanLand could ever let it
@@ -4683,39 +5007,59 @@ export class BattleScene extends Phaser.Scene {
     const pal = COMPANION_SKILLS[GameState.companion ?? ""];
     const warm = (target: Phaser.GameObjects.Sprite, kind: StatusKind, tint?: number, mode?: Phaser.TintModes): void =>
       this.statusFx.warm(target, kind, tint, mode);
-    // How the foe dies, first: a first-turn blow can fell it, played some 0.7s
-    // in after a quick FIGHT and Z, before any status can land. Behind a Lv30
-    // hero's 34 move sheets (1.2s of the warm) a shatter was baked on the spot
-    // there (25ms, headless); baked off the foe's "@hd" picture (statusFx
-    // hdBody) a death is the dearest sheet of the battle (a shatter 80ms), and
-    // behind the status sheets it was in at 0.77s.
-    const death = this.deathOf();
-    if (death) warm(foe, death);
-    // a boss's move's sheet (bossSheets.ts): its first HP mark is some rounds off
-    const moveFx =
-      this.enemy.move && (this.enemy.move.kind === "flurry" ? this.enemy.move.at && CLUB_FX : MOVE_FX[this.enemy.move.name]?.key);
-    if (moveFx) warmFx(this, [moveFx]);
-    if (big) warm(foe, "rage", ENRAGE_TINT);
-    // BOLT's shock and WEB SNARE skip bosses and giants; a parried wind-up's
-    // strike (staggered) doesn't, but a breath can't be parried
-    const reels = !!BOSS_TELLS[name] && !BREATHS[name];
-    if (!big && casts("shock")) warm(foe, "shock");
-    if (reels || (!big && (casts("shock") || pal?.kind === "snare"))) warm(foe, "stun");
-    if ((casts("burn") && !BURN_PROOF.includes(name)) || pal?.dot === "BRN") warm(foe, "burn");
-    if ((casts("chill") && !CHILL_PROOF.includes(name)) || pal?.kind === "chill") warm(foe, "chill");
-    // VENOM STING's or THORNS' poison, landing (landSkillEffect) and ticking
-    // in the same purple
-    if (pal?.dot === "PSN" || casts("poison")) warm(foe, "poison", PSN_TINT, Phaser.TintModes.FILL);
-    if (spells.some((s) => s.kind === "heal")) warm(hero, "heal");
-    if (spells.some((s) => s.kind === "ward")) warm(hero, "ward");
-    // a resist accessory stops the status outright; a MOON TEA only sometimes
-    if (status === "poison" && !GameState.resists("poison")) {
-      warm(hero, "poison");
-      warm(hero, "poison", PSN_TINT);
-    }
-    if ((status === "freeze" || special?.kind === "freeze" || BOSS_TELLS[name]?.freezes) && !GameState.resists("freeze"))
-      warm(hero, "freeze");
-    if (special?.kind === "regen") warm(foe, "regrow");
+    // the hero's sheets each once, whichever of a pack's kinds asks first
+    // (statusFx only knows one is baked once its bake is in)
+    const heroWarmed = new Set<string>();
+    const warmHero = (kind: StatusKind, tint?: number): void => {
+      if (heroWarmed.has(`${kind}${tint ?? ""}`)) return;
+      heroWarmed.add(`${kind}${tint ?? ""}`);
+      warm(hero, kind, tint);
+    };
+    // Each kind of foe's own, a pack's kinds each once (two of a kind are one
+    // texture), the one met first
+    const kinds = this.foes.filter((f, i) => this.foes.findIndex((o) => o.enemy.name === f.enemy.name) === i);
+    for (const [i, kin] of kinds.entries())
+      this.withFoe(kin, () => {
+        const foe = this.enemySprite;
+        const { name, special } = this.enemy;
+        // a status the foe's move leaves (monsters.ts "afflict") or its special
+        const status = this.enemy.move?.status ?? this.enemy.move2?.status ?? special?.kind;
+        const big = this.enemy.boss || this.enemy.giant;
+        // How the foe dies, first: a first-turn blow can fell it, played some 0.7s
+        // in after a quick FIGHT and Z, before any status can land. Behind a Lv30
+        // hero's 34 move sheets (1.2s of the warm) a shatter was baked on the spot
+        // there (25ms, headless); baked off the foe's "@hd" picture (statusFx
+        // hdBody) a death is the dearest sheet of the battle (a shatter 80ms), and
+        // behind the status sheets it was in at 0.77s.
+        const death = this.deathOf();
+        if (death) warm(foe, death);
+        // a boss's move's sheet (bossSheets.ts): its first HP mark is some rounds off
+        const moveFx =
+          this.enemy.move && (this.enemy.move.kind === "flurry" ? this.enemy.move.at && CLUB_FX : MOVE_FX[this.enemy.move.name]?.key);
+        if (moveFx) warmFx(this, [moveFx]);
+        if (big) warm(foe, "rage", ENRAGE_TINT);
+        // BOLT's shock and WEB SNARE skip bosses and giants; a parried wind-up's
+        // strike (staggered) doesn't, but a breath can't be parried
+        const reels = !!BOSS_TELLS[name] && !BREATHS[name];
+        if (!big && casts("shock")) warm(foe, "shock");
+        if (reels || (!big && (casts("shock") || pal?.kind === "snare"))) warm(foe, "stun");
+        if ((casts("burn") && !BURN_PROOF.includes(name)) || pal?.dot === "BRN") warm(foe, "burn");
+        if ((casts("chill") && !CHILL_PROOF.includes(name)) || pal?.kind === "chill") warm(foe, "chill");
+        // VENOM STING's or THORNS' poison, landing (landSkillEffect) and ticking
+        // in the same purple
+        if (pal?.dot === "PSN" || casts("poison")) warm(foe, "poison", PSN_TINT, Phaser.TintModes.FILL);
+        // the hero's own, where they always came: after the first kind's
+        if (i === 0 && spells.some((s) => s.kind === "heal")) warmHero("heal");
+        if (i === 0 && spells.some((s) => s.kind === "ward")) warmHero("ward");
+        // a resist accessory stops the status outright; a MOON TEA only sometimes
+        if (status === "poison" && !GameState.resists("poison")) {
+          warmHero("poison");
+          warmHero("poison", PSN_TINT);
+        }
+        if ((status === "freeze" || special?.kind === "freeze" || BOSS_TELLS[name]?.freezes) && !GameState.resists("freeze"))
+          warmHero("freeze");
+        if (special?.kind === "regen") warm(foe, "regrow");
+      });
     // The hero's fall (soulFx.ts), ahead of the move sheets when it is a blow
     // or two from it, behind them otherwise (below).
     const frail = GameState.player.hp <= GameState.effMaxHp() * SOUL_WARM_HP;
@@ -4783,12 +5127,12 @@ export class BattleScene extends Phaser.Scene {
   // Stars round the foe's head from the moment `stuck` is set (BOLT's shock,
   // WEB SNARE) until the turn it costs has been said, or the foe falls first
   private showStun(): void {
-    this.stunStars ??= this.statusFx.loop(this.enemySprite, "stun");
+    this.foe.stunStars ??= this.statusFx.loop(this.enemySprite, "stun");
   }
 
   private hideStun(): void {
-    this.stunStars?.();
-    this.stunStars = undefined;
+    this.foe.stunStars?.();
+    this.foe.stunStars = undefined;
   }
 
   // HP or MP back from the bag (or the SLIME's GOO HEAL): a ring rolls out
@@ -4848,9 +5192,13 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
+  // the foe in focus's HP, in its window when it is the target (a pack's
+  // others' on their plates, tickAtb)
   private updateEnemyHp(): void {
-    this.enemyHpText.setText(`HP ${this.enemy.curHp}/${this.enemy.hp}`);
-    this.enemyHpBar.setScale(barShare(this.enemy.curHp, this.enemy.hp, STAT_BAR_W), 1);
+    if (this.onTarget) {
+      this.enemyHpText.setText(`HP ${this.enemy.curHp}/${this.enemy.hp}`);
+      this.enemyHpBar.setScale(barShare(this.enemy.curHp, this.enemy.hp, STAT_BAR_W), 1);
+    }
     this.syncLimit();
     // its tags go with the blow that fells it, not a line or two later
     if (this.enemy.curHp <= 0) this.updateEnemyStatus();
@@ -4860,7 +5208,7 @@ export class BattleScene extends Phaser.Scene {
   // enrage glow; re-apply it afterwards
   private restoreEnemyTint(): void {
     this.enemySprite.clearTint();
-    if (this.enraged) this.enemySprite.setTint(ENRAGE_TINT);
+    if (this.foe.enraged) this.enemySprite.setTint(ENRAGE_TINT);
   }
 
   private comboBonus(combo = this.combo): number {
@@ -4917,8 +5265,8 @@ export class BattleScene extends Phaser.Scene {
   // row lower (y 90).
   private addLimitGauge(): void {
     this.limit = this.practice ? LIMIT_MAX : GameState.limit;
-    this.limitKill = false;
-    this.limitSeen = { foe: this.enemy.curHp, hero: GameState.player.hp };
+    this.limitSeenHero = GameState.player.hp;
+    for (const f of this.foes) f.seenHp = f.enemy.curHp;
     this.limitLabel = this.add.pixelText(64, 70, "LIMIT", retroStyle(4, "#f9a8d4")).setDepth(STAT_DEPTH);
     this.add.rectangle(LIMIT_BAR_X, 74, LIMIT_BAR_W, STAT_BAR_H, BAR_TRACK).setOrigin(0, 0).setDepth(STAT_DEPTH);
     this.limitBar = this.add.rectangle(LIMIT_BAR_X, 74, LIMIT_BAR_W, STAT_BAR_H, LIMIT_COLOR).setOrigin(0, 0).setDepth(STAT_DEPTH);
@@ -4956,16 +5304,20 @@ export class BattleScene extends Phaser.Scene {
   // Brings the gauge up to what both HP figures have lost since it last
   // looked (limit.ts: dealing fills it, being hit fills it faster), plus
   // `bonus` (a PARRY's). Called wherever either figure is redrawn, so every
-  // blow, tick and strike is counted without a line in each. The yard's
+  // blow, tick and strike is counted without a line in each. The foe's is
+  // the one in focus, each foe's last look its own (Foe seenHp), and what is
+  // dealt counts against the pack's HP all told (packHp): a pack felled
+  // fills it as one foe does, not two or three times as much. The yard's
   // stays full and leaves the saved one alone.
   private syncLimit(bonus = 0): void {
-    const dealt = Math.max(0, this.limitSeen.foe - this.enemy.curHp);
-    const taken = Math.max(0, this.limitSeen.hero - GameState.player.hp);
-    this.limitSeen = { foe: this.enemy.curHp, hero: GameState.player.hp };
+    const dealt = Math.max(0, this.foe.seenHp - this.enemy.curHp);
+    const taken = Math.max(0, this.limitSeenHero - GameState.player.hp);
+    this.foe.seenHp = this.enemy.curHp;
+    this.limitSeenHero = GameState.player.hp;
     // a PARRY is the one thing that brings a bonus: counted for its trophies
     if (bonus > 0 && !this.practice) GameState.feats.parries += 1;
     const was = limitFull(this.limit);
-    const gain = (limitDealt(dealt, this.enemy.hp) + limitTaken(taken, GameState.effMaxHp()) + bonus) * (1 + GameState.perk("surge"));
+    const gain = (limitDealt(dealt, this.packHp) + limitTaken(taken, GameState.effMaxHp()) + bonus) * (1 + GameState.perk("surge"));
     this.limit = this.practice ? LIMIT_MAX : chargeLimit(this.limit, gain);
     if (!this.practice) GameState.limit = this.limit;
     if (!was && limitFull(this.limit)) Sfx.emit("limit");
@@ -4984,9 +5336,9 @@ export class BattleScene extends Phaser.Scene {
       Sfx.strike();
       Sfx.critical();
       this.enemy.curHp = Math.max(0, this.enemy.curHp - total);
-      this.limitSeen.foe = this.enemy.curHp;
-      this.limitKill = this.enemy.curHp <= 0;
-      if (this.limitKill && !this.practice) GameState.feats.limitKills += 1;
+      this.foe.seenHp = this.enemy.curHp;
+      this.foe.limitKill = this.enemy.curHp <= 0;
+      if (this.foe.limitKill && !this.practice) GameState.feats.limitKills += 1;
       this.limit = 0;
       this.updateEnemyHp();
       this.enemySprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
@@ -5005,21 +5357,28 @@ export class BattleScene extends Phaser.Scene {
   private async victory(caught = false): Promise<void> {
     this.running = false;
     this.endAtb();
-    this.enemyIdle?.stop();
+    // What is paid: every foe felled, a pack's down mid-fight (foeFalls) with
+    // the last, never one caught or fled; a lone foe, unless caught. The
+    // window on the one that ended it (in focus: settleFoes, throwCandy).
+    const felled = this.foes.filter((f) => f.enemy.curHp <= 0);
+    if (!this.onTarget) this.retarget(this.foe.slot);
+    this.foe.idle?.stop();
     // felled the round it was stunned (the companion's blow after BOLT's)
     this.hideStun();
     // its tags go, whatever ended the fight (a catch has put them away as
     // the foe was drawn in, throwCandy)
-    this.foeGone = true;
+    for (const f of this.foes) f.gone = true;
     this.updateEnemyStatus();
     this.victoryHop();
     // before anything below: no quest flag, counter, loot, EXP or ending
     if (this.arena) return this.arenaVictory(this.arena);
     if (this.practice) return this.practiceVictory(this.practice);
-    // SNATCH's gold comes back with the foe, felled or caught
-    if (this.snatched > 0) {
-      const back = GameState.gainGold(this.snatched);
-      this.snatched = 0;
+    // SNATCH's gold comes back with the foe, felled or caught (one of a pack
+    // that fled took its own with it)
+    const held = this.foes.reduce((n, f) => n + (f.fled ? 0 : f.snatched), 0);
+    if (held > 0) {
+      const back = GameState.gainGold(held);
+      for (const f of this.foes) if (!f.fled) f.snatched = 0;
       // back where the "-9G" went (enemyMove), with no line of its own: the
       // payout's page is next and a key here was one more in every such fight
       // "BACK": a bare "+23G" read as the payout's own "+23G" on the line
@@ -5037,9 +5396,11 @@ export class BattleScene extends Phaser.Scene {
     // the boss it meets down there as a GUARDIAN (abyss.ts)
     const firstMoss = !caught && !this.abyss && this.enemy.name === ENEMIES.mossGolem.name && !GameState.quest.forestBoss;
     const firstDrake = !caught && !this.abyss && this.enemy.name === ENEMIES.flameDrake.name && !GameState.quest.volcanoBoss;
-    if (!caught) {
+    if (felled.length > 0) {
       // the streak, the gold, the tallies, the rest, the loot and the EXP
-      // (payout.ts settleWin, which an overrun shares)
+      // (payout.ts settleWin, which an overrun shares), a pack's foes each
+      // paying their own and the fight's share paid once
+      const [lead, ...rest] = felled;
       const {
         gold: goldGained,
         streakBonus,
@@ -5048,23 +5409,29 @@ export class BattleScene extends Phaser.Scene {
         mealHeal,
         lost,
       } = settleWin({
-        enemy: this.enemy,
+        enemy: lead.enemy,
         rematch: this.rematch,
         abyss: this.abyss,
         elite: this.elite,
         meal: this.meal?.def ?? null,
         blessing: this.blessing?.def ?? null,
-        weakFinish: this.weakFinish,
-        limitKill: this.limitKill,
+        weakFinish: lead.weakFinish,
+        limitKill: lead.limitKill,
+        ...(rest.length > 0 && { pack: rest.map((f) => ({ enemy: f.enemy, weakFinish: f.weakFinish, limitKill: f.limitKill })) }),
       });
       this.updatePlayerStats();
-      Sfx.victory();
+      // the fanfare rang with the catch already (throwCandy)
+      if (!caught) Sfx.victory();
       // its gold drops on the ground under it (fx.ts) as it goes: out of a
       // death of its own, the coins' flash and puff over a body still whole
-      // hid it
-      this.time.delayedCall(this.fell(), () =>
-        playFx(this, "fx-coins", this.enemySprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale),
-      );
+      // hid it. A pack's felled before this fell then (foeFalls).
+      for (const f of felled) {
+        if (f.down) continue;
+        this.time.delayedCall(
+          this.withFoe(f, () => this.fell()),
+          () => playFx(this, "fx-coins", f.sprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale),
+        );
+      }
       if (streakBonus > 0) {
         this.coinBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
         this.coinBurst.explode(10);
@@ -5080,6 +5447,10 @@ export class BattleScene extends Phaser.Scene {
       // row's 54 glyphs ("is defeated!" made it 59). The second row at most,
       // "Found a HI-POTION & 9 FROST SCALE!  FISH STEW +150 HP", is 53 (an
       // ABYSS GUARDIAN's x3; the KOI FEAST's 18 takes the meal's place).
+      // A pack's head is its count, "3 foes fall! +9999G (STREAK +9999)  EXP
+      // +9999" 45 glyphs; its finds, three foes' loot and materials, can run
+      // past a row, and then go on in rows of their own (packRows), two to a
+      // page after the first.
       const streak = streakBonus > 0 ? ` (STREAK +${streakBonus})` : "";
       const finds = [
         found.length > 0 && `Found ${found.join(" & ")}!`,
@@ -5089,8 +5460,13 @@ export class BattleScene extends Phaser.Scene {
       // has the room: "NO ROOM: HI-POTION" is 18 glyphs
       const row = finds.filter(Boolean).join("  ");
       const full = lost ? `${row ? `${row}  ` : ""}NO ROOM: ${lost}` : row;
-      const second = full.length <= 54 ? full : row;
-      await this.say(`${this.enemy.name} falls! +${goldGained}G${streak}  EXP +${exp}${second ? `\n${second}` : ""}`, true);
+      const rows =
+        felled.length > 1 && full.length > 54
+          ? packRows(found, mealHeal > 0 && this.meal ? `${this.meal.def.name} +${mealHeal} HP` : "", lost)
+          : [full.length <= 54 ? full : row];
+      const head = felled.length > 1 ? `${felled.length} foes fall!` : `${lead.enemy.name} falls!`;
+      await this.say(`${head} +${goldGained}G${streak}  EXP +${exp}${rows[0] ? `\n${rows[0]}` : ""}`, true);
+      for (let i = 1; i < rows.length; i += 2) await this.say(rows.slice(i, i + 2).join("\n"), true);
       const leveled = settleLevels();
       // a level up keeps a line of its own, the burst and the fanfare with it
       if (leveled) {

@@ -25,7 +25,10 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // both menu rows (to 560) and the hint line (to 586), short of the message
 // box (from 604). Title at 52, rows 84..530 (16 x 26 + 15 x 2 = 446px, as
 // fifteen at 30 were), the close hint at 560 (552..568). The figures are the
-// rules' own constants, so a retune rewrites its row.
+// rules' own constants, so a retune rewrites its row. Sixteen is all there
+// is room for: a pack's TARGET row (BattleScene cycleTarget, the gold mark
+// of ui/FoePlates.ts) came in as EVADE went into ATK+ DEF+'s, the one tag
+// all three are (the foe's buff).
 const PANEL_X = 24;
 const PANEL_TOP = 16;
 const PANEL_W = GAME_WIDTH - PANEL_X * 2;
@@ -38,6 +41,7 @@ const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
 const rows = (): [string, string][] => [
   ["READY", "Your bar full: act. The foe's fills as you pick."],
+  ["TARGET", keyHint("T, SHIFT+T or a click: the gold-marked foe is hit.", "Tap a foe: the gold-marked one is the one you hit.")],
   ["PARRY", keyHint(`Any key as a foe's blow lands: ${pct(PARRY_MULT)} damage.`, `Tap as a foe's blow lands: ${pct(PARRY_MULT)} damage.`)],
   [
     "PERFECT",
@@ -54,8 +58,7 @@ const rows = (): [string, string][] => [
   ["DEFEND", `DEF tag till you act: CHG or blast ${pct(DEFEND_HEAVY_MULT)}; COUNTER.`],
   [">MOVE", "Blinks in the foe's window: its next move."],
   ["CHG", "Big hit next: DEFEND; PARRY (no breath): it reels."],
-  ["ATK+ DEF+", "The foe's buff. Spells cut through its DEF up."],
-  ["EVADE", "Next hit misses, combo too; a multi-hit loses 1."],
+  ["ATK+ DEF+", "Its buff. Spells cut DEF+. EVADE: next hit misses."],
   ["PSN BRN", "Tick as the tagged one's bar fills. CHL: ATK down."],
   ["REACTION", "BRN+ICE, CHL+BOLT, PSN+FIRE: the status bursts."],
   ["WEAK", "Its weak element (x1.5), once you fought one."],
