@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { AbyssBout } from "../abyss";
 import { ARENA_BOSSES, ARENA_CLEAR_BONUS, ARENA_GOLD_SHARE, ARENA_RECOVER_PCT, type ArenaRun } from "../arena";
+import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, spendAtb } from "../atb";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
 import {
@@ -99,6 +100,7 @@ import { breakOf, StatusFx, type StatusKind } from "../statusFx";
 import { type BossStory, bossStory } from "../story";
 import { playTech, TECH_HITS, TECH_MELEE, TECH_SHEET_KEYS } from "../techFx";
 import { rollTreasureMap } from "../treasure";
+import { AtbGauges } from "../ui/AtbGauges";
 import { BattleHelp } from "../ui/BattleHelp";
 import { addBattleWeather } from "../ui/BattleWeather";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
@@ -139,7 +141,8 @@ const RECOIL_MS = 90;
 // reaction), then lunges. Only the first press counts and it must fall in the
 // last PARRY_WINDOW_MS before contact: mashing is always early. A parried
 // blow does battleRules PARRY_MULT of its damage (after WARD/GUARD/DEFEND)
-// and carries no poison or freeze. The hero can't on the round it thaws.
+// and carries no poison or freeze. The hero can't from its thaw to its next
+// READY (thawing).
 // The cue comes 350ms before the blow (305ms at BATTLE SPEED 2) and the
 // window opens 150ms (105ms) after it: a press on seeing the foe draw back
 // (a 200-330ms reaction) lands inside. At 180ms of draw-back the blow came
@@ -235,12 +238,14 @@ const KEEP_COMPANION_BOND = 1;
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 // BATTLE SPEED (GameState.battleSpeed: 1 / 1.5 / 2) divides every animation
 // in a battle through anim(): lunges, projectiles, NOVA, the boss wind-up,
-// damage pop-ups, the typewriter and the closing fades. What it leaves alone:
-// the input waits (every message still needs Z), the game logic and its
-// rolls, the fx wrappers' SCREEN SHAKE / FLASHES settings, and the slow fade
-// into the ending or epilogue (a story beat, not battle chrome). The floors
-// keep FASTER readable: a damage or heal number stays up at least
-// POPUP_MIN_MS, a status pop STATUS_POP_MIN_MS, a typed glyph TYPE_MIN_MS.
+// damage pop-ups, the typewriter, a plain line's own hold (LINE_AUTO_MS) and
+// the closing fades. What it leaves alone: the input waits (a line of news
+// still needs Z), the ATB gauges (atb.ts: the pace of play is the same at any
+// speed), the game logic and its rolls, the fx wrappers' SCREEN SHAKE /
+// FLASHES settings, and the slow fade into the ending or epilogue (a story
+// beat, not battle chrome). The floors keep FASTER readable: a damage or heal
+// number stays up at least POPUP_MIN_MS, a status pop STATUS_POP_MIN_MS, a
+// typed glyph TYPE_MIN_MS, a plain line LINE_AUTO_MIN_MS.
 const POPUP_MIN_MS = 500;
 // a damage/heal number's highest top edge (popNumber), 16px under the stat
 // windows' bottom (200), and the least it rises from where it starts
@@ -269,6 +274,15 @@ const TYPE_MIN_MS = 6;
 // (say), and what a rushed line of news stays on top of that
 const LINE_MIN_MS = 200;
 const NEWS_HOLD_MS = 350;
+// A plain line (say without news) moves on by itself this long after it is
+// all shown, a press still moving it on sooner: in ATB the foe's gauge fills
+// while the hero's menu is up, so a fight can't stop on every line for a key.
+// 700ms is about a short line's reading after its typing (a 30-glyph line
+// types in 0.3s); 350ms at BATTLE SPEED 2 would be under a reading, so it
+// stops at LINE_AUTO_MIN_MS. News (a payout, a level, a tip, a boss's
+// warning) still waits for a press.
+const LINE_AUTO_MS = 700;
+const LINE_AUTO_MIN_MS = 400;
 const FREEZE_TINT = 0x67e8f9;
 // a poison tick's purple, filled on the foe and multiplied on the hero, which
 // warmStatuses bakes their poison sheets in ahead
@@ -472,6 +486,10 @@ type MenuAction =
   | "ether"
   | "elixir"
   | "bomb";
+// What the ATB scheduler (runBattle) acts on next: a gauge full (the hero's
+// READY, the companion's or the foe's action) or "act", the hero's pick off
+// its menu (resolveAction)
+type AtbEvent = AtbActor | "act";
 // one flat action row, spells included at the same level as everything else;
 // a spell button carries its Spell and resolves as a "magic" action; "item"
 // and "skills" open their lists
@@ -735,7 +753,8 @@ export class BattleScene extends Phaser.Scene {
   // press met, and whose blow it was
   private timedLate = 0;
   private timedStrike = false;
-  // the round a frozen hero thaws on: no PARRY against that round's blow
+  // from a frozen hero's thaw to its next READY: no PARRY against the foe's
+  // blows meanwhile (the thaw's round had none, turn-based)
   private thawing = false;
 
   private playerHpBar!: Phaser.GameObjects.Rectangle;
@@ -747,7 +766,21 @@ export class BattleScene extends Phaser.Scene {
 
   private running = false;
   private night = false;
-  private waitingAction: { resolve: (a: MenuAction) => void } | null = null;
+  // ATB (atb.ts): each fighter acts as its gauge fills, and the clock runs
+  // only while nothing is `busy` (an action, its lines, a READY's tips, the
+  // opening blow), the hero's menu up or not, and not under the help. The
+  // gauges filled and the hero's pick wait in `atbQueue` in the order they
+  // came; `atbWake` hands the next to the scheduler waiting for one
+  // (nextAtbEvent). All set in create: the scene outlives a battle (init).
+  private atb!: AtbClock;
+  private gauges!: AtbGauges;
+  private busy = true;
+  private atbQueue: AtbEvent[] = [];
+  private atbWake: (() => void) | null = null;
+  // the hero's menu is up, from its READY until a pick (`picked`), and stays
+  // up (hidden) through the companion's and the foe's actions meanwhile
+  private menuOpen = false;
+  private picked: MenuAction = "fight";
   private origin: "Town" | "Dungeon" | "Forest" | "Snow" | "Volcano" | "Abyss" = "Town";
   // set for an ARENA bout (see arena.ts); null for every ordinary battle
   private arena: ArenaRun | null = null;
@@ -847,7 +880,9 @@ export class BattleScene extends Phaser.Scene {
   private pilfered = false;
   // ORC's BULWARK: halves the next enemy hit, then it's gone
   private guarded = false;
-  // DEFEND, for the enemy turn after it (battleRules DEFEND_MULT)
+  // DEFEND, for every foe action until the hero next acts, the wait on the
+  // menu at its next READY included (battleRules DEFEND_MULT; heroAct and
+  // loseTurn end it, heroAct says why)
   private defending = false;
   // the killing blow was a weakness spell's (WEAK FINISH, drops.ts)
   private weakFinish = false;
@@ -875,6 +910,14 @@ export class BattleScene extends Phaser.Scene {
 
   constructor() {
     super("Battle");
+  }
+
+  // The menu takes a press: up, and no action under way. A press while one
+  // plays (the companion's or the foe's, the menu hidden) is only ever a
+  // PARRY's or a PERFECT's (timedInput). The playtest harness reads it too
+  // (wait_menu).
+  private get waitingAction(): boolean {
+    return this.menuOpen && !this.busy;
   }
 
   init(data: {
@@ -1025,7 +1068,12 @@ export class BattleScene extends Phaser.Scene {
     this.skillTexts = [];
     this.inSkills = false;
     this.skillIndex = 0;
-    this.waitingAction = null;
+    // busy until runBattle's opening (FIRST STRIKE, the intro) is done: the
+    // clock starts with the scheduler's first wait
+    this.busy = true;
+    this.menuOpen = false;
+    this.atbQueue = [];
+    this.atbWake = null;
     this.typing = undefined;
 
     const unsubSaved = onSaved(() => showToast(this, "SAVED"));
@@ -1136,6 +1184,10 @@ export class BattleScene extends Phaser.Scene {
     // and a companion dismissed since the last one would leave its sprite here
     this.companionSprite = companionDef ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE) : undefined;
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
+    // the ATB clock (a boss's or giant's foe gauge at BOSS_FILL_MULT), a
+    // companion's gauge only with one along
+    this.atb = createAtb({ companion: !!this.companionSprite, boss: !!(this.enemy.boss || this.enemy.giant) });
+    this.gauges = new AtbGauges(this, !!this.companionSprite);
 
     this.heroIdle = this.idleBob(this.playerSprite, 1400, 0);
     this.enemyIdle = this.idleBob(this.enemySprite, 1700, 500, this.enemy.flying);
@@ -1475,6 +1527,8 @@ export class BattleScene extends Phaser.Scene {
   private onKey(e: KeyboardEvent): void {
     if (e.repeat) return;
     if (plainKey(e)) this.timedInput();
+    // the menu's only while it takes a press: up, and nothing under way (an
+    // action's press is a PARRY's or a PERFECT's, timedInput's above)
     if (!this.waitingAction) return;
     // the help over the menu (the menu's ends would show past its sides, so
     // the menu goes while it is up): any key shuts it and is not the menu's; "?"
@@ -1734,13 +1788,17 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // The menu's pick: the menu goes and the pick is queued for the scheduler,
+  // which takes it at once (nothing else waits while the menu takes a press:
+  // waitingAction), the clock stopping with it
   private resolveAction(action: MenuAction): void {
-    const waiter = this.waitingAction!;
-    this.waitingAction = null;
+    this.menuOpen = false;
+    this.picked = action;
     this.endRefusal();
     this.hideMenu();
     this.hintText.setText("");
-    waiter.resolve(action);
+    this.atbQueue.push("act");
+    this.atbWake?.();
   }
 
   // a key or tap that may be the PARRY (enemyLunge) or the PERFECT
@@ -1809,6 +1867,7 @@ export class BattleScene extends Phaser.Scene {
   // setInteractive() per item, so the keyboard flow stays untouched.
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     this.timedInput();
+    // as onKey: an action's tap is only a PARRY's or a PERFECT's
     if (!this.waitingAction) return;
     if (this.help.open) {
       this.help.hide();
@@ -2189,9 +2248,10 @@ export class BattleScene extends Phaser.Scene {
 
   private async runBattle(): Promise<void> {
     if (this.enemy.boss || this.enemy.giant) Sfx.boss();
-    // The opening line types out under the menu instead of waiting for a Z:
-    // nothing has happened yet to read past, and it was one press more in
-    // every fight. It stays in the box until the first action's line.
+    // The opening line types out with no Z to wait for: nothing has happened
+    // yet to read past, and it was one press more in every fight. It stays in
+    // the box, the menu coming up under it at the hero's first READY (1s in,
+    // atb.ts HERO_START), until the first line said.
     const intro = this.arena
       ? `ROUND ${this.arena.round + 1}: ${this.enemy.name}!`
       : (this.story?.intro ?? `${this.keeperName ?? this.enemy.name} ${this.keeperName ? "rises" : "blocks your way"}!`);
@@ -2211,122 +2271,228 @@ export class BattleScene extends Phaser.Scene {
 
     this.rollIntent();
     this.leaveArmed = false;
+    // The ATB scheduler: wait for the next event (nextAtbEvent, the clock
+    // running only meanwhile), play it out busy, then see whether the fight
+    // is over. The hero's READY opens its menu (heroReady), a pick acts on it
+    // (heroAct), and the companion's and the foe's full gauges act at once,
+    // the menu up or not (othersTurn). Gauges that fill in one frame go in
+    // the order they filled (atb.ts advanceAtb), all before the clock runs on.
     while (this.running) {
+      const ev = await this.nextAtbEvent();
+      if (!this.running) return;
+      if (ev === "act") await this.heroAct(this.picked);
+      else if (ev === "hero") await this.heroReady();
+      else await this.othersTurn(ev);
+      // the foe ran (enemyMove "flee"), the hero ran or left: end() is under way
+      if (!this.running) return;
+      // a COUNTER that felled the foe needs the hero standing
       if (GameState.player.hp <= 0) return this.defeat();
-
-      if (this.poisonTurns > 0) await this.poisonTick();
-      // the full LIMIT gauge explained, the first time the menu comes up
-      // with one (a gauge that filled on a fight's last blow is full at the
-      // next fight's start: said at a round's end, most fights never did)
-      await this.tip("limit");
-      await this.tip("intent");
-      await this.tip("charge");
-      await this.tip("perfect");
-      // a frozen hero forfeits this action (null matches no case below); the
-      // companion and the enemy still take their turns
-      let action = this.frozen ? null : await this.playerTurn();
-      // the ARENA can be left, not fled: the first ESC:QUIT only asks, back to
-      // the menu with no turn spent; the second ends the run with what it has
-      // won (arena.ts)
-      while (action === "run" && this.arena && !this.leaveArmed) {
-        this.leaveArmed = true;
-        await this.say("Leave the ARENA? Prize so far is kept. ESC again.");
-        action = await this.playerTurn();
-      }
-      if (action !== "run") this.leaveArmed = false;
-      if (!action) await this.thaw();
-
-      switch (action) {
-        case "foe":
-          return this.practiceFoe(this.practice!, 1);
-        case "run": {
-          if (this.practice) return this.exitPractice(this.practice);
-          // the second ESC:QUIT, once the first has asked (above)
-          if (this.arena) return this.quitArena(this.arena);
-          this.resetCombo();
-          if (Math.random() < 0.5 + GameState.perk("fleet")) {
-            Sfx.run();
-            await Promise.all([this.runOff(), this.say("You escaped!")]);
-            if (GameState.streak >= STREAK_MIN) {
-              await this.say(`Win streak of ${GameState.streak} lost!`);
-            }
-            GameState.streak = 0;
-            // stolen gold (or anything else gained this fight) is otherwise
-            // unsaved on this path — victory()/defeat() both save, RUN didn't
-            GameState.save();
-            return this.end();
-          }
-          await this.say("Can't escape!");
-          break;
-        }
-        case "fight":
-          await this.playerAttack();
-          break;
-        case "magic":
-          await this.castSpell(this.pendingSpell);
-          break;
-        case "skill":
-          await this.castSkill(this.pendingSkill);
-          break;
-        case "potion":
-          await this.usePotion();
-          break;
-        case "mPotion":
-          await this.useMPotion();
-          break;
-        case "candy":
-          await this.throwCandy();
-          break;
-        case "hiPotion":
-          await this.useHiPotion();
-          break;
-        case "ether":
-          await this.useEther();
-          break;
-        case "elixir":
-          await this.useElixir();
-          break;
-        case "bomb":
-          await this.throwBomb();
-          break;
-        case "steal":
-          await this.attemptSteal();
-          break;
-        case "defend":
-          await this.defend();
-          break;
-        case "limit":
-          await this.limitBreak();
-          break;
-      }
-
-      if (!this.running) return;
       if (this.enemy.curHp <= 0) return this.victory();
-
-      await this.companionAttack();
-      if (!this.running) return;
-      if (this.enemy.curHp <= 0) return this.victory();
-
-      // a SWIFT elite (elite.ts) may act again: not out of a turn it lost
-      // (stuck), nor to loose the strike it has just wound up
-      const again = !this.stuck && !this.staggered && actsAgain(this.elite);
-      await this.enemyTurn();
-      if (again && this.running && !this.charging && !this.staggered && GameState.player.hp > 0 && this.enemy.curHp > 0) {
-        // no line of its own (it was a key between the two blows): the tag
-        // pops as it gathers itself (a row over where a move's ATK+ or DEF+
-        // would, and from x 684: at 664 it shared 14px with the second blow's
-        // PARRY!, which ends at 676), and its beat before the blow is the pause
-        this.flashStatus("AGAIN!", ELITES.swift.color, this.enemySprite.x - 180, this.enemySprite.y - 56, 8);
-        await this.enemyTurn();
-      }
-      // the foe ran (enemyMove "flee"): the fight is over, end() is under way
-      if (!this.running) return;
-      this.defending = false;
-      this.thawing = false;
-      // felled by a COUNTER
-      if (this.running && this.enemy.curHp <= 0 && GameState.player.hp > 0) return this.victory();
-      await this.tickWard();
     }
+  }
+
+  // The scheduler's wait (runBattle): the next event at once if one is
+  // queued, else when update() queues a gauge that filled or the menu a pick
+  // (resolveAction). The clock runs only while this waits: `busy` is down
+  // from here until an event is taken.
+  private nextAtbEvent(): Promise<AtbEvent> {
+    return new Promise((resolve) => {
+      const take = (): void => {
+        const ev = this.atbQueue.shift();
+        if (ev === undefined) return;
+        this.atbWake = null;
+        this.busy = true;
+        resolve(ev);
+      };
+      this.busy = false;
+      this.atbWake = take;
+      take();
+    });
+  }
+
+  // The hero's gauge full (READY): a thaw's no-PARRY over (it lasts to this
+  // READY), the poison's tick and the first-time tips, then the menu up
+  // until a pick, the clock running on meanwhile (Active); or, frozen, the
+  // READY lost (loseTurn). DEFEND holds on through it to the next action
+  // (heroAct).
+  private async heroReady(): Promise<void> {
+    this.thawing = false;
+    if (this.poisonTurns > 0) await this.poisonTick();
+    // what the gauges mean, before anything else the first menu explains
+    await this.tip("atb");
+    // the full LIMIT gauge explained, the first time the menu comes up
+    // with one (a gauge that filled on a fight's last blow is full at the
+    // next fight's start: said at a round's end, most fights never did)
+    await this.tip("limit");
+    await this.tip("intent");
+    await this.tip("charge");
+    await this.tip("perfect");
+    if (this.frozen) return this.loseTurn();
+    this.menuOpen = true;
+    this.renderMenu();
+  }
+
+  // A frozen hero's READY lost, the turn-based "lose your next turn": the
+  // thaw (no PARRY until the next READY) and the gauge spent with nothing
+  // done. It counts as the hero's action, as sim-battle has it: DEFEND ends
+  // here as in heroAct.
+  private async loseTurn(): Promise<void> {
+    this.defending = false;
+    await this.thaw();
+    spendAtb(this.atb, "hero");
+  }
+
+  // The hero's pick off the menu, played out, then its gauge spent. The
+  // ARENA can be left, not fled: the first ESC:QUIT only asks, back to the
+  // menu with the gauge kept; the second ends the run with what it has won
+  // (arena.ts). A RUN that fails ("Can't escape!") spends the gauge.
+  private async heroAct(action: MenuAction): Promise<void> {
+    if (action === "run" && this.arena && !this.leaveArmed) {
+      this.leaveArmed = true;
+      await this.say("Leave the ARENA? Prize so far is kept. ESC again.");
+      this.menuOpen = true;
+      this.renderMenu();
+      return;
+    }
+    if (action !== "run") this.leaveArmed = false;
+    // DEFEND holds until here, the next action (the ARENA's asking above is
+    // none), the wait on the menu at the READY before it included. Ended at
+    // that READY it held only HERO_FILL_MS (2s) after the brace, and a boss's
+    // wound-up strike that came later went through it: sim-battle, before
+    // WARD, a Lv14 hero with the WOLF and its gear beat the GLACIER GOLEM in
+    // 91% of fights turn-based; in ATB 17% with DEFEND ended at the READY,
+    // 91% with it held to here. Held to the foe's next action instead, a
+    // quick hand could DEFEND and FIGHT again before the blow came, braced
+    // and striking both.
+    this.defending = false;
+    switch (action) {
+      case "foe":
+        return this.practiceFoe(this.practice!, 1);
+      case "run": {
+        if (this.practice) return this.exitPractice(this.practice);
+        // the second ESC:QUIT, once the first has asked (above)
+        if (this.arena) return this.quitArena(this.arena);
+        this.resetCombo();
+        if (Math.random() < 0.5 + GameState.perk("fleet")) {
+          this.endAtb();
+          Sfx.run();
+          await Promise.all([this.runOff(), this.say("You escaped!")]);
+          if (GameState.streak >= STREAK_MIN) {
+            await this.say(`Win streak of ${GameState.streak} lost!`);
+          }
+          GameState.streak = 0;
+          // stolen gold (or anything else gained this fight) is otherwise
+          // unsaved on this path — victory()/defeat() both save, RUN didn't
+          GameState.save();
+          return this.end();
+        }
+        await this.say("Can't escape!");
+        break;
+      }
+      case "fight":
+        await this.playerAttack();
+        break;
+      case "magic":
+        await this.castSpell(this.pendingSpell);
+        break;
+      case "skill":
+        await this.castSkill(this.pendingSkill);
+        break;
+      case "potion":
+        await this.usePotion();
+        break;
+      case "mPotion":
+        await this.useMPotion();
+        break;
+      case "candy":
+        await this.throwCandy();
+        break;
+      case "hiPotion":
+        await this.useHiPotion();
+        break;
+      case "ether":
+        await this.useEther();
+        break;
+      case "elixir":
+        await this.useElixir();
+        break;
+      case "bomb":
+        await this.throwBomb();
+        break;
+      case "steal":
+        await this.attemptSteal();
+        break;
+      case "defend":
+        await this.defend();
+        break;
+      case "limit":
+        await this.limitBreak();
+        break;
+    }
+    spendAtb(this.atb, "hero");
+  }
+
+  // The companion's or the foe's gauge full: its action at once. The hero's
+  // menu, if up, is put away for it, its list and cursor kept (stowMenu), and
+  // comes back as it was (unstowMenu): a press meanwhile is only a PARRY's
+  // (onKey). A hero frozen meanwhile loses the READY it had (loseTurn).
+  private async othersTurn(who: "companion" | "foe"): Promise<void> {
+    const open = this.menuOpen;
+    if (open) this.stowMenu();
+    if (who === "companion") await this.companionAttack();
+    else await this.foeTurn();
+    spendAtb(this.atb, who);
+    if (!open || !this.menuOpen || !this.running || GameState.player.hp <= 0 || this.enemy.curHp <= 0) return;
+    if (!this.frozen) return this.unstowMenu();
+    this.menuOpen = false;
+    this.inItems = false;
+    this.inSkills = false;
+    await this.loseTurn();
+  }
+
+  // The foe's action: its turn, a SWIFT elite's second, and one off WARD
+  private async foeTurn(): Promise<void> {
+    // a SWIFT elite (elite.ts) may act again: not out of a turn it lost
+    // (stuck), nor to loose the strike it has just wound up
+    const again = !this.stuck && !this.staggered && actsAgain(this.elite);
+    await this.enemyTurn();
+    if (again && this.running && !this.charging && !this.staggered && GameState.player.hp > 0 && this.enemy.curHp > 0) {
+      // no line of its own (it was a key between the two blows): the tag
+      // pops as it gathers itself (a row over where a move's ATK+ or DEF+
+      // would, and from x 684: at 664 it shared 14px with the second blow's
+      // PARRY!, which ends at 676), and its beat before the blow is the pause
+      this.flashStatus("AGAIN!", ELITES.swift.color, this.enemySprite.x - 180, this.enemySprite.y - 56, 8);
+      await this.enemyTurn();
+    }
+    // the foe ran (enemyMove "flee"), or someone fell (the scheduler's to
+    // settle: defeat, or victory to a COUNTER)
+    if (!this.running || GameState.player.hp <= 0 || this.enemy.curHp <= 0) return;
+    await this.tickWard();
+  }
+
+  // The menu, or the list open over it, put away for the companion's or the
+  // foe's action (othersTurn): which list and its cursor stay as they were
+  private stowMenu(): void {
+    this.endRefusal();
+    this.hideMenu();
+    if (this.inItems) this.hideItems();
+    if (this.inSkills) this.hideSkills();
+    this.hintText.setText("");
+  }
+
+  // ...and back after it as it was, its greys redone (MP a SAP took)
+  private unstowMenu(): void {
+    if (this.inSkills) this.renderSkills();
+    else if (this.inItems) this.renderItems();
+    else this.renderMenu();
+  }
+
+  // The fight is over (won, lost, fled, left, the yard's next foe): no menu,
+  // and the gauges go. The clock has stopped already: the scheduler is done
+  // and busy for good.
+  private endAtb(): void {
+    this.menuOpen = false;
+    this.gauges.setVisible(false);
   }
 
   // FIRST STRIKE: the blow before the fight's first turn. The hero's is a
@@ -2357,8 +2523,10 @@ export class BattleScene extends Phaser.Scene {
   // said no other yet: the first fight already stops for PARRY (and often
   // the foe's tag), and its own hint, ANY KEY:PERFECT, has been up over
   // every FIGHT since; 51 glyphs (touch 47), in the battle help's words,
-  // the MP a PERFECT gives back with them.
-  private async tip(id: "parry" | "limit" | "intent" | "react" | "charge" | "perfect"): Promise<void> {
+  // the MP a PERFECT gives back with them. The ATB gauges, at the first READY
+  // (heroReady), before every other: 42 glyphs on either input, the foe's
+  // own gauge being why a menu left up gets hit.
+  private async tip(id: "atb" | "parry" | "limit" | "intent" | "react" | "charge" | "perfect"): Promise<void> {
     const seen = GameState.seenTips;
     if (!seen || seen.includes(id) || this.practice || !this.running || GameState.player.hp <= 0) return;
     if (id === "limit" && !limitFull(this.limit)) return;
@@ -2380,6 +2548,7 @@ export class BattleScene extends Phaser.Scene {
         keyHint("TIP: any key as the frame shuts gold: PERFECT, +MP.", "TIP: tap as the frame shuts gold: PERFECT, +MP."),
         true,
       );
+    if (id === "atb") return this.say("TIP: act when your bar fills. Foes do too!", true);
     // 52 glyphs
     if (id === "react") return this.say("TIP: BRN+ice, CHL+bolt, PSN+fire: a status reacts!", true);
     if (id === "intent") return this.say(`TIP: the blinking >${this.intentMove?.name} is the foe's next move.`, true);
@@ -2391,7 +2560,8 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  // one enemy turn spent, whether it attacked, regrew or was the thaw round
+  // one foe action spent (foeTurn), whatever it did: WARD's turns are the
+  // foe's
   private async tickWard(): Promise<void> {
     if (this.wardTurns === 0) return;
     this.wardTurns -= 1;
@@ -2399,13 +2569,6 @@ export class BattleScene extends Phaser.Scene {
     this.updateStatus();
     // a hero the last blow just felled goes straight to defeat() instead
     if (GameState.player.hp > 0) await this.say("Your WARD fades.");
-  }
-
-  private playerTurn(): Promise<MenuAction> {
-    this.renderMenu();
-    return new Promise((resolve) => {
-      this.waitingAction = { resolve };
-    });
   }
 
   private async playerAttack(): Promise<void> {
@@ -3161,8 +3324,9 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  // The turn spent bracing for the enemy's next hit (guardHit), which
-  // answers a wind-up's CHG before WARD. It holds the combo where it is: a
+  // The turn spent bracing for the enemy's hits until the hero next acts,
+  // the wait on the menu included (guardHit, heroAct), which answers a
+  // wind-up's CHG before WARD. It holds the combo where it is: a
   // brace is part of the bout's rhythm, FIGHT, FIGHT, brace, COUNTER, and
   // breaking the combo on it made answering a boss's CHG cost every FIGHT
   // after it up to 80% of its damage (alone, the fight ran longer for
@@ -3207,16 +3371,16 @@ export class BattleScene extends Phaser.Scene {
     await this.say("You failed to steal anything!");
   }
 
-  // the caught monster fights alongside the hero: one follow-up strike (or its
-  // species skill) per turn, scaled by its species attack plus half the hero's
-  // level and its bond, times COMPANION_ATK_MULT
+  // the caught monster fights alongside the hero: one strike (or its species
+  // skill) each time its ATB gauge fills, scaled by its species attack plus
+  // half the hero's level and its bond, times COMPANION_ATK_MULT
   private async companionAttack(): Promise<void> {
     const name = GameState.companion;
     const def = name ? Object.values(ENEMIES).find((e) => e.name === name) : undefined;
     if (!name || !def || !this.companionSprite) return;
     // one more round fought together — grows this companion's permanent
     // bond bonus (see GameState.companionBondBonus); this fires once per
-    // surviving round, so a long fight builds bond faster than a one-shot kill.
+    // action of its, so a long fight builds bond faster than a one-shot kill.
     // TAMER (perks.ts) doubles it: two a round can step over a tenth, but every
     // reading of it (BOND+n, PARTNER, the achievement) is an "at least".
     const wasPartner = GameState.isPartner(name);
@@ -3815,6 +3979,7 @@ export class BattleScene extends Phaser.Scene {
   private async enemyFlee(): Promise<void> {
     const gold = this.snatched;
     this.snatched = 0;
+    this.endAtb();
     // off the screen, its tags with it
     this.foeGone = true;
     this.updateEnemyStatus();
@@ -4075,7 +4240,8 @@ export class BattleScene extends Phaser.Scene {
     await this.say(`${this.enemy.name} regrows its moss! +${healed} HP`);
   }
 
-  // start of round: the tick can't take the last HP (see POISON_PCT)
+  // at each READY of the hero's (heroReady), POISON_TURNS of them: the tick
+  // can't take the last HP (see POISON_PCT)
   private async poisonTick(): Promise<void> {
     const dmg = poisonTickDamage(GameState.effMaxHp(), GameState.player.hp);
     this.poisonTurns -= 1;
@@ -4277,12 +4443,33 @@ export class BattleScene extends Phaser.Scene {
     this.shieldOverlay.setPosition(this.playerSprite.x + shield.x * 2, this.playerSprite.y + shield.y * 2);
   }
 
-  update(): void {
+  update(_time: number, delta: number): void {
     if (this.practice) this.refillHero();
     this.syncGear();
     this.syncShadow(this.heroStance);
     this.syncShadow(this.enemyStance);
     if (this.companionStance) this.syncShadow(this.companionStance);
+    this.tickAtb(delta);
+  }
+
+  // The ATB clock, by the frame's delta (atb.ts caps a step), while nothing
+  // is under way (busy) and the help is shut: the hero's menu up keeps it
+  // going (Active). Gauges that filled queue in the order they filled and
+  // wake the scheduler (nextAtbEvent). The gauges drawn every frame, READY
+  // on the hero's while its menu waits on a pick, and on the companion's or
+  // the foe's only while it stands in the queue behind another's action. A
+  // gauge that fills with nothing under way is taken in the same frame and
+  // acts with its bar full: READY takes the bar's place (AtbGauges), and
+  // shown for that frame it would only flash (an absent companion's row is
+  // none).
+  private tickAtb(delta: number): void {
+    if (this.running && !this.busy && !this.help.open) {
+      this.atbQueue.push(...advanceAtb(this.atb, delta));
+      if (this.atbQueue.length > 0) this.atbWake?.();
+    }
+    this.gauges.set("hero", atbShare(this.atb, "hero"), this.menuOpen);
+    this.gauges.set("companion", atbShare(this.atb, "companion"), this.atbQueue.includes("companion"));
+    this.gauges.set("foe", atbShare(this.atb, "foe"), this.atbQueue.includes("foe"));
   }
 
   // Puts a fighter, already at its scale, on the ground at groundY (a flier
@@ -4787,6 +4974,7 @@ export class BattleScene extends Phaser.Scene {
 
   private async victory(caught = false): Promise<void> {
     this.running = false;
+    this.endAtb();
     this.enemyIdle?.stop();
     // felled the round it was stunned (the companion's blow after BOLT's)
     this.hideStun();
@@ -4950,6 +5138,7 @@ export class BattleScene extends Phaser.Scene {
   // gold and your win streak, with everything else intact.
   private async defeat(): Promise<void> {
     this.running = false;
+    this.endAtb();
     this.heroIdle?.stop();
     if (this.arena) return this.arenaDefeat(this.arena);
     if (this.practice) return this.exitPractice(this.practice);
@@ -5027,6 +5216,7 @@ export class BattleScene extends Phaser.Scene {
   // paid bout by bout), the clear's bonus is lost, and the hero walks out as
   // is, no 1 HP as after a fall.
   private async quitArena(run: ArenaRun): Promise<void> {
+    this.endAtb();
     this.resetCombo();
     await this.say("You leave the ARENA.");
     return this.endArena(run, run.round, run.purse, false);
@@ -5066,6 +5256,7 @@ export class BattleScene extends Phaser.Scene {
   // the yard's next bout, `step` foes along the roster
   private practiceFoe(run: PracticeRun, step: number): void {
     this.running = false;
+    this.endAtb();
     this.cameras.main.fadeOut(this.anim(300), 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       const foe = run.foe + step;
@@ -5084,6 +5275,7 @@ export class BattleScene extends Phaser.Scene {
 
   private end(): void {
     this.running = false;
+    this.endAtb();
     this.cameras.main.fadeOut(this.anim(400), 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       // init() already narrowed origin to a scene key, so it is the target
@@ -5093,15 +5285,17 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  // A line typed out, then a key or tap to go on (awaitAdvance). One while it
-  // still types shows the rest of it at once and is not the one that goes on:
-  // a late PARRY or PERFECT press lands here, and must not skip the line of
-  // the blow it missed. But the line then stays as long as its typing would
-  // have taken (LINE_MIN_MS at least) before a press can move on: with the
-  // wait starting a frame after the rush, two presses were a line gone, and
-  // mashed at 130ms a payout was up for 0.22s where its typing had held it
-  // 0.5s. A rushed line of `news` holds NEWS_HOLD_MS more: the payout, a
-  // level, a map, a boss's warning, a tip. A line left to type itself out
+  // A line typed out, then on: a line of `news` (the payout, a level, a map,
+  // a boss's warning, a tip) at a key or tap (awaitAdvance), any other by
+  // itself LINE_AUTO_MS after or at a press before that (autoAdvance), as the
+  // ATB clock waits on every line. A press while it still types shows the
+  // rest of it at once and is not the one that goes on: a late PARRY or
+  // PERFECT press lands here, and must not skip the line of the blow it
+  // missed. But the line then stays as long as its typing would have taken
+  // (LINE_MIN_MS at least) before a press can move on: with the wait starting
+  // a frame after the rush, two presses were a line gone, and mashed at 130ms
+  // a payout was up for 0.22s where its typing had held it 0.5s. A rushed
+  // line of news holds NEWS_HOLD_MS more. A line left to type itself out
   // moves on at the first press after, as it always did, so who reads loses
   // no time to this. While it types or holds the hint line is blank, since
   // no press goes on yet.
@@ -5109,11 +5303,12 @@ export class BattleScene extends Phaser.Scene {
     return new Promise((resolve) => {
       const typed = text.length * this.anim(TYPE_MS, TYPE_MIN_MS);
       const ready = this.time.now + Math.max(LINE_MIN_MS, typed) + (news ? this.anim(NEWS_HOLD_MS, NEWS_HOLD_MS / 2) : 0);
+      const next = (): void => (news ? this.awaitAdvance(resolve) : this.autoAdvance(resolve));
       const shown = (rushed = false): void => {
         stop();
         const wait = rushed ? ready - this.time.now : 0;
-        if (wait > 1) this.time.delayedCall(wait, () => this.awaitAdvance(resolve));
-        else this.awaitAdvance(resolve);
+        if (wait > 1) this.time.delayedCall(wait, next);
+        else next();
       };
       const rush = (): void => {
         if (!this.typing) return;
@@ -5178,6 +5373,28 @@ export class BattleScene extends Phaser.Scene {
     };
     this.input.keyboard?.on("keydown", onKey);
     this.input.once("pointerdown", done);
+  }
+
+  // A plain line's end (say): it moves on by itself after LINE_AUTO_MS, or
+  // at a press before that as awaitAdvance's would. No ANY KEY:CONTINUE: no
+  // press is needed, and the hint line stays blank.
+  private autoAdvance(resolve: () => void): void {
+    let over = false;
+    let timer: Phaser.Time.TimerEvent | undefined;
+    const onKey = (e: KeyboardEvent): void => {
+      if (plainKey(e)) done();
+    };
+    const done = (): void => {
+      if (over) return;
+      over = true;
+      timer?.remove();
+      this.input.keyboard?.off("keydown", onKey);
+      this.input.off("pointerdown", done);
+      resolve();
+    };
+    timer = this.time.delayedCall(this.anim(LINE_AUTO_MS, LINE_AUTO_MIN_MS), done);
+    this.input.keyboard?.on("keydown", onKey);
+    this.input.on("pointerdown", done);
   }
 
   private tweenPromise(target: Phaser.GameObjects.GameObject, props: object, duration: number, onUpdate?: () => void): Promise<void> {

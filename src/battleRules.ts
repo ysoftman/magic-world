@@ -162,7 +162,9 @@ export const WARD_TURNS = 3;
 export const WARD_MULT = 0.5;
 export const WARD_COLOR = 0x93c5fd;
 
-// DEFEND (D) spends the hero's turn bracing: the enemy turn after it lands
+// DEFEND (D) spends the hero's action bracing: every enemy hit from then
+// until the hero next acts (ATB: the wait on the menu at its next READY
+// included; a READY lost frozen counts as acting; BattleScene heroAct) lands
 // at this share, never below 1, crits and telegraphed strikes included. WARD
 // or BULWARK, when up, halve the hit instead; the three never stack. It is
 // the answer to a wind-up a hero has before WARD (Lv18) or the MP for it,
