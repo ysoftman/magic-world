@@ -80,7 +80,7 @@ finally:
 - 진행 당기기: `g.gs` 로 `G.quest` 플래그·`G.inventory`·`G.player` 를 바꾸고 `G.save()`. 지역은 `g.start("Snow")` 처럼 바로 연다(숲은 `{}`). 적 키는 `src/monsters.ts` 의 `ENEMIES`.
 - 시간·계절: `G.minutes` 를 설정한다(하루 = 1440, 계절 = 4일). 날씨·이벤트는 실시간 기준 `econDay` 라 시계로는 바뀌지 않는다.
 - 토스트: `g.scene(key, "const t = s.children.getByName('__toast'); return t && t.alpha > 0.05 ? t.text : null")` 를 짧은 간격으로 읽는다.
-- 게임패드: `Game(pad=True)` 뒤 `g.pad(i)`. 매핑은 `src/ui/Gamepad.ts` 와 README 게임패드 표.
+- 게임패드: `Game(pad=True)` 뒤 `g.pad(i)`. 매핑은 `src/ui/Gamepad.ts`.
 - 키 중복: `g.keydown_counts()` 가 `[1, 1, 1]` 이 아니면 `src/keyboardQueueFix.ts` 가 빠졌거나 Phaser 가 바뀐 것이다(AGENTS.md "기타").
 - 빌드 결과(dist): 서버를 띄우지 말고 `page.route` 로 `dist/` 파일을 바로 내려 준다(폰트 오프라인 확인에 쓴 방식).
 

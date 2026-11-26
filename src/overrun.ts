@@ -50,7 +50,7 @@
 // overrun one does not come back until the field is built again (a fight, a
 // way out and in): a zone's pack pays once, 15 kills or so, and then it is
 // the grass's rate. And a foe that can be overrun is far under the hero (the
-// levels in README), so its purse is small change either way.
+// levels in AGENTS.md, "압도"), so its purse is small change either way.
 // That 0.96 was measured before pack battles (5beadcd, aacd708): in the cave,
 // the forest, the snow field and the volcano a meeting not overrun is now a
 // fight of 2.4 foes on average, which pays and lasts more, so there it must
@@ -98,9 +98,9 @@ function heroNow(): { atk: number; def: number; maxHp: number } {
 /**
  * Whether the hero overruns `species` by day: the BOUNTY BOARD leaves such a
  * species out of the day's roll (gameState bountyPool), its kills being
- * small change for no work. Judged as the README's levels are, by day and
- * without the meal or the blessing, which last a few fights and not the
- * bounty's day; nor does the bestiary or the OVERRUN setting matter, a
+ * small change for no work. Judged as the levels in AGENTS.md ("압도") are,
+ * by day and without the meal or the blessing, which last a few fights and
+ * not the bounty's day; nor does the bestiary or the OVERRUN setting matter, a
  * species not yet seen falling at a touch after its first fight and one
  * fought with OVERRUN off in a single blow.
  */
