@@ -54,10 +54,14 @@ const FILL_COLOR = 0xe2e8f0;
 // LIMIT gauge's gold (BattleScene LIMIT_FULL_COLOR, 14.5:1 on the window), x
 // 608..688 (5 x 16). In place, not beside: label, bar and an 80px READY with
 // 12px gaps would leave the bar 48px of the 216 between the window's 20px
-// margins, and a full bar says nothing READY does not. It blinks as the full
-// LIMIT gauge does, but not under the OS's reduced motion.
+// margins, and a full bar says nothing READY does not. It blinks at the full
+// LIMIT gauge's pace, but not under the OS's reduced motion, and its dim end
+// stays readable: over the opaque #0b0b2b the gold at alpha a blends to
+// a x #fde047 + (1 - a) x #0b0b2b, 4.5:1 from a 0.525. At LIMIT's 0.45 it was
+// 3.6:1; at 0.55 (140/255 in 8 bits) 4.86:1, its luminance still falling from
+// 0.75 to 0.22, a blink as plain as LIMIT's.
 const READY_COLOR = "#fde047";
-const BLINK_ALPHA = 0.45;
+const BLINK_ALPHA = 0.55;
 const BLINK_MS = 420;
 // the stat windows' depth (BattleScene STAT_DEPTH): over the effect sheets
 // (0) and the damage numbers (1), under the menu hint (30)
