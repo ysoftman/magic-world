@@ -1391,6 +1391,9 @@ const HOME_STUCK_MS = 3000;
 const ALERT_SFX_GAP_MS = 400;
 let alertSfxAt = 0;
 
+// how far off straight up or down a roamer's heading must be to turn it
+const ROAMER_TURN_X = 0.2;
+
 /**
  * A frame of every roamer's wander: a pause, then a walk at its speed to a
  * new spot in its box, kept inside the box whatever pushed it. The scenes
@@ -1403,6 +1406,9 @@ let alertSfxAt = 0;
  */
 export function wanderRoamers(roamers: readonly Roamer[], delta: number, hunt?: Hunt): void {
   for (const r of roamers) {
+    // the art faces left: mirror it to face the way it walks (last frame's
+    // heading), held while it walks mostly up or down so it does not flicker
+    if (Math.abs(r.headX) > ROAMER_TURN_X) r.sprite.setFlipX(r.headX > 0);
     const st = r.stalk;
     if (st && st.mode !== "roam") {
       if (hunt) pursue(r, st, delta, hunt);
@@ -1582,8 +1588,8 @@ function goHome(r: Roamer, st: Stalk, delta: number, level?: readonly (readonly 
 // - "foe": the roamer reaches a hero whose back is to it (looking away, as it
 //   last walked: stood still or walking off). The foe opens with one blow.
 // - null: face to face, from the side, or a roamer yet to take a step.
-// A roamer has no drawn facing (most are front-on art, and a flip would not
-// show), so its back is where it is walking, or last walked, from: what the
+// A roamer faces the way it walks (wanderRoamers mirrors it), so its back is
+// where it is walking, or last walked, from: what the
 // player reads is "it is going away from me", or "it stopped with its back
 // to me". Moving counted alone at first, and a hero walking up as people do
 // met 6% of its fights on an AMBUSH: a roamer walks a second or two at a time
