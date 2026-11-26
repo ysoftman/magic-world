@@ -11,14 +11,16 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // clear from the foe window's outline (y 202) down: a pack's foes stand in x
 // 820..1120 (AGENTS.md, the pack spec), right of the ATB window's gap (x
 // 496..784), and no foe in a pack is a boss or giant (tops at 264..284).
-// The highest head in a pack is the WISP's, a flier, at y 264; the lowest the
-// SALAMANDER's at 376 (measured in the battle, 2x art, at rest).
+// The highest heads in a pack (pack.ts FIELD_FOES) are the WASP's and the
+// FROST MOTH's, fliers, at y 296; the lowest the SALAMANDER's at 376
+// (measured in the battle, 2x art, at rest).
 //
 // A plate: a window as the ATB gauges' (#0b0b2b, alpha 1, its white outline a
 // 2px band outside the fill, gridOutline), 72 x 20 inside, 76 x 24 with the
-// band: as wide as half a 128px foe (the BAT, the widest in a pack), so three
-// foes 150px apart keep 74px between plates. In it, 4px in from each side,
-// two bars 64px (32 cells) long: HP over the ATB gauge, 2px apart.
+// band: as wide as half a 128px foe (the BAT and the FIRE IMP, the widest in
+// a pack), so three foes 150px apart keep 74px between plates. In it, 4px in
+// from each side, two bars 64px (32 cells) long: HP over the ATB gauge, 2px
+// apart.
 const PLATE_W = 72;
 const PLATE_H = 20;
 const PLATE_COLOR = 0x0b0b2b;
@@ -58,9 +60,10 @@ const MARK_EDGE = 0x1a1028;
 const MARK_BOB_PX = 4;
 const MARK_BOB_MS = 500;
 // The whole stack, the bobbing mark at its peak included, stays from y 208
-// down: 6px under the stat windows' outline (to 202). The WISP's (head 264)
-// peaks right there, 208; a taller head would push the stack down onto it
-// rather than into the foe window.
+// down: 6px under the stat windows' outline (to 202). Over a pack's highest
+// heads (296) it peaks at 240, 32px clear, so no pack foe moves it; a head
+// over 264 (none in a pack) would push the stack down onto it rather than
+// into the foe window.
 const STACK_TOP_MIN = 208;
 // Left and right: a plate's band keeps from x 808, 8px right of FIRST
 // STRIKE's OFF GUARD! (x 480..800, centred at x 640, y 216..264 as it rises,
