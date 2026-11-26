@@ -783,6 +783,9 @@ export class BattleScene extends Phaser.Scene {
   // the hero's menu is up, from its READY until a pick (`picked`), and stays
   // up (hidden) through the companion's and the foe's actions meanwhile
   private menuOpen = false;
+  // the fight is decided (won, lost, fled, left, caught: endAtb): a line from
+  // then on waits for a key as news does (say)
+  private decided = false;
   private picked: MenuAction = "fight";
   private origin: "Town" | "Dungeon" | "Forest" | "Snow" | "Volcano" | "Abyss" = "Town";
   // set for an ARENA bout (see arena.ts); null for every ordinary battle
@@ -1077,6 +1080,7 @@ export class BattleScene extends Phaser.Scene {
     this.menuOpen = false;
     this.atbQueue = [];
     this.atbWake = null;
+    this.decided = false;
     this.typing = undefined;
 
     const unsubSaved = onSaved(() => showToast(this, "SAVED"));
@@ -2491,10 +2495,14 @@ export class BattleScene extends Phaser.Scene {
     else this.renderMenu();
   }
 
-  // The fight is over (won, lost, fled, left, the yard's next foe): no menu,
-  // and the gauges go. The clock has stopped already: the scheduler is done
-  // and busy for good.
+  // The fight is decided (won, lost, fled, left, caught, the yard's next
+  // foe): no menu, and the gauges go. The clock has stopped already: the
+  // scheduler is done and busy for good. Every line from here waits for a
+  // key (decided, say): a line moves on by itself only so a fight's clock
+  // isn't held, and an ARENA's "ARENA CLEARED! 1/1 bouts won!" and "Prize:
+  // +45G" went by in 1.4s to the town, a fall's three lines likewise.
   private endAtb(): void {
+    this.decided = true;
     this.menuOpen = false;
     this.gauges.setVisible(false);
   }
@@ -3236,6 +3244,8 @@ export class BattleScene extends Phaser.Scene {
       const old = GameState.companion;
       const joins = !old || old === name || GameState.companionBondBonus(old) < KEEP_COMPANION_BOND;
       if (joins) GameState.companion = name;
+      // decided: its line waits for a key (victory follows it)
+      this.endAtb();
       await this.catchFx(joins);
       await this.say(joins ? `You caught ${name}! It joins your party!` : `You caught ${name}! It waits in your bestiary.`);
       Sfx.victory();
@@ -5290,9 +5300,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // A line typed out, then on: a line of `news` (the payout, a level, a map,
-  // a boss's warning, a tip) at a key or tap (awaitAdvance), any other by
-  // itself LINE_AUTO_MS after or at a press before that (autoAdvance), as the
-  // ATB clock waits on every line. A press while it still types shows the
+  // a boss's warning, a tip), and every line once the fight is decided
+  // (endAtb), at a key or tap (awaitAdvance); any other by itself
+  // LINE_AUTO_MS after or at a press before that (autoAdvance), as the ATB
+  // clock waits on every line. A press while it still types shows the
   // rest of it at once and is not the one that goes on: a late PARRY or
   // PERFECT press lands here, and must not skip the line of the blow it
   // missed. But the line then stays as long as its typing would have taken
@@ -5303,7 +5314,8 @@ export class BattleScene extends Phaser.Scene {
   // moves on at the first press after, as it always did, so who reads loses
   // no time to this. While it types or holds the hint line is blank, since
   // no press goes on yet.
-  private say(text: string, news = false): Promise<void> {
+  private say(text: string, isNews = false): Promise<void> {
+    const news = isNews || this.decided;
     return new Promise((resolve) => {
       const typed = text.length * this.anim(TYPE_MS, TYPE_MIN_MS);
       const ready = this.time.now + Math.max(LINE_MIN_MS, typed) + (news ? this.anim(NEWS_HOLD_MS, NEWS_HOLD_MS / 2) : 0);
