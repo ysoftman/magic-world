@@ -486,7 +486,8 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   옛 34·7 과 세는 법이 다르다). 상자·계단 자리를 바꾸면 이것을 다시 잰다.
   마을·숲·설원은 모서리에 지점이 없어 그대로다(새 지점을 두면 위 계산을 다시 한다).
 - 전투 메시지 창은 대화창과 같은 기준이다(BattleScene `msgLayout`): 키보드는 bodyStyle(22)·한 줄 60글자(840px)·줄 간격 34px 에 그 폭의 상자(x 196..1084), 터치는 bodyStyle(33)·한 줄 54글자·화면 폭 상자. 전투 문구는 터치의 54글자에 맞춰 쓰고(이 문서의 "54글자"는 그 한도다) 키보드에서는 같은 문구가 더 일찍 줄바꿈되지 않는다. 실제 사례: 키보드도 33 으로 화면 폭이던 때 결산 두 줄이 화면을 꽉 채웠다. SKILL 목록의 INFO 줄도 같은 크기이고 쪽 칩은 상자 오른쪽 끝 32px 안이다.
-- 전투 승리 결산은 say 한 번(2줄 x 54글자)이고, 레벨업·보물 지도·보스 줄만 따로 둔다. 전투 첫 줄은 Z 를
+- 전투 승리 결산은 say 한 번(2줄 x 54글자)이고, 레벨업·보물 지도·보스 줄만 따로 둔다(무리의 드롭이 둘째 줄을 넘으면 `packRows` 가 다음
+  쪽에 잇는다, "무리 전투" 절). 전투 첫 줄은 Z 를
   기다리지 않고 찍힌 채 남고, 메뉴는 그 아래로 영웅의 첫 READY(1초 뒤, `HERO_START`)에 뜬다(BattleScene `type()`). 턴제 때는 동료의 평범한 공격 줄을 읽을 시간을 위해 자동으로
   넘기지 않았다(결정). 지금은 일반 줄이 모두 잠시 뒤 저절로 넘어가고 소식 줄만 키를 기다린다(아래 "실시간 전투(ATB)" 절).
   실제 사례: 처치·골드·연승·획득·EXP·"Battle won!" 이 각각 Z 를 받아 SLIME 한 판이 Z 8~10번이었다(결산을 묶은 뒤 2~3번). 결산에 문구를 더하면 `victory()` 의 최악 길이 주석(4자리 수치·13글자
@@ -506,6 +507,8 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   태그·타이밍 입력·라벨)를 더하면 `BattleHelp` 의 `rows()` 에 한 줄을 같이 넣는다: 이름 10글자 안, 줄 전체 60글자(bodyStyle(22)
   840px, x 220 부터) 안, 줄 간격 28px(`ROW_GAP` 2), 수치는 규칙 상수에서 읽는다. 패널은 x 24..1256·y 16..596 으로 두 상태창을 통째로 덮고(좁았을 때 창 테두리와 이름 윗부분이 둘레로 삐져나왔다), 지금 16행이 y 84..530(26 x 16 + 2 x 15 = 446, 15행·30px 때 실측 446 과 같은 높이), 닫기 안내가 560(552..568)이라 더는 안 들어간다(행을 더하려면 두 행을 합친다. 줄 간격 2px 는 더 줄이지 않는다: 0 이면 행이 한 덩어리로 읽힌다).
   ATB 게이지 행(`READY`)을 넣으며 15행·30px 이 꽉 차 있어 두 행을 합치는 대신 줄 간격 4→2px 를 택했다(합칠 만한 두 행이 모두 다른 화면 요소다).
+  무리의 `TARGET` 행은 `EVADE` 행을 `ATK+ DEF+` 행에 합쳐(`Its buff. Spells cut DEF+. EVADE: next hit misses.`) 자리를 냈다: 셋 다 적의
+  버프 한 칸(`Foe.buff`)이다. 잃은 말은 EVADE 의 "combo too; a multi-hit loses 1" 이다(README 의 몬스터 기술 표에는 남아 있다).
   메뉴 버튼이 아니라 힌트 줄을 쓴 이유: 여섯째 버튼은 Lv2~4 의 한 줄 메뉴를 두 줄로 쪼갠다. 열려 있는 동안 메뉴는 숨긴다(패널
   양옆으로 메뉴 끝 글자가 삐져나왔다).
 - 전투 메뉴에 버튼을 더하면 BattleScene `layoutMenu()` 위 폭 주석을 다시 잰다. 실제 사례: D:DEFEND
@@ -566,7 +569,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   이름이 상태 이름(`POISON`·`FREEZE`)이라 태그와 도감 CAN 줄이 같은 말을 쓰고, 걸릴 수 없을 때(`moveReady` 의 `immune`)는
   예고하지 않는다. `special` 은 강타 예고나 보스 기술이 이미 있는 YETI·MOSS GOLEM·GLACIER GOLEM 에만 남았다. 일반 전투는 약 2라운드라 적이 한두 번만 움직인다. 실제 사례: 턴을 쓰는 HOWL 은 WOLF 를 오히려 쉽게 만들어(Lv3
   받는 피해 7→4%) 같은 턴에 물게 했다.
-- 일곱 종(GOBLIN·BAT·WASP·SPIDER·FROST MOTH·MAGMA SLIME·FIRE IMP)은 두 번째 기술(`move2`)이 있다. 목적은 어렵게가 아니라 지역마다 받는 법을 다르게 하는 것이다: 동굴은 빨리 끝내기(FLEE)·여러 대짜리(EVADE), 숲은 연속 PARRY(STINGS)·MP 지키기(SIPHON), 설원은 MP 지키기(DUST), 화산은 DEFEND(ERUPT)·여러 대짜리(BLINK). 한 턴의 예고는 `battleRules.nextMove` 한 곳이 정한다: 쓸 수 있는 것 중 하나를 반반으로 고른 뒤 제 확률을 굴리므로 예고 빈도는 기술이 하나일 때와 같다. EVADE(BAT·FIRE IMP)가 떠 있는 동안은 아무것도 예고하지 않는다(영웅의 다음 한 대에 사라지고, `>FLURRY` 와 EVADE 가 PSN·CHL·정예와 같이 뜨면 정예 태그가 x 952..1072 로 밀려 `WEAK:ICE`(x 816..976)를 덮는다). 전투 끝까지 남는 CRUST 의 DEF+ 는 CRUST 만 막고(`moveReady`) ERUPT 는 계속 예고된다. 실제 사례: 둘 다 막았더니 CRUST 를 먼저 쓴 MAGMA SLIME(절반)이 그 전투에서 다시는 ERUPT 를 쓰지 않았다. `>ERUPT`·DEF+·PSN·CHL·정예가 다 뜨면 정예 태그는 셋째 줄 x 1032..1152 로 밀리지만 `WEAK:ICE` 와 56px 떨어진다(BRN 은 BURN_PROOF 라 뜨지 않는다). EVADE 는 `foeBuff` 의 한 값이라 태그 칸을 새로 쓰지 않고, 영웅의 한 대를 `dodged()` 가 받는다(FIGHT·주문·스킬 첫 대. LIMIT·동료는 묻지 않는다). 빗나간 FIGHT·주문과 통째로 빗나간 한 대짜리 스킬은 콤보가 끊기고 부가 효과도 없다(FIGHT 는 맞을 때 콤보에 들어가, 빗나간 대가 COMBO MASTER 를 세우지 않는다. sim 도 같다). FLEE 는 보통의 필드 전투에서만 예고된다(`MoveState.field`: 둥지 연전·봉인 강적·아레나·훈련장·심연(저주받은 상자 포함)에서는 후보에서 빠져 GOBLIN 이 SNATCH 만 쓴다. 실제 사례: 동굴 둥지의 둘째 적이 FIERCE GOBLIN 이라, 달아나면 플레이어 잘못 없이 하루 한 번인 둥지 연전이 끝났다). `enemyFlee` 가 `end()` 로 RUN 과 같은 길을 타고, `runBattle` 은 적 턴 뒤 `running` 을 본다. 새 종에 둘째 기술을 줄 때: 이름 6글자, 도감 `CAN:` 줄이 17글자 안(`BestiaryUI.speciesNotes`. PARTNER 줄은 11글자라 `+` 로 줄인다), `MoveState` 에 준비 조건, `enemyMove`·sim 의 분기, README 표, `--foe 종 --level 입장레벨 --gear ...` 전/후(지금 일곱 종 모두 승률 100% 그대로, 잃는 HP ±2%p, 라운드 +0.3 안). 강타 예고가 있는 ORC·YETI·SALAMANDER 와 보스·거인·희귀종에는 주지 않았다. sim 영웅은 새 기술에 대응하지 않는다(EVADE 에도 FIGHT 하고, FLEE 는 패배로 센다).
+- 일곱 종(GOBLIN·BAT·WASP·SPIDER·FROST MOTH·MAGMA SLIME·FIRE IMP)은 두 번째 기술(`move2`)이 있다. 목적은 어렵게가 아니라 지역마다 받는 법을 다르게 하는 것이다: 동굴은 빨리 끝내기(FLEE)·여러 대짜리(EVADE), 숲은 연속 PARRY(STINGS)·MP 지키기(SIPHON), 설원은 MP 지키기(DUST), 화산은 DEFEND(ERUPT)·여러 대짜리(BLINK). 한 턴의 예고는 `battleRules.nextMove` 한 곳이 정한다: 쓸 수 있는 것 중 하나를 반반으로 고른 뒤 제 확률을 굴리므로 예고 빈도는 기술이 하나일 때와 같다. EVADE(BAT·FIRE IMP)가 떠 있는 동안은 아무것도 예고하지 않는다(영웅의 다음 한 대에 사라지고, `>FLURRY` 와 EVADE 가 PSN·CHL·정예와 같이 뜨면 정예 태그가 x 952..1072 로 밀려 `WEAK:ICE`(x 816..976)를 덮는다). 전투 끝까지 남는 CRUST 의 DEF+ 는 CRUST 만 막고(`moveReady`) ERUPT 는 계속 예고된다. 실제 사례: 둘 다 막았더니 CRUST 를 먼저 쓴 MAGMA SLIME(절반)이 그 전투에서 다시는 ERUPT 를 쓰지 않았다. `>ERUPT`·DEF+·PSN·CHL·정예가 다 뜨면 정예 태그는 셋째 줄 x 1032..1152 로 밀리지만 `WEAK:ICE` 와 56px 떨어진다(BRN 은 BURN_PROOF 라 뜨지 않는다). EVADE 는 `foeBuff` 의 한 값이라 태그 칸을 새로 쓰지 않고, 영웅의 한 대를 `dodged()` 가 받는다(FIGHT·주문·스킬 첫 대. LIMIT·동료는 묻지 않는다). 빗나간 FIGHT·주문과 통째로 빗나간 한 대짜리 스킬은 콤보가 끊기고 부가 효과도 없다(FIGHT 는 맞을 때 콤보에 들어가, 빗나간 대가 COMBO MASTER 를 세우지 않는다. sim 도 같다). FLEE 는 보통의 필드 전투에서만 예고된다(`MoveState.field`: 둥지 연전·봉인 강적·아레나·훈련장·심연(저주받은 상자 포함)에서는 후보에서 빠져 GOBLIN 이 SNATCH 만 쓴다. 실제 사례: 동굴 둥지의 둘째 적이 FIERCE GOBLIN 이라, 달아나면 플레이어 잘못 없이 하루 한 번인 둥지 연전이 끝났다). `enemyFlee` 가 `end()` 로 RUN 과 같은 길을 타고, `runBattle` 은 적 턴 뒤 `running` 을 본다(무리면 그 적만 빠지고 전투가 이어진다, "무리 전투" 절). 새 종에 둘째 기술을 줄 때: 이름 6글자, 도감 `CAN:` 줄이 17글자 안(`BestiaryUI.speciesNotes`. PARTNER 줄은 11글자라 `+` 로 줄인다), `MoveState` 에 준비 조건, `enemyMove`·sim 의 분기, README 표, `--foe 종 --level 입장레벨 --gear ...` 전/후(지금 일곱 종 모두 승률 100% 그대로, 잃는 HP ±2%p, 라운드 +0.3 안). 강타 예고가 있는 ORC·YETI·SALAMANDER 와 보스·거인·희귀종에는 주지 않았다. sim 영웅은 새 기술에 대응하지 않는다(EVADE 에도 FIGHT 하고, FLEE 는 패배로 센다).
 - 보스·거인의 두 번째 패턴도 같은 `move` 다. `chance` 0 에 `at`(HP 비율 목록)을 주면 HP 가 그 선에 처음 닿을 때마다 한 번씩
   예고되고(`battleRules.moveDue`, `movesUsed`), 기 모으는 중(CHG)에는 예고하지 않고 강타 뒤로 미룬다. 보스의 기술은 그 턴의
   행동을 대신하지 않고 얹힌다(`enemyAct` 가 `move.at` 이면 이어서 평소 행동). 실제 사례: 대신하게 했더니 그 턴의 공격·강타
@@ -580,7 +583,7 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
   하나로 정한다. COUNTER 가 적을 쓰러뜨릴 수 있어 `runBattle` 은 적 턴 뒤에도 승리를 본다. 보스 기술 이름은 도감 CAN 줄에 넣지
   않는다(`CAN:REGEN,SPORES,ENRAGE` 368px 가 이름 칸을 넘는다).
 - 정예(`src/elite.ts`)는 전투가 시작될 때 `BattleScene.init` 이 굴린다(`rollElite`, 필드 씬의 조우 굴림은 모른다). 수치는 `battleRules.scaleEnemy` 의 `elite` 옵션이 종의 HP·ATK·골드·EXP 에 먼저 곱하고(`eliteDef`), 그 위에 밤·HARD MODE 가 얹힌다. 이름은 바꾸지 않는다: 도감·퀘스트·드롭표·결산 줄이 모두 이름으로 종을 찾고 이름 길이로 폭을 쟀기 때문이다. 표시는 적 창 이름 색과 상태 태그 줄의 태그(6글자까지 120px, 태그 칸 x 1072..1232), 전투 첫 줄의 접두와 둘째 줄 `ELITE: <note>!`(note 13글자까지, WELL RESTED 문구와 한 줄 51글자)다. SWIFT 의 두 번째 행동은 `foeTurn` 이 `enemyTurn` 을 한 번 더 부르는 것이고, 묶인 턴(`stuck`)과 방금 기를 모은 턴(`charging`)에는 없다. 새 정예는 `ELITES` 한 줄과 README 표, 수치는 `bun run sim:battle --foe <키> --elite <종류> --level <입장 레벨> --gear <무기,방어구>` 로 그 지역 입장 레벨의 SOLO+GEAR 승률·잃는 HP 를 본다(지금 값: 일반 전투의 약 3배 HP 를 잃고, 설원 입장 Lv13 의 FIERCE YETI 가 97%·최대 HP 만큼으로 가장 빡빡하다). `scaleEnemy` 를 부르는 곳(`scripts/sim-battle.ts`)도 같은 옵션을 받는다.
-- LIMIT 게이지(`src/limit.ts`, `GameState.limit` 0..100, 저장됨)는 메뉴 버튼이 아니라 영웅 창의 게이지 자체가 버튼이다(L, 터치는 `LIMIT_TAP` 상자). 그래서 `layoutMenu()` 폭은 그대로다. 자리는 이름(y 68 까지)과 HP 줄(y 88 부터) 사이의 제 줄(y 70..86, retroStyle(4))로, 라벨 `LIMIT` x 64..144 · 막대 x 156..276·y 74..82(4등분 눈금) · 오른쪽 글자 x 288 부터다(차는 중 `45%`, 가득 차면 `L:BREAK!`, 터치 `TAP:BREAK!` 10글자 160px, x 448 까지, `LIMIT_TAP` 은 그 줄에 12px 여유). 실제 사례: 라벨이 막대 뒤에 있던 때는 빈 게이지가 바로 아래 `HP` 의 막대로, 바탕 없는 초록 HP 막대가 그 아래 `MP` 의 막대로 읽혔다. 그래서 영웅·적 창의 HP/MP 막대는 제 글자 바로 아래 2px(`statBar`, 글자 최대 폭 240px 의 어두운 바탕 위, 다음 줄과는 6px 이상)에 두고, 채움은 `StatusHud` 의 `barShare`(2px 격자, 0 이 아니면 한 칸 이상·가득이 아니면 한 칸 비움)로 잰다. 영웅 창의 줄은 이름 40 · LIMIT 70 · HP 88(막대 114..122) · MP 128(막대 154..162) · STREAK 170, 요리 태그 y 136 · 축복 태그 y 178(둘 다 retroStyle(4), 제 줄 숫자와 아래 끝을 맞춤)이다. 충전은 피해 지점마다 훅을 두지 않고 `updateEnemyHp()`·`updatePlayerStats()` 끝의 `syncLimit()` 이 두 HP 가 지난번보다 줄어든 만큼을 센다(동료 타격·지속 피해·독 포함, 회복은 0). 그래서 HP 를 바꾸는 새 코드는 지금처럼 그 두 함수로 화면을 갱신하기만 하면 된다. PARRY 보너스만 `enemyLunge` 의 `syncLimit(LIMIT_PARRY)` 한 줄이다. LIMIT 일격(`limitBreak`)은 제 피해를 `limitSeen` 에 먼저 반영해 스스로를 채우지 않는다. 훈련장은 늘 가득이고 `GameState.limit` 을 쓰지 않는다. 수치를 바꾸면 `bun run sim:battle --foe <키> --level <입장 레벨> --gear <무기,방어구> --limit 0` 의 `L+nn`(한 판에 차는 양, 지금 22~40)과 `--boss <이름> --limit 100` 대 옵션 없는 실행의 라운드 차(지금 1.5~2.5 라운드)를 다시 본다. PARRY·PERFECT 를 쓰는 플레이어는 `--parry P --perfect P`(성공 비율, 0.4 가 평균·0.8 이 숙련 가정)로 넣고, 새 전투 요소를 더하면 보스 다섯의 의도 레벨에서 옵션 없는 실행과 `--parry 0.4 --perfect 0.4 --limit 50 --perks <그 레벨의 특성>` 을 견준다(2026-11 통합 점검: 솔로+의도 장비로 잃는 HP 가 53~104% → 31~49%, 그래서 `LIMIT_MULT` 3→2.5·`LIMIT_TAKEN` 150→120).
+- LIMIT 게이지(`src/limit.ts`, `GameState.limit` 0..100, 저장됨)는 메뉴 버튼이 아니라 영웅 창의 게이지 자체가 버튼이다(L, 터치는 `LIMIT_TAP` 상자). 그래서 `layoutMenu()` 폭은 그대로다. 자리는 이름(y 68 까지)과 HP 줄(y 88 부터) 사이의 제 줄(y 70..86, retroStyle(4))로, 라벨 `LIMIT` x 64..144 · 막대 x 156..276·y 74..82(4등분 눈금) · 오른쪽 글자 x 288 부터다(차는 중 `45%`, 가득 차면 `L:BREAK!`, 터치 `TAP:BREAK!` 10글자 160px, x 448 까지, `LIMIT_TAP` 은 그 줄에 12px 여유). 실제 사례: 라벨이 막대 뒤에 있던 때는 빈 게이지가 바로 아래 `HP` 의 막대로, 바탕 없는 초록 HP 막대가 그 아래 `MP` 의 막대로 읽혔다. 그래서 영웅·적 창의 HP/MP 막대는 제 글자 바로 아래 2px(`statBar`, 글자 최대 폭 240px 의 어두운 바탕 위, 다음 줄과는 6px 이상)에 두고, 채움은 `StatusHud` 의 `barShare`(2px 격자, 0 이 아니면 한 칸 이상·가득이 아니면 한 칸 비움)로 잰다. 영웅 창의 줄은 이름 40 · LIMIT 70 · HP 88(막대 114..122) · MP 128(막대 154..162) · STREAK 170, 요리 태그 y 136 · 축복 태그 y 178(둘 다 retroStyle(4), 제 줄 숫자와 아래 끝을 맞춤)이다. 충전은 피해 지점마다 훅을 두지 않고 `updateEnemyHp()`·`updatePlayerStats()` 끝의 `syncLimit()` 이 두 HP 가 지난번보다 줄어든 만큼을 센다(동료 타격·지속 피해·독 포함, 회복은 0). 그래서 HP 를 바꾸는 새 코드는 지금처럼 그 두 함수로 화면을 갱신하기만 하면 된다. PARRY 보너스만 `enemyLunge` 의 `syncLimit(LIMIT_PARRY)` 한 줄이다. LIMIT 일격(`limitBreak`)은 제 피해를 그 적의 `Foe.seenHp` 에 먼저 반영해 스스로를 채우지 않는다. 가한 몫의 분모는 무리면 무리 최대 HP 의 합(`packHp`)이다. 훈련장은 늘 가득이고 `GameState.limit` 을 쓰지 않는다. 수치를 바꾸면 `bun run sim:battle --foe <키> --level <입장 레벨> --gear <무기,방어구> --limit 0` 의 `L+nn`(한 판에 차는 양, 지금 22~40)과 `--boss <이름> --limit 100` 대 옵션 없는 실행의 라운드 차(지금 1.5~2.5 라운드)를 다시 본다. PARRY·PERFECT 를 쓰는 플레이어는 `--parry P --perfect P`(성공 비율, 0.4 가 평균·0.8 이 숙련 가정)로 넣고, 새 전투 요소를 더하면 보스 다섯의 의도 레벨에서 옵션 없는 실행과 `--parry 0.4 --perfect 0.4 --limit 50 --perks <그 레벨의 특성>` 을 견준다(2026-11 통합 점검: 솔로+의도 장비로 잃는 HP 가 53~104% → 31~49%, 그래서 `LIMIT_MULT` 3→2.5·`LIMIT_TAKEN` 150→120).
 - 검의 성질(`battleRules.ts` 의 `WEAPON_NATURE`·`edgeOf`·`edgedDef`)은 검마다 하나고 FIGHT(`playerAttack`)와 무기 기술(`skillHit` 의 weapon 분기, `SkillTarget.edge`)에만 듣는다: HEAVY(IRON SWORD)는 적 DEF 의 절반만 만나고 KEEN(MYTHRIL SWORD)은 치명타 20% 다. QUICK(SWORD)은 그 전투의 첫 FIGHT x1.5, SEAR(DRAKE BLADE)는 적이 버틴 FIGHT 마다 15% 로 FIRE 의 화상을 건다(`spellEffectCanLand("burn")` 그대로). 이 둘은 FIGHT 에만 듣는다(`playerAttack` 의 `opened`). 실제 사례: SWORD 는 윗단보다 ATK 가 4~6 낮아 긴 전투에서 메울 성질이 없었다(콤보 보너스 x1.5 는 다섯 타에 +14%, 차이는 25%). 그래서 QUICK 은 초반 두 방짜리 전투용이다(SLIME Lv1 2.6 → 2.0 라운드). 단 사이 ATK 차가 2 라 성질 하나가 그만큼의 값이 되게 잰다: `/tmp/pwcheck/` 의 일회용 표(레벨·DEF 별 FIGHT 평균)로 "제 상황에서는 윗단을 이기고 평소에는 조금 진다"를 본다(지금 값: DEF 6 이하 KEEN 이 1.5~6 위, DEF 8 같음, DEF 12·16 HEAVY 가 2~6 위). 새 성질은 `WEAPON_NATURE` 한 줄(이름·`info`·`edge`)이고, INFO 줄(`itemInfo.ts` 의 `equipInfo`)에 `이름: info` 로 붙으니 가장 긴 줄이 55글자(bodyStyle(22) 770px, 가방·상점 패널 1160) 안인지 잰다. sim 은 `--gear` 의 무기로 같은 표를 읽는다(`Hero.edge`). 전투 화면에는 표시를 더하지 않고, 성질이 일한 순간만 기존 줄에 붙인다(`DEF+` 를 벤 FIGHT 줄 끝의 ` HEAVY!`, 50글자). 실제 사례: 무기는 검 넷이 한 줄로 선 것뿐이라 "무기 계열"은 없었다. 새 무기는 아이콘·필드 겹침·HD 격자 세 벌이 든다.
 - 특성(`src/perks.ts`, `GameState.perks` 는 고른 키를 단계 순서대로 담은 배열, 저장됨·HARD MODE 유지)은 마을 ELDER 가 다른 말보다 먼저 묻는다(`TownScene.offerPerk`: 쌍 질문 → `TAKE <이름> FOR GOOD?` YES/NO. 되돌리기가 없고 대화창의 ESC 는 마지막 선택지를 고르기 때문에 한 번 더 묻는다). 터치 질문 한 줄(42글자)에 두 효과가 들어가야 해서 이름은 5글자, 효과 문구는 12글자까지다(최장 38글자). MIGHT·WALL 은 `GameState.effAtk/effDef` 안에서, VIGOR·FOCUS 는 고르는 순간 `takePerk` 가 영웅의 최대치에 더하고, 나머지는 `GameState.perk(키)`(안 골랐으면 0)를 그 수치를 쓰는 한 줄이 읽는다: `BattleScene` 의 RUN 굴림·`throwCandy`·`companionAttack`·`comboBonus()`·`syncLimit`·`limitBreak`·`victory()` 의 골드/회복/MP/EXP. 새 단계나 특성은 `PERK_TIERS`·`PERKS`, 읽는 곳 한 줄, README 표, `scripts/sim-battle.ts` 의 `--perks`(MIGHT·WALL·VIGOR·FOCUS·FLOW·SURGE·BREAK·PACK 만 반영)를 같이 고친다. 안내는 LEVEL UP 줄 끝의 `PERK: see the ELDER!`(`perkOpened`, 제 줄이 아니다), 마을 토스트(단계마다 한 번), 퀘스트 일지 제목 아래 줄(일곱 개 46글자 736px)이다.
 - 새 전투 요소의 업적 집계는 `GameState.feats`(`src/feats.ts`, 저장됨·HARD MODE 유지) 한 객체에 모은다: PARRY 횟수는 `BattleScene.syncLimit` 이 bonus 를 받을 때(PARRY 뿐이라 `enemyLunge` 에 줄을 더하지 않았다), 정예 종류와 LIMIT 마무리는 `victory()` 의 `noteWin` 한 줄, 유물 최다·저주 상자는 `AbyssScene` 에서 센다. 제단(PILGRIM)과 특성(WELL ROUNDED)은 이미 저장된 `shrineDays` 의 키 수와 `perks` 길이를 읽어 훅이 없다. 새 집계는 `Feats`·`noFeats`·`loadFeats` 세 곳에 더한다. 외형 문턱 `LOOK_MILESTONES` 의 마지막은 "전체"가 아니라 38 로 고정이다(업적을 늘려도 GOLD 를 연 세이브가 잠기지 않게). 업적을 더하면 이름 15글자·설명 34글자 안인지(`AchievementsUI` 의 `TEXT_W`, 넘으면 패널이 넓어져 터치 메뉴 열에 닿는다)와 쪽 수(14개씩)를 본다. 전투의 첫 안내(`BattleScene.tip`: PARRY 는 PARRY 할 수 있는 첫 타격 앞(`enemyLunge` 맨 앞, 녹은 뒤 다음 READY 까지(`thawing`) 제외. 실제 사례: 적 턴 앞에 두었을 때는 HARDEN·FLEE·EVADE·ERUPT 같은 타격 없는 턴에도 나와 그대로 소모됐다. 새 세이브 첫 전투의 약 1/3), LIMIT 은 가득 찬 게이지로 처음 메뉴가 뜨기 직전, CHG 는 CHG 가 걸린 뒤 처음 메뉴가 뜨기 직전, PERFECT 는 PARRY 안내를 본 뒤의 전투 중 다른 안내가 아직 없는 전투의 첫 메뉴 직전)는 `GameState.seenTips` 에 id(`atb`·`parry`·`limit`·`intent`·`react`·`charge`·`perfect`. `atb` 는 첫 READY, 위 "실시간 전투(ATB)" 절)를 같이 적어 세이브당 한 번이고, 문구는 한 줄 54글자 안이다. CHG 안내는 숨결(`BREATHS`: GLACIER GOLEM·FLAME DRAKE·SALAMANDER)이면 PARRY 를 말하지 않는다(`TIP: CHG: DEFEND halves the breath and hits back.` 49글자, 몸으로 치면 `TIP: CHG: DEFEND halves it; PARRY it and it reels.` 50글자). 전투 도움말의 CHG 행도 숨결을 뺀다(`Big hit next: DEFEND; PARRY (no breath): it reels.`, 50글자). 실제 사례: `DEFEND, or PARRY it: it reels.` 는 숨결 보스에게 틀렸고, 도움말의 PARRY 행이 적의 공격을 모두 "blow" 라 불러서 `PARRY a blow` 로는 숨결과 갈리지 않았다. PERFECT 안내를 PARRY 와 다른 전투로 미룬 이유: 첫 전투는 이미 PARRY 와(대개) 적의 `>기술` 안내로 두 번 멈춘다(ATB 뒤로는 첫 READY 의 게이지 안내까지 세 번). 그래서 둘째 전투 첫 메뉴 앞이 되는 일이 많고, 그때까지 `ANY KEY:PERFECT` 힌트를 몇 번 본 뒤라 전투 도움말과 같은 말("frame shuts gold")로 설명하고 MP 가 돌아온다는 것도 같이 말한다(`... PERFECT, +MP.` 키보드 51·터치 47글자). 실제 사례: CHG 강타 예고·DEFEND 의 COUNTER·PARRY 한 강타의 `It reels!` 와 `ANY KEY:PERFECT` 는 안내 없이 처음 나왔다.
@@ -613,20 +616,23 @@ NPC/건물/입구 라벨은 전부 `setOrigin(0.5)` 이라 폭 `문자수 x n x 
 
 ## 실시간 전투(ATB) (`src/atb.ts`, `src/ui/AtbGauges.ts`)
 
-전투는 턴제가 아니라 시간 게이지(ATB)로 돈다(사용자 결정, 2026-11-26). 영웅·동료(있을 때)·적이 저마다 게이지를 갖고, 가득 차면
+전투는 턴제가 아니라 시간 게이지(ATB)로 돈다(사용자 결정, 2026-11-26). 영웅·동료(있을 때)·적(무리면 적마다, "무리 전투" 절)이
+저마다 게이지를 갖고, 가득 차면
 그 주체가 행동한다. 시계 자체(채우기·순서·소비)는 Phaser 없는 `atb.ts`(`createAtb`·`advanceAtb`·`spendAtb`), 스케줄러는
 BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅의 READY 는 `heroReady`, 고른 행동은 `heroAct`, 동료·적의
-행동은 `othersTurn` 을 부른다. 적은 `foeTurn`: 적 턴·SWIFT 의 둘째 행동·WARD 하나. 얼어서 잃는 READY 는 `loseTurn`). 같은 프레임에 둘 이상 차면 먼저 찬 쪽부터, 정확히 같으면 영웅 → 동료 → 적 순으로 대기열에 서고,
+행동은 `othersTurn` 을 부른다. 적은 `foeTurn`: 적 턴·SWIFT 의 둘째 행동·WARD 하나. 얼어서 잃는 READY 는 `loseTurn`). 같은 프레임에 둘 이상 차면 먼저 찬 쪽부터, 정확히 같으면 영웅 → 동료 → 적(무리는 `foe` → `foe1` → `foe2`) 순으로 대기열에 서고,
 대기열을 다 비운 뒤에야 시계가 다시 돈다. 행동마다 그 뒤에 패배를 승리보다 먼저 본다.
 
 - 게이지 창(`AtbGauges.ts`)은 두 스탯 창 사이 틈의 작은 창 하나다: x 512..768, 바닥 y 200 에서 위로 자라 동료가 있으면 세 줄
   y 124..200(`HERO`·`ALLY`·`FOE`), 없으면 두 줄 146..200. 줄마다 retroStyle(4) 이름표(HERO `#ffd166`·ALLY `#86efac`·FOE
   `#ff5555`, 스탯 창이 그 이름을 칠하는 색)와 140px 막대(x 608..748, 채움 `0xe2e8f0`: 초록·파랑·빨강·분홍은 이미 HP·MP·적 HP·LIMIT
-  이다)다. 창 제목은 없다(`TIME`·`ATB` 같은 글자는 화면에 없다). 그 틈은 스탯 창이 아닌 위쪽의 유일한 자리이고, NIGHT 노트(y 36..116)·
+  이다)다. 무리면 `FOE` 줄은 목표 적의 게이지이고 나머지 적의 것은 머리 위 판에 있다("무리 전투" 절).
+  창 제목은 없다(`TIME`·`ATB` 같은 글자는 화면에 없다). 그 틈은 스탯 창이 아닌 위쪽의 유일한 자리이고, NIGHT 노트(y 36..116)·
   ARENA/PRACTICE/ABYSS 표시(64..92) 아래, 피해 숫자·상태 팝(윗끝 y 216 이하, `POPUP_TOP`) 위라 어느 것과도 겹치지 않는다. NIGHT
   노트처럼 배경 위에 외곽선만 단 줄이 아니라 창에 둔 이유: 마을의 낮 하늘과 설원의 밤 하늘에서 같은 막대가 다르게 읽혀, 창 바탕
   `#0b0b2b` 위에서만 대비를 잴 수 있다. **이 영역(두 스탯 창 사이 틈 x 496..784·y 122..202)에는 새 글자·버튼·팝업을 놓지 않는다.** 전투 배경의
-  해·달 같은 그림도 포함한다. 실제 사례(QA): 마을·설원 전투 배경의 해(밤에는 달)가 (640,160)·(560,160) 에서 이 창에 가려져, 첫
+  해·달 같은 그림도 포함한다. 무리의 판과 목표 표식(`FoePlates`)은 y 208 아래·x 808 오른쪽에만 그려 이 영역 밖이다.
+  실제 사례(QA): 마을·설원 전투 배경의 해(밤에는 달)가 (640,160)·(560,160) 에서 이 창에 가려져, 첫
   봉우리 위 (120,248) 로 옮겼다. 화산 전투 배경은 분화구 입술이 창 뒤에 들어가 용암이 창 밑변에서 흘러나오는 것처럼 보여, 입술·빛·
   용암 줄기·첫 연기를 76px 내렸다(입술 y 192..200 → 268..276, 빛 (640,200) → (640,276)). 그래서 새 전투 배경은 이 영역 뒤에 그림의
   중심(해·달·분화구 등)을 두지 않는다. NIGHT 노트가 가장 길 때(세 줄, 116 까지)와 게이지 창 세 줄(124 부터) 사이도 8px 뿐이다.
@@ -638,7 +644,8 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   다 알려 준다.
 - 차는 시간은 영웅 2초(`HERO_FILL_MS`), 동료 3초(`COMPANION_FILL_MS`), 적 3초(`FOE_FILL_MS`)이고 보스·거인은 적 시간에
   `BOSS_FILL_MULT` 를 곱한다(BattleScene 이 `enemy.boss || enemy.giant` 를 `createAtb` 의 `boss` 로 넘김. 지금 1: 밸런스 점검이
-  보스를 늦추거나 서두를 필요를 보일 때까지 그대로). 시작값은 영웅 0.5·동료 0.25·적 0
+  보스를 늦추거나 서두를 필요를 보일 때까지 그대로). 무리는 적마다 `PACK_FILL_MULT` 를 곱하고 출발을 엇갈린다("무리 전투" 절).
+  시작값은 영웅 0.5·동료 0.25·적 0
   (`HERO_START`·`COMPANION_START`·`FOE_START`)이다. 영웅이 1초 뒤 처음 READY 가 되고 동료는 2.25초, 적은 3초에 차서, 메뉴에서
   1초쯤 고르면 첫 교환은 턴제 때 순서(영웅 → 동료 → 적)로 온다. 한 프레임에 `MAX_STEP_MS`(100ms)까지만 나아간다(탭을 돌아온 첫 프레임의 몇 초에 게이지가 한꺼번에
   차지 않게).
@@ -662,7 +669,8 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   WARD 전 승률 96%, 턴제 91%. 처음 90% 를 넘는 레벨 WOLF/SOLO 13/19, 턴제 14/21). 차이가 작아 규칙은 그대로 둔다(결정). 고르는 시간이 0.5초 늘 때마다 의도 레벨 승률이 약 15~25점 떨어지고 보스마다
   고르게 떨어지므로 `BOSS_FILL_MULT` 는 1 로 둔다. 플레이테스트에서 평균 고르는 시간이 1.2초를 넘으면 첫 조정 후보는 `HERO_FILL_MS`
   1500 이다. 이 문서의 예전 sim 수치(보스 기준표 등)와 `sim-battle.ts` 의 `BOSSES` 주석은 턴제에서 잰 것이라 `--turns` 와 같고,
-  GLACIER GOLEM 을 빼면 `--think 1000` 과도 같다.
+  GLACIER GOLEM 을 빼면 `--think 1000` 과도 같다. 무리는 `--pack N|1,2,3,mix` 에 `--foe KEY`·`--pack-foes a,b,c`·`--region R` 중
+  하나를 붙여 돌고 `--pack-fill`·`--pack-stagger`·`--pack-hp`·`--pack-weights` 로 노브를 바꿔 본다(표와 기준은 "무리 전투" 절).
 - Active(메뉴를 보는 중에도 시간이 흐름)를 고른 이유: 사용자가 그쪽을 골랐다(목록이 열리면 시계가 서는 Wait 방식이 아니다). 그래서
   영웅 게이지가 차서 메뉴가 열리면(READY) 영웅은 고를 때까지 기다리지만, 메뉴와 주문·스킬·아이템 목록을 보는 동안에도 적·동료의
   게이지는 차고 행동한다. 시계가 멈추는 때: 행동 연출과 그 줄, READY 준비(독 틱·첫 안내), 기습의 일격, 전투 도움말(`BattleHelp`)이
@@ -682,7 +690,8 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   넘길 까닭이 없다.
 - 턴 단위였던 지속은 그 주체의 행동 횟수로 센다: 영웅의 독(PSN 3회)은 영웅의 READY 마다(얼어서 잃는 READY 포함), WARD(3회)·적에게
   건 지속 피해(BRN·PSN)·CHG·ARMOR 는 적이 행동할 때마다 하나씩 준다(WARD 는 적의 일격을 막는 것이라 적의 행동으로 세고, SWIFT 의
-  `AGAIN!` 이 붙은 행동은 한 번으로 센다). 동료의 bond 는 동료가 행동할 때마다 는다. DEFEND 는 영웅이 다음 행동을 고를 때까지다: 다음
+  `AGAIN!` 이 붙은 행동은 한 번으로 센다). 무리면 WARD 는 어느 적의 행동이든 하나씩 줄고(`tickWard` 는 씬의 것), 지속 피해·CHG·
+  ARMOR 는 그것이 걸린 적(`Foe`)의 행동으로만 준다. 동료의 bond 는 동료가 행동할 때마다 는다. DEFEND 는 영웅이 다음 행동을 고를 때까지다: 다음
   행동이 시작할 때(`heroAct`)나 얼어서 READY 를 잃을 때(`loseTurn`, 턴제가 "한 턴 잃음" 을 한 차례로 세던 것과 같음) 끝나고, 다음
   READY 뒤 메뉴에서 기다리는 동안과 ARENA 의 첫 ESC:QUIT(묻기만 함)에는 이어진다. 이어지는 동안 영웅 창 상태 태그의 맨 끝에
   `DEF`(retroStyle(5), DEFEND 팝과 같은 `#e2e8f0`, 창 위 15.5:1)가 뜬다. 여러 적 행동에 걸쳐 남으니 고를 때의 팝 하나로는 모자라서다.
@@ -706,6 +715,100 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   있든 적 창에 있든 그쪽 게이지가 찰 때 준다. `DEFEND` 행은 새 `DEF` 태그와 지속 시간을 말하도록
   `DEF tag till you act: CHG or blast 50%; COUNTER.`(이름 칸 포함 58글자, 50% 는 `DEFEND_HEAVY_MULT`)로 바꿨다.
 
+## 무리 전투 (`src/pack.ts`, `src/ui/FoePlates.ts`)
+
+필드의 일반 조우는 적 2~3마리와 한 번에 싸운다(사용자 요청 "몬스터 영역에서 마주치면 몬스터 여러마리와 동시에 대전하도록", 2026-11-26).
+무리의 크기와 종은 Phaser 없는 `pack.ts`(`rollPack`·`packSize`·`fieldFoe`)가 굴리고, 필드 씬이 전투를 열 때 리더(Battle data 의
+`enemy`)를 뺀 나머지 종 키를 Battle data 의 `pack` 으로 넘긴다. 적마다 ATB 칸이 하나씩이고(`atb.ts` 의 `foe`·`foe1`·`foe2`), 머리 위
+판과 목표 표식은 `FoePlates.ts`(표시만 하고 게임 상태를 갖지 않음)가 그린다.
+
+- 범위: 동굴·숲·설원·화산의 일반 조우(풀밭 굴림, 로머 접촉)가 전투가 될 때. 리더가 보스·거인·희귀종(러너, 잭팟 로머)·정예(`meetFoe` 가
+  굴린 것)·봉인과 둥지의 keeper 면 `rollPack` 이 빈 배열을 돌려 예전처럼 1마리이고, ARENA·훈련장·심연·마을 들판은 굴리지 않는다(마을
+  들판은 Lv1 의 첫 전투들이 있는 곳이라 뺐다). BattleScene `init` 도 그런 전투(`arena`·`abyss`·`practice`·`keeper`·정예·보스·거인)면
+  data 의 `pack` 을 버린다: 그 전투들은 모두 한 마리로 맞춘 것이다.
+- 압도는 닿은 한 마리로 전투 전에 판정한다(씬의 `startBattle` 이 `meetFoe` 다음에 `rollPack`). 나머지는 싸울 전투가 열릴 때만 나오고
+  압도를 다시 보지 않으므로, 혼자 닿았으면 압도됐을 약한 종도 무리에 섞일 수 있다. 필드에서 빠지는 것도 닿은 로머 하나다(나머지는
+  풀숲에서 나온 것으로 본다). 압도와 전투의 벌이 비교가 이 때문에 바뀌었다("압도" 절).
+- 크기는 `PACK_SIZE_WEIGHTS` 2마리 0.6·3마리 0.4(리더 포함, 평균 2.4)다. 2마리가 보통이고 3마리가 고비라 필드의 한 시간이 모두 가장 센
+  전투가 되지 않는다. 나머지는 지역 표 `FIELD_FOES`(동굴 SLIME 35·GOBLIN 35·BAT 30%, 숲 WASP 35·SPIDER 35·ORC 30%, 설원 FROST MOTH
+  50·YETI 50%, 화산 MAGMA SLIME 40·FIRE IMP 35·SALAMANDER 25%)에서 한 마리에 한 번씩 굴린다. 희귀 변종(씬이 원종 위에 따로 굴림)·정예는
+  나오지 않고 리더와 같은 종은 나온다(설원 YETI 리더의 10% 는 YETI 셋). 씬마다 있던 인라인 조우 식(`roll < 0.35 ? "wasp" : ...`)을 이
+  표와 `fieldFoe` 로 모았다: 경계와 비교(`roll < bound`)가 옛 식 그대로라 풀밭에서 만나는 종의 분포가 같고, 풀밭 굴림과 무리가 같은 표를
+  읽어 둘이 어긋날 수 없다. 지역의 일반 종을 바꾸면 이 표 하나를 고친다.
+- ATB: 적 칸은 무리의 자리(slot) 순으로 `foeActor(0..2)` = `foe`(리더)·`foe1`·`foe2` 다. 무리일 때 각 적의 채움 시간에 `PACK_FILL_MULT`
+  (2마리 1.5, 3마리 2)를 곱하고, 칸 i 는 `FOE_START - i x PACK_STAGGER`(0.25)에서 출발한다(그리기는 `atbShare` 가 0..1 로 자른다).
+  혼자일 때의 속도면 n 마리가 적 하나의 시간에 n 번 치는데, 1.5배면 둘이 1.33번, 2배면 셋이 1.5번이라 압박이 마릿수보다 천천히 는다.
+  엇갈림이 없으면 무리의 첫 공격들이 한 프레임에 겹쳐 세 대짜리 한 번으로 읽힌다. 정확히 동시에 차면 hero → companion → foe → foe1 →
+  foe2 다. 쓰러지거나 달아난 적은 `dropFoe` 가 `dropAtb`(fill 0, ms Infinity: 다시 차지 않음)하고 대기열(`atbQueue`)의 그 차례와 판을 뺀다.
+- 노브의 근거(pack-sim 실측: WOLF+GEAR, `--think 1000`, n 8000, `--region` 굴림): 네 지역의 입장·보스 레벨에서 모두 승률 100%·KO 0%이고,
+  적 한 마리당 받은 피해(전투 피해 / 마리 수)는 1마리 전투의 1.3배 이하다(1마리 피해가 최대 HP 의 2% 이상인 곳 기준). 예외는 설원 Lv18
+  2마리 x1.37(+0.6%p)과 화산 SALAMANDER 2마리 Lv18 x1.32·Lv16 x1.37 이라 기준을 "1.3배 이하 또는 마리당 +1%p 이하"로 읽는다. 견준 값:
+  채움 {1.25, 1.5} 는 1.32~1.68 로 너무 아프고, {1.5, 1.75} 는 `--think 1500` 에서 숲이 1.41~1.44 였다. 2마리를 1.75 이상으로 늦추면
+  무리가 1마리보다 쉬워진다(0.52~0.75). stagger 0 이면 최대 1.50, 0.5 면 셋째가 거의 치지 못한다. 3마리의 마리당 배수가 2마리 이하라
+  크기 가중치는 위험보다 전투 길이(시계로 2마리 약 2.1배, 3마리 약 3.1배)를 정한다. 예(숲 Lv8 sword+ironShield):
+
+  | `--pack`        | 1   | 2    | 3    | mix  |
+  | --------------- | --- | ---- | ---- | ---- |
+  | 전투당 피해(%)  | 4.2 | 10.6 | 13.2 | 11.6 |
+  | 마리당 피해(%)  | 4.2 | 5.3  | 4.4  | 4.9  |
+  | 1마리 대비 배수 | 1   | 1.26 | 1.04 | 1.17 |
+  | 시계(초)        | 4.7 | 10.0 | 14.9 | 11.8 |
+
+  재현은 `bun run sim:battle --region forest --level 8 --gear sword,ironShield --pack 1,2,3,mix --n 8000` 이다. 한계: sim 은 전투마다 HP
+  가득·POTION 3개로 시작해서 연속 전투의 누적 부담(무리 한 판의 HP 손실은 1마리의 2~3배인데 승리 회복은 한 번)을 보지 못한다. sim 의
+  영웅과 WOLF 는 서 있는 첫 적을 치고, 무리의 규칙(패배 먼저, `dropAtb`, LIMIT 의 `packHp`)은 BattleScene 과 같으며 CANDY 만 없다.
+- 배치(`FOE_XS`): 1마리 x 960(예전 자리), 2마리 870·1050, 3마리 820·960·1100. 리더가 영웅 쪽이고 줄의 가운데가 960 이다. 무리에는
+  보스·거인이 없어 그림이 2배 128px 이하라 텍스처끼리 12px 이상 떨어지고(겹치지 않음) 저마다 탭 상자가 된다. 가장 먼 적의 피해 숫자
+  (40px 오른쪽, 1140 중심)도 다섯 글자 크리티컬이 화면 오른끝에서 끝난다.
+- 판(`FoePlates`, 무리일 때만): 각 적 머리 위에 창(`#0b0b2b`, 흰 테두리 포함 76x24) 하나, 그 안에 HP 막대(6px, 적 창과 같은 빨강
+  `0xef4444`)와 ATB 막대(4px, 게이지 창과 같은 `0xe2e8f0`)다. 판은 머리 꼭대기 10px 위에서 끝난다(y topY-34..topY-10: 나는 적이 8px,
+  숨쉬기가 4px 오르내려도 닿지 않음). 목표의 판 위에는 금색 ▼(`#fde047`, READY·가득 찬 LIMIT 의 금색. 외곽선 `#1a1028` 과 13.9:1 이라
+  마을의 낮 하늘에서도 동굴의 어둠에서도 읽힌다)가 2px 칸 단위로 0~4px 위로 오르내린다(OS 의 동작 줄이기면 멈춤). 1마리 전투에는 판이
+  없다(적 창이 다 말한다).
+  - 발밑이 아니라 머리 위인 이유: 그림자(y ~466 까지)와 ITEM/SKILL 목록(474 부터) 사이가 8px 이고, 목록은 시계가 도는 동안 열린다
+    (Active ATB). 거기 두면 판이 목록 위에 걸친다.
+  - 판과 표식 묶음(오르내린 꼭대기 포함)은 y 208 아래(스탯 창 테두리 ~202 에서 6px)이고, 판 왼끝은 x 808 이상(기습의 `OFF GUARD!` 가
+    x 800 까지)이다. 그래서 x 846 보다 왼쪽의 적(3마리의 820)은 판을 오른쪽으로 옮겨 단다(그래도 몸 위다). 머리가 높아 위로 넘칠 것이면
+    묶음을 아래로 민다(`foePlateLayout`, 순수 함수). 깊이는 전투원과 같은 0 이라 상태 팝·피해 숫자 아래다.
+- 목표(`target`): 처음은 리더. `T` 는 다음, `SHIFT+T` 는 이전(서 있는 적 사이에서 오른쪽으로, 끝에서 돌아옴)이고 적 그림을 클릭·탭하면
+  그 적이다. 메뉴든 ITEM/SKILL 목록이든 열려 있을 때 되고 게이지를 쓰지 않으며, 열린 목록은 새 목표로 다시 그린다(할 수 있는 것이 목표에
+  달림: STEAL 을 쓴 적, 나는 적의 QUAKE, 상태가 내는 반응). `T` 는 메뉴(A D L C E X S)·주문(F H I B W N)·목록(HJKL Z X ESC)의 어느
+  키와도 겹치지 않는다. 서 있는 적이 하나면 아무것도 하지 않는다. 목표가 쓰러지거나 달아나면 `FOE_XS` 로 가장 가까운 서 있는 적(같으면
+  슬롯이 작은 쪽)으로 넘어간다(`settleFoes`). 영웅의 FIGHT·적에게 거는 주문·스킬·STEAL·BOMB·LIMIT BREAK 와 동료의 공격은 목표 하나에
+  맞는다. 광역 공격은 없다(후속 후보).
+- 적 창(오른쪽 위)과 게이지 창의 `FOE` 줄은 목표 적만 보여 준다(이름·WEAK·HP·태그·예고, 게이지와 READY). 목표가 아닌 적의 `>MOVE`·CHG
+  태그는 화면에 없고 경고 소식 줄(CHG 경고 등)로만 안다. 판에 CHG 를 띄우는 것이 후속 후보다.
+- 결산(`payout.ts` `settleWin` 의 `pack`, 리더는 `enemy`): 적마다 골드·EXP 원금, `FIELD_LOOT` 굴림, 소재(`rollDrop`, WEAK FINISH 는 그
+  적의 마무리), 퀘스트·바운티 처치 수(`tallyQuestKill`), `noteWin`. 그래서 처치 의뢰와 HUNTER 의 처치 수는 무리 한 판에 둘셋씩 오른다.
+  전투 한 번의 몫은 한 번이다: 연승 +1, `battles` +1, 승리 회복(+5 HP +2 MP, MEND·CALM, 유물), FISH STEW. 연승 보너스와 요리·축복·
+  TRADE·GOLD RUSH·STUDY 의 % 는 무리 합계에 한 번 곱한다. 리더 골드에만 걸면 연승 8 에서 같은 골드 셋의 무리가 한 마리당 혼자 싸울
+  때의 70% 를 줘서 무리가 손해로 읽힌다. 내는 것은 쓰러뜨린 적뿐이고(잡힌 적·달아난 적 제외), 같은 종류의 드롭은 합쳐 `2 POTION`·
+  `3 SLIME GEL` 로 말한다. 압도 경로(`share < 1`)는 `pack` 이 없어 rand 를 부르는 순서까지 예전 그대로다(400판 바이트 비교).
+- LIMIT: 가한 몫(`limitDealt`)의 분모가 무리 최대 HP 의 합(`packHp`)이다. 적마다 제 HP 로 세면 3마리 무리가 LIMIT 을 두세 배 자주
+  채운다(`limit.ts` 의 "평범한 전투 한 번 = 22" 를 지킴). 맞은 몫은 그대로라 무리의 공격이 많은 만큼은 더 찬다. 적마다 지난번에 본 HP 는
+  `Foe.seenHp` 다.
+- RUN 이 되면 무리 전체에서 도망치고 이미 쓰러뜨린 적의 몫도 없다(골드·EXP·드롭은 `victory()` 에서만 나온다, RUN 이 늘 그랬듯). 적의
+  FLEE(GOBLIN)는 그 적만 빠진다(`dropFoe`). 서 있는 적이 남으면 계속하고, 모두 빠졌는데 쓰러뜨린 적이 있으면 그 몫으로 승리, 하나도
+  없으면 예전처럼 보상 없이 끝난다. 달아난 적의 SNATCH 골드는 돌아오지 않는다(쓰러뜨린 적의 것은 돌아온다). CANDY 는 서 있는 적이 하나일
+  때만 쓰인다(그 전에는 흐리고 거절 `TOO MANY FOES TO CATCH`, 22글자: 가장 긴 거절 23 안). 무리의 마지막 하나를 잡으면 앞서 쓰러뜨린
+  적의 몫은 받는다. STEAL 은 목표에게 하고, 훔쳤는지(`stolen`)는 적마다다.
+- 무리의 각 적은 리더와 같은 `scaleEnemy` 옵션(밤·HARD MODE)으로 커진다. 도감은 `init` 에서 무리의 종을 모두 기록하고 곧바로 저장한다
+  (RUN 으로 끝나도 남게). WEAK 표시는 전투 전에 도감에 있던 종만이다(적마다 `weakKnown`).
+- 대사: 첫 줄은 `X and N more block your way!`(13글자 이름이면 40글자)이고, 기습 일격이 리더를 쓰러뜨려 하나만 남으면
+  `X blocks your way!`(X 는 남은 가장 앞 적)다. 기습은 AMBUSH 의 FIGHT 도 OFF GUARD 의 일격도 리더의 것이다. 무리 도중의 쓰러짐
+  `X falls!`(최장 20글자)는 일반 줄이라 저절로 넘어가고, 마지막 적의 쓰러짐은 결산이 말한다. 결산 머리는
+  `3 foes fall! +9999G (STREAK +9999)  EXP +9999`(45글자)이고, 셋의 드롭·소재가 둘째 줄 54글자를 넘으면 `packRows` 가 아이템 사이에서
+  끊어 다음 쪽(한 쪽 두 줄)에 잇는다.
+- 전투 도움말의 `TARGET` 행(키보드 `T, SHIFT+T or a click: the gold-marked foe is hit.`, 터치
+  `Tap a foe: the gold-marked one is the one you hit.`, 둘 다 이름 칸 포함 60글자)은 1마리 전투에도 있다. 16행이 꽉 차 있어 `EVADE` 를
+  `ATK+ DEF+` 행에 합쳤다(위 "전투 도움말" 항목).
+- 구현 구조: BattleScene 의 `class Foe` 가 적 하나의 상태(그림·자세, 예고·버프·지속 피해·묶임·기 모으기·ARMOR·STEAL·마무리 표시·
+  `seenHp`)를 들고, `this.foe` 가 지금 초점인 적, `enemy`·`enemySprite` 는 그 getter 다. 행동 사이에는 초점이 목표이고(`retarget`), 적
+  칸의 행동은 `asFoe` 로 그 적에 초점을 맞췄다가 목표로 되돌린다(`withFoe` 는 동기판). 적 창의 갱신(`updateEnemyHp`·
+  `updateEnemyStatus`)은 초점이 목표일 때만 한다(`onTarget`). 사건마다 패배를 먼저 보고, `settleFoes`(쓰러진 적마다 `foeFalls`, 목표
+  옮기기)를 거쳐 서 있는 적이 없으면 `victory()` 다. 영웅 쪽과 전투 전체의 것(콤보, 영웅의 상태, WARD, DEFEND, LIMIT, 요리)은 씬에
+  남는다. 적 단위 상태를 새로 넣을 때는 `Foe` 에 넣는다: 씬 필드에 두면 무리의 다른 적과 섞인다.
+
 ## 기습 (FIRST STRIKE, `sceneCommon` 의 `firstStrike`)
 
 로머와 어떻게 만났는지가 전투의 첫 일격을 정한다. 판정은 `sceneCommon` 의 `firstStrike(walk, roamer)` 한 곳이고, 다섯 씬(마을·
@@ -726,9 +829,10 @@ BattleScene `runBattle` 이다(`nextAtbEvent` 로 다음 사건을 받아 영웅
   1~2초 걷고 0.5~1.4초 서 있어 영웅은 대개 서 있는 로머에 닿았다. 지금은 같은 접촉 120번(숲·동굴·설원 40번씩, 가장 가까운 로머로 곧장 걷는 봇)에서 12번(10%) → 23번
   (19%)이다. 가장 가까운 로머는 대개 영웅 쪽으로 오던 것이라, 등 뒤를 노려 도는 플레이어는 더 자주 낸다.
 - BattleScene 은 `opening` 필드·init 한 줄·`runBattle` 의 인트로 앞 블록·`openingBlow()` 뿐이다. 일격이 끝난 뒤 평소 첫 줄
-  (`X blocks your way!`, 정예 줄 포함)이 평소처럼 뜨고 메뉴는 그 아래로 첫 READY 에 오므로 첫 줄 폭 계산은 그대로다. 말은 `flashStatus` 로 두 전투원
-  사이 가운데, 타이밍 라벨(`timedNote`, y 306)보다 한 줄 위(`OPENING_WORD_Y` 246, 크기 8)에 뜬다. 실제 사례: 맞은 쪽 머리 위에
-  두던 때는 그 일격의 피해 숫자(머리 위 80px·오른쪽 40px)와 겹쳐 `AMBUSH!` 위에 `7` 이 얹혀 `AMBU7H!` 로 읽혔다. 지금
+  (`X blocks your way!`, 무리면 `X and N more block your way!`, 정예 줄 포함)이 평소처럼 뜨고 메뉴는 그 아래로 첫 READY 에 오므로 첫 줄
+  폭 계산은 그대로다. 무리에서 두 일격은 리더의 것이고, AMBUSH 가 리더를 쓰러뜨리면 `settleFoes` 가 나머지로 전투를 잇는다("무리 전투" 절).
+  말은 `flashStatus` 로 두 전투원 사이 가운데, 타이밍 라벨(`timedNote`, y 306)보다 한 줄 위(`OPENING_WORD_Y` 246, 크기 8)에 뜬다.
+  실제 사례: 맞은 쪽 머리 위에 두던 때는 그 일격의 피해 숫자(머리 위 80px·오른쪽 40px)와 겹쳐 `AMBUSH!` 위에 `7` 이 얹혀 `AMBU7H!` 로 읽혔다. 지금
   `AMBUSH!`(x 528..752)·`OFF GUARD!`(480..800)는 적의 숫자(크리티컬 `516!` 이 x 888 부터)·영웅의 숫자(472 까지)와 가로로
   떨어지고, 같은 열의 PERFECT!/PARRY! 는 일격이 닿을 때(0.34초 이후) 떠서 같은 속도로 오르므로 이 말이 사라진 뒤에야 그 줄에
   닿는다. 아레나·심연·훈련장은 `opening` 을 넘기지 않는다.
@@ -1161,14 +1265,17 @@ NEST 는 필드의 굴에서 세 전투를 연달아 하는 곳이다(동굴·�
   1.8~2.6초(키 3~4번, 사람은 약 3초)에 입장 유예 1.2초, 압도는 영웅을 세우지 않고 쿨다운 0.6초만 남긴다. 풀밭 조우는 걷는 동안 초당
   6% 라 약 17초에 한 번이니 0.8 x (17 + 1.2 + 3) / (17 + 0.6) = 시간당 0.96배다(봇 기준 0.92배). 요리·축복은 충전을 쓰지 않고 보너스도
   주지 않는다(판정의 ATK·DEF 에만 든다). 승리 회복·LIMIT·유대는 없다. 조우 확률·쿨다운이나 전투 길이를 바꾸면 이 식을 다시 계산한다.
+  이 식은 무리 전투 전의 것이다: 지금 동굴·숲·설원·화산에서 압도를 끄면 그 조우가 무리 전투(평균 2.4마리, "무리 전투" 절)가 되어 한
+  판이 여러 마리 몫을 주고 더 오래 걸리므로, 시간당 0.96배는 그 네 필드에서 더는 맞지 않는다. 다시 잴 때까지 이 비율을 근거로 쓰지 않는다.
 - 압도된 로머는 그 필드가 다시 만들어질 때(전투 뒤, 나갔다 들어올 때)까지 돌아오지 않는다(결정). 로머는 한두 초 거리로 모여 있어
   다시 깔리게 하면 쓸고 다니는 사냥이 전투로 잡을 때의 두 배를 넘는다(전투는 한 마리에 약 6.5초, 압도는 2.5초). 그래서 한 구역의
   무리는 한 번(15마리쯤)만 주고 그 뒤는 풀밭 조우의 속도다. 압도 직후 겹친 다른 로머는 쿨다운 0.6초 뒤에 이어서 압도되거나(약한
   종) 전투가 된다. 영웅이 멈추지 않으니 무리를 쓸고 지나가는 것이 의도한 그림이다.
 - 새 필드 씬에 넣을 때: `startBattle` 에서 종을 페이드 전에 고르고, `const met = keeper ? null : meetFoe(this, this.toasts, kind,
   this.player, this.roamers)` 가 `"overrun"` 이면 `encounterCooldown` 만 걸고 돌아오며, 아니면 `scene.start("Battle", { ..., elite: met })`
-  다. `meetFoe` 가 지급·조용한 저장·토스트·효과음·연출을 다 한다(닿은 로머는 목록에서 빼고 영웅 반대쪽으로 밀리며 사라짐, 풀밭
-  조우는 영웅이 걷는 쪽 한 걸음 앞에 그 몬스터 그림, 밀려난 자리 발밑에 fx-poof 를 필드 배율 1·영웅 아래 깊이 9.9 로). 씬 전환이
+  다(무리가 나오는 필드면 그 앞에 `const pack = rollPack(지역, { kind, elite: met, keeper: !!keeper })` 를 굴려 `pack` 도 넘긴다).
+  `meetFoe` 가 지급·조용한 저장·토스트·효과음·연출을 다 한다(닿은 로머는 목록에서 빼고 영웅 반대쪽으로 밀리며 사라짐, 풀밭 조우는
+  영웅이 걷는 쪽 한 걸음 앞에 그 몬스터 그림, 밀려난 자리 발밑에 fx-poof 를 필드 배율 1·영웅 아래 깊이 9.9 로). 씬 전환이
   없어 `exiting*` 플래그는 세우지 않는다. 실제 사례: 연기를 깊이 10.6 에 두었을 때 무리를 쓸면 영웅이 1~2초씩 안 보였고, 풀밭 그림은
   늘 영웅 오른쪽이라 왼쪽으로 걷던 영웅의 등 뒤에서 쓰러졌다.
 - 토스트는 상태 줄(`!` 없음)이라 바로 뜨고 다음 압도가 덮는다: `OVERRUN <이름>: +NG +NEXP` 뒤에 얻은 것(52글자를 넘으면
