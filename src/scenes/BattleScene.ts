@@ -221,6 +221,13 @@ const DUST_KICK_PX = 24;
 // to SCREEN SHAKE and the OS's reduced motion)
 const SHAKE_HIT: [number, number] = [90, 0.006];
 const SHAKE_CRIT: [number, number] = [160, 0.014];
+// A PARRY's clash (parryClash): its shake, short and light, its sparks'
+// sheet (fx-parry, at its own 0.6s) and where they burst, at the hero's
+// front edge where the foe's blow met the blade
+const SHAKE_PARRY: [number, number] = [60, 0.004];
+const PARRY_FX_MS = 600;
+const PARRY_FX_MIN_MS = 400;
+const PARRY_CLASH_DX = 56;
 // The foe's body in its blow (enemyLunge) and its rear-up before a breath or
 // a blast (foeRear), as the hero's (CROUCH, STRETCH): leaning back and in
 // (degrees, + clockwise: the foe faces left, so + is back), and its dash in
@@ -236,6 +243,11 @@ const FOE_LEAN_FWD = -8;
 const FOE_REAR_LEAN = 14;
 const FOE_REAR_SHAPE: [number, number] = [0.9, 1.1];
 const FOE_DASH_MS = 200;
+// a parried foe thrown back off the blade (enemyLunge) and each sway of its
+// reel before it walks home
+const PARRY_THROW_PX = 40;
+const REEL_MS = 70;
+const REEL_MIN_MS = 50;
 // how far the foe's dash ends into the hero's side: its front 48px past the
 // hero's (x + 80 for a 128px foe, as ever; a boss's 192px body 32px further
 // back, where hero x + 80 had it over half the hero)
@@ -292,6 +304,9 @@ const PARRY_LATE_MS = 250;
 const PERFECT_RUN_MS: [number, number] = [480, 620];
 const PERFECT_WINDOW_MS = 150;
 const PERFECT_GRACE_MS = 75;
+// a PERFECT's cut (the slash sheet's tint, the blade's sweep): the reticle's
+// and the full LIMIT gauge's gold
+const PERFECT_GOLD = 0xfde047;
 // a tween's lag behind the ms it is given: it starts on the next frame and
 // ends on the first frame past its time (strikeIn's FIGHT dash allows for it)
 const TWEEN_LAG_MS = 1000 / 60;
@@ -388,10 +403,8 @@ const POPUP_HOLD_MIN_MS = 300;
 const POPUP_FADE_MS = 500;
 const POPUP_FADE_MIN_MS = 300;
 // one pushed up by the next number popping over it (risePopup): the gap
-// left between them, and how quick it goes when that is past its top
+// left between them
 const POPUP_STACK_GAP = 4;
-const POPUP_PUSH_MS = 80;
-const POPUP_PUSH_MIN_MS = 60;
 // a damage/heal number's highest top edge (popNumber), 16px under the stat
 // windows' bottom (200), and the least it rises from where it starts
 const POPUP_TOP = 216;
@@ -647,6 +660,11 @@ const LIMIT_FULL_COLOR = 0xfde047;
 const LIMIT_CHARGE_MS = 360;
 const LIMIT_CHARGE_MIN_MS = 240;
 const LIMIT_FLICKER_MS = 60;
+// its rim (limitCharge): how far out of the hero each of its four copies
+// sits (two of the battlers' 2px cells), its gold and its strength
+const LIMIT_RIM_PX = 4;
+const LIMIT_RIM_COLOR = 0xfde047;
+const LIMIT_RIM_ALPHA = 0.9;
 const LIMIT_DIM = 0.5;
 const LIMIT_DIM_MS = 120;
 const LIMIT_DIM_MIN_MS = 80;
@@ -824,9 +842,6 @@ const SKILL_FX_TIMEOUT_MS = 8000;
 // (castSkill): its freeze and a breath more, the sheet's tail left to play
 const TECH_TAIL_MS = 180;
 const TECH_TAIL_MIN_MS = 120;
-// a multi-hit skill's damage numbers, each this far right of the last, the
-// row centred on the foe, so five stars' numbers don't pile on one spot
-const SKILL_POP_STEP = 40;
 // An ALL move's tag (battleRules AOE_TAG) after its name, in the SKILL list
 // and on the menu's spell button (NOVA): retroStyle(4), 48px and its outline
 // 4, AOE_TAG_GAP past the name's outline, on the name's middle row; in a teal
@@ -839,9 +854,9 @@ const AOE_TAG_COLOR = "#5eead4";
 const AOE_TAG_GAP = 8;
 // A foe beside the target struck by an ALL move (splashHit): its numbers
 // smaller than the target's (8, a crit's 10, against 10 and 14), each over
-// its own middle, a later hit's starting as the one before has risen
-// (popNumber), since a pack of five stands 108px apart and SKILL_POP_STEP's
-// row ran into the next foe's
+// its own middle (a multi-hit move's one running total there, tallyDamage),
+// since a pack of five stands 108px apart and a row of a number a hit 40px
+// apart over the target ran into the next foe's
 const SPLASH_POP_SIZE = 8;
 // the beat between two of the foes an ALL move strikes beside its target
 // (splashWave): 2-3 frames, a wave four of them long in 0.15s
@@ -1121,6 +1136,14 @@ class Foe {
   }
 }
 
+// A damage or heal number or a hero's status label held where it popped
+// (holdPopup): its text, the top it rises to, and its pop-and-hold
+interface HeldPopup {
+  t: PixelText;
+  endY: number;
+  chain: Phaser.Tweens.TweenChain;
+}
+
 // still in the fight: not felled, caught or fled
 const standing = (f: Foe): boolean => f.enemy.curHp > 0 && !f.gone;
 
@@ -1274,6 +1297,9 @@ export class BattleScene extends Phaser.Scene {
   // the blow on the stage ended the fight (finishBlow): FIGHT's freeze is
   // the kill's (lunge)
   private finisher = false;
+  // FIGHT's blow on the stage was a PERFECT (playerAttack): a crit's freeze
+  // and a gold cut (lunge, strikeIn)
+  private perfectHit = false;
   // the damage and heal numbers still held where they popped (popNumber)
   // the foes felled by the action on the stage (struck) and its word (downWord)
   private downs = 0;
@@ -1282,7 +1308,10 @@ export class BattleScene extends Phaser.Scene {
   private dimmer!: Phaser.GameObjects.Rectangle;
   // the hero's flinch under a blow playing (heroFlinch), and where it stood
   private flinch?: { y: number; tween: Phaser.Tweens.TweenChain };
-  private heldNumbers = new Set<{ t: PixelText; endY: number; chain: Phaser.Tweens.TweenChain }>();
+  private heldNumbers = new Set<HeldPopup>();
+  // a multi-hit move's running numbers, a foe's each (tallyDamage), while it
+  // is cast (castSkill); null between
+  private tallies: Map<Foe, { held: HeldPopup; total: number; crit: boolean }> | null = null;
   // the hero's own action has the stage (its pick, played out and settled,
   // or a COUNTER in a foe's): no READY opens the menu over it (tickAtb)
   private heroStaged = false;
@@ -3709,6 +3738,8 @@ export class BattleScene extends Phaser.Scene {
       this.addCombo();
       const now = performance.now();
       if (press != null && now - press <= PERFECT_WINDOW_MS) {
+        // a crit's freeze (lunge) and the cut in gold (strikeIn, below)
+        this.perfectHit = true;
         total = perfectDamage(total);
         if (!this.practice) GameState.feats.perfects += 1;
         Sfx.emit("perfect");
@@ -3727,7 +3758,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateEnemyHp();
       // white through the freeze (lunge), then its own colours as it gives
       this.flashFoe(0xffffff);
-      this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
+      const cut = this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
+      if (this.perfectHit) cut.setTint(PERFECT_GOLD);
       if (crit) this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
       this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
       this.hitBurst.explode(crit ? 16 : 8);
@@ -4058,6 +4090,8 @@ export class BattleScene extends Phaser.Scene {
   // 1998! MELT! ATK DN! CHAIN x99!" 77.
   private async castSkill(skill: Skill): Promise<void> {
     this.moveSfx(skill, "cast");
+    // a multi-hit move's numbers run as one a foe (tallyDamage)
+    this.tallies = skill.hits > 1 ? new Map() : null;
     GameState.player.mp -= this.skillCost(skill);
     this.updatePlayerStats();
     const weak = skill.element !== undefined && this.enemy.weakness === skill.element;
@@ -4072,8 +4106,6 @@ export class BattleScene extends Phaser.Scene {
     let over = false;
     let unflash: Phaser.Time.TimerEvent | undefined;
     let reaction: { mult: number; extra: number; tail: string } | undefined;
-    // the hits' numbers in a row across the foe, centred on it
-    const popX = (i: number): number => this.enemySprite.x + (i - (skill.hits - 1) / 2) * SKILL_POP_STEP;
     let allLanded = (): void => {};
     const landed$ = new Promise<void>((done) => {
       allLanded = done;
@@ -4126,7 +4158,8 @@ export class BattleScene extends Phaser.Scene {
       unflash?.remove();
       this.enemySprite.setTint(skill.color).setTintMode(Phaser.TintModes.FILL);
       unflash = this.time.delayedCall(this.anim(HIT_FLASH_MS, HIT_FLASH_MIN_MS), () => this.restoreEnemyTint());
-      this.flashDamage(popX(i), this.enemySprite.y, hit.dmg, hit.crit);
+      if (this.tallies) this.tallyDamage(this.foe, this.enemySprite.x, this.enemySprite.y, hit.dmg, hit.crit, 10);
+      else this.flashDamage(this.enemySprite.x, this.enemySprite.y, hit.dmg, hit.crit);
       this.updateEnemyHp();
       if (skill.drain) {
         const back = Math.min(GameState.effMaxHp() - GameState.player.hp, Math.ceil(hit.dmg * skill.drain));
@@ -4171,6 +4204,11 @@ export class BattleScene extends Phaser.Scene {
     this.restoreEnemyTint();
     const down = this.enemy.curHp <= 0;
     await Promise.all(waves);
+    // the target's total popped out large to end it, a crit's at the most
+    const tally = this.tallies?.get(this.foe);
+    if (tally && this.heldNumbers.has(tally.held))
+      this.rePop(tally.held, tally.crit ? `${tally.total}!` : String(tally.total), tally.crit ? "#ff5555" : "#ffdd44", POPUP_CRIT_POP);
+    this.tallies = null;
     const more = this.settleSplash(splash);
     // An EVADE that took the cast whole (a one-hit move) is a miss, as a
     // spell's is: no combo, CHAIN or side effect (EMP's STUN went on "EMP! 0
@@ -4233,9 +4271,10 @@ export class BattleScene extends Phaser.Scene {
     return (
       this.foes
         .filter((f) => f !== this.foe && standing(f) && splashes(move, f.enemy))
-        // the wave's order (splashWave): the front row first, each row out
-        // from the target
-        .sort((a, b) => Number(a.backRow) - Number(b.backRow) || Math.abs(a.sprite.x - x) - Math.abs(b.sprite.x - x))
+        // the wave's order (splashWave): out from the target along the row,
+        // whichever row each stands in (front row first, the wave ran x 936,
+        // 1152, 828, 1044, back and forth: critic, 2026-11-27)
+        .sort((a, b) => Math.abs(a.sprite.x - x) - Math.abs(b.sprite.x - x))
         .map((f) => {
           const weak = move.element !== undefined && f.enemy.weakness === move.element;
           return { f, weak, effect: this.withFoe(f, () => this.rollEffect(move.effect, weak)), dealt: 0, landed: 0 };
@@ -4243,8 +4282,8 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  // An ALL move's hits on the foes beside its target (splashFoes' order: the
-  // front row first, out from the target), SPLASH_WAVE_MS apart, the first
+  // An ALL move's hits on the foes beside its target (splashFoes' order: out
+  // from the target along the row), SPLASH_WAVE_MS apart, the first
   // with the target's: a wave rolling out, where at once the row flashed
   // and gave as one and their sounds piled up (critic, 2026-11-27). Felled
   // so, they go down one by one in that order (struck). Resolves once the
@@ -4280,7 +4319,8 @@ export class BattleScene extends Phaser.Scene {
       this.time.delayedCall(this.anim(HIT_FLASH_MS, HIT_FLASH_MIN_MS), () => this.withFoe(s.f, () => this.restoreEnemyTint()));
       if (crit) this.fxOn(sprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
       else if (sheet) this.fxOn(sprite, sheet, HIT_FX_MS, HIT_FX_MIN_MS);
-      this.flashDamage(sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
+      if (this.tallies) this.tallyDamage(s.f, sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
+      else this.flashDamage(sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
       this.recoil(sprite, 1, crit);
       this.updateEnemyHp();
       this.struck(crit);
@@ -4315,6 +4355,8 @@ export class BattleScene extends Phaser.Scene {
   // `onContact` (if given) as it connects
   private async strikeIn(onContact?: () => void, hold = 0, onShut?: () => void, contactAt?: number): Promise<void> {
     this.settleFlinch();
+    // set by this blow's own contact if it is a PERFECT (playerAttack)
+    this.perfectHit = false;
     const hero = this.playerSprite;
     const hasWeapon = !!GameState.equipped.weapon;
     const trail = this.ghostTrail(hero);
@@ -4367,8 +4409,9 @@ export class BattleScene extends Phaser.Scene {
       },
     );
     onShut?.();
-    if (hasWeapon) this.slashArc();
+    // the blow first (a PERFECT is told then), then the blade's sweep in its colour
     onContact?.();
+    if (hasWeapon) this.slashArc(this.perfectHit ? PERFECT_GOLD : 0xffffff);
   }
 
   // back to the stance: at home, upright, at scale, the weapon down; the
@@ -4433,12 +4476,13 @@ export class BattleScene extends Phaser.Scene {
     this.recoil(this.enemySprite, 1, crit);
   }
 
-  // the blade's white sweep across the foe's near side, gone in 200ms (120
-  // at the least: at 80, BATTLE SPEED 2's half of 160, it was 5 frames)
-  private slashArc(): void {
+  // the blade's sweep across the foe's near side, white (a PERFECT's gold),
+  // gone in 200ms (120 at the least: at 80, BATTLE SPEED 2's half of 160, it
+  // was 5 frames)
+  private slashArc(color = 0xffffff): void {
     const g = this.add.graphics().setDepth(5);
     const [x, y] = [this.enemySprite.x - this.enemySprite.displayWidth / 2, this.enemySprite.y];
-    g.lineStyle(10, 0xffffff, 0.9);
+    g.lineStyle(10, color, 0.9);
     g.beginPath();
     g.arc(x - 20, y, 96, -1.1, 0.9, false);
     g.strokePath();
@@ -5260,23 +5304,40 @@ export class BattleScene extends Phaser.Scene {
     const guard = this.guardHit(Math.min(cap, mult === 1 ? hit.dmg : moveDamage(hit.dmg, mult)));
     const { note, braced } = guard;
     const dmg = parried ? parriedDamage(guard.dmg) : guard.dmg;
-    if (crit) Sfx.critical();
+    if (crit && !parried) Sfx.critical();
     GameState.player.hp = Math.max(0, GameState.player.hp - dmg);
     this.updatePlayerStats();
-    this.flashHero();
-    if (club && !crit) {
-      playFx(this, CLUB_FX, this.playerSprite.x, GROUND_Y, this.anim(450), this.enemyBaseScale, true);
-      this.holdStage(this.anim(450));
-    } else this.fxOn(this.playerSprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
-    if (braced) this.blockOn();
-    this.heroFlinch(crit, braced, this.hitStop(false));
-    this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
-    this.hitBurst.explode(crit ? 16 : 8);
-    shake(this.cameras.main, ...(crit ? SHAKE_CRIT : SHAKE_HIT));
-    // knocked back once the foe's freeze on it is over (enemyLunge)
-    this.recoil(this.playerSprite, -1, crit, this.hitStop(false));
-    this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, crit);
+    if (parried) this.parryClash();
+    else {
+      this.flashHero();
+      if (club && !crit) {
+        playFx(this, CLUB_FX, this.playerSprite.x, GROUND_Y, this.anim(450), this.enemyBaseScale, true);
+        this.holdStage(this.anim(450));
+      } else this.fxOn(this.playerSprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
+      if (braced) this.blockOn();
+      this.heroFlinch(crit, braced, this.hitStop(false));
+      this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
+      this.hitBurst.explode(crit ? 16 : 8);
+      shake(this.cameras.main, ...(crit ? SHAKE_CRIT : SHAKE_HIT));
+      // knocked back once the foe's freeze on it is over (enemyLunge)
+      this.recoil(this.playerSprite, -1, crit, this.hitStop(false));
+    }
+    this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, crit && !parried);
     return { dmg, crit, parried, note };
+  }
+
+  // A blow the hero parried (enemyBlow, bossStrike), as a clash and not a
+  // hit: braced into it (HERO_BRACE), gold sparks where the edges met
+  // (fx-parry) in place of the red flash, the hurt's sparks and the
+  // knock-back, and a short shake; the foe is thrown back reeling
+  // (enemyLunge). With the hurt's look a PARRY read as a blow taken, its
+  // small number the only tell (critic, 2026-11-27).
+  private parryClash(): void {
+    const hero = this.playerSprite;
+    this.heroFlinch(false, true, this.anim(HIT_STOP_MS, HIT_STOP_MIN_MS));
+    playFx(this, "fx-parry", hero.x + PARRY_CLASH_DX, hero.y, this.anim(PARRY_FX_MS, PARRY_FX_MIN_MS), this.enemyBaseScale, true);
+    this.holdStage(this.anim(PARRY_FX_MS, PARRY_FX_MIN_MS));
+    shake(this.cameras.main, ...SHAKE_PARRY);
   }
 
   // The foe's move (monsters.ts EnemyMove, battleRules MOVE_*). A blow in it
@@ -5346,7 +5407,11 @@ export class BattleScene extends Phaser.Scene {
       for (let i = 0; i < hits && GameState.player.hp > 0; i++) {
         // home before it comes again (its freeze on the hero and its walk
         // back, enemyLunge): the next lunge starts from where it stands
-        if (i > 0) await this.wait(this.hitStop(false) + this.homeMs(FOE_XS[this.foes.length][this.foe.slot] - this.enemySprite.x) + 20);
+        // (a parried one's throw and reel the longer)
+        if (i > 0) {
+          const reel = Math.max(this.hitStop(false), this.anim(RECOIL_OUT_MS, RECOIL_OUT_MIN_MS) + 2 * this.anim(REEL_MS, REEL_MIN_MS));
+          await this.wait(reel + this.homeMs(FOE_XS[this.foes.length][this.foe.slot] - this.enemySprite.x) + 20);
+        }
         // a boss's blows stop at their share of the move's cap
         const blow = await this.enemyBlow(mult, !!move.at, move.at ? flurryCap(GameState.effMaxHp(), hits) : undefined);
         dealt.push(blow.dmg);
@@ -5608,34 +5673,40 @@ export class BattleScene extends Phaser.Scene {
     }
     // a breath can't be parried, a blow can
     const parried = !breath && (await this.enemyLunge());
-    if (!parried) Sfx.hit();
-    Sfx.critical();
+    if (!parried) {
+      Sfx.hit();
+      Sfx.critical();
+    }
     const guard = this.guardHit(bossStrikeDamage(this.enemy.atk, tell.mult * this.enemy.heavy, this.heroDef(), GameState.effMaxHp()), true);
     const { note, braced } = guard;
     const dmg = parried ? parriedDamage(guard.dmg) : guard.dmg;
     GameState.player.hp = Math.max(0, GameState.player.hp - dmg);
     this.updatePlayerStats();
-    this.flashHero();
-    this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
-    if (braced) this.blockOn();
-    this.heroFlinch(true, braced, breath ? 0 : this.hitStop(false));
-    this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
-    this.hitBurst.explode(24);
-    shake(this.cameras.main, 320, 0.018);
-    // A short half wash in the strike's colour (STRIKE_FLASH): at 160ms and
-    // full it lay over the hit's number for 9 frames, its first ones
-    flash(
-      this.cameras.main,
-      this.anim(STRIKE_FLASH_MS, STRIKE_FLASH_MIN_MS),
-      (tell.color >> 16) & 0xff,
-      (tell.color >> 8) & 0xff,
-      tell.color & 0xff,
-      STRIKE_FLASH,
-    );
-    this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, true);
-    // knocked back as a crit's blow knocks it (a breath's too: the hero
-    // stood still under the fire)
-    this.recoil(this.playerSprite, -1, true, breath ? 0 : this.hitStop(false));
+    // parried, a clash as any blow's (parryClash), the foe thrown back reeling
+    if (parried) this.parryClash();
+    else {
+      this.flashHero();
+      this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
+      if (braced) this.blockOn();
+      this.heroFlinch(true, braced, breath ? 0 : this.hitStop(false));
+      this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
+      this.hitBurst.explode(24);
+      shake(this.cameras.main, 320, 0.018);
+      // A short half wash in the strike's colour (STRIKE_FLASH): at 160ms and
+      // full it lay over the hit's number for 9 frames, its first ones
+      flash(
+        this.cameras.main,
+        this.anim(STRIKE_FLASH_MS, STRIKE_FLASH_MIN_MS),
+        (tell.color >> 16) & 0xff,
+        (tell.color >> 8) & 0xff,
+        tell.color & 0xff,
+        STRIKE_FLASH,
+      );
+      // knocked back as a crit's blow knocks it (a breath's too: the hero
+      // stood still under the fire)
+      this.recoil(this.playerSprite, -1, true, breath ? 0 : this.hitStop(false));
+    }
+    this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, !parried);
     // parried, it reels (staggered): "CLUB SMASH! 9999 damage! (DEFEND) It
     // reels!" is 43 glyphs
     this.foe.staggered = parried && GameState.player.hp > 0;
@@ -5923,20 +5994,39 @@ export class BattleScene extends Phaser.Scene {
     const press = this.timedPress;
     this.timedPress = undefined;
     this.cueKeys();
-    const stop = this.hitStop(false);
-    const back = this.homeMs(startX - foe.x);
-    this.tweens.add({
-      targets: foe,
-      x: startX,
-      ...this.posed(0, [1, 1], stand),
-      delay: stop,
-      duration: back,
-      ease: "Sine.easeInOut",
-      onComplete: stand.done,
-    });
-    this.holdStage(stop + back);
     const now = performance.now();
     const parried = press != null && now - press <= PARRY_WINDOW_MS;
+    const stop = this.hitStop(false);
+    const back = this.homeMs(startX - foe.x);
+    if (parried) {
+      // Thrown back off the blade (PARRY_THROW_PX) at once, reeling a beat
+      // (leaning back and forth, REEL_MS a sway), then home. Frozen against
+      // the hero as a blow that landed, a parried one looked landed too.
+      const out = this.anim(RECOIL_OUT_MS, RECOIL_OUT_MIN_MS);
+      const sway = this.anim(REEL_MS, REEL_MIN_MS);
+      this.tweens.chain({
+        targets: foe,
+        tweens: [
+          { x: foe.x + PARRY_THROW_PX, ...this.posed(FOE_REAR_LEAN, [1, 1], stand), duration: out, ease: "Quad.easeOut" },
+          { angle: FOE_LEAN_FWD, duration: sway, ease: "Sine.easeInOut" },
+          { angle: FOE_REAR_LEAN / 2, duration: sway, ease: "Sine.easeInOut" },
+          { x: startX, ...this.posed(0, [1, 1], stand), duration: back, ease: "Sine.easeInOut" },
+        ],
+        onComplete: stand.done,
+      });
+      this.holdStage(out + 2 * sway + back);
+    } else {
+      this.tweens.add({
+        targets: foe,
+        x: startX,
+        ...this.posed(0, [1, 1], stand),
+        delay: stop,
+        duration: back,
+        ease: "Sine.easeInOut",
+        onComplete: stand.done,
+      });
+      this.holdStage(stop + back);
+    }
     if (press === null) {
       this.timedLate = now + PARRY_LATE_MS;
       this.timedStrike = false;
@@ -6012,7 +6102,9 @@ export class BattleScene extends Phaser.Scene {
     const startX = this.playerSprite.x;
     this.finisher = false;
     await this.strikeIn(onContact, hold, onShut, contactAt);
-    await this.wait(this.finisher ? this.anim(KILL_STOP_MS, KILL_STOP_MIN_MS) : this.hitStop(crit));
+    // a PERFECT's freeze a crit's: at a plain blow's 100ms the timing paid
+    // in numbers only (critic, 2026-11-27)
+    await this.wait(this.finisher ? this.anim(KILL_STOP_MS, KILL_STOP_MIN_MS) : this.hitStop(crit || this.perfectHit));
     await this.poseRest(startX);
   }
 
@@ -6506,10 +6598,60 @@ export class BattleScene extends Phaser.Scene {
   // SPLASH_POP_SIZE), popped out larger (a crit's the most). An ALL move's
   // rest pop out half as much: five foes 108px apart, a three-digit number
   // of theirs (100px) at 1.5x lay across both its neighbours'.
-  private flashDamage(x: number, y: number, amount: number, crit = false, size = 10): void {
+  private flashDamage(x: number, y: number, amount: number, crit = false, size = 10): HeldPopup {
     const pop = crit ? POPUP_CRIT_POP : POPUP_POP;
     const text = crit ? `${amount}!` : String(amount);
-    this.popNumber(x, y, text, crit ? size + 4 : size, crit ? "#ff5555" : "#ffdd44", crit ? 200 : 160, size < 10 ? 1 + (pop - 1) / 2 : pop);
+    return this.popNumber(
+      x,
+      y,
+      text,
+      crit ? size + 4 : size,
+      crit ? "#ff5555" : "#ffdd44",
+      crit ? 200 : 160,
+      size < 10 ? 1 + (pop - 1) / 2 : pop,
+    );
+  }
+
+  // A multi-hit move's hit on `f` (castSkill: its target, and each foe an
+  // ALL one strikes beside it): one number a foe, its running total, popped
+  // again on each hit while it is still up, a crit's "!" and red once any
+  // hit has been one (in the plain size: a crit's bigger glyphs would grow
+  // it mid-count). A number a hit, 40px apart on the target, ran together
+  // ("57" for 5 and 7) and stacked up to the ceiling over the foes beside
+  // it, where theirs met (critic, 2026-11-27).
+  private tallyDamage(f: Foe, x: number, y: number, dmg: number, crit: boolean, size: number): void {
+    const prev = this.tallies?.get(f);
+    const total = (prev?.total ?? 0) + dmg;
+    const anyCrit = !!prev?.crit || crit;
+    const text = anyCrit ? `${total}!` : String(total);
+    const color = anyCrit ? "#ff5555" : "#ffdd44";
+    if (prev && this.heldNumbers.has(prev.held)) {
+      prev.total = total;
+      prev.crit = anyCrit;
+      this.rePop(prev.held, text, color, size < 10 ? 1 + (POPUP_POP - 1) / 2 : POPUP_POP);
+      return;
+    }
+    const held = this.popNumber(x, y, text, size, color, anyCrit ? 200 : 160, size < 10 ? 1 + (POPUP_POP - 1) / 2 : POPUP_POP);
+    this.tallies?.set(f, { held, total, crit: anyCrit });
+  }
+
+  // a held number shown again (tallyDamage): `text` in `color`, popped out
+  // from `pop` and held anew
+  private rePop(held: HeldPopup, text: string, color: string, pop: number): void {
+    held.chain.stop();
+    held.t.setText(text).setColor(color).setScale(1);
+    this.clearPopupRoom(held.t, pop, held);
+    held.chain = this.holdChain(held, pop);
+  }
+
+  // Shoves up (risePopup) every held number but `self` that `t` at `pop`
+  // times its size would lie over: one popped later goes on top of the stack
+  private clearPopupRoom(t: PixelText, pop: number, self?: HeldPopup): void {
+    const box = t.getBounds();
+    Phaser.Geom.Rectangle.Inflate(box, (box.width * (pop - 1)) / 2, (box.height * (pop - 1)) / 2);
+    for (const n of this.heldNumbers)
+      if (n !== self && Phaser.Geom.Rectangle.Overlaps(box, n.t.getBounds()))
+        this.risePopup(n, n.t.getBounds().bottom - box.top + POPUP_STACK_GAP);
   }
 
   private flashHeal(x: number, y: number, amount: number): void {
@@ -6526,7 +6668,7 @@ export class BattleScene extends Phaser.Scene {
   // art is (AGENTS.md), since it can cross the fighter. Popped out larger and
   // held still before it rises (POPUP_POP and on), kept on the screen at its
   // largest. `pop`: how much larger it starts.
-  private popNumber(x: number, y: number, text: string, size: number, color: string, rise: number, pop = POPUP_POP): void {
+  private popNumber(x: number, y: number, text: string, size: number, color: string, rise: number, pop = POPUP_POP): HeldPopup {
     const t = this.add
       .pixelText(x + 40, 0, text, retroStyle(size, color))
       .setOrigin(0.5)
@@ -6539,7 +6681,7 @@ export class BattleScene extends Phaser.Scene {
     t.setX(Phaser.Math.Clamp(t.x, half, GAME_WIDTH - half));
     const endY = Math.max(y - rise, POPUP_TOP + t.height / 2);
     t.setY(Math.max(y - 80, endY + POPUP_MIN_RISE));
-    this.holdPopup(t, endY, pop);
+    return this.holdPopup(t, endY, pop);
   }
 
   // A popped number or label `t` held where it is (popNumber, flashStatus),
@@ -6549,31 +6691,32 @@ export class BattleScene extends Phaser.Scene {
   // apart on the target, one spot on each foe beside it an ALL move strikes)
   // came 100-200ms apart, and held they lay on each other ("1143" for 16, 14
   // and 13) where rising at once had parted them.
-  private holdPopup(t: PixelText, endY: number, pop: number): void {
-    const box = t.getBounds();
-    Phaser.Geom.Rectangle.Inflate(box, (box.width * (pop - 1)) / 2, (box.height * (pop - 1)) / 2);
-    for (const n of this.heldNumbers)
-      if (Phaser.Geom.Rectangle.Overlaps(box, n.t.getBounds())) this.risePopup(n, n.t.getBounds().bottom - box.top + POPUP_STACK_GAP);
+  private holdPopup(t: PixelText, endY: number, pop: number): HeldPopup {
+    this.clearPopupRoom(t, pop);
     t.setScale(pop);
-    const held = {
-      t,
-      endY,
-      chain: this.tweens.chain({
-        targets: t,
-        tweens: [
-          { scale: 1, duration: this.anim(POPUP_POP_MS, POPUP_POP_MIN_MS), ease: "Quad.easeOut" },
-          { y: t.y, duration: this.anim(POPUP_HOLD_MS, POPUP_HOLD_MIN_MS) },
-        ],
-        onComplete: () => this.risePopup(held),
-      }),
-    };
+    const held: HeldPopup = { t, endY, chain: undefined as unknown as Phaser.Tweens.TweenChain };
+    held.chain = this.holdChain(held, pop);
     this.heldNumbers.add(held);
+    return held;
+  }
+
+  // a held popup's pop and hold (holdPopup, rePop), then its rise (risePopup)
+  private holdChain(held: HeldPopup, pop: number): Phaser.Tweens.TweenChain {
+    held.t.setScale(pop);
+    return this.tweens.chain({
+      targets: held.t,
+      tweens: [
+        { scale: 1, duration: this.anim(POPUP_POP_MS, POPUP_POP_MIN_MS), ease: "Quad.easeOut" },
+        { y: held.t.y, duration: this.anim(POPUP_HOLD_MS, POPUP_HOLD_MIN_MS) },
+      ],
+      onComplete: () => this.risePopup(held),
+    });
   }
 
   // A held number (popNumber) rising and fading out, gone at the end; its
   // hold over, or cut short by one popping over it (`push`: how far up it is
   // shoved first, in POPUP_PUSH_MS, and out at once if that is past its top)
-  private risePopup(n: { t: PixelText; endY: number; chain: Phaser.Tweens.TweenChain }, push?: number): void {
+  private risePopup(n: HeldPopup, push?: number): void {
     if (!this.heldNumbers.delete(n)) return;
     const fade = { y: n.endY, alpha: 0, duration: this.anim(POPUP_FADE_MS, POPUP_FADE_MIN_MS), ease: "Sine.easeIn" };
     if (push === undefined) {
@@ -6583,12 +6726,14 @@ export class BattleScene extends Phaser.Scene {
     n.chain.stop();
     // shoved at once: eased up over 80ms, the two lay on each other 4-5
     // frames as the new one popped
+    // past its top (the stat windows' edge), it goes at once: faded there,
+    // the ones shoved up together met on that row (critic, 2026-11-27)
     const to = n.t.y - push;
-    n.t.setScale(1).setY(Math.max(to, n.endY));
     if (to < n.endY) {
-      this.tweens.add({ targets: n.t, alpha: 0, duration: this.anim(POPUP_PUSH_MS, POPUP_PUSH_MIN_MS), onComplete: () => n.t.destroy() });
+      n.t.destroy();
       return;
     }
+    n.t.setScale(1).setY(to);
     this.tweens.add({ targets: n.t, ...fade, onComplete: () => n.t.destroy() });
   }
 
@@ -6749,9 +6894,8 @@ export class BattleScene extends Phaser.Scene {
 
   // LIMIT (L, or a tap on the full gauge): one blow of ATK x2.5 (limit.ts
   // limitDamage), played as the hero's finisher. The backdrop dims under the
-  // fighters (LIMIT_DIM) and the hero gathers itself (LIMIT_CHARGE_MS), its
-  // body flickering in the gauge's pink under the word LIMIT BREAK! (steady
-  // with FLASHES off or the OS's reduced motion); it dashes in and cuts
+  // fighters (LIMIT_DIM) and the hero gathers itself (LIMIT_CHARGE_MS) in a gold
+  // rim under the word LIMIT BREAK! (limitCharge); it dashes in and cuts
   // three times LIMIT_CUT_GAP_MS apart, the first two light (a flash, a
   // slash, a nudge), the third the blow itself, under a kill's freeze and a
   // crit's shake half again as hard (finishBlow's, whether it fells or not).
@@ -6801,10 +6945,13 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // LIMIT BREAK's gathering (limitBreak): the backdrop dims, the word pops
-  // over the hero, the gauge's power-up sounds, and the hero flickers in its
-  // pink with sparks rising off it for LIMIT_CHARGE_MS, then stands in its
-  // own colours. The word, 12 glyphs at size 8 (384px), about the hero's
-  // middle: x 128..512 at y 230..262, under the stat windows (to y 200).
+  // over the hero, the gauge's power-up sounds, and for LIMIT_CHARGE_MS a
+  // gold rim burns round the hero (its silhouette 4px out each way behind it,
+  // flickering; steady with FLASHES off or the OS's reduced motion) with gold
+  // sparks off it; the hero keeps its own colours. Filled the gauge's pink
+  // whole, the hero looked hit (its red, 0xff6666; critic, 2026-11-27). The
+  // word, 12 glyphs at size 8 (384px), about the hero's middle: x 128..512
+  // at y 230..262, under the stat windows (to y 200).
   private async limitCharge(): Promise<void> {
     const hero = this.playerSprite;
     Sfx.emit("limit");
@@ -6830,18 +6977,33 @@ export class BattleScene extends Phaser.Scene {
     });
     const charge = this.anim(LIMIT_CHARGE_MS, LIMIT_CHARGE_MIN_MS);
     const flicker = GameState.flashes && !reducedMotion();
-    this.glowBurst.setPosition(hero.x, hero.y).setParticleTint(LIMIT_COLOR);
+    // still while it gathers, so the rim keeps to it
+    this.heroIdle?.pause();
+    const rim = [
+      [-LIMIT_RIM_PX, 0],
+      [LIMIT_RIM_PX, 0],
+      [0, -LIMIT_RIM_PX],
+      [0, LIMIT_RIM_PX],
+    ].map(([dx, dy]) => {
+      const r = this.add
+        .image(hero.x + dx, hero.y + dy, hero.texture.key)
+        .setScale(hero.scaleX, hero.scaleY)
+        .setFlipX(hero.flipX)
+        .setTint(LIMIT_RIM_COLOR)
+        .setTintMode(Phaser.TintModes.FILL)
+        .setAlpha(LIMIT_RIM_ALPHA);
+      this.children.moveBelow(r, hero);
+      return r;
+    });
+    if (flicker) this.tweens.add({ targets: rim, alpha: LIMIT_RIM_ALPHA / 3, duration: LIMIT_FLICKER_MS, yoyo: true, repeat: -1 });
+    this.glowBurst.setPosition(hero.x, hero.y).setParticleTint(LIMIT_RIM_COLOR);
     this.glowBurst.explode(12);
-    if (flicker) {
-      for (let t = 0; t < charge; t += LIMIT_FLICKER_MS * 2) {
-        this.time.delayedCall(t, () => this.setPlayerTint(LIMIT_COLOR, true));
-        this.time.delayedCall(t + LIMIT_FLICKER_MS, () => this.restoreHeroTint());
-      }
-    } else this.setPlayerTint(LIMIT_COLOR);
     this.time.delayedCall(charge / 2, () => this.glowBurst.setPosition(hero.x, hero.y).explode(10));
     await this.wait(charge);
     this.glowBurst.setParticleTint(0xffffff);
-    this.restoreHeroTint();
+    this.tweens.killTweensOf(rim);
+    for (const r of rim) r.destroy();
+    this.heroIdle?.resume();
   }
 
   // a LIMIT BREAK's light cut (limitBreak): the foe flashed and slashed and
