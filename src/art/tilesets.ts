@@ -145,12 +145,17 @@ export const FOREST_SKIN = { tiles: "tiles16-forest", shore: "shore16-forest", r
 // fills with T_PATH) and its walls and pillars are T_ROCK (26), so those two
 // carry the look: a warm grey stone floor (luma ~54) and cool grey boulders,
 // the volcano rock's lava crack (e) closed to a dark seam. The floor leans warm
-// on purpose. The cursed goblin's purple tint lands it at luma 33-82, right
-// across any dark floor, so it can only part from the floor by hue -- and a
-// warm floor stays the opposite hue to purple even under the night's blue
-// wash, where a neutral one turned the same navy. The slime's dark rim (~68)
-// still clears it.
-const CAVE_PATH_PALETTE = { p: 0x3a3632, h: 0x3f3a35, D: 0x26231f, P: 0x312e2a, m: 0x46413b, S: 0x504a43 };
+// on purpose. The cursed goblin's purple spans luma 8-226, right across any
+// dark floor, so it can only part from the floor by hue -- and a warm floor
+// stays the opposite hue to purple (256-280 deg against the floor's 38) even
+// under the night's blue wash, where a neutral one turned the same navy. It
+// is a yellower warm grey than the 0x3a3632 it was (hue 30, the same luma):
+// the yeti's slate outline (0x334155), which the ABYSS sets on this floor
+// from B9, lay 35 from that and lost 98% of its ring (AGENTS.md's measure,
+// 40), and lies 41 from this. Every other outline that stands here, in every
+// walking frame, the bosses' as GUARDIANS too, is 50 and more off it (the
+// cursed goblin's 75, the slime's 74).
+const CAVE_PATH_PALETTE = { p: 0x3c362c, h: 0x413a2f, D: 0x26231f, P: 0x312e2a, m: 0x46413b, S: 0x504a43 };
 const CAVE_ROCK_PALETTE = { b: 0x141518, S: 0x2a2c31, D: 0x3c3f45, c: 0x55585f, H: 0x737780, e: 0x1b1c20 };
 // dark underground pools with a faint glint on the crests
 const CAVE_WATER_PALETTE = { d: 0x050c16, B: 0x0a1626, W: 0x102136, l: 0x24405f, h: 0x6a8fb0 };
@@ -158,11 +163,11 @@ const CAVE_WATER_PALETTE = { d: 0x050c16, B: 0x0a1626, W: 0x102136, l: 0x24405f,
 // DungeonScene draws its T_PATH floor as T_GRASS, the base terrain the shore
 // transitions round water off against, so the pools get the same curved,
 // foamed edges as the ponds outside instead of hard rectangles.
-const CAVE_GRASS_PALETTE = { g: 0x3a3632, h: 0x3f3a35 };
+const CAVE_GRASS_PALETTE = { g: 0x3c362c, h: 0x413a2f };
 // unused in today's cave (no zone is marked there), kept in the cave's tones
 const CAVE_TALL_PALETTE = { g: 0x312d2a, h: 0x37332f };
-const CAVE_SHORE_PALETTE = { W: 0x102136, B: 0x0a1626, h: 0x6a8fb0, l: 0x24405f, d: 0x050c16, g: 0x3a3632, q: 0x3f3a35 };
-const CAVE_ROAD_PALETTE = { p: 0x3a3632, h: 0x3f3a35, P: 0x312e2a, S: 0x433e38, m: 0x45403a, g: 0x3a3632, q: 0x3f3a35 };
+const CAVE_SHORE_PALETTE = { W: 0x102136, B: 0x0a1626, h: 0x6a8fb0, l: 0x24405f, d: 0x050c16, g: 0x3c362c, q: 0x413a2f };
+const CAVE_ROAD_PALETTE = { p: 0x3c362c, h: 0x413a2f, P: 0x312e2a, S: 0x433e38, m: 0x45403a, g: 0x3c362c, q: 0x413a2f };
 
 // The texture keys buildTileLayers() reads for the cave.
 export const CAVE_SKIN = { tiles: "tiles16-cave", shore: "shore16-cave", road: "road16-cave" } as const;
