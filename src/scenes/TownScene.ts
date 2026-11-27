@@ -312,6 +312,9 @@ export class TownScene extends Phaser.Scene {
   private workplaceLights: Array<{ landmark: string; light: NightLight }> = [];
   // the name tags that fade with the hero's distance (NPC_TAG_NEAR)
   private npcTags: Array<{ tag: PixelText; sprite: Phaser.GameObjects.Sprite }> = [];
+  // every signpost's spot (addSign: the boards and the exits'), for the
+  // hero set down after a fight (escapeMonsterZone)
+  private signSpots: Array<{ x: number; y: number }> = [];
   private villagers!: Villagers;
   private level: number[][] = [];
   private editorQueued = false;
@@ -406,6 +409,7 @@ export class TownScene extends Phaser.Scene {
     this.fixedLabels = [];
     this.npcSprites = [];
     this.npcTags = [];
+    this.signSpots = [];
     this.blockers = [];
     this.workplaceLights = [];
     this.wasNight = isNight();
@@ -1139,6 +1143,7 @@ export class TownScene extends Phaser.Scene {
         .setDepth(11),
     );
     this.fixedLabels.push(rectOf(tag));
+    this.signSpots.push(pos);
   }
 
   // An exit on the map's edge, on the last tile of the road running off it:
@@ -2476,20 +2481,27 @@ export class TownScene extends Phaser.Scene {
   }
 
   // Out of the zone a fight began in (levels.ts escapeFromZones), onto a cell
-  // clear of the keepers' and the signs' tiles (talkSpots) and of whatever
-  // is solid without being a tile (the blockers: workplaces, props, the
-  // fence), as the fields keep their stones and stalls (isLandingCell). By
-  // tiles alone a fight in the west meadow set the hero down on the
-  // BLACKSMITH, one in its old box at (4,12) inside the forge's walls, and
-  // one by the GAMBLER on him.
+  // clear of the keepers' and the signposts' tiles (talkSpots, signSpots), of
+  // whatever is solid without being a tile (the blockers: workplaces, props,
+  // the fence), as the fields keep their stones and stalls (isLandingCell),
+  // and of every fixed tag. By tiles alone a fight in the west meadow set
+  // the hero down on the BLACKSMITH, one in its old box at (4,12) inside the
+  // forge's walls, and one by the GAMBLER on him; then, kept off those, on
+  // the SNOW PASS sign or under the BOUNTY BOARD's tag (a third of the west
+  // meadow's fights), and from the north-east wolves under the CAVE's (a
+  // quarter). Off them all a hero lands 0-6px further on average.
   private escapeMonsterZone(): void {
-    const spots = this.talkSpots();
+    const spots = [...this.talkSpots(), ...this.signSpots];
     const clear = (tx: number, ty: number): boolean => {
       if (!isLandingCell(this.level, tx, ty, spots)) return false;
       // the hero's 40x32 body, its top at the sprite's middle, on the cell's
       const x = tx * TILE + TILE / 2;
-      const y = ty * TILE + TILE / 2 + 16;
-      return !this.blockers.some((b) => Math.abs(x - b.x) < b.width / 2 + 20 && Math.abs(y - b.y) < b.height / 2 + 16);
+      const y = ty * TILE + TILE / 2;
+      if (this.blockers.some((b) => Math.abs(x - b.x) < b.width / 2 + 20 && Math.abs(y + 16 - b.y) < b.height / 2 + 16)) return false;
+      // and its 64px frame under no tag
+      return !this.fixedLabels.some(
+        (l) => Math.min(x + 32, l.x + l.w) > Math.max(x - 32, l.x) && Math.min(y + 32, l.y + l.h) > Math.max(y - 32, l.y),
+      );
     };
     const spot = escapeFromZones(MONSTER_ZONES, this.player.x, this.player.y, clear);
     if (spot) this.player.setPosition(spot.x, spot.y);
