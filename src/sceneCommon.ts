@@ -1025,6 +1025,13 @@ export function askWarpHome(scene: Phaser.Scene, walk: HeroWalk, dialogue: Dialo
 // Two tiles: the Z disc (screen y 532..636) clears a chest on row 14 only when
 // the map's foot sits 128px higher.
 export const TOUCH_CAMERA_FOOT = TILE * 2;
+// With the camera this far past the map's east edge, the edge sits at
+// screen x 1184: 12px left of the touch menu's tap band (x >= 1196) and 4px
+// right of the Z disc (x <= 1180). The town's FOREST exit is the last tile
+// of a road on that edge, and with the camera stopped at the map its tile and
+// its tag lay under the menu column; its VOLCANO exit, three tiles in from
+// the south-east corner, stayed under the Z disc with the foot alone.
+export const TOUCH_CAMERA_RIGHT = 96;
 
 /**
  * Bounds the main camera to a w x h map plus, while the status HUD is up, a
@@ -1037,17 +1044,22 @@ export const TOUCH_CAMERA_FOOT = TILE * 2;
  *
  * `touchFoot` lets the camera sink TOUCH_CAMERA_FOOT below the map's foot on
  * touch, for the fields with something in the bottom-right corner (a chest,
- * a stair) that the Z and ESC discs would otherwise sit on.
+ * a stair) that the Z and ESC discs would otherwise sit on. `touchRight`
+ * lets it run TOUCH_CAMERA_RIGHT past the east edge as well, for a map with
+ * a way out on that edge (the town's). Both strips are empty, as the HUD's
+ * is, and the right one lies mostly behind the touch menu's column.
  */
-export function boundCameraToMap(scene: Phaser.Scene, w: number, h: number, touchFoot = false): void {
+export function boundCameraToMap(scene: Phaser.Scene, w: number, h: number, touchFoot = false, touchRight = false): void {
   const cam = scene.cameras.main;
-  const foot = touchFoot && isTouchDevice() ? TOUCH_CAMERA_FOOT : 0;
+  const touch = isTouchDevice();
+  const foot = touchFoot && touch ? TOUCH_CAMERA_FOOT : 0;
+  const right = touchRight && touch ? TOUCH_CAMERA_RIGHT : 0;
   let inset = -1;
   const apply = (): void => {
     const next = GameState.hudVisible ? STATUS_HUD_HEIGHT : 0;
     if (next === inset) return;
     inset = next;
-    cam.setBounds(0, -inset, w, h + inset + foot);
+    cam.setBounds(0, -inset, w + right, h + inset + foot);
   };
   apply();
   scene.events.on(Phaser.Scenes.Events.UPDATE, apply);

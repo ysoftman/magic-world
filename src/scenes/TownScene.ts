@@ -97,6 +97,8 @@ import {
   saveOnShutdown,
   startWaterAnimation,
   type TileLayers,
+  TOUCH_CAMERA_FOOT,
+  TOUCH_CAMERA_RIGHT,
   walkOut,
   wanderRoamers,
   whilePanelUp,
@@ -739,7 +741,29 @@ export class TownScene extends Phaser.Scene {
     startWaterAnimation(this, this.layers.terrain);
 
     this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
-    boundCameraToMap(this, MAP_W * TILE, MAP_H * TILE);
+    // On touch, past the foot and the east edge: three of the four ways out
+    // are roads off the south, east and west edges, and with the camera
+    // stopped at the map the FOREST exit's tile and tag lay under the menu
+    // column and the VOLCANO's sign and tag under the Z disc. With both
+    // strips no exit's tile, sign or tag is under a disc from any cell within
+    // two tiles of it.
+    boundCameraToMap(this, MAP_W * TILE, MAP_H * TILE, true, true);
+    // The road edges' cells on the map's edge (autotile.ts draws them on a
+    // grid half a tile off the tiles') reach 32px past it, a stub of ground
+    // and road beside the FOREST and VOLCANO exits. Unseen with the camera
+    // stopped at the map, so the strips are painted over in the canvas's
+    // colour, the night's shade multiplying both alike: over the ground and
+    // its edges, under the object layer and everything stood on it.
+    if (isTouchDevice()) {
+      const [w, h] = [MAP_W * TILE, MAP_H * TILE];
+      const blank = this.game.config.backgroundColor.color;
+      const depth = OBJECT_LAYER_DEPTH - 0.25;
+      this.add
+        .rectangle(w, -STATUS_HUD_HEIGHT, TOUCH_CAMERA_RIGHT, h + STATUS_HUD_HEIGHT + TOUCH_CAMERA_FOOT, blank)
+        .setOrigin(0)
+        .setDepth(depth);
+      this.add.rectangle(0, h, w, TOUCH_CAMERA_FOOT, blank).setOrigin(0).setDepth(depth);
+    }
 
     const kb = this.input.keyboard!;
     this.walk = new HeroWalk(this, this.player, { shadow, companion: this.companionFollower, weapon, shield });
@@ -1165,9 +1189,10 @@ export class TownScene extends Phaser.Scene {
     // scene), a restart by the door (a season's turn, back from the title)
     // left the bubble hidden and the HOME tag up until the hero walked off
     this.bubbleVisible = false;
-    // The camera never scrolls past the map's left, right or bottom edge, so
-    // clamping the bubble to the map there keeps it fully on screen even for a
-    // house in a far corner. The top is homeBubbleY's.
+    // The camera never scrolls past the map's left edge, nor past its right
+    // or bottom edge but on touch, and then only by the strips there
+    // (boundCameraToMap), so clamping the bubble to the map keeps it fully
+    // on screen even for a house in a far corner. The top is homeBubbleY's.
     const x = Phaser.Math.Clamp(HOUSE_POS.x + TILE, w / 2 + 8, MAP_W * TILE - w / 2 - 8);
     return this.add.container(x, this.homeBubbleY(), [border, box, text, tail]).setDepth(12);
   }
