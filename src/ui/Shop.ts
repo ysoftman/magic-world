@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import * as coinSpin from "pixelfx/fx/pickups/coin-spin";
+import { ATTR_KEYS, type AttrKey, EQUIP_ATTRS } from "../attributes";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD, PIXEL } from "../config";
 import { isRefinable, REFINE_STEP } from "../drops";
@@ -39,19 +40,31 @@ const CONFIRM_HOLD_MS = 2400;
 
 // A bought piece goes straight on when its slot is empty or it beats what's
 // worn on every count the stats read (effAtk/effDef's EQUIP_BONUS and REFINE,
-// effMaxHp's EQUIP_MAXHP, resists()' EQUIP_RESIST) and on one of them by
-// more. Bought and not worn, a SWORD left ATK where it was until the player
-// found Z on page 2 of ITEMS. A charm for the AMULET is a trade (poison
-// against +10 max HP), so that one stays the player's call. Without the
-// REFINE, a MYTHRIL SWORD (6) went on over an IRON SWORD+3 (7) for ATK -1.
+// effMaxHp's EQUIP_MAXHP, resists()' EQUIP_RESIST, attrs()' EQUIP_ATTRS) and
+// on one of them by more. Bought and not worn, a SWORD left ATK where it was
+// until the player found Z on page 2 of ITEMS. A charm for the AMULET is a
+// trade (poison against +10 max HP), as is a SWIFT RING for it (SPD against
+// it), so those stay the player's call. Without the REFINE, a MYTHRIL SWORD
+// (6) went on over an IRON SWORD+3 (7) for ATK -1.
 function outclassesWorn(key: EquipmentKey): boolean {
   const worn = GameState.equipped[EQUIP_SLOT[key]];
   if (!worn) return true;
   const bonus = (k: EquipmentKey): number => EQUIP_BONUS[k] + GameState.refineOf(k) * REFINE_STEP;
   const hp = (k: EquipmentKey): number => EQUIP_MAXHP[k] ?? 0;
   const resists = (k: EquipmentKey) => EQUIP_RESIST[k] ?? [];
-  const noWorse = bonus(key) >= bonus(worn) && hp(key) >= hp(worn) && resists(worn).every((r) => resists(key).includes(r));
-  return noWorse && (bonus(key) > bonus(worn) || hp(key) > hp(worn) || resists(key).length > resists(worn).length);
+  const attr = (k: EquipmentKey, a: AttrKey): number => EQUIP_ATTRS[k]?.[a] ?? 0;
+  const noWorse =
+    bonus(key) >= bonus(worn) &&
+    hp(key) >= hp(worn) &&
+    resists(worn).every((r) => resists(key).includes(r)) &&
+    ATTR_KEYS.every((a) => attr(key, a) >= attr(worn, a));
+  return (
+    noWorse &&
+    (bonus(key) > bonus(worn) ||
+      hp(key) > hp(worn) ||
+      resists(key).length > resists(worn).length ||
+      ATTR_KEYS.some((a) => attr(key, a) > attr(worn, a)))
+  );
 }
 
 // "MYTHRIL SHIELD" -> "Mythril Shield", the case the shop's messages use
