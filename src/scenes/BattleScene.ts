@@ -1482,9 +1482,9 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Bosses and giants draw at 2x as every battler does, their 48-cell art
-    // (96px) making them 192px. On the ground their tops are at y 264 (the
-    // TROLL KING), 284 (the golems), 304 (KING SLIME) and 312 (the FLAME
-    // DRAKE), the highest about 235 through the 1.15x charge pulse: clear of
+    // (96px) making them 192px. On the ground their tops are at y 284 (the
+    // golems), 288 (the TROLL KING), 304 (KING SLIME) and 312 (the FLAME
+    // DRAKE), the highest about 272 through the 1.15x charge pulse: clear of
     // the enemy window (to y 200), which a boss centred at 280 ran under. The
     // fliers' tops are at 256 at most.
     this.enemyBaseScale = 2;
@@ -3687,6 +3687,8 @@ export class BattleScene extends Phaser.Scene {
     // lifted off the ground as it goes, so its shadow goes with the glow
     this.tweens.add({ targets: this.foe.stance, fade: 0, duration: this.anim(200) });
     const flying = !!this.enemy.flying;
+    // where the companion it becomes stands: drawn from its field art (<key>,
+    // as every companion is), not the battle's "@hd" and its body
     const toY = this.restY(this.enemy.texture, COMPANION_SCALE, COMPANION_GROUND_Y, flying);
     const hop = 140 - (flying ? FLY_LIFT : 0);
     const { x: fromX, y: fromY, scale: fromScale } = sprite;

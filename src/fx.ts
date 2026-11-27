@@ -338,17 +338,18 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
     crop: [0, 32, 160, 94],
   },
   // FLAME SPIT (SALAMANDER), a thinner, shorter jet of the same fire: speed
-  // 340 and spread 0.17 keep it to about 110 cells (440px) from a mouth at the foe's
-  // left edge, 2 cells over its middle, on the 32-cell grid. Its hero is
-  // level with the mouth, so it is not tilted: 20 under the mouth is y 488.
+  // 340 and spread 0.17 keep it to about 110 cells (440px) from its open
+  // jaws, 3 cells in from the foe's left edge and a cell over its middle on
+  // the 32-cell grid, (3, 15). Its hero is level with the mouth (y 412), so
+  // it is not tilted: 19 under the mouth is y 488.
   "fx-spit-fire": {
     fx: soften(fireBreath),
     opts: { speed: 340, spread: 0.17 },
     span: [0, 1.2],
     frames: 18,
-    focus: [-16, 2],
+    focus: [-13, 1],
     directional: true,
-    crop: [0, 32, 160, 92],
+    crop: [0, 32, 160, 91],
   },
   // GLACIER GOLEM's FROST BREATH: a cone of icy wind, frost puffs and
   // crystals; it sags as it slows, so it is cropped 28 under the mouth and 24
