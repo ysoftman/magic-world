@@ -87,6 +87,7 @@ import {
   firstStrike,
   HeroWalk,
   holdFightsForToast,
+  isLandingCell,
   isWalkableCell,
   meetFoe,
   OBJECT_LAYER_DEPTH,
@@ -2481,8 +2482,23 @@ export class TownScene extends Phaser.Scene {
     }
   }
 
+  // Out of the zone a fight began in (levels.ts escapeFromZones), onto a cell
+  // clear of the keepers' and the signs' tiles (talkSpots) and of whatever
+  // is solid without being a tile (the blockers: workplaces, props, the
+  // fence), as the fields keep their stones and stalls (isLandingCell). By
+  // tiles alone a fight in the west meadow set the hero down on the
+  // BLACKSMITH, one in its old box at (4,12) inside the forge's walls, and
+  // one by the GAMBLER on him.
   private escapeMonsterZone(): void {
-    const spot = escapeFromZones(MONSTER_ZONES, this.player.x, this.player.y, (tx, ty) => isWalkableCell(this.level, tx, ty));
+    const spots = this.talkSpots();
+    const clear = (tx: number, ty: number): boolean => {
+      if (!isLandingCell(this.level, tx, ty, spots)) return false;
+      // the hero's 40x32 body, its top at the sprite's middle, on the cell's
+      const x = tx * TILE + TILE / 2;
+      const y = ty * TILE + TILE / 2 + 16;
+      return !this.blockers.some((b) => Math.abs(x - b.x) < b.width / 2 + 20 && Math.abs(y - b.y) < b.height / 2 + 16);
+    };
+    const spot = escapeFromZones(MONSTER_ZONES, this.player.x, this.player.y, clear);
     if (spot) this.player.setPosition(spot.x, spot.y);
   }
 
