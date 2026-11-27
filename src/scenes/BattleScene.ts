@@ -119,12 +119,27 @@ import { TypedText } from "../ui/TypedText";
 import { battleBgKey } from "./BootScene";
 import type { EndingData } from "./EndingScene";
 
-// snappy lunges (out/back) — slow enough to read, fast enough to feel quick
-const LUNGE_OUT_MS = 90;
-const LUNGE_BACK_MS = 110;
-// a strike's anticipation (the hero draws back and raises the weapon), the
-// freeze on contact, and the foe's knock-back (a crit's farther)
-const WINDUP_MS = 100;
+// A strike in its beats, each in ms at BATTLE SPEED 1 and its floor at any
+// speed (anim): the wind-up (the hero draws back and raises the weapon), the
+// dash, the freeze on contact (both still, the struck one white), the
+// knock-back (out, and as long back) and the walk home; the hit's sheet
+// (HIT_FX_MS) runs from the contact, and the next action waits for all of it
+// (settleStage). At 100/90/50/90/110ms the dash crossed ~560px in 5 frames
+// at 60fps (3 at speed 2) and read as a jump cut, the freeze was 3 frames,
+// and the next action started over the last one's sheet (user, 2026-11-27).
+// Now 11/10/6/8/14 frames at speed 1 and 7/7/4/5/9 at the least: the
+// wind-up a beat the eye catches before the move, the dash a run with its
+// afterimages (4 of them), the freeze a held frame as a fighting game's.
+// The wind-up and the dash at speed 1 come to PERFECT_RUN_MS's least (340),
+// so the run-up still sets when the blow lands. A FIGHT is ~1.0s from the
+// pick to the next action's start at speed 1, 0.8s at 2 (the run-up is real
+// ms); a foe's blow 1.1-1.4s (its beat, cue and dash are real ms).
+const WINDUP_MS = 180;
+const WINDUP_MIN_MS = 120;
+const LUNGE_OUT_MS = 160;
+const LUNGE_OUT_MIN_MS = 110;
+const LUNGE_BACK_MS = 240;
+const LUNGE_BACK_MIN_MS = 150;
 const WINDUP_PX = 22;
 // the body's pose: leaning back / forward (degrees, + is forward as the hero
 // faces right), and a crouch before and a stretch through the dash, kept
@@ -137,11 +152,34 @@ const STRETCH: [number, number] = [1.14, 0.95];
 // the weapon's raised, down-stroke and per-hit swing angles
 const WEAPON_UP = -80;
 const WEAPON_DOWN = 100;
-const HIT_STOP_MS = 50;
-const CRIT_STOP_MS = 90;
+// the freeze on contact (a crit's longer), and the knock-back after it (a
+// crit's farther): held till the freeze is over, the struck one stood still
+// under the blow's flash and then gave
+const HIT_STOP_MS = 100;
+const HIT_STOP_MIN_MS = 70;
+const CRIT_STOP_MS = 160;
+const CRIT_STOP_MIN_MS = 110;
 const RECOIL_PX = 10;
 const CRIT_RECOIL_PX = 18;
-const RECOIL_MS = 90;
+const RECOIL_MS = 130;
+const RECOIL_MIN_MS = 90;
+// The foe's body in its blow (enemyLunge) and its rear-up before a breath or
+// a blast (foeRear), as the hero's (CROUCH, STRETCH): leaning back and in
+// (degrees, + clockwise: the foe faces left, so + is back), and its dash in
+// real ms, as its draw-back is (PARRY_BACK_MS: both are the PARRY's cue to
+// the blow). At LUNGE_OUT_MS's 90ms (45 at speed 2) a foe crossed the field
+// in 5 frames (3), too quick to see what struck.
+const FOE_LEAN_BACK = 8;
+const FOE_LEAN_FWD = -8;
+const FOE_DASH_MS = 150;
+// how far the foe's dash ends into the hero's side: its front 48px past the
+// hero's (x + 80 for a 128px foe, as ever; a boss's 192px body 32px further
+// back, where hero x + 80 had it over half the hero)
+const FOE_REACH = 48;
+// a breath's or a blast's rear-up: no dash follows and nothing is parried,
+// so it is anim'd as a wind-up is
+const FOE_REAR_MS = 220;
+const FOE_REAR_MIN_MS = 140;
 // PARRY: a key or tap as the foe's blow lands. The foe stands still for a
 // random beat (so no rhythm can be learnt), draws back (the cue, in real ms
 // whatever the BATTLE SPEED, so the cue-to-blow time never drops under a
@@ -150,19 +188,21 @@ const RECOIL_MS = 90;
 // blow does battleRules PARRY_MULT of its damage (after WARD/GUARD/DEFEND)
 // and carries no poison or freeze. The hero can't from its thaw to its next
 // READY (thawing).
-// The cue comes 350ms before the blow (305ms at BATTLE SPEED 2) and the
-// window opens 150ms (105ms) after it: a press on seeing the foe draw back
-// (a 200-330ms reaction) lands inside. At 180ms of draw-back the blow came
-// 270ms after the cue, sooner than most reactions. The beat is 150ms at
-// least, so a press 150ms after the one that advanced the last line (mashing)
-// is still 100ms early. A press up to PARRY_LATE_MS after the blow is told so.
+// The cue comes 350ms before the blow (the draw-back 200, the dash
+// FOE_DASH_MS 150, both real ms, so at any BATTLE SPEED: it was 260 and an
+// anim'd 90, 305ms at speed 2) and the window opens 150ms after it: a press
+// on seeing the foe draw back (a 200-330ms reaction) lands inside. At 180ms
+// of draw-back and a 90ms dash the blow came 270ms after the cue, sooner than
+// most reactions. The beat is 150ms at least, so a press 150ms after the one
+// that advanced the last line (mashing) is still 100ms early. A press up to
+// PARRY_LATE_MS after the blow is told so.
 // The hint (ANY KEY:PARRY) comes up with the cue, not with the beat: up at the
 // beat's start, a press 150-350ms after seeing it was early 18 times in 26
 // (PARRY 6, LATE 2), the hint itself read as the signal. With the cue, a bot
 // pressing 150-350ms after it parried 84 times in 102 (EARLY 18, every one
 // under 180ms). Presses still count from the beat's start, so mashing is early.
 const PARRY_HOLD_MS: [number, number] = [150, 450];
-const PARRY_BACK_MS = 260;
+const PARRY_BACK_MS = 200;
 const PARRY_BACK_PX = 24;
 const PARRY_WINDOW_MS = 200;
 const PARRY_LATE_MS = 250;
@@ -175,9 +215,10 @@ const PARRY_LATE_MS = 250;
 // about 80ms either side of the reticle shutting (the wind-up, the hold and
 // the dash each end on a frame, so the blade lands some 30ms after its
 // time). The hero holds the wind-up
-// pose for what the run-up has over the dash's own 190ms (95ms at speed 2),
-// 220ms a FIGHT on average. The window opens 190ms in at the earliest, so a
-// second press 120ms after the one that picked FIGHT (mashing) is early.
+// pose for what the run-up has over the wind-up and the dash's own 340ms
+// (230ms at speed 2, their floors), 70ms (180ms) a FIGHT on average. The
+// window opens 190ms in at the earliest, so a second press 120ms after the
+// one that picked FIGHT (mashing) is early.
 const PERFECT_RUN_MS: [number, number] = [340, 480];
 const PERFECT_WINDOW_MS = 150;
 const PERFECT_GRACE_MS = 40;
@@ -188,14 +229,16 @@ const CUE_HALF = 56;
 // FIRST STRIKE's word (openingBlow), centred between the fighters a row (60px)
 // over the timed notes (timedNote, y 306). Over the one caught, as it was, it
 // lay across the blow's own damage number (from 80px over its middle, 40px
-// right: an AMBUSH! hit for 7 read "AMBU7H!"). At x 640 in size 8, AMBUSH!
-// (224px, x 528..752) and OFF GUARD! (320px, 480..800) clear the foe's
-// numbers (a crit's "516!" from x 888) and the hero's (to 472), and the stat
-// windows (to y 200: it rises to 232, its top at POPUP_TOP). PERFECT! or
-// PARRY! under it pops as the blow lands, 0.34s on at the soonest, and rises
-// as fast: its top reaches this one's bottom 0.63s later (0.42s at BATTLE
-// SPEED 2), when this has been gone 0.07s (0.16s).
+// right: an AMBUSH! hit for 7 read "AMBU7H!"). In size 8, OFF GUARD! (320px)
+// at x 640 (480..800) clears the hero's numbers (to 472), and AMBUSH!
+// (224px) at OPENING_AMBUSH_X (448..672) the foe's: a pack's leader stands
+// from x 768 (FOE_XS), its crit's "516!" from x 696 (at 640 AMBUSH! ran to
+// 752); the stat windows too (to y 200: it rises to 232, its top at
+// POPUP_TOP). PERFECT! or PARRY! under it pops as the blow lands, 0.34s on
+// at the soonest, and rises as fast: its top reaches this one's bottom 0.63s
+// later (0.42s at BATTLE SPEED 2), when this has been gone 0.07s (0.16s).
 const OPENING_WORD_Y = 246;
+const OPENING_AMBUSH_X = 560;
 // breathing (idleBob): how far a fighter rises and falls, two of its 2px cells
 const IDLE_BOB_PX = 4;
 // a flier's breathing is a hover: higher and quicker, wings at work
@@ -233,6 +276,8 @@ const COMPANION_SCALE = 1;
 // SLIME's front then meets a WOLF's (90, right for its 96px at 1.5x, left
 // 16px between them)
 const COMPANION_DASH_GAP = 76;
+// its step back before the dash, its wind-up: 12px, three of its 4px cells
+const COMPANION_WINDUP_PX = 12;
 // the CANDY icon's light pink (art/icons.ts ICON_CANDY_PALETTE): a catch's glow
 const CANDY_PINK = 0xf9a8d4;
 // A catch takes the companion's place only from one with less bond than
@@ -252,7 +297,9 @@ const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motio
 // FLASHES settings, and the slow fade into the ending or epilogue (a story
 // beat, not battle chrome). The floors keep FASTER readable: a damage or heal
 // number stays up at least POPUP_MIN_MS, a status pop STATUS_POP_MIN_MS, a
-// typed glyph TYPE_MIN_MS.
+// typed glyph TYPE_MIN_MS, each beat of a strike its own *_MIN_MS (WINDUP_MS
+// and on), a hit's sheet HIT_FX_MIN_MS and the rest between two actions
+// ACTION_REST_MIN_MS.
 const POPUP_MIN_MS = 500;
 // a damage/heal number's highest top edge (popNumber), 16px under the stat
 // windows' bottom (200), and the least it rises from where it starts
@@ -284,10 +331,12 @@ const NEWS_HOLD_MS = 350;
 // A plain line (say without news) holds up nothing: the action that said it
 // goes on as it types, and the next one starts as soon as that action's
 // animation is done. say() gives the action only this beat after the line,
-// the struck one's flash, recoil and the striker's walk home (LUNGE_BACK_MS
-// 110, RECOIL_MS 90 out and back, the hit sheet's HIT_FX_MS 300) settling
-// before the next action takes the stage. The line itself stays in the box
-// (say: the last two, the older on top) until lines after it push it out.
+// and the scheduler (runBattle, settleStage) then waits out what the action
+// left playing (the hit's sheet, the knock-back, the walk home: holdStage)
+// and ACTION_REST_MS more before the next one takes the stage. With this
+// beat alone the next blow came 250ms after a hit whose sheet ran 300 and the
+// striker's walk home 270 (user, 2026-11-27). The line itself stays in the
+// box (say: the last two, the older on top) until lines after it push it out.
 // When each plain line held the action for its typing and 700ms more, a lone
 // ORC's wait between its blows was 5.9s with the clock running 3.0s of it,
 // and a pack of three's first blow from its third foe came 21.5s in (QA,
@@ -295,6 +344,10 @@ const NEWS_HOLD_MS = 350;
 // that holds up nothing either (bubble); only the lines once the fight is
 // decided (the payout, a level) wait for a press.
 const LINE_BEAT_MS = 250;
+// the still beat between one action's last sheet and the next action: 9
+// frames (6 at the least), so two blows read as two
+const ACTION_REST_MS = 150;
+const ACTION_REST_MIN_MS = 100;
 // A line of news in a fight (bubble): its rows' width in glyphs (a 54-glyph
 // tip in two), how long it stays (a reading: 3.6s for 54 glyphs) before it
 // fades out, and its top's highest, under the stat windows and the ATB
@@ -320,8 +373,19 @@ const SPELL_FX: Record<string, readonly [string, string]> = {
   BOLT: ["fx-spark", "fx-bolt"],
   NOVA: ["fx-orb", "fx-nova"],
 };
-// a hit's sheet plays as long as the spark burst under it lives (hitBurst's lifespan)
-const HIT_FX_MS = 300;
+// A hit's sheet (fx-hit, fx-slash, fx-crit), at the sheets' own pace: their
+// spans are 0.45-0.6s (fx.ts), at 300ms squeezed to 1.5-2x and gone with the
+// spark burst under them, before the eye had them. Never under 300 (BATTLE
+// SPEED 2), as it was.
+const HIT_FX_MS = 450;
+const HIT_FX_MIN_MS = 300;
+// a spell's shot (castProjectile): its flight to the foe (8 frames of 30ms a
+// loop, fx.ts SHOT_SPAN) and the burst where it lands. At 240 and 280 the
+// shot crossed ~600px in 14 frames (7 at speed 2) and the burst was a flash.
+const SHOT_MS = 300;
+const SHOT_MIN_MS = 200;
+const SPELL_BURST_MS = 420;
+const SPELL_BURST_MIN_MS = 280;
 // a status sheet as long as its label's pop (flashStatus), floor and all
 const STATUS_FX_MS = 900;
 // the MOSS GOLEM's regrowth (regenerate): its 2.4s turn of leaves at 1.6x
@@ -639,7 +703,7 @@ const AOE_TAG_GAP = 8;
 // A foe beside the target struck by an ALL move (splashHit): its numbers
 // smaller than the target's (8, a crit's 10, against 10 and 14), each over
 // its own middle, a later hit's starting as the one before has risen
-// (popNumber), since a pack of five stands 90px apart and SKILL_POP_STEP's
+// (popNumber), since a pack of five stands 96px apart and SKILL_POP_STEP's
 // row ran into the next foe's
 const SPLASH_POP_SIZE = 8;
 
@@ -742,31 +806,35 @@ const REGION_BATTLE_THEMES: Record<string, typeof BATTLE_THEME> = {
 };
 
 // Where a fight's foes stand, by how many: one at x 960 as it always has, a
-// pack's (pack.ts) from the hero's side, the leader nearest. A pack has no
-// boss or giant, so its art is 128px at 2x, its body 100..124px of it (the
-// ORC's, the FIRE IMP's and the SALAMANDER's to the BAT's): a pair 180px
-// apart (x 806..934, 986..1114), three 140px (756..884, 896..1024,
-// 1036..1164), their textures 12px apart at the least, so no two overlap.
-// Four or five have no room in one row: their plates (ui/FoePlates.ts, 76px
-// with the band, over each head) must keep in x 808..1264, so five are 90px
-// apart at the most (plate centres 848..1208, 14px between bands), four
-// 112px (36px). Their bodies would meet, so every other one (FOE_BACK_ROW)
-// stands a step back, BACK_ROW_LIFT up the ground and drawn behind: the
-// front row's two or three 180..224px apart, the back row's between them,
-// half hidden as a formation's, the front row's bodies over its sides by up
-// to 34px at five and 12 at four (two BATs side by side, 22 and 0 for two
-// SLIMEs). The
-// rightmost texture ends at x 1272 (five's), 8px inside the screen. A tap
-// picks a foe by its body, not its texture (foeAt, FOE_TAP_PAD). The far
-// one's damage number (popNumber, 40px right) is centred at 1248 at five,
-// and a five-glyph crit's 280px with its outline would end past the screen's
-// edge: popNumber keeps it in.
+// pack's (pack.ts) about the same middle, the leader nearest the hero. A
+// pack has no boss or giant, so its art is 128px at 2x, its body 100..124px
+// of it (the ORC's, the FIRE IMP's and the SALAMANDER's to the BAT's). Its
+// size stays 2x at any count: the battlers' art is drawn at whole multiples
+// of its 2px cells, and the next size down, 1x, is half the hero (the
+// companion's, a pet). What changes with the count is the room: a pair 200px
+// apart (textures x 796..1124, 72px between), three 160px (736..1184, 32px
+// between), four 120px and five 96px, every other one of those (FOE_BACK_ROW)
+// a step back, BACK_ROW_LIFT up the ground and drawn behind: the front row's
+// two or three 240 and 192px apart, the back row's between them, shown whole
+// at four and behind the front row's bodies by 4..28px a side at five (the
+// SLIMEs' to the BATs'). Five's row is 384px (x 768..1152), the reach of
+// QUAKE's cracks either side of its middle (skillFx.ts rowSpot). Crammed into
+// x 808..1272 for their plates (90px apart at five, 34px of a body over the
+// next) with x 400..780 empty, the packs read as one heap at the screen's
+// edge (user, 2026-11-27). The leftmost texture is from x 704 (five's), clear
+// of PARRY! and PERFECT! (to x 676 and 656, timedNote) and of the gap between
+// the stat windows (to y 202) over it; its plate goes over it (FoePlates
+// PLATE_LEFT_MIN), the FIRST STRIKE word's (to x 800) hidden meanwhile
+// (runBattle). A tap picks a foe by its body, not its texture (foeAt,
+// FOE_TAP_PAD). The far one's damage number (popNumber, 40px right) is
+// centred at 1192 at five, and a five-glyph crit's 280px with its outline
+// would end past the screen's edge: popNumber keeps it in.
 const FOE_XS: Record<number, readonly number[]> = {
   1: [GAME_WIDTH - 320],
-  2: [870, 1050],
-  3: [820, 960, 1100],
-  4: [848, 960, 1072, 1184],
-  5: [848, 938, 1028, 1118, 1208],
+  2: [860, 1060],
+  3: [800, 960, 1120],
+  4: [780, 900, 1020, 1140],
+  5: [768, 864, 960, 1056, 1152],
 };
 // The pack slots that stand in the back row, by pack size; the leader
 // (slot 0) is always in front.
@@ -783,9 +851,9 @@ const FOE_BACK_ROW: Record<number, readonly number[]> = { 4: [1, 3], 5: [1, 3] }
 // STACK_TOP_MIN), FLY_LIFT less this over its shadow.
 const BACK_ROW_LIFT = 12;
 // how far a pack's foe's tap box (foeAt) reaches past its body across and up,
-// for a finger: three foes' textures are 12px apart and a BAT's or a FIRE
-// IMP's body is its whole texture's width, so 6px a side and two boxes at
-// most touch; at four or five the boxes overlap, and the nearest body's
+// for a finger: three foes' textures are 32px apart and a BAT's or a FIRE
+// IMP's body is its whole texture's width, so 6px a side keeps the boxes
+// apart; at four they touch, at five they overlap, and the nearest body's
 // middle takes the tap
 const FOE_TAP_PAD = 6;
 
@@ -1041,6 +1109,10 @@ export class BattleScene extends Phaser.Scene {
   private clockHolds = new Set<object>();
   private atbQueue: AtbEvent[] = [];
   private atbWake: (() => void) | null = null;
+  // the scene clock's time (time.now) the last action's leftovers on the
+  // stage are done by (holdStage: a hit's sheet, a knock-back, a walk home),
+  // which the next action waits for (settleStage)
+  private stageUntil = 0;
   // the hero's menu is up, from its READY until a pick (`picked`), and stays
   // up, keys shown, through the actions meanwhile, taking presses but a
   // blow's (timedInput: the PARRY's, a COUNTER's PERFECT); put away
@@ -1239,11 +1311,11 @@ export class BattleScene extends Phaser.Scene {
   // under its feet. Its texture's frame was the box at first, and ran 20px
   // under the SALAMANDER's feet (to y 478) onto the ITEM and SKILL lists'
   // first row (from y 466): a tap meant for an item picked the foe (QA).
-  // Where two boxes meet (four or five, a back row foe half behind its front
+  // Where two boxes meet (four or five, a back row foe between its front
   // neighbours: FOE_XS), the foe whose body's middle is nearest across takes
-  // it, so each has a band as wide as the row's step (90px at five) and a
+  // it, so each has a band as wide as the row's step (96px at five) and a
   // back row one is not lost under the front row's padding; the front row's
-  // outer 18px at the most (a BAT's) over a back one's side go to the back one.
+  // outer 14px at the most (a BAT's) over a back one's side go to the back one.
   // A lone foe is never picked: it is the target already.
   private foeAt(x: number, y: number): Foe | undefined {
     if (this.foes.length < 2) return undefined;
@@ -1533,6 +1605,7 @@ export class BattleScene extends Phaser.Scene {
     this.boxLine = "";
     this.atbQueue = [];
     this.atbWake = null;
+    this.stageUntil = 0;
     this.decided = false;
     this.typing = undefined;
 
@@ -2892,12 +2965,21 @@ export class BattleScene extends Phaser.Scene {
   private async runBattle(letGo: () => void): Promise<void> {
     if (this.enemy.boss || this.enemy.giant) Sfx.boss();
     if (this.opening) {
+      // A pack's plates wait out the blow: its word (AMBUSH!, OFF GUARD!, x
+      // 480..800 and y 214..264 as it rises, OPENING_WORD_Y) lies where the
+      // leader's mark is when the leader stands left of x 808 (FOE_XS, a
+      // flier's mark at y 236..258)
+      this.plates?.setVisible(false);
       await this.openingBlow(this.opening);
       if (!this.running) return;
       // the blow may fell the one met: a lone foe's fight is won, a pack's
       // goes on without it (settleFoes)
       if (await this.settleFoes()) return this.victory();
       if (GameState.player.hp <= 0) return this.defeat();
+      // back once the blow has played out, the word gone by then (its 0.9s
+      // against the blow's 1.1s at the least)
+      await this.settleStage();
+      if (!this.decided) this.plates?.setVisible(true);
     }
     // The opening line types out with no Z to wait for: nothing has happened
     // yet to read past, and it was one press more in every fight. It stays in
@@ -2930,7 +3012,10 @@ export class BattleScene extends Phaser.Scene {
     // foe's full gauges act (othersTurn), the menu up or not, each the moment
     // the action before it has played out: its plain lines hold up nothing
     // (say). Gauges that fill in one frame go in the order they filled (atb.ts
-    // advanceAtb), a pick ahead of them all (resolveAction).
+    // advanceAtb), a pick ahead of them all (resolveAction). An action's
+    // leftovers (its hit's sheet, the knock-back, the walk home) and a rest
+    // are waited out before the next takes the stage (settleStage); a READY
+    // only opens the menu and waits for nothing.
     letGo();
     while (this.running) {
       const ev = await this.nextAtbEvent();
@@ -2944,7 +3029,25 @@ export class BattleScene extends Phaser.Scene {
       if (GameState.player.hp <= 0) return this.defeat();
       // a foe felled: the fight won, or a pack's one down and on (settleFoes)
       if (await this.settleFoes()) return this.victory();
+      if (ev !== "hero") await this.settleStage();
+      if (!this.running) return;
     }
+  }
+
+  // The stage is the last action's until `ms` from now (settleStage): what
+  // it set playing after its own await ends, a hit's sheet, a knock-back, a
+  // fighter walking home
+  private holdStage(ms: number): void {
+    this.stageUntil = Math.max(this.stageUntil, this.time.now + ms);
+  }
+
+  // Between two actions (runBattle): the last one's leftovers played out
+  // (holdStage), then ACTION_REST_MS. The clock runs on meanwhile, and a
+  // gauge that fills or a pick waits in the queue as it does through an
+  // action.
+  private settleStage(): Promise<void> {
+    const left = Math.max(0, this.stageUntil - this.time.now);
+    return this.wait(left + this.anim(ACTION_REST_MS, ACTION_REST_MIN_MS));
   }
 
   // The scheduler's wait (runBattle): the next event at once if one is
@@ -2978,6 +3081,41 @@ export class BattleScene extends Phaser.Scene {
   private async heroReady(): Promise<void> {
     this.thawing = false;
     if (this.poisonTurns > 0) await this.poisonTick();
+    await this.readyTips();
+    if (this.frozen) return this.loseTurn();
+    this.menuOpen = true;
+    this.menuAway = false;
+    this.renderMenu();
+  }
+
+  // The hero's READY while another's action has the stage (tickAtb): the
+  // menu up at once, its first-time tips bubbles over the hero as ever. A
+  // READY that waited for the stage waited out every action queued before
+  // it, the player's pick after that: with an action ~1s long (a strike's
+  // beats, WINDUP_MS and on) and the WOLF along, a lone foe acted 1.5 times
+  // a hero's action against sim-battle's 1.0, a pack of five 2.8 against
+  // 1.7 (a model of this scheduler, 2026-11-27); at the 0.65s before, 1.0
+  // and 1.8. Opened here they keep to the sim's (1.0 and 1.4: the hero's
+  // pick still waits for the stage, ahead of every gauge). A poisoned or
+  // frozen hero's READY still waits for the stage (heroReady: the tick's
+  // sheet and line, the thaw), and so does one a freeze or a poison catches
+  // while its tips are up.
+  private async readyAside(): Promise<void> {
+    this.thawing = false;
+    await this.readyTips();
+    if (!this.running || this.decided) return;
+    if (this.frozen || this.poisonTurns > 0) {
+      this.atbQueue.push("hero");
+      this.atbWake?.();
+      return;
+    }
+    this.menuOpen = true;
+    this.menuAway = false;
+    this.renderMenu();
+  }
+
+  // the first-time tips a READY says, in their order (heroReady, readyAside)
+  private async readyTips(): Promise<void> {
     // what the gauges mean, before anything else the first menu explains
     await this.tip("atb");
     // ...and a pack's target, the first time there is more than one to pick
@@ -2989,10 +3127,6 @@ export class BattleScene extends Phaser.Scene {
     await this.tip("intent");
     await this.tip("charge");
     await this.tip("perfect");
-    if (this.frozen) return this.loseTurn();
-    this.menuOpen = true;
-    this.menuAway = false;
-    this.renderMenu();
   }
 
   // A frozen hero's READY lost, the turn-based "lose your next turn": the
@@ -3209,7 +3343,7 @@ export class BattleScene extends Phaser.Scene {
   // comes after.
   private async openingBlow(who: "hero" | "foe"): Promise<void> {
     if (who === "hero") {
-      this.flashStatus("AMBUSH!", "#fde047", GAME_WIDTH / 2, OPENING_WORD_Y, 8);
+      this.flashStatus("AMBUSH!", "#fde047", OPENING_AMBUSH_X, OPENING_WORD_Y, 8);
       return this.playerAttack();
     }
     this.flashStatus("OFF GUARD!", "#f87171", GAME_WIDTH / 2, OPENING_WORD_Y, 8);
@@ -3305,7 +3439,7 @@ export class BattleScene extends Phaser.Scene {
     let total = Math.max(1, Math.floor(dmg * (1 + comboBonus) * (quick ? edge.opener : 1)));
     // PERFECT: the wind-up held so the blow lands a run-up after FIGHT, the
     // reticle shut just before it; the swing's whoosh waits with it
-    const dash = this.anim(WINDUP_MS) + this.anim(LUNGE_OUT_MS);
+    const dash = this.anim(WINDUP_MS, WINDUP_MIN_MS) + this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS);
     const hold = Math.max(0, Phaser.Math.Between(...PERFECT_RUN_MS) - dash);
     const endCue = this.strikeCue(hold + dash - PERFECT_GRACE_MS);
     this.time.delayedCall(hold, () => Sfx.attack());
@@ -3343,14 +3477,15 @@ export class BattleScene extends Phaser.Scene {
       if (crit) Sfx.critical();
       this.enemy.curHp = Math.max(0, this.enemy.curHp - total);
       this.updateEnemyHp();
-      this.enemySprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-      this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS);
-      if (crit) this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS);
+      // white through the freeze (lunge), then its own colours as it gives
+      this.flashFoe(0xffffff, this.hitStop(crit));
+      this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
+      if (crit) this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
       this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
       this.hitBurst.explode(crit ? 16 : 8);
       shake(this.cameras.main, crit ? 120 : 60, crit ? 0.012 : 0.004);
       this.flashDamage(this.enemySprite.x, this.enemySprite.y, total, crit);
-      this.recoil(this.enemySprite, 1, crit);
+      this.recoil(this.enemySprite, 1, crit, this.hitStop(crit));
       // its line types from the contact on, while the hero walks home: after
       // the walk it was 160ms more of every FIGHT with nothing new to see
       const comboNote = comboBonus > 0 ? ` COMBO x${this.combo}!` : "";
@@ -3392,23 +3527,41 @@ export class BattleScene extends Phaser.Scene {
     this.time.delayedCall(250, () => this.playerMpText.setColor("#8ecbff"));
   }
 
-  // a struck fighter's knock-back along the ground (dir 1 pushes it right)
-  // and back
-  private recoil(sprite: Phaser.GameObjects.Sprite, dir: 1 | -1, crit: boolean): void {
-    this.nudge(sprite, (crit ? CRIT_RECOIL_PX : RECOIL_PX) * dir, RECOIL_MS);
+  // the freeze on contact (lunge, enemyLunge): a crit's longer
+  private hitStop(crit: boolean): number {
+    return crit ? this.anim(CRIT_STOP_MS, CRIT_STOP_MIN_MS) : this.anim(HIT_STOP_MS, HIT_STOP_MIN_MS);
   }
 
-  // `dx` along x and back in `ms`. x only, so the breathing and a boss's pulse
-  // keep their own. A second nudge before the first is home restarts from the
-  // same home, so quick hits (a double slash) never leave the sprite displaced.
-  private nudge(sprite: Phaser.GameObjects.Sprite, dx: number, ms: number): void {
+  // The foe in focus filled with `color` for `ms` (a blow's freeze: its
+  // flash), then back to its own (an enraged one's red); its own foe's, which
+  // a pack's may no longer have in focus by then
+  private flashFoe(color: number, ms: number): void {
+    const foe = this.foe;
+    this.enemySprite.setTint(color).setTintMode(Phaser.TintModes.FILL);
+    this.time.delayedCall(ms, () => this.withFoe(foe, () => this.restoreEnemyTint()));
+  }
+
+  // a struck fighter's knock-back along the ground (dir 1 pushes it right)
+  // and back, `delay` ms on (the freeze on contact first)
+  private recoil(sprite: Phaser.GameObjects.Sprite, dir: 1 | -1, crit: boolean, delay = 0): void {
+    this.nudge(sprite, (crit ? CRIT_RECOIL_PX : RECOIL_PX) * dir, RECOIL_MS, RECOIL_MIN_MS, delay);
+  }
+
+  // `dx` along x and back in `ms` (`min` its floor at BATTLE SPEED), `delay`
+  // ms on. x only, so the breathing and a boss's pulse keep their own. A
+  // second nudge before the first is home restarts from the same home, so
+  // quick hits (a double slash) never leave the sprite displaced. The stage
+  // waits for it (holdStage).
+  private nudge(sprite: Phaser.GameObjects.Sprite, dx: number, ms: number, min = 0, delay = 0): void {
     const held = this.nudging.get(sprite);
     held?.tween.remove();
     const home = held?.home ?? sprite.x;
+    const duration = this.anim(ms, min);
     const tween = this.tweens.add({
       targets: sprite,
       x: home + dx,
-      duration: this.anim(ms),
+      duration,
+      delay,
       yoyo: true,
       ease: "Quad.easeOut",
       onComplete: () => {
@@ -3417,6 +3570,7 @@ export class BattleScene extends Phaser.Scene {
       },
     });
     this.nudging.set(sprite, { home, tween });
+    this.holdStage(delay + duration * 2);
   }
 
   private canCast(spell: Spell): boolean {
@@ -3470,12 +3624,21 @@ export class BattleScene extends Phaser.Scene {
     // an ALL spell's rest (NOVA's), struck as the target is, under blasts of
     // their own (castNova) or the spell's burst
     const splash = this.splashFoes(spell);
+    // the hero gathers the spell (castPose: drawn back, the hand's glow in its
+    // colour) and thrusts as it lets go, then stands back up as it lands:
+    // the shot flew out of a hero that never moved
+    const home = this.playerSprite.x;
+    this.glowBurst.setPosition(this.playerSprite.x + SHOT_START_X, this.playerSprite.y - 20).setParticleTint(spell.color);
+    this.glowBurst.explode(10);
+    await this.castPose();
     if (spell.ultimate)
       await this.castNova(
         spell,
         splash.map((s) => s.f.sprite),
       );
     else await this.castProjectile(spell);
+    this.glowBurst.setParticleTint(0xffffff);
+    this.poseRest(home);
     const burst = spell.ultimate ? undefined : (SPELL_FX[spell.name] ?? SPELL_FX.NOVA)[1];
     for (const s of splash)
       this.splashHit(
@@ -3497,6 +3660,9 @@ export class BattleScene extends Phaser.Scene {
     this.updateEnemyHp();
     this.enemySprite.setTint(spell.color).setTintMode(Phaser.TintModes.FILL);
     this.flashDamage(this.enemySprite.x, this.enemySprite.y, dmg);
+    // knocked back as a blow knocks it, once the burst's first frames are in
+    // (a weakness's as far as a crit's)
+    this.recoil(this.enemySprite, 1, weak, this.hitStop(weak));
     // CHAIN (battleRules COMBO_PCT): a weakness hit is one more in the combo
     if (weak) this.addCombo();
     else this.resetCombo();
@@ -3702,8 +3868,8 @@ export class BattleScene extends Phaser.Scene {
       const sprite = this.enemySprite;
       sprite.setTint(color).setTintMode(Phaser.TintModes.FILL);
       this.time.delayedCall(this.anim(140), () => this.withFoe(s.f, () => this.restoreEnemyTint()));
-      if (crit) this.fxOn(sprite, "fx-crit", HIT_FX_MS);
-      else if (sheet) this.fxOn(sprite, sheet, HIT_FX_MS);
+      if (crit) this.fxOn(sprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
+      else if (sheet) this.fxOn(sprite, sheet, HIT_FX_MS, HIT_FX_MIN_MS);
       this.flashDamage(sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
       this.recoil(sprite, 1, crit);
       this.updateEnemyHp();
@@ -3744,22 +3910,34 @@ export class BattleScene extends Phaser.Scene {
     const startX = hero.x;
     if (hasWeapon) {
       this.weaponOverlay.setAngle(0);
-      this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_UP, duration: this.anim(WINDUP_MS), ease: "Sine.easeOut" });
+      this.tweens.add({
+        targets: this.weaponOverlay,
+        angle: WEAPON_UP,
+        duration: this.anim(WINDUP_MS, WINDUP_MIN_MS),
+        ease: "Sine.easeOut",
+      });
     }
     await this.tweenPromise(
       hero,
       { x: startX - WINDUP_PX, angle: LEAN_BACK, scaleX: HERO_SCALE * CROUCH[0], scaleY: HERO_SCALE * CROUCH[1] },
-      this.anim(WINDUP_MS),
+      this.anim(WINDUP_MS, WINDUP_MIN_MS),
     );
     // FIGHT holds the pose here, the blade up (playerAttack's PERFECT)
     if (hold > 0) await this.wait(hold);
     if (hasWeapon) {
-      this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_DOWN, duration: this.anim(LUNGE_OUT_MS), ease: "Sine.easeIn" });
+      this.tweens.add({
+        targets: this.weaponOverlay,
+        angle: WEAPON_DOWN,
+        duration: this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
+        ease: "Sine.easeIn",
+      });
     }
+    // gathering speed into the blow: its first half covers a quarter of the
+    // way, where the eye picks the hero up, and it lands at full tilt
     await this.tweenPromise(
       hero,
-      { x: this.meleeX(), angle: LEAN_FWD, scaleX: HERO_SCALE * STRETCH[0], scaleY: HERO_SCALE * STRETCH[1] },
-      this.anim(LUNGE_OUT_MS),
+      { x: this.meleeX(), angle: LEAN_FWD, scaleX: HERO_SCALE * STRETCH[0], scaleY: HERO_SCALE * STRETCH[1], ease: "Quad.easeIn" },
+      this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
       () => {
         trail();
         if (hasWeapon) weaponTrail();
@@ -3769,12 +3947,15 @@ export class BattleScene extends Phaser.Scene {
     onContact?.();
   }
 
-  // back to the stance: at home, upright, at scale, the weapon down
+  // back to the stance: at home, upright, at scale, the weapon down; the
+  // stage waits for it (holdStage) when it isn't awaited
   private async poseRest(home: number): Promise<void> {
+    const back = this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS);
+    this.holdStage(back);
     if (GameState.equipped.weapon) {
-      this.tweens.add({ targets: this.weaponOverlay, angle: 0, duration: this.anim(LUNGE_BACK_MS), ease: "Sine.easeOut" });
+      this.tweens.add({ targets: this.weaponOverlay, angle: 0, duration: back, ease: "Sine.easeOut" });
     }
-    await this.tweenPromise(this.playerSprite, { x: home, angle: 0, scaleX: HERO_SCALE, scaleY: HERO_SCALE }, this.anim(LUNGE_BACK_MS));
+    await this.tweenPromise(this.playerSprite, { x: home, angle: 0, scaleX: HERO_SCALE, scaleY: HERO_SCALE, ease: "Sine.easeInOut" }, back);
   }
 
   // a blow-style skill's cast: the hero draws back into a crouch with the
@@ -3784,15 +3965,25 @@ export class BattleScene extends Phaser.Scene {
     const hasWeapon = !!GameState.equipped.weapon;
     if (hasWeapon) {
       this.weaponOverlay.setAngle(0);
-      this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_UP, duration: this.anim(WINDUP_MS), ease: "Sine.easeOut" });
+      this.tweens.add({
+        targets: this.weaponOverlay,
+        angle: WEAPON_UP,
+        duration: this.anim(WINDUP_MS, WINDUP_MIN_MS),
+        ease: "Sine.easeOut",
+      });
     }
     await this.tweenPromise(
       hero,
       { x: hero.x - WINDUP_PX / 2, angle: LEAN_BACK, scaleX: HERO_SCALE * CROUCH[0], scaleY: HERO_SCALE * CROUCH[1] },
-      this.anim(WINDUP_MS),
+      this.anim(WINDUP_MS, WINDUP_MIN_MS),
     );
     if (hasWeapon) {
-      this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_DOWN / 2, duration: this.anim(LUNGE_OUT_MS), ease: "Sine.easeIn" });
+      this.tweens.add({
+        targets: this.weaponOverlay,
+        angle: WEAPON_DOWN / 2,
+        duration: this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
+        ease: "Sine.easeIn",
+      });
     }
     this.tweens.add({
       targets: hero,
@@ -3800,7 +3991,7 @@ export class BattleScene extends Phaser.Scene {
       angle: LEAN_FWD,
       scaleX: HERO_SCALE * STRETCH[0],
       scaleY: HERO_SCALE * STRETCH[1],
-      duration: this.anim(LUNGE_OUT_MS),
+      duration: this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
       ease: "Quad.easeOut",
     });
   }
@@ -3817,7 +4008,8 @@ export class BattleScene extends Phaser.Scene {
     this.recoil(this.enemySprite, 1, crit);
   }
 
-  // the blade's white sweep across the foe's near side, gone in 160ms
+  // the blade's white sweep across the foe's near side, gone in 200ms (120
+  // at the least: at 80, BATTLE SPEED 2's half of 160, it was 5 frames)
   private slashArc(): void {
     const g = this.add.graphics().setDepth(5);
     const [x, y] = [this.enemySprite.x - this.enemySprite.displayWidth / 2, this.enemySprite.y];
@@ -3825,7 +4017,7 @@ export class BattleScene extends Phaser.Scene {
     g.beginPath();
     g.arc(x - 20, y, 96, -1.1, 0.9, false);
     g.strokePath();
-    this.tweens.add({ targets: g, alpha: 0, duration: this.anim(160), onComplete: () => g.destroy() });
+    this.tweens.add({ targets: g, alpha: 0, duration: this.anim(200, 120), onComplete: () => g.destroy() });
   }
 
   // a skill's side effect landed: THORNS' poison here (VENOM STING's dot, in
@@ -3865,12 +4057,12 @@ export class BattleScene extends Phaser.Scene {
       this.enemy.atk += this.foe.chillLost;
       this.foe.chillLost = 0;
       Sfx.freeze();
-      this.fxOn(this.enemySprite, "fx-ice", HIT_FX_MS);
+      this.fxOn(this.enemySprite, "fx-ice", HIT_FX_MS, HIT_FX_MIN_MS);
     } else {
       if (kind === "detonate") Sfx.poison();
       else Sfx.spark();
       this.foe.dot = null;
-      this.fxOn(this.enemySprite, "fx-fire", HIT_FX_MS);
+      this.fxOn(this.enemySprite, "fx-fire", HIT_FX_MS, HIT_FX_MIN_MS);
     }
     this.updateEnemyStatus();
     Sfx.critical();
@@ -3994,6 +4186,7 @@ export class BattleScene extends Phaser.Scene {
     await this.lobBomb();
     Sfx.hit();
     playFx(this, "fx-bomb", this.enemySprite.x, this.foe.groundY, this.anim(BOMB_FX_MS));
+    this.holdStage(this.anim(BOMB_FX_MS));
     shake(this.cameras.main, 220, 0.014);
     const dmg = BOMB_DAMAGE;
     this.enemy.curHp = Math.max(0, this.enemy.curHp - dmg);
@@ -4235,36 +4428,30 @@ export class BattleScene extends Phaser.Scene {
     await this.say(raised ? `${line}\nATK/DEF +1 (${GameState.partnerCount()} PARTNERS)` : line);
   }
 
-  // Dash at the foe along the ground and back, its shadow along (update);
-  // onHit runs once at the far end of the dash. Once: Phaser fires onYoyo per
-  // tweened property, and when this tween also moved y (up to the foe, which
-  // then stood higher) the strike landed twice — two rolls of damage behind a
+  // Dash at the foe along the ground and back, its shadow along (update), in
+  // the hero's beats (WINDUP_MS and on): a step back, the dash, onHit once at
+  // its far end, the freeze, home. x only, one tween a beat: a yoyo that also
+  // moved y (up to the foe, which then stood higher) fired its onYoyo per
+  // property and the strike landed twice, two rolls of damage behind a
   // message that reported one. The breathing holds meanwhile, so the dash
   // keeps one height. It ends COMPANION_DASH_GAP short of the foe's middle.
-  private companionLunge(onHit: () => void): Promise<void> {
+  // At 130ms out, 50 held and 130 back it was over before the eye found it.
+  private async companionLunge(onHit: () => void): Promise<void> {
     const sprite = this.companionSprite;
-    if (!sprite) return Promise.resolve();
-    let struck = false;
+    if (!sprite) return;
     this.companionIdle?.pause();
-    return new Promise<void>((resolve) => {
-      this.tweens.add({
-        targets: sprite,
-        x: this.enemySprite.x - COMPANION_DASH_GAP,
-        duration: this.anim(130),
-        yoyo: true,
-        hold: this.anim(50),
-        onUpdate: this.ghostTrail(sprite),
-        onYoyo: () => {
-          if (struck) return;
-          struck = true;
-          onHit();
-        },
-        onComplete: () => {
-          this.companionIdle?.resume();
-          resolve();
-        },
-      });
-    });
+    const home = sprite.x;
+    await this.tweenPromise(sprite, { x: home - COMPANION_WINDUP_PX, ease: "Sine.easeOut" }, this.anim(WINDUP_MS, WINDUP_MIN_MS));
+    await this.tweenPromise(
+      sprite,
+      { x: this.enemySprite.x - COMPANION_DASH_GAP, ease: "Quad.easeIn" },
+      this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
+      this.ghostTrail(sprite),
+    );
+    onHit();
+    await this.wait(this.hitStop(false));
+    await this.tweenPromise(sprite, { x: home, ease: "Sine.easeInOut" }, this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS));
+    this.companionIdle?.resume();
   }
 
   // `skillFx`: a skill's own sheet (skillFxOn) in place of fx-hit, a crit's
@@ -4274,7 +4461,7 @@ export class BattleScene extends Phaser.Scene {
     if (crit) Sfx.critical();
     this.enemy.curHp = Math.max(0, this.enemy.curHp - dmg);
     skillFx?.();
-    if (crit || !skillFx) this.fxOn(this.enemySprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS);
+    if (crit || !skillFx) this.fxOn(this.enemySprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
     this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
     this.hitBurst.explode(crit ? 12 : 6);
     if (tint !== undefined) {
@@ -4283,6 +4470,8 @@ export class BattleScene extends Phaser.Scene {
       this.time.delayedCall(this.anim(200), () => this.withFoe(foe, () => this.restoreEnemyTint()));
     }
     this.flashDamage(this.enemySprite.x, this.enemySprite.y, dmg, crit);
+    // given back as a blow knocks it, after the freeze (companionLunge)
+    this.recoil(this.enemySprite, 1, crit, this.hitStop(false));
     this.updateEnemyHp();
   }
 
@@ -4304,6 +4493,7 @@ export class BattleScene extends Phaser.Scene {
     for (const [dx, delay] of fx.drops ?? [[0, 0]]) {
       if (delay > 0) this.time.delayedCall(this.anim(delay), () => drop(dx));
       else drop(dx);
+      this.holdStage(this.anim(delay) + ms);
     }
     if (fx.jolt) shake(this.cameras.main, ...fx.jolt);
   }
@@ -4428,7 +4618,7 @@ export class BattleScene extends Phaser.Scene {
     const skillFx = SKILL_FX[skill.name];
     // FIREBALL lands in FIRE's own burst, over a status sheet set off with it as a spell's is
     const hitFx = cast
-      ? () => this.fxOn(this.enemySprite, "fx-fire", 280).setDepth(SPELL_BURST_DEPTH)
+      ? () => this.fxOn(this.enemySprite, "fx-fire", SPELL_BURST_MS, SPELL_BURST_MIN_MS).setDepth(SPELL_BURST_DEPTH)
       : skillFx && (() => this.skillFxOn(skillFx));
     const onHit = (): void => {
       const roll = rollDamage(atk, skill.pierce ? 0 : this.enemy.def);
@@ -4653,13 +4843,16 @@ export class BattleScene extends Phaser.Scene {
     GameState.player.hp = Math.max(0, GameState.player.hp - dmg);
     this.updatePlayerStats();
     this.setPlayerTint(0xff6666, true);
-    if (club && !crit) playFx(this, CLUB_FX, this.playerSprite.x, GROUND_Y, this.anim(450), this.enemyBaseScale, true);
-    else this.fxOn(this.playerSprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS);
+    if (club && !crit) {
+      playFx(this, CLUB_FX, this.playerSprite.x, GROUND_Y, this.anim(450), this.enemyBaseScale, true);
+      this.holdStage(this.anim(450));
+    } else this.fxOn(this.playerSprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
     if (braced) this.blockOn();
     this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
     this.hitBurst.explode(crit ? 16 : 8);
     shake(this.cameras.main, crit ? 120 : 80, crit ? 0.012 : 0.006);
-    this.recoil(this.playerSprite, -1, crit);
+    // knocked back once the foe's freeze on it is over (enemyLunge)
+    this.recoil(this.playerSprite, -1, crit, this.hitStop(false));
     this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, crit);
     return { dmg, crit, parried, note };
   }
@@ -4729,8 +4922,9 @@ export class BattleScene extends Phaser.Scene {
       const dealt: number[] = [];
       let note = "";
       for (let i = 0; i < hits && GameState.player.hp > 0; i++) {
-        // home before it comes again: the next lunge starts from where it stands
-        if (i > 0) await this.wait(this.anim(LUNGE_BACK_MS) + 20);
+        // home before it comes again (its freeze on the hero and its walk
+        // back, enemyLunge): the next lunge starts from where it stands
+        if (i > 0) await this.wait(this.hitStop(false) + this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS) + 20);
         // a boss's blows stop at their share of the move's cap
         const blow = await this.enemyBlow(mult, !!move.at, move.at ? flurryCap(GameState.effMaxHp(), hits) : undefined);
         dealt.push(blow.dmg);
@@ -4834,12 +5028,15 @@ export class BattleScene extends Phaser.Scene {
   // "FLAME DRAKE's SWEEP hits for 999! (DEFEND)" is 44 glyphs.
   private async enemyBlast(move: EnemyMove): Promise<void> {
     const fx = MOVE_FX[move.name];
+    // reared back and thrown forward as the sheet sets off, held to its hit
+    const hit = this.anim(fx?.hit ?? 360);
+    await this.foeRear(hit);
     if (fx) {
       Sfx.emit(fx.sfx);
       playFx(this, fx.key, this.playerSprite.x, GROUND_Y, this.anim(fx.ms), this.enemyBaseScale, true);
+      this.holdStage(this.anim(fx.ms));
     } else Sfx.charge();
-    this.pulseEnemy(1.1, 120);
-    await this.wait(this.anim(fx?.hit ?? 360));
+    await this.wait(hit);
     Sfx.hit();
     Sfx.critical();
     const { dmg, note, braced, countered } = this.guardHit(
@@ -4851,7 +5048,7 @@ export class BattleScene extends Phaser.Scene {
     this.setPlayerTint(0xff6666, true);
     // its own sheet is the hit's picture; without one, the crit's and a flash
     if (!fx) {
-      this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS);
+      this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
       flash(this.cameras.main, 120, 255, 255, 255);
     }
     if (braced) this.blockOn();
@@ -4972,9 +5169,11 @@ export class BattleScene extends Phaser.Scene {
     this.foe.tellCooldown = BOSS_TELL_COOLDOWN;
     this.updateEnemyStatus();
     this.chargeTag();
-    // a breath streams out of the mouth where a blow lunges in
+    // a breath streams out of the mouth where a blow lunges in, the foe reared
+    // back for it and thrown forward as long as it streams
     const breath = BREATHS[this.enemy.name];
     if (breath) {
+      await this.foeRear(this.anim(BREATH_FX_MS), true);
       this.breathOn(breath);
       await this.wait(this.anim(BREATH_LAND_MS));
     }
@@ -4988,7 +5187,7 @@ export class BattleScene extends Phaser.Scene {
     GameState.player.hp = Math.max(0, GameState.player.hp - dmg);
     this.updatePlayerStats();
     this.setPlayerTint(0xff6666, true);
-    this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS);
+    this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
     if (braced) this.blockOn();
     this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
     this.hitBurst.explode(24);
@@ -5225,8 +5424,12 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // The foe's blow, resolved as it connects (it walks home on its own): a
-  // still beat, the draw-back that cues the PARRY, the lunge. True if the
-  // first press since the beat began fell in the window before contact.
+  // still beat, the draw-back that cues the PARRY (leaning back, crouched),
+  // the dash (stretched, leaning in, gathering speed), the freeze on contact,
+  // home. True if the first press since the beat began fell in the window
+  // before contact. The draw-back and the dash are real ms (PARRY_BACK_MS,
+  // FOE_DASH_MS: the PARRY's cue to blow), the freeze and the walk home
+  // BATTLE SPEED's, the stage waiting for them (holdStage).
   // The PARRY tip comes here, before the first blow a PARRY can meet: said
   // before the foe's turn it went on one with none (a HARDEN, a FLEE, an
   // EVADE, an ERUPT), the seen mark spent, a third of new saves' first fight
@@ -5234,8 +5437,9 @@ export class BattleScene extends Phaser.Scene {
   private async enemyLunge(): Promise<boolean> {
     if (!this.thawing) await this.tip("parry");
     const foe = this.enemySprite;
-    const startX = foe.x;
-    const targetX = this.playerSprite.x + 80;
+    const scale = this.enemyBaseScale;
+    // from its place, not from where a knock-back still has it
+    const startX = this.nudging.get(foe)?.home ?? foe.x;
     const trail = this.ghostTrail(foe);
     this.timedLate = 0;
     // a press from here on counts (mashing through the beat is early), but
@@ -5243,12 +5447,36 @@ export class BattleScene extends Phaser.Scene {
     if (!this.thawing) this.timedPress = null;
     await this.wait(Phaser.Math.Between(...PARRY_HOLD_MS));
     if (!this.thawing) this.cueKeys(() => keyHint("ANY KEY:PARRY", "TAP:PARRY", { table: "battle", pad: "Z:PARRY" }));
-    await this.tweenPromise(foe, { x: startX + PARRY_BACK_PX }, PARRY_BACK_MS);
-    await this.tweenPromise(foe, { x: targetX }, this.anim(LUNGE_OUT_MS), trail);
+    // a throb still running (a HOWL's, a rage's) ends here, at the foe's size
+    this.settleEnemyScale();
+    await this.tweenPromise(
+      foe,
+      { x: startX + PARRY_BACK_PX, angle: FOE_LEAN_BACK, scaleX: scale * CROUCH[0], scaleY: scale * CROUCH[1], ease: "Sine.easeOut" },
+      PARRY_BACK_MS,
+    );
+    const targetX = this.playerSprite.x + (this.playerSprite.displayWidth + foe.width * scale) / 2 - FOE_REACH;
+    await this.tweenPromise(
+      foe,
+      { x: targetX, angle: FOE_LEAN_FWD, scaleX: scale * STRETCH[0], scaleY: scale * STRETCH[1], ease: "Quad.easeIn" },
+      FOE_DASH_MS,
+      trail,
+    );
     const press = this.timedPress;
     this.timedPress = undefined;
     this.cueKeys();
-    this.tweens.add({ targets: foe, x: startX, duration: this.anim(LUNGE_BACK_MS) });
+    const stop = this.hitStop(false);
+    const back = this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS);
+    this.tweens.add({
+      targets: foe,
+      x: startX,
+      angle: 0,
+      scaleX: scale,
+      scaleY: scale,
+      delay: stop,
+      duration: back,
+      ease: "Sine.easeInOut",
+    });
+    this.holdStage(stop + back);
     const now = performance.now();
     const parried = press != null && now - press <= PARRY_WINDOW_MS;
     if (press === null) {
@@ -5265,12 +5493,47 @@ export class BattleScene extends Phaser.Scene {
     return parried;
   }
 
+  // A breath's or a blast's wind-up, where a blow has its dash: the foe rears
+  // back and crouches (FOE_REAR_MS, BATTLE SPEED's: no PARRY times it), then
+  // throws itself forward as it lets go and holds that for `holdMs` (the
+  // breath streaming, the blast's sheet up to its hit), then stands back up.
+  // Resolves as it lets go; the stage waits for the rest (holdStage). Before,
+  // a breath came out of a foe that never moved, a throb the only sign.
+  // `upright`: thrown only as far as upright, for a breath, whose sheet is
+  // aimed from the mouth of the foe at rest (breathOn): leaning in 8 degrees
+  // and stretched, the mouth was 9px off where the stream began.
+  private async foeRear(holdMs: number, upright = false): Promise<void> {
+    const foe = this.enemySprite;
+    const scale = this.enemyBaseScale;
+    this.settleEnemyScale();
+    await this.tweenPromise(
+      foe,
+      { angle: FOE_LEAN_BACK, scaleX: scale * CROUCH[0], scaleY: scale * CROUCH[1], ease: "Sine.easeOut" },
+      this.anim(FOE_REAR_MS, FOE_REAR_MIN_MS),
+    );
+    const out = this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS);
+    const back = this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS);
+    if (upright) {
+      this.tweens.add({ targets: foe, angle: 0, scaleX: scale, scaleY: scale, duration: out, ease: "Back.easeOut" });
+      this.holdStage(Math.max(out, holdMs));
+      return;
+    }
+    this.tweens.chain({
+      targets: foe,
+      tweens: [
+        { angle: FOE_LEAN_FWD, scaleX: scale * STRETCH[0], scaleY: scale * STRETCH[1], duration: out, ease: "Quad.easeOut" },
+        { angle: 0, scaleX: scale, scaleY: scale, delay: Math.max(0, holdMs - out), duration: back, ease: "Sine.easeInOut" },
+      ],
+    });
+    this.holdStage(Math.max(out, holdMs) + back);
+  }
+
   // FIGHT's strike: strikeIn (draw back, dash, `onContact` as it connects),
   // a short freeze, then home
   private async lunge(crit = false, onContact?: () => void, hold = 0): Promise<void> {
     const startX = this.playerSprite.x;
     await this.strikeIn(onContact, hold);
-    await this.wait(this.anim(crit ? CRIT_STOP_MS : HIT_STOP_MS));
+    await this.wait(this.hitStop(crit));
     await this.poseRest(startX);
   }
 
@@ -5308,7 +5571,8 @@ export class BattleScene extends Phaser.Scene {
   // the stage, the hero's menu up or not (Active): stopped only while
   // something holds it (holdClock: a line of news, the intro and opening
   // blow), the help is up, or the fight is decided. Gauges that filled queue
-  // in the order they filled, and anything queued wakes the scheduler
+  // in the order they filled (the hero's READY, with the stage taken, opens
+  // the menu at once instead: readyAside), and anything queued wakes the scheduler
   // (nextAtbEvent) every frame, so the stage is taken the frame it is free
   // and the help is shut. The gauges drawn every frame, READY on the hero's
   // while its menu waits on a pick, and on the companion's or the foe's
@@ -5318,7 +5582,14 @@ export class BattleScene extends Phaser.Scene {
   // frame it would only flash (an absent companion's row is none).
   private tickAtb(delta: number): void {
     if (this.running && !this.decided && this.clockHolds.size === 0 && !this.help.open) {
-      this.atbQueue.push(...advanceAtb(this.atb, delta));
+      const filled = advanceAtb(this.atb, delta);
+      // the hero's READY with the stage taken: the menu up now, not after
+      // every action queued (readyAside), unless it has a tick or a thaw to
+      // play
+      if (this.busy && filled.includes("hero") && this.poisonTurns === 0 && !this.frozen) {
+        this.readyAside();
+        this.atbQueue.push(...filled.filter((a) => a !== "hero"));
+      } else this.atbQueue.push(...filled);
     }
     if (this.atbQueue.length > 0) this.atbWake?.();
     this.gauges.set("hero", atbShare(this.atb, "hero"), this.menuOpen);
@@ -5454,9 +5725,9 @@ export class BattleScene extends Phaser.Scene {
     // the sheets fly rightwards, turned to aim at the foe; 8 frames of 30ms a
     // flight (fx.ts SHOT_SPAN)
     const fb = loopFx(this, shot, x, y, this.anim(30)).setRotation(Math.atan2(this.enemySprite.y - y, this.enemySprite.x - x));
-    await this.tweenPromise(fb, { x: this.enemySprite.x, y: this.enemySprite.y }, this.anim(240));
+    await this.tweenPromise(fb, { x: this.enemySprite.x, y: this.enemySprite.y }, this.anim(SHOT_MS, SHOT_MIN_MS));
     fb.destroy();
-    this.fxOn(this.enemySprite, burst, 280).setDepth(SPELL_BURST_DEPTH);
+    this.fxOn(this.enemySprite, burst, SPELL_BURST_MS, SPELL_BURST_MIN_MS).setDepth(SPELL_BURST_DEPTH);
     this.glowBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
     this.glowBurst.explode(12);
     shake(this.cameras.main, 100, 0.008);
@@ -5487,6 +5758,7 @@ export class BattleScene extends Phaser.Scene {
         this.hitBurst.setPosition(x, y);
         this.hitBurst.explode(14);
       }
+      this.holdStage(this.anim(360));
       await this.wait(this.anim(110));
     }
     shake(this.cameras.main, 380, 0.02);
@@ -5649,7 +5921,10 @@ export class BattleScene extends Phaser.Scene {
   // scale as the sprite itself is (2x, a boss's or giant's too); on the hero
   // it turns to face left, the way the foe's blows go
   private fxOn(sprite: Phaser.GameObjects.Sprite, key: string, ms: number, min = 0): Phaser.GameObjects.Sprite {
-    return playFx(this, key, sprite.x, sprite.y, this.anim(ms, min), this.enemyBaseScale, sprite === this.playerSprite);
+    const played = this.anim(ms, min);
+    // the next action waits for it (settleStage)
+    this.holdStage(played);
+    return playFx(this, key, sprite.x, sprite.y, played, this.enemyBaseScale, sprite === this.playerSprite);
   }
 
   // an animation's duration at the player's BATTLE SPEED, never below min
@@ -5850,8 +6125,8 @@ export class BattleScene extends Phaser.Scene {
       this.limit = 0;
       this.updateEnemyHp();
       this.enemySprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
-      this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS);
-      this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS);
+      this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
+      this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
       this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
       this.hitBurst.explode(24);
       shake(this.cameras.main, 200, 0.016);

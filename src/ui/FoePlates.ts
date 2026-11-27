@@ -10,8 +10,9 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // backdrop under the fighters, the lists open while the clock runs (Active
 // ATB), so a plate there would lie across them. Over the head the column is
 // clear from the foe window's outline (y 202) down: a pack's foes stand in x
-// 820..1208 (BattleScene FOE_XS), right of the ATB window's gap (x
-// 496..784), and no foe in a pack is a boss or giant (tops at 264..284).
+// 768..1152 (BattleScene FOE_XS), under the stat windows and the ATB
+// window between them (to y 202), and no foe in a pack is a boss or giant
+// (tops at 264..284).
 // The highest heads in a pack (pack.ts FIELD_FOES) are the WASP's and the
 // FROST MOTH's, fliers, at y 296, as high in a pack of four or five's back
 // row (BattleScene BACK_ROW_LIFT lifts only those on the ground, 12px); the
@@ -21,12 +22,10 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // A plate: a window as the ATB gauges' (#0b0b2b, alpha 1, its white outline a
 // 2px band outside the fill, gridOutline), 72 x 20 inside, 76 x 24 with the
 // band: as wide as half a 128px foe (the BAT and the FIRE IMP, the widest in
-// a pack), so three foes 140px apart keep 38px between plates at the least
-// (the leader's moved right to PLATE_LEFT_MIN), four 112px apart 36px and
-// five 90px apart 14px (BattleScene FOE_XS: five are as many as fit between
-// PLATE_LEFT_MIN and the screen's edge). In it, 4px in
-// from each side, two bars 64px (32 cells) long: HP over the ATB gauge, 2px
-// apart.
+// a pack), so three foes 160px apart keep 84px between plates, four 120px
+// apart 44px and five 96px apart 20px (BattleScene FOE_XS), the back row's a
+// step higher besides. In it, 4px in from each side, two bars 64px (32
+// cells) long: HP over the ATB gauge, 2px apart.
 const PLATE_W = 72;
 const PLATE_H = 20;
 const PLATE_COLOR = 0x0b0b2b;
@@ -99,12 +98,15 @@ const TAG_BLINK_MS = 320;
 // down onto it rather than into the foe window. The chip's room is kept with
 // no tag up, so a plate never moves as a tag comes and goes.
 const STACK_TOP_MIN = 208;
-// Left and right: a plate's band keeps from x 808, 8px right of FIRST
-// STRIKE's OFF GUARD! (x 480..800, centred at x 640, y 216..264 as it rises,
-// BattleScene OPENING_WORD_Y), and 16px inside the screen's right edge. A
-// foe left of x 846 has its plate (and mark) moved right to that line, still
-// over the foe (half a 104..128px body).
-const PLATE_LEFT_MIN = 808;
+// Left and right: a plate's band keeps from x 680, 4px right of PARRY! (x
+// 484..676, BattleScene timedNote, from y 326 up to 234 as it rises, over a
+// flier's plate's 262..288), and 16px inside the screen's right edge. A foe
+// left of x 718 would have its plate (and mark) moved right to that line;
+// none stands there (the leftmost at 768, FOE_XS). It was x 808, right of
+// FIRST STRIKE's OFF GUARD! (x 480..800, y 214..264, OPENING_WORD_Y), which
+// kept five foes to x 848..1208; the plates are hidden while that word is
+// up instead (BattleScene runBattle).
+const PLATE_LEFT_MIN = 680;
 const SCREEN_MARGIN = 16;
 // The fighters' depth (0): drawn in the order made, so over the foes made
 // before them and under what comes after and over the foes: the status pops

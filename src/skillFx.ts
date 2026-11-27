@@ -51,8 +51,8 @@ export interface SkillStage {
  * Where a ground sheet goes to cover every foe a move strikes: the middle of
  * the row from the target to the farthest of the others, on the front row's
  * ground; the target's own spot with none (a lone foe's, as ever). QUAKE's
- * cracks reach 192px each side, STAR FALL's stars 300: a pack's row is 360px
- * at the most (five foes, BattleScene FOE_XS).
+ * cracks reach 192px each side, STAR FALL's stars 300: a pack's row is 384px
+ * at the most (five foes, BattleScene FOE_XS), its ends on the cracks' reach.
  */
 export function rowSpot({ foe, groundY, splash = [] }: SkillStage): [number, number] {
   const xs = [foe.x, ...splash.map((s) => s.sprite.x)];
