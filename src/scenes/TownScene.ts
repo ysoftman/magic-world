@@ -875,6 +875,10 @@ export class TownScene extends Phaser.Scene {
       { x: RANK_BOARD_POS.x, y: RANK_BOARD_POS.y, color: 0xc084fc, shape: "plus" },
       { x: BOUNTY_BOARD_POS.x, y: BOUNTY_BOARD_POS.y, color: 0xfacc15, shape: "plus" },
       { x: GAMBLER_POS.x, y: GAMBLER_POS.y, color: 0xf472b6 },
+      // in his tag's green, a square as the ELDER's, the other who hands out
+      // jobs: the one keeper the map left off, though the guide sends a hero
+      // to him to take a job and be paid for it (objective.ts)
+      { x: HUNTER_POS.x, y: HUNTER_POS.y, color: 0x86efac },
       { x: ARENA_POS.x, y: ARENA_POS.y, color: 0xfbbf24, shape: "x" },
       { x: BLACKSMITH_POS.x, y: BLACKSMITH_POS.y, color: 0xcbd5e1 },
       { x: FOREST_POS.x, y: FOREST_POS.y, color: 0x4ade80, shape: "ring" },
