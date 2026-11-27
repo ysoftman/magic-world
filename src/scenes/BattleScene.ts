@@ -1795,6 +1795,8 @@ export class BattleScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(30);
     this.help = new BattleHelp(this);
+    // the keys up, dim, from the intro on (renderMenu)
+    this.renderMenu();
     // a refusal's timer and shake end with the battle (the scene outlives it)
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.endRefusal());
 
@@ -2198,16 +2200,19 @@ export class BattleScene extends Phaser.Scene {
     return { line: this.hintText, back: helpHint };
   }
 
-  // A blow's `cue` (ANY KEY:PARRY, ANY KEY:PERFECT) in place of the keys up,
-  // or with none the keys back: the menu's or the open list's own, or a
-  // blank line with no menu up. The keys stay up through a foe's blow but
-  // for its cue (enemyLunge); the cue on the list's line with one open, as
-  // the menu's line is under the SKILL list's last row (y 584).
+  // A blow's `cue` (ANY KEY:PARRY, ANY KEY:PERFECT) in place of the keys,
+  // or with none the keys back: the open list's own, or the help's line
+  // (dim between READYs). The keys stay up through a blow but for its cue
+  // (enemyLunge, playerAttack); the cue on the list's line with one open,
+  // as the menu's line is under the SKILL list's last row (y 584).
   private cueKeys(cue?: () => string): void {
     this.endRefusal();
-    const up = this.menuOpen && !this.menuAway && !this.help.open;
-    const { line, back } = up ? this.keysLine() : { line: this.hintText, back: () => "" };
-    bindKeyHint(line, cue ?? back);
+    const list = this.menuOpen && !this.menuAway && !this.help.open && (this.inItems || this.inSkills);
+    const { line, back } = list ? this.keysLine() : { line: this.hintText, back: helpHint };
+    if (cue) bindKeyHint(line, cue).setColor(HINT_COLOR);
+    else if (list) bindKeyHint(line, back);
+    else if (this.decided) this.hintText.setText("");
+    else this.renderHint();
   }
 
   // Ends a refusal: its timer and shake (the shaken back in place), and its
@@ -2239,9 +2244,7 @@ export class BattleScene extends Phaser.Scene {
   private resolveAction(action: MenuAction): void {
     this.menuOpen = false;
     this.picked = action;
-    this.endRefusal();
-    this.hideMenu();
-    this.hintText.setText("");
+    this.renderMenu();
     this.atbQueue.unshift("act");
     this.atbWake?.();
   }
@@ -2509,20 +2512,32 @@ export class BattleScene extends Phaser.Scene {
     for (const t of this.menuTexts) t.setVisible(false);
   }
 
+  // The menu's buttons and the help's line under them, up the whole fight
+  // long: between READYs they went, and the keys with them (user,
+  // 2026-11-27). White what a READY can pick (`menuOpen`), all of it dim
+  // while the gauge fills or the hero is frozen (`menuAway`), when no press
+  // is the menu's (waitingAction). Put away only for a list or the help,
+  // which show keys of their own, and at the fight's end (stowMenu).
   private renderMenu(): void {
     this.endRefusal();
+    const ready = this.menuOpen && !this.menuAway;
     for (let i = 0; i < this.menuButtons.length; i++) {
       this.menuTexts[i].setVisible(true);
       // gray out whatever can't be picked right now (MP-starved spell,
       // full-HP heal, spent steal)
-      this.menuTexts[i].setColor((this.menuButtons[i].enabled?.() ?? true) ? "#ffffff" : DIM_TEXT);
+      this.menuTexts[i].setColor(ready && (this.menuButtons[i].enabled?.() ?? true) ? "#ffffff" : DIM_TEXT);
     }
     // Every action has a button above, so the hint line is free for the one
     // thing that has none: the battle's help (ui/BattleHelp.ts), "?" or a tap
     // on the word. Not a menu button: a sixth on the lower row is 1044px of
     // its 1184, but on the single row of Lv2-4 it closed the gaps under
     // MENU_MIN_GAP and split the menu in two three levels early.
-    bindKeyHint(this.hintText, helpHint);
+    this.renderHint();
+  }
+
+  // the help's line, dim as the menu is between READYs (renderMenu)
+  private renderHint(): void {
+    bindKeyHint(this.hintText, helpHint).setColor(this.menuOpen && !this.menuAway ? HINT_COLOR : DIM_TEXT);
   }
 
   private hideItems(): void {
@@ -2975,13 +2990,15 @@ export class BattleScene extends Phaser.Scene {
     await this.tickWard();
   }
 
-  // The menu, or the list open over it, put away (a freeze, endAtb): which
-  // list and its cursor stay as they were
+  // The list open over the menu put away, which list and its cursor kept,
+  // and the menu dimmed (a freeze), or put away too with the fight decided
+  // (endAtb)
   private stowMenu(): void {
     this.endRefusal();
-    this.hideMenu();
     if (this.inItems) this.hideItems();
     if (this.inSkills) this.hideSkills();
+    if (!this.decided) return this.renderMenu();
+    this.hideMenu();
     this.hintText.setText("");
   }
 
@@ -6093,7 +6110,9 @@ export class BattleScene extends Phaser.Scene {
   // and would skip a line unread
   private awaitAdvance(resolve: () => void): void {
     // a tap advances too (below), and a touch screen has no keys
-    bindKeyHint(this.hintText, () => keyHint("ANY KEY:CONTINUE", "TAP:CONTINUE", { table: "battle", pad: "Z:CONTINUE" }));
+    bindKeyHint(this.hintText, () => keyHint("ANY KEY:CONTINUE", "TAP:CONTINUE", { table: "battle", pad: "Z:CONTINUE" })).setColor(
+      HINT_COLOR,
+    );
     const onKey = (e: KeyboardEvent) => {
       if (plainKey(e)) done();
     };
