@@ -519,10 +519,9 @@ console.log("baked terrain stays within its calm limits");
 // ---- grids drawn as they stand: square, 32 cells or 48 at ART_PX ----
 // (32 cells x 2px is the 64px every other sprite bakes to; the bosses and
 // the giant are 48 cells, a 96px texture, src/art/monsters.ts), 64 or 96 at
-// 1px, the same textures at twice the cells. Two particles are smaller than
-// a sprite and named here: the spark (32px) and the firefly (48px),
-// src/art/props.ts.
-const SMALL_AT_ART_PX = { spark: 16, firefly: 24 };
+// 1px, the same textures at twice the cells. One particle is smaller than a
+// sprite and named here: the spark (32px), src/art/props.ts.
+const SMALL_AT_ART_PX = { spark: 16 };
 // A landmark at ART_PX (src/art/landmarks.ts) covers whole map tiles instead,
 // 32 cells a tile each way, square or not: a 2x2-tile building is 64x64, the
 // farm's 3x2 field 96x64. One grid, no stacking.

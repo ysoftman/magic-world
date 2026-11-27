@@ -4,8 +4,8 @@ import { ART_PX, makeTexture } from "../pixelart";
 // Small objects drawn at ART_PX as they stand (no Scale2x), a cell 2px as the
 // hero's and every other sprite's: the battle's particles, the farm's crops,
 // the chest and the town's props, each in the texture size its 16-cell grid
-// baked to (64px; the spark 32px, the firefly 48px), its layout that grid's
-// doubled, so feet, anchors and the farm's growth stages stay where they were.
+// baked to (64px; the spark 32px), its layout that grid's doubled, so feet,
+// anchors and the farm's growth stages stay where they were.
 // Through Scale2x their edges were 2px and their insides 4px blocks.
 
 // The battle's hit burst (BattleScene hitBurst): a four-point glint, its arms
@@ -105,41 +105,6 @@ const COIN_TILE = [
   "..............oooo..............",
   "................................",
   "................................",
-];
-
-// Fireflies render with ADD blend, which adds these RGB values to whatever is
-// under them -- so what matters is the total light the sprite adds, not how
-// bright its brightest pixel is. The old 8x8 flat dot barely registered
-// (measured scene mean luminance 56.19 -> 56.26 with ADD switched on). This is
-// the same peak spread over a falloff halo: ~3x the light added, hottest pixel
-// unchanged, so the 200 luminance ceiling still has headroom. Its rings are
-// round at 24 cells, the light it adds 5% under the 12-cell one's.
-const FIREFLY_PALETTE = { c: 0xe9fa96, b: 0x909b5d, m: 0x545a36, d: 0x2a2d1b, e: 0x10120b };
-const FIREFLY_TILE = [
-  "........................",
-  "........................",
-  ".........eeeeee.........",
-  ".......eeeeeeeeee.......",
-  ".....eeeeddddddeeee.....",
-  "....eeeddddddddddeee....",
-  "....eedddmmmmmmdddee....",
-  "...eedddmmmmmmmmdddee...",
-  "...eeddmmmbbbbmmmddee...",
-  "..eeddmmmbbbbbbmmmddee..",
-  "..eeddmmbbbccbbbmmddee..",
-  "..eeddmmbbccccbbmmddee..",
-  "..eeddmmbbccccbbmmddee..",
-  "..eeddmmbbbccbbbmmddee..",
-  "..eeddmmmbbbbbbmmmddee..",
-  "...eeddmmmbbbbmmmddee...",
-  "...eedddmmmmmmmmdddee...",
-  "....eedddmmmmmmdddee....",
-  "....eeeddddddddddeee....",
-  ".....eeeeddddddeeee.....",
-  ".......eeeeeeeeee.......",
-  ".........eeeeee.........",
-  "........................",
-  "........................",
 ];
 
 // Farm crops, drawn on the plots in the overworld at 1x (TownScene
@@ -802,7 +767,6 @@ export function bakeProps(this: Phaser.Scene): void {
   makeTexture(this, "spark", SPARK_TILE, SPARK_PALETTE, ART_PX);
   makeTexture(this, "glow", GLOW_TILE, GLOW_PALETTE, ART_PX);
   makeTexture(this, "coin", COIN_TILE, COIN_PALETTE, ART_PX);
-  makeTexture(this, "firefly", FIREFLY_TILE, FIREFLY_PALETTE, ART_PX);
   makeTexture(this, "crop-sprout", SPROUT_TILE, SPROUT_PALETTE, ART_PX);
   makeTexture(this, "crop-corn", CORN_TILE, CORN_PALETTE, ART_PX);
   makeTexture(this, "crop-bean", BEAN_TILE, BEAN_PALETTE, ART_PX);
