@@ -91,10 +91,10 @@ export const NEST_PIECES = 3;
 // the shrine, the seal's stone and plates, the PEDDLER and the star shards,
 // and under no touch disc from any cell the hero can stand on. The cave's is
 // at the foot of the map past the king's room, the forest's on the south wall
-// under the orcs' camp, the snow field's on the south wall under the golem's
-// basin (more than both talks' reach from the shrine, as the seal is), the
-// volcano's in the pocket on the west wall. Only two elite kinds in each, so
-// one run is not the ELITE HUNTER trophy.
+// under the golem's clearing, the snow field's on the south wall under the
+// golem's basin (more than both talks' reach from the shrine, as the seal
+// is), the volcano's in the pocket on the west wall. Only two elite kinds in
+// each, so one run is not the ELITE HUNTER trophy.
 const fights = (first: [string, number, number], second: [string, number, number], third: [string, number, number]): NestDef["fights"] => [
   { enemy: first[0], bout: { name: "NEST SENTRY", elite: "fierce", hp: first[1], atk: first[2] } },
   { enemy: second[0], bout: { name: "NEST GUARD", elite: "fierce", hp: second[1], atk: second[2] } },

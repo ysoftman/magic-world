@@ -505,7 +505,13 @@ export const FOREST_POS = { ...LANDMARKS.FOREST_POS };
 export const FOREST_ZONES: Array<MonsterZone & { kind?: "wasp" | "spider" | "orc" }> = [
   { cx: 4 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
   { cx: 21 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
-  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5, kind: "spider" },
+  // the west spiders, out of the walk round the pond from the chest at (4,7)
+  // to the seal's plate on the west wall (1,9): in a box at (4-5, 9-10) that
+  // walk was in their notice (1.75 tiles) from every side, and a careful walk
+  // there met them 4 times in 6. At (6-7, 10-11) the nearest cell of it,
+  // (4,8), is 147px from where they can stand, and the seal's stone keeps a
+  // tile and a half clear
+  { cx: 7 * TILE, cy: 11 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5, kind: "spider" },
   { cx: 21 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5, kind: "spider" },
   { cx: 6 * TILE, cy: 14 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "orc" },
   { cx: 14 * TILE, cy: 13 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 }, // moss golem boss
