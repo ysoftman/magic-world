@@ -609,13 +609,15 @@ export function buildForest(): number[][] {
   stamp(map, 2, 14, ["TTT", ".T."]);
 
   // same marking rule as the overworld; the boss clearing stays unmarked so
-  // the MOSS GOLEM is still a surprise
+  // the MOSS GOLEM is still a surprise. (7,12) stays grass: the west
+  // spiders' rim took it and the orcs' took (7,13) under it, and the two
+  // patches ran together into one down x 6-7
   markZones(
     map,
     FOREST_ZONES.filter((z) => z.count > 1),
     T_TALL,
     T_GRASS,
-    [FOREST_ENTRY, ...FOREST_TREASURE_POS],
+    [FOREST_ENTRY, ...FOREST_TREASURE_POS, { x: 7 * TILE + TILE / 2, y: 12 * TILE + TILE / 2 }],
   );
 
   return map;
