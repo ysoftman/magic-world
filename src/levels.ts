@@ -91,7 +91,13 @@ export function zoneSpots(zone: MonsterZone, n: number, rand: () => number = Mat
 // (TownScene passes no hunt), so a pack only meets a hero who walks into
 // it: slimes go to 5, the wolves (near twice a slime's HP and ATK) to 4.
 export const MONSTER_ZONES: MonsterZone[] = [
-  { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  // in the west meadow under the BLACKSMITH: the box starts on row 12, the
+  // row under the one a hero talks to him from, 8px below that hero's body,
+  // and its slimes stay 22px left of the BOUNTY BOARD's tag. At (4,12) they
+  // walked into the SHOP's and the BLACKSMITH's doorsteps (0px between their
+  // bodies and a hero talking there) and under the board's tag, and the
+  // patch's grass stood in all three talk circles
+  { cx: 2 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
   { cx: 17 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
   { cx: 10 * TILE, cy: 17 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
   // the north-east meadow, off the main road and two tiles from the cave's
@@ -286,8 +292,27 @@ export function buildLevel(): number[][] {
   const map = rowsToMap(OVERWORLD_MAP.rows);
   // tall grass still comes from MONSTER_ZONES rather than the rows in the map
   // file, so moving a zone in code can never drift from the grass marking it
-  markZones(map, MONSTER_ZONES, T_TALL, T_GRASS, Object.values(EDITABLE_POS));
+  markZones(map, MONSTER_ZONES, T_TALL, T_GRASS, townRimClear(map));
   return map;
+}
+
+// The town's rims keep a tile of open ground from every road and landmark,
+// as the fields' roads keep theirs from every box and rim: a rim cell next
+// to a road had a hero walking the road a step from the grass, and one next
+// to a keeper put the grass in the talk circle (the SHOP's, the
+// BLACKSMITH's, the GAMBLER's). Every cell round a road or a landmark's
+// tile, as points for markZones. The boxes themselves are placed clear of
+// both (MONSTER_ZONES).
+function townRimClear(map: readonly (readonly number[])[]): Array<{ x: number; y: number }> {
+  const cells: Array<[number, number]> = Object.values(EDITABLE_POS).map((p) => [Math.floor(p.x / TILE), Math.floor(p.y / TILE)]);
+  map.forEach((row, ty) => {
+    row.forEach((t, tx) => {
+      if (t === T_PATH) cells.push([tx, ty]);
+    });
+  });
+  return cells.flatMap(([tx, ty]) =>
+    [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: (tx + dx) * TILE + TILE / 2, y: (ty + dy) * TILE + TILE / 2 }))),
+  );
 }
 
 // on the doorstep, one tile below the house — a new hero starts at home. Not
@@ -324,7 +349,7 @@ export const HUNTER_POS = { ...LANDMARKS.HUNTER_POS };
 export const GAMBLER_POS = { ...LANDMARKS.GAMBLER_POS };
 
 // bounty board, beside the town's other (north-south) road at x=7 rather than
-// on it, clear of the slime zone to its west (cx=4, cy=12)
+// on it, three tiles east of the west meadow's slime box (MONSTER_ZONES)
 export const BOUNTY_BOARD_POS = { ...LANDMARKS.BOUNTY_BOARD_POS };
 
 // Fishing spot on the pond's west bank, with its signpost one tile north on
