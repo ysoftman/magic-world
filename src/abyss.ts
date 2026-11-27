@@ -546,10 +546,20 @@ function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloo
     open.filter((c) => SPAWN_SIDES.some(([dx, dy]) => g[c.ty + dy]?.[c.tx + dx] === T_PATH)),
     rand,
   );
-  const up = landings[0];
+  // the hero's landing beside a stair up at `c`: below it, else to a side
+  const landingBy = (c: Cell): Cell => {
+    const [sx, sy] = SPAWN_SIDES.find(([dx, dy]) => g[c.ty + dy][c.tx + dx] === T_PATH) as [number, number];
+    return { tx: c.tx + sx, ty: c.ty + sy };
+  };
+  // The stair up: the first of the shuffled landings whose art the touch
+  // discs leave in view from every cell round it and from its own landing
+  // (the down stair's rule, pickInView), else the first. On 22 floors of 2000
+  // it lay under one from a step or two off, mostly a stair against the west
+  // wall seen from above it, under the D-pad. Only the list is read further,
+  // so the floor's rolls come out in the same order.
+  const up = landings.find((c) => clearOfTouch(artBoxes(c, STAIR_INSET), standingRound(g, c, [landingBy(c)]))) ?? landings[0];
   if (!up) return null;
-  const [sx, sy] = SPAWN_SIDES.find(([dx, dy]) => g[up.ty + dy][up.tx + dx] === T_PATH) as [number, number];
-  const spawn = { tx: up.tx + sx, ty: up.ty + sy };
+  const spawn = landingBy(up);
 
   const dist = bfs(g, spawn, (t) => t === T_PATH);
   const far = Math.max(...dist.values());
