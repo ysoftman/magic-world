@@ -48,12 +48,14 @@
 // what fighting paid: the time saved is the prize, not the purse. Roamers
 // are met far faster (a pack stands a second or two apart), which is why an
 // overrun one does not come back until the field is built again (a fight, a
-// way out and in): a zone's pack pays once, 15 kills or so, and then it is
-// the grass's rate. And a foe that can be overrun is far under the hero (the
-// levels in AGENTS.md, "압도"), so its purse is small change either way.
+// way out and in): a map's packs pay once, 18.5 to 20.5 kills on average
+// (levels.ts rollZoneCount: 19 in the town, 18.5 in the forest, 20.5 in
+// the snow field), and then it is the grass's rate. And a foe that can be
+// overrun is far under the hero (the levels in AGENTS.md, "압도"), so its
+// purse is small change either way.
 // That 0.96 was measured before pack battles (5beadcd, aacd708): in the cave,
 // the forest, the snow field and the volcano a meeting not overrun is now a
-// fight of 2.4 foes on average, which pays and lasts more, so there it must
+// fight of 2.9 foes on average, which pays and lasts more, so there it must
 // be measured again and is not grounds for the share until it is.
 import { CRIT_MULT, MIN_DAMAGE_SHARE, SKILLS, SPELLS, scaleEnemy } from "./battleRules";
 import { MEALS, type MealDef } from "./cooking";
