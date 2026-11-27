@@ -17,7 +17,7 @@ import { DUNGEON_THEME, Sfx } from "../audio";
 import { GAME_WIDTH } from "../config";
 import { encounterOut } from "../fx";
 import { GameState } from "../gameState";
-import { escapeFromZones, type MonsterZone, T_GRASS, T_PATH, T_ROCK, T_TALL, T_WATER_A, T_WATER_B, TILE } from "../levels";
+import { escapeFromZones, type MonsterZone, T_GRASS, T_PATH, T_ROCK, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { ENEMIES } from "../monsters";
 import { ART_PX, addGroundShadow, FIELD_TOAST_Y, makeTexture, retroStyle, showToast, toastUpMs } from "../pixelart";
 import type { PixelText } from "../pixelText";
@@ -116,8 +116,6 @@ const RELIC_TAG_Y = 134;
 const RELIC_TAG_DEPTH = 96;
 const SEALED_COLOR = "#ff5555";
 const CURSED_TINT = 0xb388ff;
-// the cave's minimap colours, with the zones' darker floor
-const ABYSS_TILE_COLORS: Record<number, number> = { ...CAVE_TILE_COLORS, [T_TALL]: 0x2f2b28 };
 // A chest's gold before the depth's loot scaling, and what may come with it.
 // abyss.ts's gold model counts 30 G on half the cave floors; the potions are
 // what lets a dive go one floor further, and an ETHER feeds HEAL.
@@ -516,7 +514,7 @@ export class AbyssScene extends Phaser.Scene {
         { x: down.x, y: down.y, color: 0xc084fc },
         ...(floor.chest && !r.chestOpened ? [{ ...cellCenter(floor.chest), color: 0xfde047, shape: "plus" as const }] : []),
       ],
-      ABYSS_TILE_COLORS,
+      CAVE_TILE_COLORS,
     );
 
     this.night = new NightOverlay(this, GLOOM, 0);

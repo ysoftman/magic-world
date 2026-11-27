@@ -28,8 +28,10 @@ const PUFFS: Partial<Record<Region, { ground: ReadonlySet<number>; frames: strin
   town: { ground: new Set([T_PATH]), frames: ["puff-dirt"], count: 3, alpha: 0.6 },
   forest: { ground: new Set([T_PATH]), frames: ["puff-dirt-dark"], count: 3, alpha: 0.6 },
   volcano: { ground: new Set([T_ASH, T_SCORCH]), frames: ["puff-ash", "puff-ash", "puff-ash-dark"], count: 3, alpha: 0.6 },
-  // the cave floor is T_PATH in its level data; the faintest of the lot
-  dungeon: { ground: new Set([T_PATH]), frames: ["puff-stone"], count: 1, alpha: 0.3 },
+  // the cave floor is T_PATH in its level data, its monster zones' darker
+  // floor T_TALL (as the ABYSS's, which drew no dust across its zones); the
+  // faintest of the lot
+  dungeon: { ground: new Set([T_PATH, T_TALL]), frames: ["puff-stone"], count: 1, alpha: 0.3 },
 };
 // snow takes prints, not puffs, on open snow and snowed-over scrub; the paths
 // are already trodden flat

@@ -1,4 +1,9 @@
+import { NESTS } from "./nest";
 import { OVERWORLD_MAP } from "./overworldMap";
+// seals.ts and shards.ts read TILE back from here, but only inside their
+// functions, so the loop between the modules is safe at load
+import { SEALS } from "./seals";
+import { SHARD_CELLS } from "./shards";
 export const TILE = 64;
 
 export const T_GRASS = 0;
@@ -503,6 +508,32 @@ export function buildDungeon(): number[][] {
   stamp(map, 17, 14, ["RR"]);
   stamp(map, 20, 2, ["R"]);
   stamp(map, 23, 12, ["R", "R"]);
+
+  // The monster zones' floor a darker stone (art/tilesets.ts CAVE_TALL_PALETTE),
+  // marked as the fields' tall grass is: the cave showed none, and a pack was
+  // only seen once it moved. The king's room stays bare, as the forest's
+  // golem's clearing does, so the KING SLIME is still a surprise. The rims
+  // keep off every point a walk here is for: the way in and the cell it sets
+  // the hero down on, the chests, the shrine, the stall, the stair, the
+  // seal's stone and plates, the nest and the star shards.
+  markZones(
+    map,
+    DUNGEON_ZONES.filter((z) => z.count > 1),
+    T_TALL,
+    T_PATH,
+    [
+      DUNGEON_ENTRY,
+      { x: DUNGEON_ENTRY.x, y: DUNGEON_ENTRY.y + 2 * TILE },
+      ...TREASURE_POS,
+      DUNGEON_SHRINE_POS,
+      DUNGEON_PEDDLER_POS,
+      ABYSS_STAIRS_POS,
+      ...[SEALS.dungeon.at, ...SEALS.dungeon.plates, NESTS.dungeon.at, ...SHARD_CELLS.dungeon].map(([tx, ty]) => ({
+        x: tx * TILE + TILE / 2,
+        y: ty * TILE + TILE / 2,
+      })),
+    ],
+  );
 
   return map;
 }

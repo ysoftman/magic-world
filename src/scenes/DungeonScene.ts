@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { abyssOpen } from "../abyss";
+import { CAVE_ZONE_SHORE } from "../art/tilesets";
 import { DUNGEON_THEME, Sfx } from "../audio";
+import { buildTransitionLayer } from "../autotile";
 import { GAME_WIDTH } from "../config";
 import { encounterOut } from "../fx";
 import { GameState, isNight } from "../gameState";
@@ -17,6 +19,7 @@ import {
   rollZoneCount,
   T_GRASS,
   T_PATH,
+  T_TALL,
   T_WATER_A,
   T_WATER_B,
   TILE,
@@ -115,6 +118,47 @@ type CaveKind = "slime" | "goblin" | "king" | "bat" | "cursedGoblin";
 const SOLIDS = [DUNGEON_SHRINE_POS, DUNGEON_PEDDLER_POS, cellCentre(SEALS.dungeon.at), cellCentre(NESTS.dungeon.at)];
 const KEEP_OFF = [...SOLIDS, ...SEALS.dungeon.plates.map(cellCentre)];
 
+/**
+ * The pools' shore where a monster zone's darker floor (T_TALL) meets them.
+ * buildTileLayers draws the shore on no corner a zone touches (autotile's
+ * coversOnlyPaintableGround: its art is opaque and would wipe the zone off),
+ * and the packs west and east roam under the north pools, the south-west
+ * bats beside their pool: those pools came out with straight sides. Each such
+ * corner gets the shore after all, over the frayed edges, its land half the
+ * zone's floor (art/tilesets.ts CAVE_ZONE_SHORE) where most of the corner's
+ * land is zone and the floor's where most is floor, so a zone stays dark up
+ * to its water and the floor beside it plain.
+ */
+function addZoneShores(scene: Phaser.Scene, view: readonly (readonly number[])[]): void {
+  const water = new Set([T_WATER_A, T_WATER_B]);
+  const flat = view.map((row) => row.map((tile) => (tile === T_TALL ? T_GRASS : tile)));
+  const corner = (img: Phaser.GameObjects.Image): { zone: number; floor: number } => {
+    const gx = Math.round((img.x + TILE / 2) / TILE);
+    const gy = Math.round((img.y + TILE / 2) / TILE);
+    let zone = 0;
+    let floor = 0;
+    for (const [x, y] of [
+      [gx - 1, gy - 1],
+      [gx, gy - 1],
+      [gx - 1, gy],
+      [gx, gy],
+    ]) {
+      const tile = view[y]?.[x];
+      if (tile === T_TALL) zone++;
+      else if (tile !== undefined && !water.has(tile)) floor++;
+    }
+    return { zone, floor };
+  };
+  const keep = (layer: Phaser.GameObjects.Container, onZone: boolean): void => {
+    for (const img of [...layer.list] as Phaser.GameObjects.Image[]) {
+      const { zone, floor } = corner(img);
+      if (zone === 0 || zone >= floor !== onZone) img.destroy();
+    }
+  };
+  keep(buildTransitionLayer(scene, flat, CAVE_ZONE_SHORE, water), true);
+  keep(buildTransitionLayer(scene, flat, CAVE_SKIN.shore, water), false);
+}
+
 export class DungeonScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
   private companionFollower!: CompanionSprite;
@@ -171,6 +215,7 @@ export class DungeonScene extends Phaser.Scene {
     // Walkability and the minimap keep reading `level` itself.
     const floorView = level.map((row) => row.map((tile) => (tile === T_PATH ? T_GRASS : tile)));
     const layers = buildTileLayers(this, floorView, { ground: T_GRASS, skin: CAVE_SKIN });
+    addZoneShores(this, floorView);
     // the rock walls, thickened; clear of the cave mouth
     addBorderDressing(this, floorView, CAVE_SKIN, [DUNGEON_ENTRY]);
     this.layer = layers.terrain;

@@ -130,10 +130,12 @@ export const FOREST_TILE_COLORS: Record<number, number> = {
   [T_TALL]: 0x2b4a2f,
 };
 
-// The cave's colours (DungeonScene passes this): warm grey stone floor,
-// lighter cool boulder walls, dark pools.
+// The cave's colours (DungeonScene and AbyssScene pass this): warm grey stone
+// floor, the monster zones' darker floor, lighter cool boulder walls, dark
+// pools.
 export const CAVE_TILE_COLORS: Record<number, number> = {
   [T_PATH]: 0x4a4540,
+  [T_TALL]: 0x2f2b28,
   [T_ROCK]: 0x7a7d85,
   [T_WATER_A]: 0x1d3b5c,
   [T_WATER_B]: 0x1d3b5c,

@@ -164,13 +164,23 @@ const CAVE_WATER_PALETTE = { d: 0x050c16, B: 0x0a1626, W: 0x102136, l: 0x24405f,
 // transitions round water off against, so the pools get the same curved,
 // foamed edges as the ponds outside instead of hard rectangles.
 const CAVE_GRASS_PALETTE = { g: 0x3c362c, h: 0x413a2f };
-// unused in today's cave (no zone is marked there), kept in the cave's tones
+// The monster zones' floor (the cave's and the ABYSS's T_TALL): a darker
+// stone, ~9 luma under the floor as the fields' scrub is under their grass.
+// The yeti's outline clears it by 40.7, the least of any, the orc's
+// (0x10160a) by 51, and every other kind that roams a zone by 41 and more.
 const CAVE_TALL_PALETTE = { g: 0x312d2a, h: 0x37332f };
 const CAVE_SHORE_PALETTE = { W: 0x102136, B: 0x0a1626, h: 0x6a8fb0, l: 0x24405f, d: 0x050c16, g: 0x3c362c, q: 0x413a2f };
 const CAVE_ROAD_PALETTE = { p: 0x3c362c, h: 0x413a2f, P: 0x312e2a, S: 0x433e38, m: 0x45403a, g: 0x3c362c, q: 0x413a2f };
+// The shore again with a zone's floor for its land: the cave's packs roam
+// beside its pools, and the shore art draws on no corner a zone's floor
+// touches (autotile's coversOnlyPaintableGround), so those pools' sides came
+// out straight. DungeonScene lays these over the corners where the land is
+// mostly zone (addZoneShores).
+const CAVE_ZONE_SHORE_PALETTE = { W: 0x102136, B: 0x0a1626, h: 0x6a8fb0, l: 0x24405f, d: 0x050c16, g: 0x312d2a, q: 0x37332f };
 
 // The texture keys buildTileLayers() reads for the cave.
 export const CAVE_SKIN = { tiles: "tiles16-cave", shore: "shore16-cave", road: "road16-cave" } as const;
+export const CAVE_ZONE_SHORE = "shore16-cavezone";
 
 // Autumn skins (season.ts), built the same way again. Only the grass, the
 // monster zones' scrub and the trees turn: the paths, the water, the houses
@@ -563,6 +573,28 @@ export function bakeTilesets(this: Phaser.Scene): void {
       { rows: SHORE_TILE_12, palette: CAVE_SHORE_PALETTE },
       { rows: SHORE_TILE_13, palette: CAVE_SHORE_PALETTE },
       { rows: SHORE_TILE_14, palette: CAVE_SHORE_PALETTE },
+    ],
+    32,
+    ART_PX,
+  );
+  makeTilesetTexture(
+    this,
+    "shore16-cavezone",
+    [
+      { rows: SHORE_TILE_1, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_2, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_3, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_4, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_5, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_6, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_7, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_8, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_9, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_10, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_11, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_12, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_13, palette: CAVE_ZONE_SHORE_PALETTE },
+      { rows: SHORE_TILE_14, palette: CAVE_ZONE_SHORE_PALETTE },
     ],
     32,
     ART_PX,
