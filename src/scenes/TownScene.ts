@@ -98,8 +98,6 @@ import {
   saveOnShutdown,
   startWaterAnimation,
   type TileLayers,
-  TOUCH_CAMERA_FOOT,
-  TOUCH_CAMERA_RIGHT,
   walkOut,
   wanderRoamers,
   whilePanelUp,
@@ -761,22 +759,6 @@ export class TownScene extends Phaser.Scene {
     // strips no exit's tile, sign or tag is under a disc from any cell within
     // two tiles of it.
     boundCameraToMap(this, MAP_W * TILE, MAP_H * TILE, true, true);
-    // The road edges' cells on the map's edge (autotile.ts draws them on a
-    // grid half a tile off the tiles') reach 32px past it, a stub of ground
-    // and road beside the FOREST and VOLCANO exits. Unseen with the camera
-    // stopped at the map, so the strips are painted over in the canvas's
-    // colour, the night's shade multiplying both alike: over the ground and
-    // its edges, under the object layer and everything stood on it.
-    if (isTouchDevice()) {
-      const [w, h] = [MAP_W * TILE, MAP_H * TILE];
-      const blank = this.game.config.backgroundColor.color;
-      const depth = OBJECT_LAYER_DEPTH - 0.25;
-      this.add
-        .rectangle(w, -STATUS_HUD_HEIGHT, TOUCH_CAMERA_RIGHT, h + STATUS_HUD_HEIGHT + TOUCH_CAMERA_FOOT, blank)
-        .setOrigin(0)
-        .setDepth(depth);
-      this.add.rectangle(0, h, w, TOUCH_CAMERA_FOOT, blank).setOrigin(0).setDepth(depth);
-    }
 
     const kb = this.input.keyboard!;
     this.walk = new HeroWalk(this, this.player, { shadow, companion: this.companionFollower, weapon, shield });

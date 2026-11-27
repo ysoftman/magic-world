@@ -154,6 +154,13 @@ function ensureTileFrame(scene: Phaser.Scene, textureKey: string, index: number,
  * Purely additive — never mutates the grid or any Tilemap layer. `textureKey`
  * must already have 14 frames baked in at index 0..13 (mask 1..14 — see
  * transitionTileIndex above); currently "shore16"/"road16".
+ *
+ * A dual cell on the map's edge (gx 0 or mapW, gy 0 or mapH) straddles it,
+ * half a tile out, so it is cropped to the map's half: whole, it drew a stub
+ * of grass and rounded road 32px past the edge wherever a road ran off it
+ * (the town's FOREST and VOLCANO exits), into the strips a touch camera
+ * shows past the east edge and the foot (boundCameraToMap). The half inside
+ * is drawn as before.
  */
 export function buildTransitionLayer(
   scene: Phaser.Scene,
@@ -165,6 +172,7 @@ export function buildTransitionLayer(
 ): Phaser.GameObjects.Container {
   const mapH = ground.length;
   const mapW = ground[0]?.length ?? 0;
+  const half = tileSize / 2;
   const container = scene.add.container(0, 0).setDepth(depth);
   for (let gy = 0; gy <= mapH; gy++) {
     for (let gx = 0; gx <= mapW; gx++) {
@@ -172,7 +180,14 @@ export function buildTransitionLayer(
       if (index === null) continue;
       if (!coversOnlyPaintableGround(ground, gx, gy, otherIds)) continue;
       const frameKey = ensureTileFrame(scene, textureKey, index, tileSize);
-      container.add(scene.add.image(gx * tileSize - tileSize / 2, gy * tileSize - tileSize / 2, textureKey, frameKey).setOrigin(0, 0));
+      const image = scene.add.image(gx * tileSize - half, gy * tileSize - half, textureKey, frameKey).setOrigin(0, 0);
+      // the frame's part inside the map, in its own pixels
+      const left = gx === 0 ? half : 0;
+      const top = gy === 0 ? half : 0;
+      const right = gx === mapW ? half : tileSize;
+      const bottom = gy === mapH ? half : tileSize;
+      if (right - left < tileSize || bottom - top < tileSize) image.setCrop(left, top, right - left, bottom - top);
+      container.add(image);
     }
   }
   return container;
