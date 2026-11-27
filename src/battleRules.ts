@@ -94,6 +94,16 @@ export const REGEN_PCT = 0.12;
 //   level's perks 100% all five and 99/94/99/98/93%. Two levels up the
 //   default is 100/100/95/100/95% beside the WOLF. The fights are no longer
 //   (--greedy/--skills rounds within 2 of before).
+//   Then the hero's attributes (attributes.ts: SPD, CRIT and REGEN growing
+//   with the level) took the last two out of those bands: at --think-spread
+//   500 (attributes.ts says why), 8000 fights, beside the WOLF, the GLACIER
+//   GOLEM's and FLAME DRAKE's --nobrace went 62/42% -> 74/56% and their
+//   default 99/82% -> 100/91% (alone 78/55% -> 96/71%). Their strikes went
+//   3.6 -> 4.4 and 3 -> 3.8, the DRAKE's to its old default: now --nobrace
+//   56/35%, the default 99/82% (alone 85/53%), the answering hero 100/100%
+//   (alone 97/93%). The first three moved 0-4 points and were left (KING/
+//   TROLL/MOSS --nobrace 70/68/51%, default 98/99/79%, alone 70/62/53%);
+//   --greedy and --skills rounds are within 0.3 of before at all five.
 // - BOSS_STRIKE_MAX_HP_SHARE: the strike never takes more than this share of
 //   max HP before WARD, so from full HP it can't kill, whatever stacks
 // - HEAVY_SCALED_SHARE (heavyShare): HARD MODE and the ABYSS scale a foe's
@@ -137,8 +147,8 @@ export const BOSS_TELLS: Record<string, BossTell> = {
   [ENEMIES.king.name]: { warn: "KING SLIME puffs up to pounce!", strike: "BODY SLAM", mult: 4, color: 0xffd166 },
   [ENEMIES.troll.name]: { warn: "TROLL KING raises its club!", strike: "CLUB SMASH", mult: 3.8, color: 0xfbbf24 },
   [ENEMIES.mossGolem.name]: { warn: "MOSS GOLEM's roots creep closer!", strike: "ROOT CRUSH", mult: 4, color: 0x86efac },
-  [ENEMIES.iceGolem.name]: { warn: "GLACIER GOLEM draws in frost...", strike: "FROST BREATH", mult: 3.6, color: 0x67e8f9, freezes: true },
-  [ENEMIES.flameDrake.name]: { warn: "FLAME DRAKE takes a deep breath...", strike: "INFERNO", mult: 3, color: 0xf97316 },
+  [ENEMIES.iceGolem.name]: { warn: "GLACIER GOLEM draws in frost...", strike: "FROST BREATH", mult: 4.4, color: 0x67e8f9, freezes: true },
+  [ENEMIES.flameDrake.name]: { warn: "FLAME DRAKE takes a deep breath...", strike: "INFERNO", mult: 3.8, color: 0xf97316 },
   [ENEMIES.orc.name]: { warn: "ORC raises its club high!", strike: "CLUB SMASH", mult: 2, color: 0xfca5a5, chance: 0.25 },
   [ENEMIES.yeti.name]: { warn: "YETI rears up, roaring!", strike: "MAUL", mult: 2.2, color: 0xe0f2fe, chance: 0.25 },
   [ENEMIES.salamander.name]: { warn: "SALAMANDER's throat glows red...", strike: "FLAME SPIT", mult: 2.2, color: 0xfb923c, chance: 0.25 },
@@ -693,7 +703,9 @@ export const SKILLS: Skill[] = [
     name: "FROST NOVA",
     cost: 19,
     learnLevel: 24,
-    power: 46,
+    // 46 before the hero's CRIT (attributes.ts): a Lv24 FIGHT's crits took
+    // its --skill-table GAIN from 1.24 to 1.12 a MP; 48 makes it 1.25
+    power: 48,
     hits: 1,
     color: 0x67e8f9,
     element: "ice",
