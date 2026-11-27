@@ -1,18 +1,18 @@
 import Phaser from "phaser";
 import * as healAoe from "pixelfx/fx/holy/heal-aoe";
-import { ATTR_KEYS, ATTR_LABEL, type AttrKey, levelAttrs } from "../attributes";
+import { ATTR_KEYS, ATTR_LABEL, type AttrKey, BOOST_STEP, levelAttrs } from "../attributes";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_LEVEL, PIXEL } from "../config";
 import { MATERIAL_KEYS, MATERIALS, type MaterialKey } from "../drops";
-import { type EquipmentKey, expToNext, GameState, refinedName } from "../gameState";
+import { type EquipmentKey, expToNext, GameState, refinedName, TONIC_ATTR, type TonicKey } from "../gameState";
 import { capNote } from "../itemCaps";
 import { ETHER_MP, HI_POTION_HP, itemInfo, MPOTION_MP, POTION_HP } from "../itemInfo";
 import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { MAX_MAPS, REGIONS, type TreasureRegion } from "../treasure";
 import { type FieldFx, PanelFx } from "./fieldFx";
-import { bindKeyHint, keyHint } from "./Gamepad";
-import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
+import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 import { drawTreasureMap } from "./TreasureDig";
 
@@ -29,6 +29,12 @@ interface EquipItem {
   key: EquipmentKey;
   kind: "equip";
 }
+// drunk in the bag for good (GameState.useTonic), on a second Z
+interface TonicItem {
+  label: string;
+  key: TonicKey;
+  kind: "tonic";
+}
 // held only for the BLACKSMITH; Z on one says so
 interface MaterialItem {
   label: string;
@@ -42,13 +48,15 @@ interface MapItem {
   kind: "map";
   slot: number;
 }
-type InventoryItem = UseItem | EquipItem | MaterialItem | MapItem;
+type InventoryItem = UseItem | TonicItem | EquipItem | MaterialItem | MapItem;
 
 // a map's region in its own count column, 7 glyphs at most so it ends (x
 // 508..676) short of the chart drawn beside it from x=680
 const MAP_TAG: Record<TreasureRegion, string> = { town: "TOWN", dungeon: "CAVE", forest: "FOREST", snow: "SNOW", volcano: "VOLCANO" };
 
-const INVENTORY_ROW_GAP = 44;
+// 40, not 44 as before the tonics: ten consumable rows at 44 ran under the
+// touch d-pad (see PANEL_TOP)
+const INVENTORY_ROW_GAP = 40;
 
 const CONSUMABLES: UseItem[] = [
   {
@@ -144,6 +152,9 @@ const HEALS: Partial<Record<ConsumableKey, FieldFx>> = {
 const HEAL_FLOOR_DY = 20;
 
 const equip = (label: string, key: EquipmentKey): EquipItem => ({ label, key, kind: "equip" });
+const tonic = (label: string, key: TonicKey): TonicItem => ({ label, key, kind: "tonic" });
+// a second Z drinks a tonic, while the line that asked is up
+const CONFIRM_HOLD_MS = 2400;
 
 // Each kind gets its own column (interleaved kinds read as one jumbled list),
 // two columns a page. The columns of both pages read as one strip, as in
@@ -151,7 +162,10 @@ const equip = (label: string, key: EquipmentKey): EquipItem => ({ label, key, ki
 // Weapons and body armor share a column, cheapest first, since each pair of
 // rows is a choice for the same slot; accessories get their own.
 const COLUMNS: Array<{ header: string; items: InventoryItem[] }> = [
-  { header: "CONSUMABLES", items: CONSUMABLES },
+  {
+    header: "CONSUMABLES",
+    items: [...CONSUMABLES, tonic("SWIFT TONIC", "swiftTonic"), tonic("LUCK TONIC", "luckTonic"), tonic("VITAL TONIC", "vitalTonic")],
+  },
   { header: "MATERIALS", items: MATERIAL_KEYS.map((key): MaterialItem => ({ label: MATERIALS[key].name, key, kind: "material" })) },
   {
     header: "WEAPONS & ARMOR",
@@ -204,20 +218,25 @@ const pageOf = (i: number): number => Math.floor(SLOTS[i].col / 2);
 // hand-made save holds 99 of a worn piece — "x1 E" ends at 616, "x99" at 592.
 // Worn gear says "E", not "(E)": the 168px of the old "x99 (E)" ran into
 // that cursor once the names moved over for the icons; it's gold anyway.
-// The height grows with the rows: 130 to the first row, 116 from the last
+// The height grows with the rows: 124 to the first row, 116 from the last
 // row to the bottom (info, message and key lines, as in the shop). The pager
 // shares the header row, right aligned: "< PAGE 1/3 >" (12 x 20 = 240px,
 // x 940..1180) stays 40px clear of the longest right-column header,
 // ACCESSORIES (11 x 20 = 220px from x=680).
 const PANEL_W = 1160;
-const PANEL_H = 202 + INVENTORY_ROWS * INVENTORY_ROW_GAP;
-// Centered on a keyboard (y 83..637, just under the HUD's second row). On
-// touch it's pinned over the HUD instead (statusHud.ts), so the last row (8
-// rows: y 434..458) ends well above the Z button (y>=532). The msg then sits
-// at y 499..525, bounded by the d-pad's up arrow (x<=194) and Z (x>=1076):
-// at bodyStyle(22) 59 glyphs at most (826px, x 227..1053); the longest,
-// "Take it to the BLACKSMITH!" and "HP and MP are already full!", are 27.
-const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : GAME_HEIGHT / 2 - PANEL_H / 2;
+const FIRST_ROW_DY = 124;
+const PANEL_H = FIRST_ROW_DY + (INVENTORY_ROWS - 1) * INVENTORY_ROW_GAP + 116;
+// The ten consumable rows make it 600 tall. On a keyboard it hangs just under
+// the HUD (y 88..688; centred it would start at 60, through the HUD's second
+// row). On touch it's pinned over the HUD (statusHud.ts): the last row's
+// icon, y 476..508, ends where the d-pad's up arrow (r44 round (150, 552))
+// starts, and the right column's 8 rows (to y 428) are far above Z
+// (y>=532). The info line sits at y 512..538, the msg at 545..571 and the
+// key line at 580..596, as in the shop: the msg bounded by the d-pad's up
+// arrow (x<=194) and Z (x>=1078 that high), at bodyStyle(22) 59 glyphs at
+// most (826px, x 227..1053); the longest, "Take it to the BLACKSMITH!" and
+// "HP and MP are already full!", are 27.
+const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : Math.max(STATUS_HUD_HEIGHT, GAME_HEIGHT / 2 - PANEL_H / 2);
 const COL_W = 560;
 const NAME_X = GAME_WIDTH / 2 - PANEL_W / 2 + 60;
 // a row's icon starts at NAME_X, its name ICON_DX after
@@ -280,14 +299,15 @@ const STAT_VALUE = "#f5f5f5";
 const STAT_BONUS = "#86efac";
 // The cursor item's "NAME: INFO" line, on its own row between the last item
 // row and the msg (8 and 7px apart at bodyStyle(22)'s 26px), so a use/equip
-// message never covers it. The longest, 40 glyphs, is 560px (x 360..920):
-// inside the panel on a keyboard, and on touch (y 466..492) above the d-pad
-// (y>=508) and Z (y>=532).
+// message never covers it. The longest, a refined sword's "DRAKE BLADE:
+// WEAPON, ATK +13 (+5), SEAR: FIGHT MAY BURN", 55 glyphs, is 770px
+// (x 255..1025): inside the panel, and on touch (y 512..538) clear of the
+// d-pad's up arrow (x<=192 that high) and of Z (x>=1104).
 const INFO_Y = PANEL_TOP + PANEL_H - 83;
 // The key line under the msg, like every other panel's: without one nothing
 // said Z wears a piece. At retroStyle(4) the touch one, 39 glyphs, is 624px
-// (x 328..952; on touch y 534..550, clear of the d-pad's up arrow, x<=194,
-// and of Z, x>=1089 that high), the keyboard's 38.
+// (x 328..952; on touch y 580..596, clear of the d-pad's right arrow,
+// x<=253 that high, of Z, x>=1076, and over ESC, y>=628), the keyboard's 38.
 const HINT = (): string => keyHint("HJKL: MOVE   Z: USE/EQUIP   ESC: CLOSE", "D-PAD: MOVE   Z: USE/EQUIP   ESC: CLOSE");
 // The chart of the cursor's map (ui/TreasureDig.ts), in the right half of
 // the maps page: x 680..1180 under the column header (to y 94) and 16px over
@@ -325,6 +345,8 @@ export class InventoryUI {
   private mapView: Phaser.GameObjects.Graphics;
   private mapTitle: PixelText;
   private msgTimer?: Phaser.Time.TimerEvent;
+  // the tonic row waiting on its second Z (see drinkTonic), -1 for none
+  private pendingTonic = -1;
   // a restore's ring under the used icon
   private fx: PanelFx;
 
@@ -380,7 +402,7 @@ export class InventoryUI {
       );
     });
 
-    const startY = PANEL_TOP + 130;
+    const startY = PANEL_TOP + FIRST_ROW_DY;
     INVENTORY_ITEMS.forEach((item, i) => {
       const { col, row } = SLOTS[i];
       const x = NAME_X + (col % 2) * COL_W;
@@ -519,6 +541,7 @@ export class InventoryUI {
     this.panel.setVisible(true);
     this.title.setVisible(true);
     for (const t of this.statTexts) t.setVisible(true);
+    this.pendingTonic = -1;
     this.msg.setVisible(true);
     this.info.setVisible(true);
     this.hint.setVisible(true);
@@ -557,6 +580,7 @@ export class InventoryUI {
       return;
     }
     if (this.index !== prev) {
+      this.pendingTonic = -1;
       Sfx.move();
       this.renderCursor();
     }
@@ -581,6 +605,10 @@ export class InventoryUI {
     if (item.kind === "material") {
       Sfx.error();
       this.showMsg("Take it to the BLACKSMITH!");
+      return;
+    }
+    if (item.kind === "tonic") {
+      this.drinkTonic(item.key);
       return;
     }
     if (item.kind === "equip") {
@@ -635,13 +663,54 @@ export class InventoryUI {
     if (heal) this.fx.play(heal, icon.x, icon.y + HEAL_FLOOR_DY, 1);
   }
 
-  private showMsg(text: string): void {
+  private showMsg(text: string, hold = 1200): void {
     this.msgTimer?.remove();
     this.msg.setText(text);
     this.msgTimer = this.scene.time.addEvent({
-      delay: 1200,
-      callback: () => this.msg.setText(""),
+      delay: hold,
+      // a tonic waiting on its second Z lapses with the line that asked
+      callback: () => {
+        this.msg.setText("");
+        this.pendingTonic = -1;
+      },
     });
+  }
+
+  // A tonic is a permanent rise (GameState.useTonic) bought dear (thousands
+  // of gold, shopItems.ts), so the first Z only says what it does and a
+  // second drinks it: "REGEN +1% for good? Z: drink" is 29 glyphs, "Tonics
+  // add no more: REGEN is at +2%" 35 (490px), both inside the msg line's 59.
+  // At the tonics' limit (BOOST_MAX) nothing is spent and it says so at once.
+  private drinkTonic(key: TonicKey): void {
+    const attr = TONIC_ATTR[key];
+    const label = ATTR_LABEL[attr];
+    if (GameState.boostRoom(attr) <= 0) {
+      Sfx.error();
+      this.showMsg(`Tonics add no more: ${label} is at +${GameState.boosts[attr]}%`);
+      return;
+    }
+    if (this.pendingTonic !== this.index) {
+      this.pendingTonic = this.index;
+      Sfx.move();
+      this.showMsg(
+        `${label} +${Math.min(BOOST_STEP[attr], GameState.boostRoom(attr))}% for good? ${keyNames("Z")}: drink`,
+        CONFIRM_HOLD_MS,
+      );
+      return;
+    }
+    this.pendingTonic = -1;
+    const rise = GameState.useTonic(key);
+    if (rise <= 0) {
+      Sfx.error();
+      this.showMsg("Not owned!");
+      return;
+    }
+    Sfx.buy();
+    GameState.save();
+    this.showMsg(`${label} +${rise}% for good!`);
+    this.refresh();
+    const icon = this.icons[this.index];
+    this.fx.play(HEAL_ALL, icon.x, icon.y + HEAL_FLOOR_DY, 1);
   }
 
   // the status grid's figures (STAT_COLUMNS), each bonus a glyph after its value
@@ -699,6 +768,7 @@ export class InventoryUI {
   private toColumn(col: number): void {
     const to = (col + COLUMNS.length) % COLUMNS.length;
     this.index = firstOf(to) + Math.min(SLOTS[this.index].row, COLUMNS[to].items.length - 1);
+    this.pendingTonic = -1;
     Sfx.move();
     this.renderCursor();
   }
@@ -750,6 +820,7 @@ export class InventoryUI {
     this.panel.setVisible(false);
     this.title.setVisible(false);
     for (const t of this.statTexts) t.setVisible(false);
+    this.pendingTonic = -1;
     this.msg.setVisible(false);
     this.msg.setText("");
     this.info.setVisible(false);
