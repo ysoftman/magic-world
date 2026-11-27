@@ -1494,10 +1494,7 @@ export function wanderRoamers(roamers: readonly Roamer[], delta: number, hunt?: 
     }
     if (r.wait > 0) {
       r.wait -= delta;
-      if (r.wait <= 0) {
-        r.targetX = r.minX + Math.random() * (r.maxX - r.minX);
-        r.targetY = r.minY + Math.random() * (r.maxY - r.minY);
-      }
+      if (r.wait <= 0) roamSpot(r, roamers);
       continue;
     }
     const dx = r.targetX - s.x;
@@ -1513,6 +1510,39 @@ export function wanderRoamers(roamers: readonly Roamer[], delta: number, hunt?: 
     }
     s.x = Phaser.Math.Clamp(s.x, r.minX, r.maxX);
     s.y = Phaser.Math.Clamp(s.y, r.minY, r.maxY);
+  }
+}
+
+// A roamer's next spot in its box: of ROAM_PICKS spots at random, the one
+// farthest from the rest of its box, each where it is bound (its spot) or,
+// out after the hero, where it is. Each walking to a spot of its own at
+// random, a pack in a 2x2 box (112px a side to walk) stood heaped up, as
+// zoneSpots found of their first spots. Looked at every half second in the
+// town (2026-11), a box of five had 2.7 pairs under 32px apart a look, and
+// such a pair in 97% of looks; four picks make that 1.0 and 66%, and a box
+// of three's 0.70 and 57% 0.14 and 12%. Four and not more: the farthest of
+// many is the box's edge (within 12px of it, a model of the walk put 38% of
+// spots at random, 50% for four picks, 59% for ten, 74% for thirty), and a
+// pack always at its edge would draw its box. Only where it walks to: its
+// pause, its pace and its heading are as they were, and so is everything
+// firstStrike reads.
+const ROAM_PICKS = 4;
+function roamSpot(r: Roamer, roamers: readonly Roamer[]): void {
+  let best = -1;
+  for (let i = 0; i < ROAM_PICKS; i++) {
+    const x = r.minX + Math.random() * (r.maxX - r.minX);
+    const y = r.minY + Math.random() * (r.maxY - r.minY);
+    let near = Number.POSITIVE_INFINITY;
+    for (const o of roamers) {
+      if (o === r || o.minX !== r.minX || o.maxX !== r.maxX || o.minY !== r.minY || o.maxY !== r.maxY) continue;
+      const bound = !o.stalk || o.stalk.mode === "roam" || o.stalk.mode === "home";
+      near = Math.min(near, Math.hypot(x - (bound ? o.targetX : o.sprite.x), y - (bound ? o.targetY : o.sprite.y)));
+    }
+    if (near > best) {
+      best = near;
+      r.targetX = x;
+      r.targetY = y;
+    }
   }
 }
 
