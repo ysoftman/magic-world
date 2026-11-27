@@ -3369,7 +3369,6 @@ export class BattleScene extends Phaser.Scene {
   // their slower gauges make up for (pack.ts PACK_FILL_MULT).
   private async readyAside(): Promise<void> {
     this.thawing = false;
-    this.regenTick();
     await this.readyTips();
     if (!this.running || this.decided) return;
     if (this.frozen || this.poisonTurns > 0) {
@@ -3377,6 +3376,10 @@ export class BattleScene extends Phaser.Scene {
       this.atbWake?.();
       return;
     }
+    // REGEN here, once the READY is sure to open the menu: one a freeze or a
+    // poison caught during its tips goes on to heroReady, which heals it
+    // (it healed here too, twice a READY: attr-review, 2026-11-28)
+    this.regenTick();
     this.menuOpen = true;
     this.menuAway = false;
     this.renderMenu();
