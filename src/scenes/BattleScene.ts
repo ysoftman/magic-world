@@ -1508,7 +1508,11 @@ export class BattleScene extends Phaser.Scene {
     const companionDef = Object.values(ENEMIES).find((e) => e.name === GameState.companion);
     // assigned either way: the scene instance outlives a battle (see init),
     // and a companion dismissed since the last one would leave its sprite here
-    this.companionSprite = companionDef ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE) : undefined;
+    // mirrored to face the foes as the hero is: every monster's art faces
+    // left, toward the hero, or the camera (art/monsters.ts)
+    this.companionSprite = companionDef
+      ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE).setFlipX(true)
+      : undefined;
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
     // the ATB clock (a boss's or giant's foe gauge at BOSS_FILL_MULT), a
     // companion's gauge only with one along, and a gauge a foe: a pack's
@@ -3712,7 +3716,7 @@ export class BattleScene extends Phaser.Scene {
     this.companionIdle?.stop();
     const caught = this.enemy.texture;
     if (this.companionSprite) this.companionSprite.setTexture(caught);
-    else this.companionSprite = this.add.sprite(COMPANION_X, toY, caught);
+    else this.companionSprite = this.add.sprite(COMPANION_X, toY, caught).setFlipX(true);
     this.companionSprite.setScale(COMPANION_SCALE);
     this.companionStance = this.stand(this.companionSprite, COMPANION_GROUND_Y, flying, this.companionStance);
     this.companionIdle = this.idleBob(this.companionSprite, 1200, 0, flying);
