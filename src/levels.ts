@@ -57,8 +57,9 @@ export interface MonsterZone {
  * more in the snow field (still the fewest), with 23-58% more of them out;
  * a hero inside a pack's notice who walked off 0.3s after its "!" was
  * caught no more often than before in each field (the cave's bats by the
- * way in aside, 76% then 94% of a few dozen tries). That is the walk's
- * speed against the kind's (temper.ts), not the size of the pack.
+ * way in aside, 76% then 94% of a few dozen tries: the way in ran beside
+ * their box, and has a way round it since, DUNGEON_ZONES). That is the
+ * walk's speed against the kind's (temper.ts), not the size of the pack.
  */
 export const rollZoneCount = (zone: MonsterZone, rand: () => number = Math.random): number =>
   zone.most && zone.most > zone.count ? zone.count + Math.floor(rand() * (zone.most - zone.count + 1)) : zone.count;
@@ -382,9 +383,15 @@ export const DUNGEON_H = 16;
 export const DUNGEON_ENTRY = { x: 10 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
 
 export const DUNGEON_ZONES: MonsterZone[] = [
-  // slimes and goblins, half each: the goblins give chase, the slimes don't
-  { cx: 4 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
-  { cx: 15 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
+  // Slimes and goblins, half each: the goblins give chase, the slimes don't.
+  // Both boxes lie on whole tiles, as buildDungeon's markZones marks them: a
+  // 3-wide box centred on a tile is marked half a tile east of where its
+  // roamers go. The west one is on rows 5-6, under the north-west pool: on
+  // rows 4-5 its box took in two of the pool's cells, (2,4) and (3,4), and
+  // its slimes stood on the water. The east one is a tile clear of the bats'
+  // box at x 11-12 (it was half a tile).
+  { cx: 3.5 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
+  { cx: 15.5 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
   // The king's room is x 7..12, rows 11-12, under the doorway at (9..10, 10);
   // rows 13-14 under it are the cave's south passage, open from x 1 to 18.
   // A box on rows 12..14 took the king's body (36px under its middle) down
@@ -393,8 +400,13 @@ export const DUNGEON_ZONES: MonsterZone[] = [
   // top wall (12 at the top of a hop). Centred on row 12 it came 40px in.
   { cx: 10 * TILE, cy: 12.25 * TILE, w: 3 * TILE, h: 1.5 * TILE, count: 1 },
   // clear of the entry spawn at (10.5, 3.5) — this zone used to cover it, so
-  // walking into the cave dropped the player straight onto a bat. A column
-  // right of x=11, where a bat at its left limit overlapped the pillar at (9,4).
+  // walking into the cave dropped the player straight onto a bat. The way in
+  // runs down past its west side, and the column at x=8, two tiles clear of
+  // the box, is the way round it. A pillar at (8-9,4) closed that column, and
+  // a bot walking from the way in by the path that keeps off the zones met the
+  // bats 5 times in 8 on the way to the king's door, 5 in 8 to the nest and
+  // every time to the shrine; round by x=8, none in 8 to any of them
+  // (2026-11-27). The shortest way to the shrine still passes them.
   { cx: 12 * TILE, cy: 5 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
   { cx: 21 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
   { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
@@ -472,7 +484,6 @@ export function buildDungeon(): number[][] {
   stamp(map, 1, 9, [".WW", "WWW", "WW."]);
   stamp(map, 14, 9, [".WW", "WWW", "WW."]);
 
-  stamp(map, 8, 4, ["RR", "..", ".."]);
   stamp(map, 4, 7, [".R", "R."]);
 
   for (let x = 6; x <= 13; x++) {
