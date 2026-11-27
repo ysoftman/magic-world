@@ -37,6 +37,26 @@ export interface SkillStage {
   foeFeetY: number;
   /** BATTLE SPEED applied (BattleScene.anim) */
   anim: (ms: number) => number;
+  /**
+   * An ALL move's other foes (battleRules aoe), struck at the target's beats
+   * (BattleScene deals and shows their hits): none for any other move or a
+   * lone foe; each its sprite and the ground under it (a back row's is
+   * higher). What lands on the ground round the foe covers them too, QUAKE
+   * and STAR FALL as one sheet over the row (rowSpot), FROST NOVA one on each.
+   */
+  splash?: readonly { sprite: Phaser.GameObjects.Sprite; groundY: number }[];
+}
+
+/**
+ * Where a ground sheet goes to cover every foe a move strikes: the middle of
+ * the row from the target to the farthest of the others, on the front row's
+ * ground; the target's own spot with none (a lone foe's, as ever). QUAKE's
+ * cracks reach 192px each side, STAR FALL's stars 300: a pack's row is 360px
+ * at the most (five foes, BattleScene FOE_XS).
+ */
+export function rowSpot({ foe, groundY, splash = [] }: SkillStage): [number, number] {
+  const xs = [foe.x, ...splash.map((s) => s.sprite.x)];
+  return [Math.round((Math.min(...xs) + Math.max(...xs)) / 2), Math.max(groundY, ...splash.map((s) => s.groundY))];
 }
 
 /** how many times each skill lands (the rules' SKILLS table has the same) */
@@ -330,12 +350,13 @@ const PLAYS: Record<SkillName, Play> = {
     await done;
   },
 
-  // QUAKE: the ground under the foe jolts three times, cracking wider each
-  // time with molten light in the cracks, rubble thrown up and dust rolling;
-  // the screen shakes with each. Its blow, the big second jolt (0.5s).
+  // QUAKE: the ground under the foe (a pack's row) jolts three times,
+  // cracking wider each time with molten light in the cracks, rubble thrown
+  // up and dust rolling; the screen shakes with each. Its blow, the big
+  // second jolt (0.5s).
   QUAKE: async (scene, stage, onHit) => {
-    const { anim, foe, groundY } = stage;
-    await sheet(scene, "fx-sk-quake", foe.x, groundY, anim(1200), [
+    const { anim } = stage;
+    await sheet(scene, "fx-sk-quake", ...rowSpot(stage), anim(1200), [
       [0.06, () => shake(cam(scene), 120, 0.004)],
       [
         0.5,
@@ -400,11 +421,12 @@ const PLAYS: Record<SkillName, Play> = {
   },
 
   // STAR FALL: eleven stars streak down on long trails across the ground
-  // round the foe, each landing in a flash and a ring; five land on the foe
-  // (within 17 cells of its middle) and are the blows. Seed 208 spaces those
-  // five out: 0.427, 0.64, 0.849, 1.13 and 1.442s (1.44 here).
+  // round the foe (a pack's row), each landing in a flash and a ring; five
+  // land on a lone foe (within 17 cells of its middle) and are the blows.
+  // Seed 208 spaces those five out: 0.427, 0.64, 0.849, 1.13 and 1.442s
+  // (1.44 here).
   "STAR FALL": async (scene, stage, onHit) => {
-    const { anim, foe, groundY } = stage;
+    const { anim } = stage;
     const blow = (i: number) => (): void => {
       onHit(i);
       shake(cam(scene), 80, 0.004);
@@ -412,8 +434,7 @@ const PLAYS: Record<SkillName, Play> = {
     await sheet(
       scene,
       "fx-sk-stars",
-      foe.x,
-      groundY,
+      ...rowSpot(stage),
       anim(1300),
       [0.427, 0.64, 0.849, 1.13, 1.44].map((t, i): [number, () => void] => [t, blow(i)]),
     ).done;

@@ -5,6 +5,7 @@ import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, dropAtb,
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
 import {
+  AOE_TAG,
   BOSS_TELL_CHANCE,
   BOSS_TELL_COOLDOWN,
   BOSS_TELLS,
@@ -33,6 +34,7 @@ import {
   MOVE_HOWL_ATK,
   MOVE_SNATCH_MULT,
   moveDamage,
+  moveNote,
   nextMove,
   POISON_TURNS,
   parriedDamage,
@@ -47,6 +49,7 @@ import {
   SKILLS,
   type Skill,
   type SkillEffect,
+  type SkillTarget,
   SPELL_EFFECT_WEAK_MULT,
   SPELLS,
   type Spell,
@@ -60,6 +63,8 @@ import {
   skillHit,
   snatchGold,
   spellRoll,
+  splashDamage,
+  splashes,
   WARD_COLOR,
   WARD_TURNS,
   WEAKNESS_MULT,
@@ -621,6 +626,22 @@ const SKILL_FX_TIMEOUT_MS = 8000;
 // a multi-hit skill's damage numbers, each this far right of the last, the
 // row centred on the foe, so five stars' numbers don't pile on one spot
 const SKILL_POP_STEP = 40;
+// An ALL move's tag (battleRules AOE_TAG) after its name, in the SKILL list
+// and on the menu's spell button (NOVA): retroStyle(4), 48px and its outline
+// 4, AOE_TAG_GAP past the name's outline, on the name's middle row; in a teal
+// no other battle text uses, dim with the name. In the SKILL list the
+// longest name with one, SPEAR SWEEP (11 x 24 + 4 = 268px from x 466), ends
+// its tag at 794, 50px short of the next column's cursor (844); STAR FALL's
+// in the third column ends at 1156 of 1280, FROST NOVA's in the first at
+// 360 of 434. On the menu it is part of the button (layoutMenu, menuHitBox).
+const AOE_TAG_COLOR = "#5eead4";
+const AOE_TAG_GAP = 8;
+// A foe beside the target struck by an ALL move (splashHit): its numbers
+// smaller than the target's (8, a crit's 10, against 10 and 14), each over
+// its own middle, a later hit's starting as the one before has risen
+// (popNumber), since a pack of five stands 90px apart and SKILL_POP_STEP's
+// row ran into the next foe's
+const SPLASH_POP_SIZE = 8;
 
 // skillFx.ts and techFx.ts play as many blows as they list, the rules deal
 // as many as battleRules lists, skillSfx.ts has a sound for as many, and a
@@ -878,6 +899,22 @@ class Foe {
 // still in the fight: not felled, caught or fled
 const standing = (f: Foe): boolean => f.enemy.curHp > 0 && !f.gone;
 
+// One of a pack's foes beside the target that an ALL move strikes
+// (splashFoes): its side effect rolled up front as the target's is, whether
+// the move's element is its weakness, and what the cast dealt it in how many
+// hits
+interface Splash {
+  f: Foe;
+  weak: boolean;
+  effect: SkillEffect | null;
+  dealt: number;
+  landed: number;
+}
+// The ALL moves whose own sheet lands round the foes beside the target too
+// (skillFx/techFx SkillStage.splash): splashHit puts no hit sheet over it.
+// The rest's is a hit's, a weapon tech's FIGHT's slash.
+const SPREADS: readonly string[] = ["QUAKE", "STAR FALL", "FROST NOVA"];
+
 export class BattleScene extends Phaser.Scene {
   // The fight's foes by slot (Foe), the one in focus, and the hero's target:
   // what FIGHT, a spell or skill aimed at the foe, STEAL, a BOMB, a LIMIT
@@ -916,6 +953,8 @@ export class BattleScene extends Phaser.Scene {
 
   private menuButtons: MenuButton[] = [];
   private menuTexts: PixelText[] = [];
+  // an ALL spell's button's tag (AOE_TAG_COLOR), by button; null for the rest
+  private menuTags: (PixelText | null)[] = [];
   // vertical tap padding around each menu button: 14px for the single row
   // (short of the hint line at y=568), 8px once there are two rows
   private menuHitPadY = 14;
@@ -931,6 +970,8 @@ export class BattleScene extends Phaser.Scene {
   private inSkills = false;
   private skillIndex = 0;
   private skillTexts: PixelText[] = [];
+  // ...and an ALL move's tag after its name, by move; null for the rest
+  private skillTags: (PixelText | null)[] = [];
   private skillCursor!: PixelText;
   private skillInfoText!: PixelText;
   private skillHintText!: PixelText;
@@ -1473,10 +1514,12 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     Sfx.playBgm(this.enemy.boss || this.enemy.giant ? BOSS_THEME : (REGION_BATTLE_THEMES[this.origin] ?? BATTLE_THEME));
     this.menuTexts = [];
+    this.menuTags = [];
     this.itemTexts = [];
     this.inItems = false;
     this.itemIndex = 0;
     this.skillTexts = [];
+    this.skillTags = [];
     this.inSkills = false;
     this.skillIndex = 0;
     // busy and the clock held until runBattle's opening (FIRST STRIKE, the
@@ -1843,6 +1886,7 @@ export class BattleScene extends Phaser.Scene {
     this.menuTexts = this.menuButtons.map(() =>
       this.add.pixelText(0, MENU_Y, "", retroStyle(5, "#ffffff")).setStroke("#0b0b2b", 4).setOrigin(0, 0.5),
     );
+    this.menuTags = this.menuButtons.map((b) => (b.spell?.aoe ? this.aoeTag(MENU_Y) : null));
     this.layoutMenu();
     // a pad press or a key renames the buttons, and their widths change
     const offInput = onInputChange(() => this.layoutMenu());
@@ -1917,6 +1961,7 @@ export class BattleScene extends Phaser.Scene {
         .setOrigin(0, 0.5)
         .setVisible(false);
       this.skillTexts.push(t);
+      this.skillTags.push(skill.aoe ? this.aoeTag(t.y).setX(t.x + t.width + AOE_TAG_GAP) : null);
     });
     this.skillCursor = this.add
       .pixelText(0, SKILL_ROW_Y[0], ">", retroStyle(6, "#ffd166"))
@@ -2227,18 +2272,43 @@ export class BattleScene extends Phaser.Scene {
     return t?.visible && t.text ? t : undefined;
   }
 
+  // An ALL move's tag (AOE_TAG_COLOR), made hidden at the middle row `y`:
+  // outlined as the name it follows is, on the backdrop
+  private aoeTag(y: number): PixelText {
+    return this.add.pixelText(0, y, AOE_TAG, retroStyle(4, AOE_TAG_COLOR)).setStroke("#0b0b2b", 4).setOrigin(0, 0.5).setVisible(false);
+  }
+
+  // the ALL tag after a menu button or a SKILL list name, if it has one
+  private tagOf(t: PixelText): PixelText | null {
+    const m = this.menuTexts.indexOf(t);
+    if (m >= 0) return this.menuTags[m] ?? null;
+    const s = this.skillTexts.indexOf(t);
+    return s >= 0 ? (this.skillTags[s] ?? null) : null;
+  }
+
+  // a menu button's tap box: its words and its ALL tag, padded (menuTap)
+  private menuHitBox(i: number): Phaser.Geom.Rectangle {
+    const box = this.menuTexts[i].getBounds();
+    const tag = this.menuTags[i];
+    if (tag?.visible) box.width = tag.getBounds().right - box.x;
+    return Phaser.Geom.Rectangle.Inflate(box, 8, this.menuHitPadY);
+  }
+
   // A press that can't be acted on now: the beep, `why` in REFUSE_COLOR in
   // place of the line under what was pressed (the menu's hint line, or the
   // open list's key line) for REFUSE_MS, and `shake` (the button pressed,
-  // with a list's cursor) shaken. A second press first ends the first one's
-  // timer and shake, so nothing piles up.
+  // with a list's cursor, and an ALL tag beside it) shaken. A second press
+  // first ends the first one's timer and shake, so nothing piles up.
   private refuse(why: string, ...shake: (PixelText | undefined)[]): void {
     Sfx.error();
     this.endRefusal();
     const { line, back } = this.keysLine();
     line.setText(why).setColor(REFUSE_COLOR);
     this.refusal = { line, back, why, timer: this.time.delayedCall(REFUSE_MS, () => this.endRefusal()) };
-    const homes = shake.filter((t): t is PixelText => !!t).map((t): [PixelText, number] => [t, t.x]);
+    const homes = shake
+      .flatMap((t) => (t ? [t, this.tagOf(t)] : []))
+      .filter((t): t is PixelText => !!t)
+      .map((t): [PixelText, number] => [t, t.x]);
     if (homes.length === 0 || reducedMotion()) return;
     const tween = this.tweens.addCounter({
       from: 0,
@@ -2421,9 +2491,13 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       for (let i = 0; i < this.skillTexts.length; i++) {
-        // padded 8px across, 2px down: the rows are 32px apart, the glyphs 28
+        // padded 8px across, 2px down: the rows are 32px apart, the glyphs
+        // 28; an ALL move's tag is part of its name's box
         const t = this.skillTexts[i];
-        if (!t.visible || !Phaser.Geom.Rectangle.Inflate(t.getBounds(), 8, 2).contains(pointer.x, pointer.y)) continue;
+        const box = t.getBounds();
+        const tag = this.skillTags[i];
+        if (tag) box.width = tag.getBounds().right - box.x;
+        if (!t.visible || !Phaser.Geom.Rectangle.Inflate(box, 8, 2).contains(pointer.x, pointer.y)) continue;
         // a first tap reads, a second casts, as in the item list
         if (i !== this.skillIndex) {
           this.skillIndex = i;
@@ -2488,9 +2562,9 @@ export class BattleScene extends Phaser.Scene {
       const t = this.menuTexts[i];
       // padded past the glyphs so a button is a fair finger target: 8px of
       // the >= 20px gap each side, and menuHitPadY up and down (see layoutMenu())
-      // (an empty label, a pad's SKILL, isn't laid out: layoutMenu)
-      if (!t.visible || !t.text || !Phaser.Geom.Rectangle.Inflate(t.getBounds(), 8, this.menuHitPadY).contains(pointer.x, pointer.y))
-        continue;
+      // (an empty label, a pad's SKILL, isn't laid out: layoutMenu), an ALL
+      // spell's tag with it (menuHitBox)
+      if (!t.visible || !t.text || !this.menuHitBox(i).contains(pointer.x, pointer.y)) continue;
       const btn = this.menuButtons[i];
       if (btn.enabled && !btn.enabled()) {
         this.refuse(this.buttonRefusal(btn), t);
@@ -2534,6 +2608,9 @@ export class BattleScene extends Phaser.Scene {
   // attacks are 48 = 960 + 7 x 4, their gaps closing to 32px to fit the 1184.
   // SKILL has no pad button (AGENTS.md: no pad mappings for new keys), so
   // with a pad its label is empty and the layout leaves it out.
+  // NOVA's ALL tag (Lv24) is part of its button, AOE_TAG_GAP + 52px more:
+  // that attack row 1168px of the 1184 at 40px gaps, a pad's 1048 at 22px;
+  // touch's words, no keys, are shorter.
   private layoutMenu(): void {
     // a refused button shaking back to where it was would undo the new place
     this.endRefusal();
@@ -2542,28 +2619,37 @@ export class BattleScene extends Phaser.Scene {
       this.menuTexts[i].setText(keyHint(b.label, b.label.replace(/^[^:]+:/, ""), { table: "battle" }));
     });
     const shown = (t: PixelText): boolean => t.width > 0;
+    const tagW = (t: PixelText): number => {
+      const tag = this.tagOf(t);
+      return tag ? AOE_TAG_GAP + tag.width : 0;
+    };
+    // the button at (x, y), its ALL tag after it
+    const place = (t: PixelText, x: number, y: number): void => {
+      t.setPosition(x, y);
+      this.tagOf(t)?.setPosition(x + t.width + AOE_TAG_GAP, y);
+    };
     const texts = this.menuTexts.filter(shown);
     const room = GAME_WIDTH - MENU_MARGIN * 2;
-    const total = texts.reduce((n, t) => n + t.width, 0);
+    const total = texts.reduce((n, t) => n + t.width + tagW(t), 0);
     const oneRowGap = (room - total) / (texts.length - 1);
     if (oneRowGap >= MENU_MIN_GAP) {
       let x = MENU_MARGIN;
       for (const t of texts) {
-        t.setPosition(x, MENU_Y);
-        x += t.width + oneRowGap;
+        place(t, x, MENU_Y);
+        x += t.width + tagW(t) + oneRowGap;
       }
       this.menuHitPadY = 14;
     } else {
       const isAttack = (i: number) => this.menuButtons[i].action === "fight" || this.menuButtons[i].action === "magic";
       const rows = [this.menuTexts.filter((t, i) => shown(t) && isAttack(i)), this.menuTexts.filter((t, i) => shown(t) && !isAttack(i))];
       rows.forEach((row, r) => {
-        const width = row.reduce((n, t) => n + t.width, 0);
+        const width = row.reduce((n, t) => n + t.width + tagW(t), 0);
         // a spell list longer than today's would close the gaps before overflowing
         const gap = Math.min(MENU_ROW_GAP, (room - width) / Math.max(1, row.length - 1));
         let x = GAME_WIDTH / 2 - (width + gap * (row.length - 1)) / 2;
         for (const t of row) {
-          t.setPosition(x, MENU_ROWS_Y[r]);
-          x += t.width + gap;
+          place(t, x, MENU_ROWS_Y[r]);
+          x += t.width + tagW(t) + gap;
         }
       });
       // 36px between the rows' centres: 8px of padding each way keeps the
@@ -2574,6 +2660,7 @@ export class BattleScene extends Phaser.Scene {
 
   private hideMenu(): void {
     for (const t of this.menuTexts) t.setVisible(false);
+    for (const tag of this.menuTags) tag?.setVisible(false);
   }
 
   // The menu's buttons and the help's line under them, up the whole fight
@@ -2588,8 +2675,10 @@ export class BattleScene extends Phaser.Scene {
     for (let i = 0; i < this.menuButtons.length; i++) {
       this.menuTexts[i].setVisible(true);
       // gray out whatever can't be picked right now (MP-starved spell,
-      // full-HP heal, spent steal)
-      this.menuTexts[i].setColor(ready && (this.menuButtons[i].enabled?.() ?? true) ? "#ffffff" : DIM_TEXT);
+      // full-HP heal, spent steal), an ALL tag with its button
+      const lit = ready && (this.menuButtons[i].enabled?.() ?? true);
+      this.menuTexts[i].setColor(lit ? "#ffffff" : DIM_TEXT);
+      this.menuTags[i]?.setVisible(true).setColor(lit ? AOE_TAG_COLOR : DIM_TEXT);
     }
     // Every action has a button above, so the hint line is free for the one
     // thing that has none: the battle's help (ui/BattleHelp.ts), "?" or a tap
@@ -2749,16 +2838,19 @@ export class BattleScene extends Phaser.Scene {
     const page = Math.floor(this.skillIndex / SKILLS_PER_PAGE);
     const pages = Math.ceil(skills.length / SKILLS_PER_PAGE);
     skills.forEach((s, i) => {
-      this.skillTexts[i].setVisible(Math.floor(i / SKILLS_PER_PAGE) === page).setColor(this.canUseSkill(s) ? "#ffffff" : DIM_TEXT);
+      const onPage = Math.floor(i / SKILLS_PER_PAGE) === page;
+      const usable = this.canUseSkill(s);
+      this.skillTexts[i].setVisible(onPage).setColor(usable ? "#ffffff" : DIM_TEXT);
+      this.skillTags[i]?.setVisible(onPage).setColor(usable ? AOE_TAG_COLOR : DIM_TEXT);
     });
     const target = this.skillTexts[this.skillIndex];
     this.skillCursor.setPosition(target.x - ITEM_TEXT_OFFSET, target.y).setVisible(true);
     const skill = skills[this.skillIndex];
     this.msgText.setVisible(false);
-    // what it would set off on the foe as it stands, in place of its own note
+    // what it would set off on the target as it stands, in place of its own
+    // note, after an ALL move's "ALL: " (moveNote)
     const reaction = reactionOf(skill.element, { dot: this.foe.dot?.label ?? null, chilled: this.foe.chilled });
-    const info = reaction ? REACTIONS[reaction].info : skill.info;
-    this.skillInfoText.setText(`${skill.name}  ${this.skillCost(skill)} MP  ${info}`).setVisible(true);
+    this.skillInfoText.setText(`${skill.name}  ${this.skillCost(skill)} MP  ${moveNote(skill, reaction)}`).setVisible(true);
     this.skillHintText.setVisible(true);
     bindKeyHint(this.skillHintText, skillKeysHint);
     this.skillPageText.setText(`< ${page + 1}/${pages} >`).setVisible(pages > 1);
@@ -2766,6 +2858,7 @@ export class BattleScene extends Phaser.Scene {
 
   private hideSkills(): void {
     for (const t of this.skillTexts) t.setVisible(false);
+    for (const tag of this.skillTags) tag?.setVisible(false);
     this.skillCursor.setVisible(false);
     this.skillInfoText.setVisible(false);
     this.skillHintText.setVisible(false);
@@ -3373,14 +3466,29 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     const { dmg: rolled, weak } = spellRoll(spell, this.enemy.weakness, GameState.player.level);
-    const fx = spell.effect;
-    const effect =
-      fx && this.spellEffectCanLand(fx.kind) && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
-    if (spell.ultimate) await this.castNova(spell);
+    const effect = this.rollEffect(spell.effect, weak);
+    // an ALL spell's rest (NOVA's), struck as the target is, under blasts of
+    // their own (castNova) or the spell's burst
+    const splash = this.splashFoes(spell);
+    if (spell.ultimate)
+      await this.castNova(
+        spell,
+        splash.map((s) => s.f.sprite),
+      );
     else await this.castProjectile(spell);
+    const burst = spell.ultimate ? undefined : (SPELL_FX[spell.name] ?? SPELL_FX.NOVA)[1];
+    for (const s of splash)
+      this.splashHit(
+        s,
+        true,
+        spell.color,
+        () => ({ dmg: spellRoll(spell, this.enemy.weakness, GameState.player.level).dmg, crit: false }),
+        burst,
+      );
+    const more = this.settleSplash(splash);
     if (this.dodged()) {
       this.resetCombo();
-      await this.say(`${spell.name}! ${this.enemy.name} slips aside: a miss!`);
+      await this.say(`${spell.name}! ${this.enemy.name} slips aside: a miss!${more}`);
       return;
     }
     const reaction = this.react(spell.element);
@@ -3399,11 +3507,12 @@ export class BattleScene extends Phaser.Scene {
       Sfx.critical();
       shake(this.cameras.main, 120, 0.01);
     }
-    // worst case "WEAKNESS! BOLT hits for 99! SHATTER! STUN! CHAIN x99!", 53 glyphs
+    // worst case "WEAKNESS! BOLT hits for 99! SHATTER! STUN! CHAIN x99!", 53
+    // glyphs; NOVA's (no element) "NOVA! 999 damage! 4 more take 1998!" 36
     const tail = reaction.tail + (effect && this.enemy.curHp > 0 ? this.landSpellEffect(effect) : "");
     const chain = weak && this.enemy.curHp > 0 && this.combo >= 2 ? ` CHAIN x${this.combo}!` : "";
     const finish = this.foe.weakFinish ? " WEAK FINISH!" : "";
-    await this.say(`${weak ? `WEAKNESS! ${spell.name} hits for ${dmg}!` : `${spell.name}! ${dmg} damage!`}${tail}${chain}${finish}`);
+    await this.say(`${weak ? `WEAKNESS! ${spell.name} hits for ${dmg}!` : `${spell.name}! ${dmg} damage!`}${more}${tail}${chain}${finish}`);
     this.restoreEnemyTint();
     await this.tip("react");
   }
@@ -3415,17 +3524,21 @@ export class BattleScene extends Phaser.Scene {
   // (meleeX), plays there and comes back. The side effect is rolled up front
   // from what could take now and lands after the last hit if the foe still
   // stands, as castSpell's does; CHAIN and WEAK FINISH as there, and a weapon
-  // tech keeps the combo going as a FIGHT does. Lines, at most two message
-  // rows: "CRITICAL! WEAKNESS! FLAME PILLAR! 999 damage! BURN! CHAIN x99!" is
-  // 64 glyphs, "WEAKNESS! CHAIN BOLT! 99+99+99 damage! STUN! CHAIN x99!" 55.
+  // tech keeps the combo going as a FIGHT does. An ALL move (battleRules aoe)
+  // strikes a pack's rest at each of the target's beats (splashHit), the
+  // target down or not, their side effects after (settleSplash). Lines, at
+  // most two message rows: "CRITICAL! WEAKNESS! FLAME PILLAR! 999 damage!
+  // BURN! CHAIN x99!" is 64 glyphs, "WEAKNESS! CHAIN BOLT! 99+99+99 damage!
+  // STUN! CHAIN x99!" 55, "WEAKNESS! FROST NOVA! 999 damage! 4 more take
+  // 1998! MELT! ATK DN! CHAIN x99!" 77.
   private async castSkill(skill: Skill): Promise<void> {
     this.moveSfx(skill, "cast");
     GameState.player.mp -= this.skillCost(skill);
     this.updatePlayerStats();
     const weak = skill.element !== undefined && this.enemy.weakness === skill.element;
-    const fx = skill.effect;
-    const effect =
-      fx && this.spellEffectCanLand(fx.kind) && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
+    const effect = this.rollEffect(skill.effect, weak);
+    const splash = this.splashFoes(skill);
+    const splashSheet = skill.style === "weapon" ? "fx-slash" : SPREADS.includes(skill.name) ? undefined : "fx-hit";
     const dealt: number[] = [];
     let crit = false;
     let healed = 0;
@@ -3439,20 +3552,21 @@ export class BattleScene extends Phaser.Scene {
     const land = (): void => {
       if (over || blows >= skill.hits) return;
       const i = blows++;
-      if (this.enemy.curHp <= 0) return;
+      const was = splash.reduce((n, s) => n + s.landed, 0);
+      const hit = landOnTarget(i);
+      for (const s of splash) this.splashHit(s, i === 0, skill.color, () => skillHit(skill, this.skillTarget()), splashSheet);
+      // the blow's sound for the rest, the target down or slipping it
+      if (!hit && splash.reduce((n, s) => n + s.landed, 0) > was) this.moveSfx(skill, "hit", i);
+    };
+    // the target's hit i, if it lands
+    const landOnTarget = (i: number): boolean => {
+      if (this.enemy.curHp <= 0) return false;
       // an EVADE up takes the cast's first hit: "MISSILES! 0+9+9 damage!"
       if (i === 0 && this.dodged()) {
         dealt.push(0);
-        return;
+        return false;
       }
-      const rolled = skillHit(skill, {
-        atk: this.heroAtk(),
-        def: this.enemy.def,
-        level: GameState.player.level,
-        weakness: this.enemy.weakness,
-        flying: this.enemy.flying,
-        edge: edgeOf(GameState.equipped.weapon),
-      });
+      const rolled = skillHit(skill, this.skillTarget());
       // a reaction goes off as the first hit lands, its multiplier on every
       // hit of the cast and what it adds on that first one
       reaction ??= this.react(skill.element);
@@ -3480,6 +3594,7 @@ export class BattleScene extends Phaser.Scene {
         if (back > 0) this.flashHeal(this.playerSprite.x, this.playerSprite.y, back);
         this.updatePlayerStats();
       }
+      return true;
     };
     const melee = skill.style === "weapon";
     const home = this.playerSprite.x;
@@ -3492,6 +3607,7 @@ export class BattleScene extends Phaser.Scene {
       groundY: this.foe.groundY,
       foeFeetY: this.foe.feetY,
       anim: (ms) => this.anim(ms),
+      splash: splash.map((s) => ({ sprite: s.f.sprite, groundY: s.f.groundY })),
     };
     const play = skill.style === "blow" ? playSkill(this, skill.name, stage, land) : playTech(this, skill.name, stage, land);
     await Promise.race([play, this.wait(this.anim(SKILL_FX_TIMEOUT_MS))]);
@@ -3502,14 +3618,16 @@ export class BattleScene extends Phaser.Scene {
     unflash?.remove();
     this.restoreEnemyTint();
     const down = this.enemy.curHp <= 0;
+    const more = this.settleSplash(splash);
     // An EVADE that took the cast whole (a one-hit move) is a miss, as a
     // spell's is: no combo, CHAIN or side effect (EMP's STUN went on "EMP! 0
     // damage!"). A multi-hit move loses only its first and goes on as usual.
     // Only a BAT or a FIRE IMP evades: "FIRE TORNADO! FIRE IMP slips aside:
-    // a miss!" is 43 glyphs.
+    // a miss!" is 43 glyphs, an ALL move's rest still struck "SPEAR SWEEP! FIRE
+    // IMP slips aside: a miss! 4 more take 1998!" 60.
     if (landed === 0) {
       this.resetCombo();
-      await this.say(`${skill.name}! ${this.enemy.name} slips aside: a miss!`);
+      await this.say(`${skill.name}! ${this.enemy.name} slips aside: a miss!${more}`);
       return;
     }
     if (weak || melee) this.addCombo();
@@ -3521,7 +3639,7 @@ export class BattleScene extends Phaser.Scene {
     const finish = this.foe.weakFinish ? " WEAK FINISH!" : "";
     const drained = healed > 0 ? ` +${healed} HP` : "";
     const head = `${crit ? "CRITICAL! " : ""}${weak ? "WEAKNESS! " : ""}${skill.name}!`;
-    await this.say(`${head} ${dealt.join("+")} damage!${drained}${tail}${chain}${combo}${finish}`);
+    await this.say(`${head} ${dealt.join("+")} damage!${more}${drained}${tail}${chain}${combo}${finish}`);
     this.restoreEnemyTint();
     this.updateEnemyHp();
     await this.tip("react");
@@ -3533,6 +3651,77 @@ export class BattleScene extends Phaser.Scene {
   private moveSfx(skill: Skill, at: "cast" | "hit", i = 0, crit = false): void {
     playSkillSfx(skill.name, at, i);
     if (at === "hit" && crit) Sfx.critical();
+  }
+
+  // what a move's hit is thrown at (skillHit): the hero's ATK and sword, and
+  // the foe in focus
+  private skillTarget(): SkillTarget {
+    return {
+      atk: this.heroAtk(),
+      def: this.enemy.def,
+      level: GameState.player.level,
+      weakness: this.enemy.weakness,
+      flying: this.enemy.flying,
+      edge: edgeOf(GameState.equipped.weapon),
+    };
+  }
+
+  // A cast's side effect, rolled up front: one that could take on the foe in
+  // focus (spellEffectCanLand), at its odds, x2 on a weakness; or none
+  private rollEffect<K extends SkillEffect>(fx: { kind: K; chance: number } | undefined, weak: boolean): K | null {
+    return fx && this.spellEffectCanLand(fx.kind) && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
+  }
+
+  // An ALL move's rest (battleRules splashes): every foe but the target
+  // still standing, QUAKE's no flier, each with its side effect rolled now
+  // on it as the target's is; none for any other move or a lone foe
+  private splashFoes(move: Skill | Spell): Splash[] {
+    return this.foes
+      .filter((f) => f !== this.foe && standing(f) && splashes(move, f.enemy))
+      .map((f) => {
+        const weak = move.element !== undefined && f.enemy.weakness === move.element;
+        return { f, weak, effect: this.withFoe(f, () => this.rollEffect(move.effect, weak)), dealt: 0, landed: 0 };
+      });
+  }
+
+  // One hit of an ALL move on a foe beside its target, as the target's lands
+  // (castSkill, castSpell): `roll`, a roll of its own with that foe in focus,
+  // at AOE_SPLASH (splashDamage), its EVADE taking the cast's `first` hit
+  // ("MISS" over it); a flash in the move's colour, `sheet` (a hit's: none
+  // where the move's own plays round it, SPREADS), a crit's sheet, its
+  // number (SPLASH_POP_SIZE) and a knock-back, its HP to its plate and the
+  // LIMIT gauge (updateEnemyHp). Nothing on one already down.
+  private splashHit(s: Splash, first: boolean, color: number, roll: () => { dmg: number; crit: boolean }, sheet?: string): void {
+    this.withFoe(s.f, () => {
+      if (this.enemy.curHp <= 0 || (first && this.dodged())) return;
+      const { dmg: rolled, crit } = roll();
+      const dmg = splashDamage(rolled);
+      this.enemy.curHp = Math.max(0, this.enemy.curHp - dmg);
+      s.dealt += dmg;
+      s.landed += 1;
+      const sprite = this.enemySprite;
+      sprite.setTint(color).setTintMode(Phaser.TintModes.FILL);
+      this.time.delayedCall(this.anim(140), () => this.withFoe(s.f, () => this.restoreEnemyTint()));
+      if (crit) this.fxOn(sprite, "fx-crit", HIT_FX_MS);
+      else if (sheet) this.fxOn(sprite, sheet, HIT_FX_MS);
+      this.flashDamage(sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
+      this.recoil(sprite, 1, crit);
+      this.updateEnemyHp();
+    });
+  }
+
+  // An ALL move's rest once its hits are in: the side effect each rolled,
+  // on one it struck that still stands (its label over it; the line is the
+  // target's), and WEAK FINISH on one a weakness hit felled. Returns the
+  // line's note, " 2 more take 40!" (all it dealt them), "" with none struck.
+  private settleSplash(splash: Splash[]): string {
+    const struck = splash.filter((s) => s.landed > 0);
+    for (const s of struck)
+      this.withFoe(s.f, () => {
+        s.f.weakFinish = s.weak && this.enemy.curHp <= 0;
+        if (s.effect && this.enemy.curHp > 0) this.landSkillEffect(s.effect);
+      });
+    return struck.length > 0 ? ` ${struck.length} more take ${struck.reduce((n, s) => n + s.dealt, 0)}!` : "";
   }
 
   // where the hero stands to strike the foe: a step off its near side (x-80
@@ -5276,8 +5465,9 @@ export class BattleScene extends Phaser.Scene {
   // NOVA: light gathers on the hero, one bright bolt, then three staggered
   // blasts across the target under a long shake and flash — castProjectile,
   // hitBurst and the camera effects reused, just stacked. Sfx.nova() is
-  // timed so its low boom lands on the last blast.
-  private async castNova(spell: Spell): Promise<void> {
+  // timed so its low boom lands on the last blast. An ALL spell: the same
+  // blasts across each of a pack's `others` with the target's.
+  private async castNova(spell: Spell, others: readonly Phaser.GameObjects.Sprite[] = []): Promise<void> {
     this.glowBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
     this.glowBurst.explode(20);
     flash(this.cameras.main, 150, 255, 255, 255);
@@ -5288,13 +5478,15 @@ export class BattleScene extends Phaser.Scene {
       [40, 28],
       [0, 0],
     ]) {
-      const x = this.enemySprite.x + dx;
-      const y = this.enemySprite.y + dy;
-      // 2x, every battler's scale: at a boss's old 3x the outer blasts
-      // reached the enemy window
-      playFx(this, "fx-nova", x, y, this.anim(360)).setDepth(SPELL_BURST_DEPTH);
-      this.hitBurst.setPosition(x, y);
-      this.hitBurst.explode(14);
+      for (const foe of [this.enemySprite, ...others]) {
+        const x = foe.x + dx;
+        const y = foe.y + dy;
+        // 2x, every battler's scale: at a boss's old 3x the outer blasts
+        // reached the enemy window
+        playFx(this, "fx-nova", x, y, this.anim(360)).setDepth(SPELL_BURST_DEPTH);
+        this.hitBurst.setPosition(x, y);
+        this.hitBurst.explode(14);
+      }
       await this.wait(this.anim(110));
     }
     shake(this.cameras.main, 380, 0.02);
@@ -5469,8 +5661,9 @@ export class BattleScene extends Phaser.Scene {
     return new Promise((resolve) => this.time.delayedCall(ms, resolve));
   }
 
-  private flashDamage(x: number, y: number, amount: number, crit = false): void {
-    this.popNumber(x, y, crit ? `${amount}!` : String(amount), crit ? 14 : 10, crit ? "#ff5555" : "#ffdd44", crit ? 200 : 160);
+  // a hit's number, `size` (a crit's 4 more; an ALL move's rest's smaller, SPLASH_POP_SIZE)
+  private flashDamage(x: number, y: number, amount: number, crit = false, size = 10): void {
+    this.popNumber(x, y, crit ? `${amount}!` : String(amount), crit ? size + 4 : size, crit ? "#ff5555" : "#ffdd44", crit ? 200 : 160);
   }
 
   private flashHeal(x: number, y: number, amount: number): void {

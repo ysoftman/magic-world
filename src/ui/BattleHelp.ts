@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { COMBO_CAP, COMBO_PCT, DEFEND_HEAVY_MULT, PARRY_MULT, PERFECT_MULT } from "../battleRules";
+import { AOE_SPLASH, COMBO_CAP, COMBO_PCT, DEFEND_HEAVY_MULT, PARRY_MULT, PERFECT_MULT } from "../battleRules";
 import { GAME_WIDTH } from "../config";
 import { LIMIT_MULT } from "../limit";
 import { bodyStyle, gridOutline, retroStyle } from "../pixelart";
@@ -27,7 +27,10 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // rules' own constants, so a retune rewrites its row. Sixteen is all there
 // is room for: a pack's TARGET row (BattleScene cycleTarget, the gold mark
 // of ui/FoePlates.ts) came in as EVADE went into ATK+ DEF+'s, the one tag
-// all three are (the foe's buff).
+// all three are (the foe's buff); ALL (the tag beside an ALL move's name,
+// battleRules AOE_SPLASH), under TARGET as it is the target's move that
+// spreads, as CHG went into >MOVE's, both the foe's window telling what it
+// does next.
 const PANEL_X = 24;
 const PANEL_TOP = 16;
 const PANEL_W = GAME_WIDTH - PANEL_X * 2;
@@ -41,6 +44,7 @@ const pct = (share: number): string => `${Math.round(share * 100)}%`;
 const rows = (): [string, string][] => [
   ["READY", "Your bar full: act. The foe's fills as you pick."],
   ["TARGET", keyHint("T, SHIFT+T or a click: the gold-marked foe is hit.", "Tap a foe: the gold-marked one is the one you hit.")],
+  ["ALL", `Hits every foe: the gold-marked in full, the rest ${pct(AOE_SPLASH)}.`],
   ["PARRY", keyHint(`Any key as a foe's blow lands: ${pct(PARRY_MULT)} damage.`, `Tap as a foe's blow lands: ${pct(PARRY_MULT)} damage.`)],
   [
     "PERFECT",
@@ -55,8 +59,7 @@ const rows = (): [string, string][] => [
     keyHint(`The bar under your name. Full: L, a x${LIMIT_MULT} blow.`, `The bar under your name. Full: tap it for x${LIMIT_MULT}.`),
   ],
   ["DEFEND", `DEF tag till you act: CHG or blast ${pct(DEFEND_HEAVY_MULT)}; COUNTER.`],
-  [">MOVE", "Blinks in the foe's window: its next move."],
-  ["CHG", "Big hit next: DEFEND; PARRY (no breath): it reels."],
+  [">MOVE CHG", "Its next move. CHG: DEFEND; PARRY it (no breath): it reels."],
   ["ATK+ DEF+", "Its buff. Spells cut DEF+. EVADE: next hit misses."],
   ["PSN BRN", "Tick as the tagged one's bar fills. CHL: ATK down."],
   ["REACTION", "BRN+ICE, CHL+BOLT, PSN+FIRE: the status bursts."],

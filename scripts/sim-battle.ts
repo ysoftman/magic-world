@@ -95,6 +95,17 @@
 // stuck foe) happen whenever a cast meets the status, in every run; only the
 // --skills / --greedy hero counts one's damage when it picks its move.
 //
+// An ALL move (battleRules aoe: MISSILES, SPEAR SWEEP, SPIN SLASH, QUAKE,
+// FROST NOVA, STAR FALL, NOVA) strikes a pack's other foes still up as
+// BattleScene splashHit does: a roll of its own on each, at --aoe-splash of
+// it (default AOE_SPLASH; 0 makes each a single move, the run to set a share
+// against), its EVADE taking the first hit, the side effect rolled for each,
+// no reaction or drain, QUAKE past a flier. The greedy hero counts the rest's
+// mean share, each at most the HP it has left. A lone foe has no rest, so
+// nothing a boss table shows changes. --aoe-table prints what an ALL move is
+// worth a MP in a field pack beside the best single move then (AOE_SPLASH's
+// note in battleRules.ts).
+//
 // --pack N (or a list, 1,2,3,4,5,mix) fights N foes at once, a field meeting's
 // pack (pack.ts): N of --foe's kind, the first N of --pack-foes a,b,c, or a
 // --region's table (pack.ts FIELD_FOES) rolled a foe each fight, its leader
@@ -118,7 +129,7 @@
 // seconds); --pack 1 alone is the run above.
 
 import { type AtbActor, advanceAtb, createAtb, dropAtb, FOE_ACTORS, foeActor, MAX_STEP_MS, spendAtb } from "../src/atb";
-import type { BossTell, Edge, Skill, Spell } from "../src/battleRules";
+import type { BossTell, Edge, Skill, SkillEffect, Spell } from "../src/battleRules";
 import type { EquipmentKey } from "../src/gameState";
 import type { PackRegion } from "../src/pack";
 
@@ -138,6 +149,7 @@ const store = new Map<string, string>();
 };
 
 const {
+  AOE_SPLASH,
   BOSS_TELLS,
   BOSS_TELL_CHANCE,
   BOSS_TELL_COOLDOWN,
@@ -184,6 +196,8 @@ const {
   skillCost,
   skillHit,
   spellRoll,
+  splashDamage,
+  splashes,
 } = await import("../src/battleRules");
 const { COMPANION_CHILL_MULT, COMPANION_DOT_PCT, COMPANION_DOT_TURNS, COMPANION_DOUBLE_MULT, COMPANION_SKILLS, companionSkillChance } =
   await import("../src/companionSkills");
@@ -277,8 +291,9 @@ if (args.includes("--help") || args.includes("-h")) {
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
                     [--think MS | --turns]
                     [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y..]] [--pack-first MS]
-                     [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]]
+                     [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]] [--aoe-splash S]
        bun run sim:battle --skill-table
+       bun run sim:battle --aoe-table [--aoe-splash S]
   --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
   --boss       one boss instead of all five
@@ -296,6 +311,8 @@ if (args.includes("--help") || args.includes("-h")) {
   --skills     the hero casts SKILLs too, greedily (the header comment)
   --greedy     that greedy pick from the spells alone, to set --skills against
   --skill-table  each attack spell's and skill's damage a cast, and per MP, then exits
+  --aoe-table  each ALL move's gain a MP in a field pack against the best single move's then, then exits
+  --aoe-splash  the share of its roll an ALL move's rest takes (default AOE_SPLASH ${AOE_SPLASH}); 0: each a single move
   --nobrace    the hero answers no wind-up (no WARD or DEFEND for a CHG)
   --brace      the hero braces a boss's announced blast too (SPLASH, SPORES, SWEEP), not only its wind-up
   --noward     the braces are DEFENDs, WARD never cast
@@ -346,6 +363,13 @@ if (!(THINK >= 0)) {
 const TURNS = args.includes("--turns");
 const SKILLS_ON = args.includes("--skills");
 const GREEDY = SKILLS_ON || args.includes("--greedy");
+// what an ALL move's rest takes of its roll (battleRules splashDamage); 0 makes
+// each ALL move a single one, the run to set a share against
+const AOE = Number(opt("aoe-splash") ?? AOE_SPLASH);
+if (!(AOE >= 0 && AOE <= 1)) {
+  console.error(`--aoe-splash takes 0..1: ${opt("aoe-splash")}`);
+  process.exit(1);
+}
 const FORGED: BossCase["gear"] = { weapon: "drakeBlade", armor: "glacierMail" };
 GameState.reset();
 GameState.ngPlus = NG;
@@ -568,6 +592,7 @@ interface Outcome {
   ko: boolean; // the hero fell (a fight lost to a FLEE is not one)
   foes: number; // how many it was fought against
   ms: number; // the ATB clock's run, the actions' own time left out (0 --turns)
+  mp: number; // MP the hero spent on spells and skills
 }
 
 type Action =
@@ -719,6 +744,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   let taken = 0;
   let parries = 0;
   let limitSpent = false;
+  let mpSpent = 0;
   // the ATB clock's run so far (ms)
   let clockMs = 0;
   // what the fight has filled so far: the foes' HP gone over their HP all
@@ -730,7 +756,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     for (const f of foes) dealt += f.foe.hp - Math.max(0, f.foe.curHp) - f.limitDmg;
     return (limitDealt(dealt, packHp) + limitTaken(taken, hero.maxHp) + parries * LIMIT_PARRY) * (1 + perk("surge"));
   };
-  const done = (won: boolean): Outcome => ({ won, rounds, taken, gauge: gauge(), ko: hp <= 0, foes: n, ms: clockMs });
+  const done = (won: boolean): Outcome => ({ won, rounds, taken, gauge: gauge(), ko: hp <= 0, foes: n, ms: clockMs, mp: mpSpent });
 
   const hurt = (dmg: number): void => {
     hp = Math.max(0, hp - dmg);
@@ -803,25 +829,65 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     const { mult, extra } = reactionDamage(kind, tick, f.enemyDot ?? 0);
     return mean * mult + extra - (kind === "shatter" ? 0 : tick * (f.enemyDot ?? 0));
   };
+  // whether a move's element is `f`'s weakness
+  const weakOn = (move: Skill | Spell, f: FoeState): boolean => move.element !== undefined && move.element === f.foe.weakness;
+  // An ALL move's rest (battleRules splashes, BattleScene splashFoes): the
+  // other foes still up, QUAKE's no flier; none at --aoe-splash 0
+  const restOf = (move: Skill | Spell, t: FoeState): FoeState[] =>
+    AOE > 0 ? foes.filter((f) => f !== t && live(f) && splashes(move, f.foe)) : [];
+  // ...what the greedy hero counts it for: each one's mean share of its own
+  // roll, at most the HP it has left
+  const restValue = (move: Skill | Spell, t: FoeState): number =>
+    restOf(move, t).reduce((sum, f) => {
+      const weak = weakOn(move, f);
+      const mean =
+        "style" in move
+          ? skillMean(move, hero.level, hero.atk, f.foe.def, weak, !!f.foe.flying, hero.edge)
+          : spellMean(move, weak, hero.level);
+      return sum + Math.min(f.foe.curHp, mean * AOE);
+    }, 0);
   const greedy = (t: FoeState): Action => {
     const foe = t.foe;
     let best: Action = { kind: "fight" };
     let most = fightMean(hero.atk, edgedDef(foe.def, hero.edge), hero.edge.crit) * (1 + comboBonus(combo + 1) * (1 + perk("flow")));
     for (const spell of hero.spells) {
       if (spell.kind !== "attack" || mp < grownCost(spell, hero.level)) continue;
-      const weak = spell.element !== undefined && spell.element === foe.weakness;
-      const value = reacted(t, spellMean(spell, weak, hero.level), spell.element) + dotValue(t, spell.effect, weak);
+      const weak = weakOn(spell, t);
+      const value = reacted(t, spellMean(spell, weak, hero.level), spell.element) + dotValue(t, spell.effect, weak) + restValue(spell, t);
       if (value > most) [best, most] = [{ kind: "magic", spell }, value];
     }
     for (const skill of hero.skills) {
       if (mp < skillCost(skill, hero.maxMp, hero.level) || (skill.grounded && foe.flying)) continue;
-      const weak = skill.element !== undefined && skill.element === foe.weakness;
+      const weak = weakOn(skill, t);
       const value =
         reacted(t, skillMean(skill, hero.level, hero.atk, foe.def, weak, !!foe.flying, hero.edge), skill.element) +
-        dotValue(t, skill.effect, weak);
+        dotValue(t, skill.effect, weak) +
+        restValue(skill, t);
       if (value > most) [best, most] = [{ kind: "skill", skill }, value];
     }
     return best;
+  };
+
+  // BattleScene spellEffectCanLand(): whether a cast's effect could take on `f`
+  const canLand = (f: FoeState, kind: SkillEffect): boolean =>
+    kind === "burn"
+      ? f.enemyDot === null && !BURN_PROOF.includes(f.foe.name)
+      : kind === "poison"
+        ? f.enemyDot === null
+        : kind === "chill"
+          ? !f.chilled && !CHILL_PROOF.includes(f.foe.name)
+          : !f.stuck && !f.foe.boss && !f.foe.giant;
+  // BattleScene rollEffect(): rolled up front, at its odds, x2 on a weakness
+  const rollEffect = (f: FoeState, fx: Skill["effect"], weak: boolean): SkillEffect | null =>
+    fx && canLand(f, fx.kind) && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
+  // BattleScene landSpellEffect() / landSkillEffect()
+  const landEffect = (f: FoeState, effect: SkillEffect): void => {
+    if (effect === "burn" || effect === "poison") {
+      f.enemyDot = COMPANION_DOT_TURNS;
+      f.dotKind = effect === "burn" ? "BRN" : "PSN";
+    } else if (effect === "chill") {
+      chill(f);
+    } else f.stuck = true;
   };
 
   // BattleScene playerAttack(): the blow counts in the combo once it lands,
@@ -849,10 +915,20 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     }
   };
 
-  // BattleScene castSpell() + spellEffectCanLand() + landSpellEffect()
+  // BattleScene castSpell() + spellEffectCanLand() + landSpellEffect(); an
+  // ALL spell's rest struck as its blow lands (splashHit, settleSplash), the
+  // target's EVADE or not
   const cast = (spell: Spell, t: FoeState): void => {
     const foe = t.foe;
-    mp -= grownCost(spell, hero.level);
+    const cost = grownCost(spell, hero.level);
+    mp -= cost;
+    mpSpent += cost;
+    for (const f of restOf(spell, t)) {
+      const effect = rollEffect(f, spell.effect, weakOn(spell, f));
+      if (dodged(f)) continue;
+      f.foe.curHp = Math.max(0, f.foe.curHp - splashDamage(spellRoll(spell, f.foe.weakness, hero.level).dmg, AOE));
+      if (effect && f.foe.curHp > 0) landEffect(f, effect);
+    }
     if (spell.kind === "heal") {
       combo = 0;
       hp += Math.min(hero.maxHp - hp, spell.power);
@@ -871,64 +947,54 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     const { dmg, weak } = spellRoll(spell, foe.weakness, hero.level);
     // CHAIN: a weakness hit is one more in the combo, any other cast resets it
     combo = weak ? combo + 1 : 0;
-    const fx = spell.effect;
-    const canLand =
-      fx &&
-      (fx.kind === "burn"
-        ? t.enemyDot === null && !BURN_PROOF.includes(foe.name)
-        : fx.kind === "chill"
-          ? !t.chilled && !CHILL_PROOF.includes(foe.name)
-          : !t.stuck && !foe.boss && !foe.giant);
-    const effect = fx && canLand && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
+    const effect = rollEffect(t, spell.effect, weak);
     const reaction = react(t, spell.element);
     foe.curHp = Math.max(0, foe.curHp - (Math.round(dmg * reaction.mult) + reaction.extra));
     if (!effect || foe.curHp <= 0) return;
-    if (effect === "burn") {
-      t.enemyDot = COMPANION_DOT_TURNS;
-      t.dotKind = "BRN";
-    } else if (effect === "chill") {
-      chill(t);
-    } else t.stuck = true;
+    landEffect(t, effect);
   };
 
   // BattleScene castSkill() + spellEffectCanLand() + landSkillEffect(): the
   // effect rolled before the hits, landed if the foe outlives them; a hit
-  // the foe is already down for isn't thrown
+  // the foe is already down for isn't thrown. An ALL move's rest are struck
+  // at each of its beats, the target down or not (splashHit), each its own
+  // effect after (settleSplash).
   const useSkill = (skill: Skill, t: FoeState): void => {
     const foe = t.foe;
-    mp -= skillCost(skill, hero.maxMp, hero.level);
-    const weak = skill.element !== undefined && skill.element === foe.weakness;
-    const fx = skill.effect;
-    const canLand =
-      fx &&
-      (fx.kind === "burn"
-        ? t.enemyDot === null && !BURN_PROOF.includes(foe.name)
-        : fx.kind === "poison"
-          ? t.enemyDot === null
-          : fx.kind === "chill"
-            ? !t.chilled && !CHILL_PROOF.includes(foe.name)
-            : !t.stuck && !foe.boss && !foe.giant);
-    const effect = fx && canLand && Math.random() < fx.chance * (weak ? SPELL_EFFECT_WEAK_MULT : 1) ? fx.kind : null;
+    const cost = skillCost(skill, hero.maxMp, hero.level);
+    mp -= cost;
+    mpSpent += cost;
+    const weak = weakOn(skill, t);
+    const effect = rollEffect(t, skill.effect, weak);
+    const rest = restOf(skill, t).map((f) => ({ f, effect: rollEffect(f, skill.effect, weakOn(skill, f)), landed: 0 }));
+    const target = (f: FoeState) => ({
+      atk: hero.atk,
+      def: f.foe.def,
+      level: hero.level,
+      weakness: f.foe.weakness,
+      flying: f.foe.flying,
+      edge: hero.edge,
+    });
     let total = 0;
     let landed = 0;
     let reaction: { mult: number; extra: number } | undefined;
-    for (let i = 0; i < skill.hits && foe.curHp > 0; i++) {
+    for (let i = 0; i < skill.hits; i++) {
       // BattleScene castSkill(): an EVADE takes the first hit
-      if (i === 0 && dodged(t)) continue;
-      landed += 1;
-      const rolled = skillHit(skill, {
-        atk: hero.atk,
-        def: foe.def,
-        level: hero.level,
-        weakness: foe.weakness,
-        flying: foe.flying,
-        edge: hero.edge,
-      }).dmg;
-      reaction ??= react(t, skill.element);
-      const dmg = Math.round(rolled * reaction.mult) + (i === 0 ? reaction.extra : 0);
-      foe.curHp = Math.max(0, foe.curHp - dmg);
-      total += dmg;
+      if (foe.curHp > 0 && !(i === 0 && dodged(t))) {
+        landed += 1;
+        const rolled = skillHit(skill, target(t)).dmg;
+        reaction ??= react(t, skill.element);
+        const dmg = Math.round(rolled * reaction.mult) + (i === 0 ? reaction.extra : 0);
+        foe.curHp = Math.max(0, foe.curHp - dmg);
+        total += dmg;
+      }
+      for (const r of rest) {
+        if (r.f.foe.curHp <= 0 || (i === 0 && dodged(r.f))) continue;
+        r.landed += 1;
+        r.f.foe.curHp = Math.max(0, r.f.foe.curHp - splashDamage(skillHit(skill, target(r.f)).dmg, AOE));
+      }
     }
+    for (const r of rest) if (r.effect && r.landed > 0 && r.f.foe.curHp > 0) landEffect(r.f, r.effect);
     // the EVADE took it whole (a one-hit move): a miss, no combo or effect
     if (landed === 0) {
       combo = 0;
@@ -938,12 +1004,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     combo = weak || skill.style === "weapon" ? combo + 1 : 0;
     if (skill.drain) hp += Math.min(hero.maxHp - hp, Math.ceil(total * skill.drain));
     if (!effect || foe.curHp <= 0) return;
-    if (effect === "burn" || effect === "poison") {
-      t.enemyDot = COMPANION_DOT_TURNS;
-      t.dotKind = effect === "burn" ? "BRN" : "PSN";
-    } else if (effect === "chill") {
-      chill(t);
-    } else t.stuck = true;
+    landEffect(t, effect);
   };
 
   // BattleScene companionAttack() + companionSkill("double"): a WOLF only
@@ -1270,13 +1331,14 @@ interface PackCell extends Cell {
   ko: number; // 0..1, the hero fell
   perFoe: number; // mean damage taken / max HP / the foes fought, all fights
   secs: number; // mean ATB clock a fight, s (the actions' own time left out)
+  mp: number; // mean MP spent a fight (--skills / --greedy)
 }
 
 // a pack's cell: N fights against packOf(size), the hero in `gear` or none
 function packCell(size: PackSize, level: number, gear: BossCase["gear"] | null, wolf: boolean): PackCell {
   const hero = makeHero(level, gear);
   const bond = BOND ?? Math.min(5, Math.floor(level / 4));
-  const sum = { win: 0, ko: 0, rounds: 0, lost: 0, perFoe: 0, gauge: 0, ms: 0 };
+  const sum = { win: 0, ko: 0, rounds: 0, lost: 0, perFoe: 0, gauge: 0, ms: 0, mp: 0 };
   for (let i = 0; i < N; i++) {
     const o = fight(hero, packOf(size), wolf, bond);
     if (o.won) sum.win += 1;
@@ -1286,6 +1348,7 @@ function packCell(size: PackSize, level: number, gear: BossCase["gear"] | null, 
     sum.perFoe += o.taken / hero.maxHp / o.foes;
     sum.gauge += o.gauge;
     sum.ms += o.ms;
+    sum.mp += o.mp;
   }
   return {
     win: sum.win / N,
@@ -1295,6 +1358,7 @@ function packCell(size: PackSize, level: number, gear: BossCase["gear"] | null, 
     perFoe: sum.perFoe / N,
     gauge: sum.gauge / N,
     secs: sum.ms / N / 1000,
+    mp: sum.mp / N,
   };
 }
 
@@ -1315,7 +1379,8 @@ const share = (x: number): string => `${(x * 100).toFixed(1)}%`.padStart(6);
 const packFmt = (c: PackCell, lone: PackCell | undefined): string =>
   `${pct(c.win)} ${pct(c.ko)} ${c.rounds.toFixed(1).padStart(5)} ${share(c.lost)} ${share(c.perFoe)} ` +
   `${lone && lone.perFoe > 0 ? `x${(c.perFoe / lone.perFoe).toFixed(2)}` : "    -"} ` +
-  `${TURNS ? "     -" : `${c.secs.toFixed(1).padStart(5)}s`}${LIMIT === null ? "" : ` L+${Math.round(c.gauge)}`}`;
+  `${TURNS ? "     -" : `${c.secs.toFixed(1).padStart(5)}s`}${LIMIT === null ? "" : ` L+${Math.round(c.gauge)}`}` +
+  `${GREEDY ? ` MP${c.mp.toFixed(1).padStart(5)}` : ""}`;
 function packTables(): void {
   const [weapon, armor] = (opt("gear") ?? "sword,shield").split(",") as [EquipmentKey, EquipmentKey];
   const cols = COLS.filter((c) => c.gear);
@@ -1331,10 +1396,12 @@ function packTables(): void {
     .join(" ");
   console.log(
     `PACK  fill ${PACK_SIZES_OVER_1.map((n) => `x${FILL_MULT[n]}`).join(" ")} (2..${PACK_MAX} foes), first ${FIRST_MS}ms, ` +
-      `gap ${PACK_SIZES_OVER_1.map((n) => GAP_MS[n]).join(" ")}ms, HP x${PACK_HP}, mix ${weights}`,
+      `gap ${PACK_SIZES_OVER_1.map((n) => GAP_MS[n]).join(" ")}ms, HP x${PACK_HP}, mix ${weights}` +
+      `${GREEDY ? `, ALL moves' rest x${AOE}` : ""}`,
   );
   console.log(
-    "each cell: win%  KO% (the hero fell)  mean rounds  HP lost a fight, and a foe (% of max HP)  a foe's against the lone fight's  ATB clock a fight",
+    "each cell: win%  KO% (the hero fell)  mean rounds  HP lost a fight, and a foe (% of max HP)  a foe's against the lone fight's  ATB clock a fight" +
+      (GREEDY ? "  MP spent a fight" : ""),
   );
   console.log(`\n== ${what}  ${weapon}+${armor} ==`);
   console.log(`LV  N    ${cols.map((c) => c.label.padEnd(42)).join("  ")}`);
@@ -1422,6 +1489,75 @@ if (args.includes("--skill-table")) {
         `${f(dmg)} ${f(fight)} ${f((dmg - fight) / mp, 5)} ${f(r.at(r.lv, hero.atk, def, true))} | ${String(lateMp).padStart(2)} ` +
         `${f(lateDmg)} ${f((lateDmg - lateFight) / lateMp, 5)} ${f(lateDmg / lateFight, 5)}  | ${r.note}`,
     );
+  }
+  process.exit(0);
+}
+
+// --aoe-table: what each ALL move is worth a MP in a field pack, beside the
+// best single move the hero has then (battleRules AOE_SPLASH's note). At its
+// level and at Lv30, the hero as --skill-table has it (the gear of the boss
+// before it), its packs off the field it is learned in (pack.ts FIELD_FOES;
+// the volcano's from Lv19), led by the first foe it can reach (QUAKE's no
+// flier), the target: GAIN is the cast's mean on the target and its rest's
+// --aoe-splash share of their own rolls (each at most that foe's HP), less a
+// FIGHT's on the target, over its MP, as --skill-table's; /BEST, that over the
+// best GAIN of a move that isn't ALL on the same targets. N2..N5 a pack that
+// many, MIX by PACK_SIZE_WEIGHTS, N1 the lone foe's. Reactions, effects and
+// the combo left out.
+const fieldAt = (lv: number): PackRegion => (lv < 8 ? "dungeon" : lv < 14 ? "forest" : lv < 19 ? "snow" : "volcano");
+if (args.includes("--aoe-table")) {
+  type Kind = (typeof ENEMIES)[string];
+  const SAMPLES = 600;
+  const sizes = [1, 2, 3, 4, 5];
+  const attacks: (Skill | Spell)[] = [...SPELLS.filter((s) => s.kind === "attack"), ...SKILLS];
+  const reaches = (m: Skill | Spell, f: Kind): boolean => !("grounded" in m && m.grounded && f.flying);
+  const f2 = (x: number): string => x.toFixed(2).padStart(5);
+  console.log(`ALL MOVES IN A FIELD PACK: GAIN a MP (rest x${AOE}), and that over the best single move's (/BEST)`);
+  console.log(
+    `${"NAME".padEnd(12)} LV FIELD   MP | ${sizes.map((n) => `N${n}`.padStart(5)).join(" ")}   MIX | /BEST ${sizes.map((n) => `N${n}`.padStart(4)).join(" ")}   MIX | BEST SINGLE`,
+  );
+  for (const m of attacks.filter((a) => a.aoe)) {
+    for (const lv of [m.learnLevel, LATE.level]) {
+      const gear = [...BOSSES].reverse().find((b) => b.level <= lv)?.gear ?? BOSSES[0].gear;
+      const hero = makeHero(lv, gear);
+      const field = fieldAt(lv);
+      const cost = (k: Skill | Spell): number => ("style" in k ? skillCost(k, hero.maxMp, hero.level) : grownCost(k, hero.level));
+      const mean = (k: Skill | Spell, f: Kind): number => {
+        const weak = k.element !== undefined && k.element === f.weakness;
+        return "style" in k ? skillMean(k, lv, hero.atk, f.def, weak, !!f.flying, hero.edge) : spellMean(k, weak, lv);
+      };
+      // packs of each size, the target first
+      const packs = sizes.map((n) =>
+        Array.from({ length: SAMPLES }, () => Array.from({ length: n }, () => ENEMIES[fieldFoe(field, Math.random())]))
+          .map((p) => {
+            const at = p.findIndex((f) => reaches(m, f));
+            return at < 0 ? null : [p[at], ...p.filter((_, i) => i !== at)];
+          })
+          .filter((p): p is Kind[] => p !== null),
+      );
+      const avg = (ps: Kind[][], v: (p: Kind[]) => number): number => ps.reduce((s, p) => s + v(p), 0) / ps.length;
+      const fight = (ps: Kind[][]): number => avg(ps, (p) => fightMean(hero.atk, edgedDef(p[0].def, hero.edge), hero.edge.crit));
+      const gains = packs.map(
+        (ps) =>
+          (avg(ps, (p) => mean(m, p[0]) + p.slice(1).reduce((s, f) => s + (splashes(m, f) ? Math.min(f.hp, mean(m, f) * AOE) : 0), 0)) -
+            fight(ps)) /
+          cost(m),
+      );
+      // the best single move on the lone targets (the leaders are drawn alike at every size)
+      const lone = packs[0];
+      let best = { name: "-", gain: -Infinity };
+      for (const k of attacks) {
+        if (k.aoe || k.learnLevel > lv || !lone.every((p) => reaches(k, p[0]))) continue;
+        const gain = (avg(lone, (p) => mean(k, p[0])) - fight(lone)) / cost(k);
+        if (gain > best.gain) best = { name: k.name, gain };
+      }
+      const total = Object.values(PACK_SIZE_WEIGHTS).reduce((s, w) => s + w, 0);
+      const mix = Object.entries(PACK_SIZE_WEIGHTS).reduce((s, [n, w]) => s + gains[Number(n) - 1] * w, 0) / total;
+      console.log(
+        `${m.name.padEnd(12)} ${String(lv).padStart(2)} ${field.padEnd(7)} ${String(cost(m)).padStart(2)} | ${gains.map(f2).join(" ")} ${f2(mix)} | ` +
+          `      ${gains.map((g) => (g / best.gain).toFixed(1).padStart(4)).join(" ")} ${(mix / best.gain).toFixed(2).padStart(5)} | ${best.name} ${best.gain.toFixed(2)}`,
+      );
+    }
   }
   process.exit(0);
 }

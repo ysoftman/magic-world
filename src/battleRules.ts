@@ -270,6 +270,7 @@ export interface Spell {
   element?: Element; // checked against the enemy's weakness for bonus damage
   effect?: { kind: SpellEffect; chance: number }; // see SPELL_EFFECT_WEAK_MULT
   ultimate?: boolean; // the big multi-blast animation instead of one bolt
+  aoe?: true; // an ALL move: a pack's other foes too (AOE_SPLASH)
 }
 
 // Max MP is 10 + 2 per level: 44 at Lv18, 56 at Lv24, 68 at Lv30.
@@ -318,7 +319,7 @@ export const SPELLS: Spell[] = [
     effect: { kind: "shock", chance: 0.15 },
   },
   { name: "WARD", cost: 6, learnLevel: 18, kind: "ward", power: 0, color: WARD_COLOR },
-  { name: "NOVA", cost: 24, learnLevel: 24, kind: "attack", power: 60, color: 0xf5d0fe, ultimate: true },
+  { name: "NOVA", cost: 24, learnLevel: 24, kind: "attack", power: 60, color: 0xf5d0fe, ultimate: true, aoe: true },
 ];
 
 // Skills: the battle's second book (BattleScene's X:SKILL list), learned at
@@ -344,7 +345,8 @@ export const SPELLS: Spell[] = [
 // (CHILL_PROOF), shock (no boss or giant), and THORNS' poison, VENOM STING's
 // PSN (never on a PSN/BRN already ticking). SOUL DRAIN heals half its damage
 // as BLOOD SIP does, SCYTHE REAP 30%. QUAKE can't reach a flier: the list
-// greys it out against one. UPPERCUT hits a flier x1.2 harder.
+// greys it out against one. UPPERCUT hits a flier x1.2 harder. The ALL
+// moves (`aoe`) strike a pack's other foes too (AOE_SPLASH, below skillHit).
 //
 // Sized with sim:battle --skill-table: the mean damage a cast at its level
 // (the hero's ATK there in the gear of the boss before it, against the DEF of
@@ -415,8 +417,10 @@ interface MoveBase {
   effect?: { kind: SkillEffect; chance: number }; // x SPELL_EFFECT_WEAK_MULT on a weakness
   drain?: number; // the share of its damage back as HP
   grounded?: boolean; // misses a flier, so it can't be picked against one
-  // the list's INFO line after "<NAME>  <MP> MP  ", in the message box's 54
-  // glyphs: name + 9 + info <= 54 (BattleScene SKILL_INFO_Y)
+  aoe?: true; // an ALL move: a pack's other foes too (AOE_SPLASH)
+  // the list's INFO line after "<NAME>  <MP> MP  " (moveNote), in the message
+  // box's 54 glyphs: name + 9 + info <= 54, an ALL move's "ALL: " 5 more
+  // (BattleScene SKILL_INFO_Y)
   info: string;
 }
 export interface BlowSkill extends MoveBase {
@@ -498,6 +502,7 @@ export const SKILLS: Skill[] = [
     power: 7,
     hits: 3,
     color: 0xa5b4fc,
+    aoe: true,
     info: "A volley of magic darts, 3 hits.",
   },
   {
@@ -566,7 +571,8 @@ export const SKILLS: Skill[] = [
     defShare: 0.5,
     hits: 1,
     color: 0xe5e7eb,
-    info: "A thrust through half the DEF.",
+    aoe: true,
+    info: "A sweep through half the DEF.",
   },
   {
     style: "blow",
@@ -598,6 +604,7 @@ export const SKILLS: Skill[] = [
     mult: 0.6,
     hits: 3,
     color: 0xbae6fd,
+    aoe: true,
     info: "A whirling slash, 3 hits.",
   },
   {
@@ -609,6 +616,7 @@ export const SKILLS: Skill[] = [
     hits: 1,
     color: 0xd6a76c,
     grounded: true,
+    aoe: true,
     info: "A huge blow. Fliers dodge it.",
   },
   {
@@ -689,6 +697,7 @@ export const SKILLS: Skill[] = [
     color: 0x67e8f9,
     element: "ice",
     effect: { kind: "chill", chance: 0.2 },
+    aoe: true,
     info: "Ice, a spell. Chills 20%.",
   },
   {
@@ -710,6 +719,7 @@ export const SKILLS: Skill[] = [
     power: 14,
     hits: 5,
     color: 0xfef08a,
+    aoe: true,
     info: "Five falling stars.",
   },
   {
@@ -892,6 +902,50 @@ export function skillHit(
   return { dmg: Math.floor((crit ? hit * CRIT_MULT : hit) * w), crit, weak };
 }
 
+// ---- ALL moves (`aoe`): a pack's every foe at once ----
+// MISSILES, SPEAR SWEEP, SPIN SLASH, QUAKE, FROST NOVA, STAR FALL and the
+// spell NOVA strike the whole of a pack (pack.ts): the target as ever, and
+// each other foe standing with AOE_SPLASH of a roll of its own (skillHit,
+// spellRoll on that foe: its DEF, its weakness, its crit). A lone foe, a
+// boss and an ARENA bout have no one beside them, so nothing there changed
+// and no boss figure needed measuring again. Each of the rest rolls the
+// move's side effect for itself and slips its first hit on an EVADE of its
+// own; a reaction (react), CHAIN, WEAK FINISH's line and a drain are the
+// target's alone, so a splash spends no status, which waits for a cast of its
+// own. QUAKE passes over a flier, as it always missed one. Shown as AOE_TAG
+// beside the name (BattleScene's SKILL list and menu), ahead of its INFO
+// (moveNote) and in the battle help.
+// AOE_SPLASH from sim-battle (--aoe-table; --pack 1,2,3,4,5,mix --skills at
+// --aoe-splash 0, 0.25, 0.3, 0.35 and 0.5, 8000 fights a cell, each field's
+// entry and boss levels in pack.ts's gear), 2026-11-27:
+// - a MP: alone an ALL move is the weaker buy, 0.5-0.9 of the best single
+//   move's GAIN then (FROST NOVA 1.3 on the volcano's ice weakness); in the
+//   mean pack (2.9 foes) 1.7-2.7 of it at the level it is learned, in a pair
+//   1.2-2.0 (QUAKE 0.8 and 0.7 in the snow, whose moths fly). At 0.5 the
+//   mean pack's was 2.3-3.6.
+// - a fight: a hero casting the list alone in gear loses to a pack's foe
+//   1.01-1.16 of what a lone fight's foe costs it (the forest's Lv8, the
+//   snow's Lv14 and Lv18, the volcano's Lv18), 1.14-1.31 with no ALL move,
+//   and the mean pack fight is a sixth to a fifth shorter (the volcano's
+//   Lv18: 6.4 rounds, 5.1). At 0.35 the snow's Lv18 pack foe came cheaper
+//   than a lone one (0.95), at 0.5 three fields' did (0.82-0.83): a pack
+//   would be the better hunt. (The forest's Lv12, 1.4 at every share: its
+//   best moves are single.)
+// Beside the WOLF the greedy hero lost a little more a foe in the forest's
+// Lv12 and the snow (the snow's Lv14 1.5% of max HP, 1.8%): spread over the
+// pack, its damage felled no foe sooner, and the sim's pick is the most a
+// cast deals this turn, not what fells one first.
+export const AOE_SPLASH = 0.3;
+export const AOE_TAG = "ALL";
+/** What a foe beside the target takes of its own roll of an ALL move, at least 1 (`share`: sim-battle's --aoe-splash). */
+export const splashDamage = (dmg: number, share = AOE_SPLASH): number => Math.max(1, Math.round(dmg * share));
+/** Whether a move strikes `foe` beside its target: an ALL move, and QUAKE no flier. */
+export const splashes = (move: { aoe?: true; grounded?: boolean }, foe: { flying?: boolean }): boolean =>
+  !!move.aoe && !(move.grounded && foe.flying);
+/** The SKILL list's INFO note for a move (its own, or the reaction it would set off), an ALL move's after "ALL: ". */
+export const moveNote = (skill: Skill, reaction: Reaction | null): string =>
+  `${skill.aoe ? `${AOE_TAG}: ` : ""}${reaction ? REACTIONS[reaction].info : skill.info}`;
+
 // ...and a foe's HP stays three digits: BattleScene's enemy window has room
 // for no more (see its ENEMY_STATUS_MIN_X note)
 export const ENEMY_HP_MAX = 999;
@@ -1005,8 +1059,8 @@ export const SHATTER_MULT = 2;
 export const DETONATE_MULT = 1.5;
 export const REACTIONS: Record<Reaction, { name: string; info: string; color: string }> = {
   // the skill list's INFO line while the cursor's skill would react: name + 9
-  // + info <= 54 with the longest names of each element (FROST NOVA 10,
-  // THUNDERCLAP 11, FLAME PILLAR 12)
+  // + info <= 54 with the longest names of each element (FROST NOVA 10 and
+  // its "ALL: " 5, THUNDERCLAP 11, FLAME PILLAR 12)
   melt: { name: "MELT", info: "MELT! x1.5 on a burning foe.", color: "#67e8f9" },
   shatter: { name: "SHATTER", info: "SHATTER! x2 on a chilled foe.", color: "#fde047" },
   detonate: { name: "DETONATE", info: "DETONATE! Its poison at once.", color: "#fb923c" },

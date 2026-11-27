@@ -294,10 +294,16 @@ const PLAYS: Record<TechName, Play> = {
 
   // FROST NOVA: cold spirals into a spinning snowflake at the foe's middle,
   // then it bursts: rings of ice crystals bloom round the foe, the far ones
-  // behind it, snow drifting. Its blow, the burst (0.48s).
+  // behind it, snow drifting. Its blow, the burst (0.48s). An ALL move: the
+  // same round each of a pack's other foes, whose hits land on the target's
+  // burst (BattleScene).
   "FROST NOVA": async (scene, stage, onHit) => {
     const { anim, foe, groundY } = stage;
-    await sheet(scene, stage, "fx-tk-nova", foe.x, groundY, anim(1300), [[0.48, blow(scene, onHit, 0, 200, 0.01)]], {
+    const ms = anim(1300);
+    for (const other of stage.splash ?? []) {
+      sheet(scene, { ...stage, foe: other.sprite }, "fx-tk-nova", other.sprite.x, other.groundY, ms, [], { back: true, fadeMs: anim(280) });
+    }
+    await sheet(scene, stage, "fx-tk-nova", foe.x, groundY, ms, [[0.48, blow(scene, onHit, 0, 200, 0.01)]], {
       back: true,
       fadeMs: anim(280),
     }).done;
