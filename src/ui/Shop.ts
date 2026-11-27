@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import * as coinSpin from "pixelfx/fx/pickups/coin-spin";
-import { ATTR_KEYS, type AttrKey, EQUIP_ATTRS } from "../attributes";
+import { ATTR_KEYS, ATTR_LABEL, type AttrKey, BOOST_STEP, EQUIP_ATTRS } from "../attributes";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD, PIXEL } from "../config";
 import { isRefinable, REFINE_STEP } from "../drops";
@@ -15,6 +15,7 @@ import {
   GameState,
   isTonic,
   refinedName,
+  TONIC_ATTR,
 } from "../gameState";
 import { capNote } from "../itemCaps";
 import { itemInfo } from "../itemInfo";
@@ -32,6 +33,16 @@ import {
   showHudRow2Cover,
 } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
+
+// A tonic the hero can't drink: its attribute's tonic share (GameState
+// boosts) already at BOOST_MAX, or as near it as the ones in the bag will
+// take it. It reads MAX in the price column and isn't sold, as a full bag's
+// FULL isn't: bought, it could only be sold back at half.
+function tonicMaxed(invKey: string): boolean {
+  if (!isTonic(invKey)) return false;
+  const attr = TONIC_ATTR[invKey];
+  return GameState.boostRoom(attr) <= GameState.inventory[invKey] * BOOST_STEP[attr];
+}
 
 // half the buy price, floored, never free
 const sellPrice = (price: number): number => Math.max(1, Math.floor(price / 2));
@@ -515,6 +526,14 @@ export class ShopUI {
       this.showMsg("Already owned!");
       return;
     }
+    // "Tonics add no more SPD!" 24 glyphs, "Your tonics will reach the REGEN
+    // cap!" 37: both inside the msg line's 59
+    if (isTonic(item.invKey) && tonicMaxed(item.invKey)) {
+      const label = ATTR_LABEL[TONIC_ATTR[item.invKey]];
+      Sfx.error();
+      this.showMsg(GameState.inventory[item.invKey] > 0 ? `Your tonics will reach the ${label} cap!` : `Tonics add no more ${label}!`);
+      return;
+    }
     // a consumable at its cap (itemCaps.ts): refused as a full purse's sale is
     if (GameState.itemRoom(item.invKey) <= 0) {
       Sfx.error();
@@ -637,16 +656,17 @@ export class ShopUI {
       const owned = item.key ? GameState.inventory[item.key] > 0 : false;
       // a consumable the bag is full of (itemCaps.ts) dims as an owned piece does
       const full = !locked && !owned && GameState.itemRoom(item.invKey) <= 0;
-      const color = locked ? "#8b5cf6" : owned || full ? DIM_TEXT : "#ffffff";
+      const maxed = !locked && !full && tonicMaxed(item.invKey);
+      const color = locked ? "#8b5cf6" : owned || full || maxed ? DIM_TEXT : "#ffffff";
       this.items[i]
         .setFontSize(`${6 * PIXEL}px`)
         .setText(item.name)
         .setColor(color);
-      this.icons[i].setAlpha(locked || owned || full ? ICON_NONE_ALPHA : 1);
+      this.icons[i].setAlpha(locked || owned || full || maxed ? ICON_NONE_ALPHA : 1);
       // a market-day price is green, so the cut reads at a glance
       this.prices[i]
-        .setText(locked ? "LOCKED" : owned ? "SOLD" : full ? "FULL" : `${shopPrice(item.price)}G`)
-        .setColor(market && !locked && !owned && !full ? "#a3e635" : color);
+        .setText(locked ? "LOCKED" : owned ? "SOLD" : full ? "FULL" : maxed ? "MAX" : `${shopPrice(item.price)}G`)
+        .setColor(market && !locked && !owned && !full && !maxed ? "#a3e635" : color);
     }
     this.renderCursor();
   }
