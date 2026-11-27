@@ -1,9 +1,10 @@
 import Phaser from "phaser";
 import * as healAoe from "pixelfx/fx/holy/heal-aoe";
+import { ATTR_KEYS, ATTR_LABEL, type AttrKey, levelAttrs } from "../attributes";
 import { Sfx } from "../audio";
-import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
+import { GAME_HEIGHT, GAME_WIDTH, MAX_LEVEL, PIXEL } from "../config";
 import { MATERIAL_KEYS, MATERIALS, type MaterialKey } from "../drops";
-import { type EquipmentKey, GameState, refinedName } from "../gameState";
+import { type EquipmentKey, expToNext, GameState, refinedName } from "../gameState";
 import { capNote } from "../itemCaps";
 import { ETHER_MP, HI_POTION_HP, itemInfo, MPOTION_MP, POTION_HP } from "../itemInfo";
 import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
@@ -171,6 +172,9 @@ const COLUMNS: Array<{ header: string; items: InventoryItem[] }> = [
       equip("AMULET", "amulet"),
       equip("ANTIDOTE CHARM", "antidoteCharm"),
       equip("EMBER RING", "emberRing"),
+      equip("LUCKY CHARM", "luckyCharm"),
+      equip("SWIFT RING", "swiftRing"),
+      equip("VITAL RING", "vitalRing"),
       equip("LIFE CHARM", "lifeCharm"),
       equip("TALISMAN", "talisman"),
     ],
@@ -202,7 +206,7 @@ const pageOf = (i: number): number => Math.floor(SLOTS[i].col / 2);
 // that cursor once the names moved over for the icons; it's gold anyway.
 // The height grows with the rows: 130 to the first row, 116 from the last
 // row to the bottom (info, message and key lines, as in the shop). The pager
-// shares the header row, right aligned: "< PAGE 1/2 >" (12 x 20 = 240px,
+// shares the header row, right aligned: "< PAGE 1/3 >" (12 x 20 = 240px,
 // x 940..1180) stays 40px clear of the longest right-column header,
 // ACCESSORIES (11 x 20 = 220px from x=680).
 const PANEL_W = 1160;
@@ -231,17 +235,49 @@ const ICON_NONE_ALPHA = 0.35;
 // 1040, a glyph and more short of the count.
 const NAME_GLYPHS = 14;
 const STATUS_RIGHT_X = GAME_WIDTH / 2 + PANEL_W / 2 - 40;
-// room for the widest value ("110/110") plus the label beside it
-const STATUS_VALUE_W = 240;
-// the HP/MP block's centre under the panel's top, 2px over the title's
-const STATUS_Y = 38;
-// ATK/DEF, the sums effAtk/effDef apply (level, gear and its REFINE, the
-// bestiary and PARTNER bonuses), mirror HP/MP on the title row's left: no
-// other screen showed them. A third line in the HP/MP block (88px tall)
-// would have run into the pager under it. Labels from the columns' x
-// (120), values right-aligned 168px on (a 3-digit value, a glyph's gap):
-// x 120..288, well clear of the title (x>=560).
-const ATK_DEF_W = 168;
+
+// The hero's status over the columns, beside the title (left, x 120..280,
+// retroStyle(8)): three columns of three stats in retroStyle(4), 16px a
+// glyph, y 10..66 under the panel's top (rows at 10, 30 and 50: 4px apart,
+// as Press Start 2P has no leading) and 8px over the header row (from 74).
+// At (6) only HP/MP and ATK/DEF had room. Each stat is its label, its
+// value a glyph after the column's longest label, and the share the hero's
+// own level doesn't make, in green a glyph after the value ("ATK 24 (+6)"):
+// HP the accessory's max HP, ATK/DEF the gear, its REFINE, the bestiary and
+// PARTNER bonuses and a perk (effAtk/effDef over player.atk/def), SPD/CRIT/
+// REGEN the gear and the tonics (attrs() over levelAttrs). At their widest:
+//   x 384  "LV 30"           "HP 999/999 (+20)" (16 glyphs, to 640) "MP 999/999"
+//   x 680  "EXP 759/760"     "ATK 999 (+99)" (13, to 888)           "DEF 999 (+99)"
+//   x 924  "SPD   +99% (+99)" (to 1180)  "CRIT  99% (+99)"  "REGEN 99% (+99)"
+// 40px between the first two columns, 36 before the third, which ends on
+// the columns' right edge (STATUS_RIGHT_X); the second starts where the
+// right column's icons do (x 680), 104px clear of the title.
+type StatCell = "lv" | "hp" | "mp" | "exp" | "atk" | "def" | AttrKey;
+const STAT_TOP = 10;
+const STAT_ROW_GAP = 20;
+const STAT_GLYPH = 4 * PIXEL;
+const STAT_COLUMNS: Array<{ x: number; cells: Array<[StatCell, string]> }> = [
+  {
+    x: 384,
+    cells: [
+      ["lv", "LV"],
+      ["hp", "HP"],
+      ["mp", "MP"],
+    ],
+  },
+  {
+    x: NAME_X + COL_W,
+    cells: [
+      ["exp", "EXP"],
+      ["atk", "ATK"],
+      ["def", "DEF"],
+    ],
+  },
+  { x: 924, cells: ATTR_KEYS.map((k): [StatCell, string] => [k, ATTR_LABEL[k]]) },
+];
+const STAT_LABEL = "#8ecbff";
+const STAT_VALUE = "#f5f5f5";
+const STAT_BONUS = "#86efac";
 // The cursor item's "NAME: INFO" line, on its own row between the last item
 // row and the msg (8 and 7px apart at bodyStyle(22)'s 26px), so a use/equip
 // message never covers it. The longest, 40 glyphs, is 560px (x 360..920):
@@ -278,10 +314,10 @@ export class InventoryUI {
   private counts: PixelText[] = [];
   private headers: PixelText[] = [];
   private cursor: PixelText;
-  private statusLabels: PixelText;
-  private statusValues: PixelText;
-  private atkDefLabels: PixelText;
-  private atkDefValues: PixelText;
+  // the status grid's labels, values and bonuses (STAT_COLUMNS)
+  private statTexts: PixelText[] = [];
+  private statValues = {} as Record<StatCell, PixelText>;
+  private statBonuses = {} as Record<StatCell, PixelText>;
   private msg: PixelText;
   private info: PixelText;
   private hint: PixelText;
@@ -325,9 +361,10 @@ export class InventoryUI {
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
+    // on the left of the status grid, its middle on the grid's (y 38)
     this.title = scene.add
-      .pixelText(GAME_WIDTH / 2, PANEL_TOP + 40, "ITEMS", retroStyle(8, "#ffd166"))
-      .setOrigin(0.5)
+      .pixelText(NAME_X, PANEL_TOP + STAT_TOP + STAT_ROW_GAP + STAT_GLYPH / 2, "ITEMS", retroStyle(8, "#ffd166"))
+      .setOrigin(0, 0.5)
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
@@ -380,43 +417,20 @@ export class InventoryUI {
       .setDepth(152)
       .setVisible(false);
 
-    // HP/MP is justified: the labels share a left edge, the values a right
-    // one. A single right-aligned "HP n/n\nMP n/n" text left the shorter MP
-    // label hanging inward. 8px of leading, as Press Start 2P has none (the
-    // two lines sat 3px apart): 56px, y 10..66 under the panel's top, 10px
-    // inside its edge and 8px over the pager on the header row (from 74).
-    // The values are white, the labels the headers' blue: all in that blue,
-    // ATK/DEF ran on into the column header 8px under them as a third line.
-    this.statusLabels = scene.add
-      .pixelText(STATUS_RIGHT_X - STATUS_VALUE_W, PANEL_TOP + STATUS_Y, "HP\nMP", retroStyle(6, "#8ecbff"))
-      .setOrigin(0, 0.5)
-      .setLineSpacing(8)
-      .setScrollFactor(0)
-      .setDepth(152)
-      .setVisible(false);
-    this.statusValues = scene.add
-      .pixelText(STATUS_RIGHT_X, PANEL_TOP + STATUS_Y, "", retroStyle(6, "#f5f5f5"))
-      .setOrigin(1, 0.5)
-      .setAlign("right")
-      .setLineSpacing(8)
-      .setScrollFactor(0)
-      .setDepth(152)
-      .setVisible(false);
-    this.atkDefLabels = scene.add
-      .pixelText(NAME_X, PANEL_TOP + STATUS_Y, "ATK\nDEF", retroStyle(6, "#8ecbff"))
-      .setOrigin(0, 0.5)
-      .setLineSpacing(8)
-      .setScrollFactor(0)
-      .setDepth(152)
-      .setVisible(false);
-    this.atkDefValues = scene.add
-      .pixelText(NAME_X + ATK_DEF_W, PANEL_TOP + STATUS_Y, "", retroStyle(6, "#f5f5f5"))
-      .setOrigin(1, 0.5)
-      .setAlign("right")
-      .setLineSpacing(8)
-      .setScrollFactor(0)
-      .setDepth(152)
-      .setVisible(false);
+    const statText = (x: number, y: number, text: string, color: string): PixelText => {
+      const t = scene.add.pixelText(x, y, text, retroStyle(4, color)).setOrigin(0, 0).setScrollFactor(0).setDepth(152).setVisible(false);
+      this.statTexts.push(t);
+      return t;
+    };
+    for (const { x, cells } of STAT_COLUMNS) {
+      const valueX = x + (Math.max(...cells.map(([, label]) => label.length)) + 1) * STAT_GLYPH;
+      cells.forEach(([cell, label], row) => {
+        const y = PANEL_TOP + STAT_TOP + row * STAT_ROW_GAP;
+        statText(x, y, label, STAT_LABEL);
+        this.statValues[cell] = statText(valueX, y, "", STAT_VALUE);
+        this.statBonuses[cell] = statText(valueX, y, "", STAT_BONUS);
+      });
+    }
     this.msg = scene.add
       .pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 50, "", bodyStyle(22, "#f5f5f5"))
       .setOrigin(0.5)
@@ -504,10 +518,7 @@ export class InventoryUI {
     this.dim.setVisible(true);
     this.panel.setVisible(true);
     this.title.setVisible(true);
-    this.statusLabels.setVisible(true);
-    this.statusValues.setVisible(true);
-    this.atkDefLabels.setVisible(true);
-    this.atkDefValues.setVisible(true);
+    for (const t of this.statTexts) t.setVisible(true);
     this.msg.setVisible(true);
     this.info.setVisible(true);
     this.hint.setVisible(true);
@@ -633,10 +644,33 @@ export class InventoryUI {
     });
   }
 
-  private refresh(): void {
+  // the status grid's figures (STAT_COLUMNS), each bonus a glyph after its value
+  private refreshStats(): void {
     const p = GameState.player;
-    this.statusValues.setText(`${p.hp}/${GameState.effMaxHp()}\n${p.mp}/${p.maxMp}`);
-    this.atkDefValues.setText(`${GameState.effAtk()}\n${GameState.effDef()}`);
+    const a = GameState.attrs();
+    const own = levelAttrs(p.level);
+    const maxHp = GameState.effMaxHp();
+    const atk = GameState.effAtk();
+    const def = GameState.effDef();
+    const figures: Record<StatCell, [string, number]> = {
+      lv: [`${p.level}`, 0],
+      hp: [`${p.hp}/${maxHp}`, maxHp - p.maxHp],
+      mp: [`${p.mp}/${p.maxMp}`, 0],
+      exp: [p.level >= MAX_LEVEL ? "MAX" : `${p.exp}/${expToNext(p.level)}`, 0],
+      atk: [`${atk}`, atk - p.atk],
+      def: [`${def}`, def - p.def],
+      spd: [`+${a.spd}%`, a.spd - own.spd],
+      crit: [`${a.crit}%`, a.crit - own.crit],
+      regen: [`${a.regen}%`, a.regen - own.regen],
+    };
+    for (const [cell, [value, bonus]] of Object.entries(figures) as Array<[StatCell, [string, number]]>) {
+      const v = this.statValues[cell].setText(value);
+      this.statBonuses[cell].setText(bonus > 0 ? `(+${bonus})` : "").setX(v.x + (value.length + 1) * STAT_GLYPH);
+    }
+  }
+
+  private refresh(): void {
+    this.refreshStats();
     for (let i = 0; i < INVENTORY_ITEMS.length; i++) {
       const item = INVENTORY_ITEMS[i];
       if (item.kind === "map") {
@@ -715,10 +749,7 @@ export class InventoryUI {
     this.dim.setVisible(false);
     this.panel.setVisible(false);
     this.title.setVisible(false);
-    this.statusLabels.setVisible(false);
-    this.statusValues.setVisible(false);
-    this.atkDefLabels.setVisible(false);
-    this.atkDefValues.setVisible(false);
+    for (const t of this.statTexts) t.setVisible(false);
     this.msg.setVisible(false);
     this.msg.setText("");
     this.info.setVisible(false);
@@ -739,10 +770,7 @@ export class InventoryUI {
     this.dim.destroy();
     this.panel.destroy();
     this.title.destroy();
-    this.statusLabels.destroy();
-    this.statusValues.destroy();
-    this.atkDefLabels.destroy();
-    this.atkDefValues.destroy();
+    for (const t of this.statTexts) t.destroy();
     this.msg.destroy();
     this.info.destroy();
     this.hint.destroy();
