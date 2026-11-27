@@ -750,6 +750,32 @@ const GAME_KIT: Record<string, SfxProgram> = {
       { at: 0.03, dur: 0.17, wave: "square", freq: N("E2"), to: N("A1"), vol: 0.045 },
     ],
   },
+  // The blow that ends a fight (BattleScene finishBlow), under its own
+  // strike's crack: a full stop, felt more than heard. On C, the victory
+  // fanfare's root (C5-E5-G5-C6 over C4) that follows it, so the two never
+  // rub; the square an octave over the sine for the laptop speakers that
+  // drop the low end. At the blows' level: 0.4dB over strike, 2.3 over
+  // attack (A-weighted loudest 50ms, rendered offline, 2026-11-27).
+  finish: {
+    id: "finish",
+    kind: "se",
+    target: "the last blow: a deep boom, a sine sub falling C2 -> C1 under a filtered square C3 -> C2 and a dark noise burst, 0.45s",
+    pitch: "key",
+    steps: [
+      { at: 0, dur: 0.45, wave: "sine", freq: N("C2"), to: N("C1"), vol: 0.12, hold: 0.06 },
+      {
+        at: 0,
+        dur: 0.3,
+        wave: "square",
+        freq: N("C3"),
+        to: N("C2"),
+        vol: 0.06,
+        hold: 0.03,
+        filter: { type: "lowpass", freq: 1800, to: 400 },
+      },
+      { at: 0, dur: 0.2, wave: "noise", freq: 9000, to: 1500, vol: 0.1, filter: { type: "lowpass", freq: 3000 } },
+    ],
+  },
   poison: {
     id: "poison",
     kind: "se",
