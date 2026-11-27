@@ -326,11 +326,11 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
   // flash and a wind-up's colour, and the steam and lines rising off a big
   // foe's head would keep reaching for the foe's window. Its red glow on the
   // beat lights a disc some 300px across: a faint one with FLASHES off.
-  // The steam and the lines off the tallest, the FLAME DRAKE (its top 47
-  // cells up, at y 268), rise some 16 cells over its head: to y 180, into
-  // the window (to 200), when bosses were drawn at 6px, and to about y 204
-  // at 4px. Gone 234px (58 cells) over the feet, y 222, and at the 1.15x
-  // throb's peak (feet at 470, 4.6px cells) y 201.
+  // The steam and the lines off the tallest, the TROLL KING (its top 48
+  // cells up, at y 264; the FLAME DRAKE's 36 up since its side-on art), rise
+  // some 16 cells over its head: into the window (to 200) when bosses were
+  // drawn at 6px, to about y 200 at 4px. Gone 234px (58 cells) over the feet,
+  // y 222, and at the 1.15x throb's peak (feet at 470, 4.6px cells) y 201.
   rage: {
     fx: rage,
     span: [0, 0.75],
@@ -346,9 +346,9 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
   // The MOSS GOLEM regrowing its moss (BattleScene regenerate): one turn of
   // leaves tumbling up a spiral round it, behind and in front of it (its
   // drawBack under the golem), wrapped in bands of wind, litter swirling at
-  // its feet. Its leaves in the golem's own moss greens (MOSS_GOLEM_PALETTE
-  // n, m, M), the wind in its eyes' glow (e, #8ce99a); its autumn golds and
-  // reds left out, which read as a wind attack. Its rings 22-36 cells out
+  // its feet. Its leaves in the golem's own moss greens first
+  // (MOSS_GOLEM_PALETTE c, d, g), the wind a pale moss glow (#8ce99a); its
+  // autumn golds and reds left out, which read as a wind attack. Its rings 22-36 cells out
   // (MOSS_SPIRAL, above), 90-144px round a golem 94px half-wide, and it
   // rises 64 cells (256px), cut at the ceiling (y 222), some 10 cells over
   // the head. 18 frames of the 2.4s loop, two rows a layer (1920x216).
@@ -357,7 +357,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     opts: {
       palette: ["#10241a", "#1e4030", "#2f6a4a", "#4fae6e", "#8ce99a", "#e8fff0"],
       leaves: [
-        ...["#1c3314", "#2a4a1f", "#4d7a35", "#7fb04a"],
+        ...["#2f4a1c", "#5d8035", "#6d943e", "#82ae3f"],
         ...["#123818", "#2f7a2a", "#6cb83a", "#c8f070"],
         ...["#24401c", "#4d7a35", "#7fb04a", "#b6dc78"],
       ],
