@@ -288,17 +288,23 @@ export class ShopUI {
       .setDepth(152)
       .setVisible(false);
     // The pager shares the header row, right aligned at the panel's inner
-    // column edge: "< 1/2 >" (7 x 20 = 140px, x 1040..1180), 100px clear of
-    // the longest right-hand header, WEAPONS & ARMOR (15 x 20 = 300px from
-    // x=640; the bag's "< PAGE 1/3 >" would have touched it). Tapping its
-    // left or right half turns the page, as in the bag.
+    // column edge: "< 1/2 >" in retroStyle(4) (7 x 16 = 112px, x 1068..1180,
+    // y 76..92 under the panel's top), 128px clear of the longest right-hand
+    // header, WEAPONS & ARMOR (15 x 20 = 300px from x=640; the bag's "< PAGE
+    // 1/3 >" would have touched it). Tapping its left or right half turns the
+    // page, as in the bag. The tap box reaches 16px left, 12 right and 14 up
+    // and down past the glyphs (x 1052..1192, y 62..106): the 16px-tall line
+    // alone was 7 CSS px on a landscape phone. It stops short of the touch
+    // menu's strip (x>=1196) and of the first row's icons (y>=114).
     this.pager = scene.add
-      .pixelText(GAME_WIDTH / 2 + PANEL_W / 2 - 40, PANEL_TOP + 84, "", retroStyle(5, "#9f9fd0"))
+      .pixelText(GAME_WIDTH / 2 + PANEL_W / 2 - 40, PANEL_TOP + 84, `< 1/${PAGES} >`, retroStyle(4, "#9f9fd0"))
       .setOrigin(1, 0.5)
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
-    this.pager.setInteractive({ useHandCursor: true }).on("pointerdown", (p: Phaser.Input.Pointer) => {
+    const tap = new Phaser.Geom.Rectangle(-16, -14, this.pager.width + 28, this.pager.height + 28);
+    this.pager.setInteractive({ hitArea: tap, hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    this.pager.on("pointerdown", (p: Phaser.Input.Pointer) => {
       const turn = p.x < this.pager.x - this.pager.width / 2 ? -1 : 1;
       if (this.active) this.toColumn(((this.page + turn + PAGES) % PAGES) * 2);
     });
