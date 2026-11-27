@@ -1011,10 +1011,13 @@ const FROST_MOTH_32 = [
 // yeti on a 32-cell grid: a shaggy hunched body (S F f q lit from the top
 // left), long arms, a blue face (a/s) with brows, a glint in each eye and the
 // flat grumpy mouth it always had -- Scale2x had turned that mouth down, so
-// the 16-cell yeti stayed blocky
+// the 16-cell yeti stayed blocky. The shade (S) is a bluer step than the
+// slate 0x94a3b8 it was: a few of its pixels are on the outline, and that lay
+// 37 from the snow field's sage scrub (0x9ca494); this clears every snow,
+// scrub and path tone by 44 and more, still between its outline and its fur
 export const YETI_PALETTE = {
   K: 0x334155,
-  S: 0x94a3b8,
+  S: 0x8a9cbc,
   F: 0xcbd5e1,
   f: 0xf1f5f9,
   q: 0xffffff,
