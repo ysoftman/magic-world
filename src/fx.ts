@@ -53,18 +53,23 @@ export const SOFT_FLASH_MAX_MS = 150;
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** camera.shake(), or nothing at all with SCREEN SHAKE or the OS's reduced motion on. */
-export function shake(camera: Phaser.Cameras.Scene2D.Camera, duration: number, intensity: number): void {
+export function shake(camera: Phaser.Cameras.Scene2D.Camera, duration: number, intensity: number, force = false): void {
   if (!GameState.screenShake || reducedMotion()) return;
-  camera.shake(duration, intensity);
+  // `force`: in place of one already running, which Phaser otherwise keeps
+  camera.shake(duration, intensity, force);
 }
 
-/** camera.flash(), softened to a short faint wash with FLASHES off or the OS's reduced motion on. */
-export function flash(camera: Phaser.Cameras.Scene2D.Camera, duration: number, red = 255, green = 255, blue = 255): void {
+/**
+ * camera.flash(), softened to a short faint wash with FLASHES off or the OS's
+ * reduced motion on. `strength`: its alpha at full (a hit's 0.5 leaves the
+ * damage number readable under it), never over the soft wash's when softened.
+ */
+export function flash(camera: Phaser.Cameras.Scene2D.Camera, duration: number, red = 255, green = 255, blue = 255, strength = 1): void {
   // Phaser's flash starts from flashEffect.alpha and restores it when done,
   // so it has to be set on every call — a softened flash would otherwise
   // leave every later flash soft too, even after FLASHES is back on
   const full = GameState.flashes && !reducedMotion();
-  camera.flashEffect.alpha = full ? 1 : SOFT_FLASH_ALPHA;
+  camera.flashEffect.alpha = full ? strength : Math.min(strength, SOFT_FLASH_ALPHA);
   camera.flash(full ? duration : Math.min(duration, SOFT_FLASH_MAX_MS), red, green, blue);
 }
 
