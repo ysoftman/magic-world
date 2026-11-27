@@ -267,6 +267,9 @@ function markZones(
   }
 }
 
+// Clipped to `map`'s own size: every map but the town's is smaller than
+// MAP_W x MAP_H, and a cell past a field's edge inside the town's bound threw
+// (a row past the foot) or widened its row (a cell past the east edge)
 function stamp(map: number[][], x0: number, y0: number, rows: string[]): void {
   for (let y = 0; y < rows.length; y++) {
     for (let x = 0; x < rows[y].length; x++) {
@@ -274,7 +277,7 @@ function stamp(map: number[][], x0: number, y0: number, rows: string[]): void {
       if (c === undefined) continue;
       const tx = x0 + x;
       const ty = y0 + y;
-      if (tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H) map[ty][tx] = c;
+      if (ty >= 0 && ty < map.length && tx >= 0 && tx < map[ty].length) map[ty][tx] = c;
     }
   }
 }
