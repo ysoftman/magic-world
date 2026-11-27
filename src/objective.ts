@@ -188,9 +188,10 @@ const JOB_GOAL: Partial<Record<QuestStepId, [string, FieldRegion | null]>> = {
  * to keep reading SLIMES 5/5 while it pointed at the cave, a goal that looked
  * finished with nothing said about the next one.
  *
- * Every label is capped at 10 chars: the slot starts at x=24 and CAUGHT at
- * x=248, so 10 x 20px ends at 224 with a 24px gap -- counters are clamped for
- * the same reason (an unclamped "SLIMES 12/5" ran 20px past that).
+ * Every label is capped at 10 chars: the HUD's slot (StatusHud) starts at
+ * x=744 on row 2 at 16px a glyph, so 10 end at 904, 88px short of a
+ * blessing's tag beside a meal's (from x=992) -- counters are clamped for the
+ * same reason (an unclamped "SLIMES 12/5" once ran past the slot).
  *
  * With both chains paid the slot turns to the BOUNTY BOARD's rank
  * (boardRank.ts): the jobs toward the next one ("JOBS 12/20", 10 chars at its
