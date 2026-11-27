@@ -3061,7 +3061,10 @@ export class BattleScene extends Phaser.Scene {
     this.endRefusal();
     if (this.inItems) this.hideItems();
     if (this.inSkills) this.hideSkills();
-    if (!this.decided) return this.renderMenu();
+    if (!this.decided) {
+      this.renderMenu();
+      return;
+    }
     this.hideMenu();
     this.hintText.setText("");
   }
@@ -6071,7 +6074,10 @@ export class BattleScene extends Phaser.Scene {
     const read = BUBBLE_READ_MS + text.length * BUBBLE_GLYPH_MS;
     const wait = Math.max(0, (this.bubbleReadAt.get(by) ?? 0) - this.time.now);
     this.bubbleReadAt.set(by, this.time.now + wait + read);
-    if (wait === 0) return this.popBubble(text, by, read);
+    if (wait === 0) {
+      this.popBubble(text, by, read);
+      return;
+    }
     this.time.delayedCall(wait, () => {
       if (!this.decided && by.active) this.popBubble(text, by, read);
     });
