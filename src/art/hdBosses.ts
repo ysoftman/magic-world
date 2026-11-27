@@ -8,31 +8,29 @@ import { FLAME_DRAKE_PALETTE, ICE_GOLEM_PALETTE, KING_SLIME_PALETTE, MOSS_GOLEM_
 // 96px of the 48-cell art (art/monsters.ts) they stand for, and the battle's
 // 2x makes a cell 2px on screen, the field's density, where the 48-cell art
 // was 4px there. Each is baked under the art's key and "@hd" with the art's
-// own palette (the GLACIER GOLEM's is the MOSS GOLEM's grid in ice); the
-// TROLL KING's added keys (T G) are noted there and no colour changed, so the
-// field, which still draws the 48-cell art, keeps every outline's distance
-// from its ground.
+// own palette (the GLACIER GOLEM's is the MOSS GOLEM's grid in ice).
 //
-// Each is its 48-cell grid's layout doubled, a cell (x, y) there the cells
-// (2x..2x+1, 2y..2y+1) here: the bounding box, the lowest row (the battle's
-// footing reads the 48-cell art), the feet and the mouths are where they are
-// there, so the shadow, BREATHS' focus, the rage and petrify sheets fit.
+// Each is a 48-cell grid's layout doubled, a cell (x, y) there the cells
+// (2x..2x+1, 2y..2y+1) here: the bounding box, the lowest row, the feet and
+// the mouths are where they are there, so the shadow, BREATHS' focus, the
+// rage and petrify sheets fit. That grid is the one the battle reads the
+// body from (battleHd.ts battleSource): the first sheet's own under
+// "<key>@body" (the *_BODY_48 grids, art/monsters.ts) for KING SLIME, the
+// golems and the FLAME DRAKE, whose field art is now the second sheet's;
+// TROLL_48 for the TROLL KING.
 //
-// KING SLIME, the golems and the FLAME DRAKE are the sprite sheet's monsters
-// (art/monsters.ts): the slime at 2.05x, the golem at 1.81x and the drake at
-// 1.59x of the sheet's dot through Scale2x and an area vote, the outline then
-// peeled to one cell from the inside, the noise voted away (a cell takes the
-// colour most of its neighbours share) and the faces drawn again: the golem's
-// eyes (k) and the KING SLIME's ovals. The crown is drawn here: three points
-// with ball tips, each lit on its left (Y) and shaded on its right (u), over
-// a band of three gems with a glint; the slime's shade along the dome under
-// it. Their 48-cell grids are these halved.
+// KING SLIME, the golems and the FLAME DRAKE are the first sprite sheet's
+// monsters (art/monsters.ts): the slime at 2.05x, the golem at 1.81x and the
+// drake at 1.59x of the sheet's dot through Scale2x and an area vote, the
+// outline then peeled to one cell from the inside, the noise voted away (a
+// cell takes the colour most of its neighbours share) and the faces drawn
+// again: the golem's eyes (k) and the KING SLIME's ovals, its reds since
+// recoloured blue as the second sheet has it. The crown is drawn here: three
+// points with ball tips, each lit on its left (Y) and shaded on its right
+// (u), over a band of three gems with a glint; the slime's shade along the
+// dome under it. Their *_BODY_48 grids are these halved.
 //
-// The TROLL KING was drafted from its 48-cell grid through Scale2x with the
-// face kept as blocks where it bent it, the outline then thinned to one cell
-// (2px) in its own colour with every L in it cut to a diagonal (a hand-drawn
-// line), and drawn again by hand with what 48 cells had no room for (noted
-// over TROLL_96).
+// The TROLL KING is the second sheet's (noted over TROLL_96).
 
 // KING SLIME
 const KING_SLIME_96 = [
@@ -134,111 +132,107 @@ const KING_SLIME_96 = [
   "..........................oooooooooooooooooooooooooooooooooooooooooooooooo......................",
 ];
 
-// TROLL KING: the face drawn again cell by cell, a frowning forehead, brows
-// slanting down to the nose over yellow eyes with pupils, a broad nose with
-// nostrils, tusks lit on one side (t T) rising past the upper lip, a dark
-// red mouth with lower teeth and a heavy jaw rounded at its corners; the
-// trapezius between each deltoid and the head as one clean mass (the right
-// one the left's mirror in shade), the crown's stones set in amber with a
-// glint (G), warts on the skin, a navel, folds in the loincloth, two clefts
-// and pale nails on each foot.
+// TROLL KING: the second sheet's troll as the field draws it, its 48-cell
+// grid through Scale2x, the outline thinned to one cell (2px); under the
+// face the fill is the sheet's at this density (an area vote over it,
+// median-filtered), its belt, fists and legs shaded finer than the field's.
 const TROLL_96 = [
-  "...................................KK..........KK..........KK...................................",
-  "..................................KYYKK......KKYyKK......KKyoK..................................",
-  "..................................KYYyK......KKYyoK......KyyoK..................................",
-  "..................................KYYyyK....KYYYyooK....KyyyoK..................................",
-  "..................................KYYYyK....KYYYyyoK....KooooK..................................",
-  "..................................KYYYyyK..KYYYyyyooK..KoooooK..................................",
-  "..................................KYYYYyyKKyKyyyyyyooKKyKyoooK..................................",
-  "..................................KYYYYYYYYyyyyyyyyyyyyyyyoooK..................................",
-  "..................................KYYYYYYYYYyyyyyyyyyyyyyyoooK..................................",
-  "..................................KYYYYYYYYYYyyyyyyyyyyyyyyooK..................................",
-  "..................................KYYYYYYYYYYYYYYYYYYYYYYyyyyK..................................",
-  "..................................KYYYYYYYYYYYYooYYYYYYYYYyyyK..................................",
-  "..................................KyyyooyyyyyYoGgoyyyyyyyooooK..................................",
-  "..................................KyyoGgoyyyyoGgggoyyyyyoGgooK..................................",
-  "..................................KyyogRoyyyyoggRRoyyyyyogRooK..................................",
-  "..................................KyyyooyyyyyyoRRoyyyyyooooooK..................................",
-  "..................................KyyyyyyyyyyyyyyyyyyyyyyyyyyK..................................",
-  "..................................KKooooooooooooooooooooooooKK..................................",
-  "..................................KKKooooooooooooooooooooooKKK..................................",
-  "..................................KKKKKKKKKKKKKKKKKKKKKKKKKKKK..................................",
-  "..................................KHHHHHHHLLLLLLLLLLLLLLsssssK..................................",
-  "..................................KHHHHHHLLLLLLLLLLLLLLLLssssK..................................",
-  "..................................KHHHHHLLLLLLLSLLSLLLLLLsssSK..................................",
-  "..................................KKKKHLLLLLLLLLSSLLLLLLssKKKK..................................",
-  "..................................KSSKKKKLLLLLLLLLLLsssKKKKSSK..................................",
-  "..................................KSSSSSKKKKLLLLLsssKKKKSSSSSK..................................",
-  "..................................KHLSSSeeeKKKLLssKKKeeeSSSSSK..................................",
-  "..................................KHLLSeeKKeSLLLssSeKKeeSSSSSK..................................",
-  ".........KKKK...................KKHHLLLSSSSSSLLLLssSSSSSSSsSSSKK...................KKKK.........",
-  ".......KKHHHHKK...............KKHHKHHLLLLLsSSLLLLssSSsssSSSSSKssKK...............KKssssKK.......",
-  ".....KKHKHHHHHHKKKK.........KKHHHHKHHLLLLLLSSLLLsssSSsssSSSSSKssssKK.........KKKKsKssssssKK.....",
-  "...KKHHHHHHHHHHHLLLKK.....KKHHHHHHKHHLtLLLLSSLLssssSSsssStSSSKssssssKK.....KKLLLsssssssssSSKK...",
-  "...KKHHHHHHHHHHHLLLLK...KKHHHHHHHHKHHLtTLLLSKKLssKKSSssStTSSSKssssssssKK...KKLLLsssssssSSSSSK...",
-  ".KKHHHHHHHHHHHHLLLLLLKKKHHHHHHHHHHKHHLtTLLLsSSSSSSSSSssStTSSSKssssssssssKKKLLLLssssssSSSSSSSSKK.",
-  ".KKHHHHHHHHHHHHLLLLssKKHHHHHHHHHHLKHHLtTLLLLLLLLssssssSStTSSSKSssssssssssKKLLLLssssssSSSSSSSSSK.",
-  "KHHHHHHHHHHHHLLLLLsssKKHHHHHHHHHLLKHHLtTKKKKKKKKKKKKKKKKtTSSSKSSsssssssssKKLLssssssSSSSSSSSSSSSK",
-  "KHHHHHHHHHLHHLLLLLssSSKHHHHHHHHLLLKHHLtTKRRRRRRRRRRRRRRKtTSSSKSSSssssssssKKssssssssSSSSSSSSSSSSK",
-  "KHHHHHHHHHLLLLLLLsssSSKHHHHHHHLLLsKHHLtTKtTRtTRtTRtTRtTKtTSSSKSSSSsssssssKsssssssSSSSSSSSSSSSSSK",
-  "KHHHHHHHHHHLLLLLLsssSSKHHHHHLLLLssKHHLtTKtTKtTKtTKtTKtTKtTSSSKSSSSSssssssKssssssLSSSSSSSSSSSSSSK",
-  "KHHHHHHHHLLLLLLssssSSSKHHHHHsLLsssKHLLtTKKKKKKKKKKKKKKKKtTSSSKSSSSSSsssssKsssssSSSSSSSSSSSSSSSSK",
-  "KHHHHHHHHLLLLssssssSSSKHHHHLLLssssKLssSLLLLLLLLLssssssssSSSSSKSSSSSSSssssKSSSSSSSSSSSSSSSSSSSSSK",
-  "KHHHHHHLLLLssssssSSSSSKHHHLLLsssssKsssSsLLLLLLLsssssssSSSSSSSKSSSSSSSSsssKSSSSSSSSSSSSSSSSSSSSSK",
-  "KLLLLLLLLLLssssssSSSSSKHHLLLLLLLLLsKsSssLLLLLLsssssssSSSSSSSKSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSSSSK",
-  ".KLLLLLLLssssssSSSSSSKHHLLLLLLLLLLssKKSsLLLLLsssssssSSSSSSKKSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSSK.",
-  ".KKLLLLssssssSSSSSSSSKSSLLLLLssssssSSSKKKKKKKKKKKKKKKKKKKKSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSKK.",
-  "...KLLsssssSSSSSSSSSSKSSSLLsssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSK...",
-  "...KsssssSSSSSSSsSSSSKHSSSsssssssSSSSSSSSHHHHHLLLLLLLLsSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSsSSSSSK...",
-  "....KsssSSSSSSSSSSSSSKHHSSSssssSSSSSSSSHHHHHHHLLLLLLLLsssSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSK....",
-  "....KHHHSSSSSSSLsSSSSKHHLSSSSSSSSHHHHHHHHHHHHHLLLLLLLLsssssSSSSSSSSSSSSSSSSKssSSSSSSSSSSSSSK....",
-  "....KHHHHSSSSLLsssSSSKHLLLLSSSSHHHHHHHHHHHHHHLLLLLLLLsssssssSSSSSSSSSSSSSSSKssSSSSSSSSSSSSSK....",
-  "....KHHHHHLLLLLsssSSSKLLLLLLLLHHHHHHHHHHHHHHHLLLLLLLLsssssssSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSK....",
-  "....KHHHHLLLLssssSSSSKLLLLLLLHHHHHHHHHHHHHHLLLLLLLLssssssssSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSK....",
-  "....KHHHLLLLLssssSSSSKLLLLLHHHHHHHHHHHHHHHHLLLLLLLLsssssssLSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSK....",
-  ".....KHHLLLLssssSSSSKLLLLLHHHHHHHHHHHHHHHLLLLLLLLsssssssssSSSSSSSSSSSSSSSSSKKSSSSSSSSSSSSSK.....",
-  ".....KHHHHHHHHHHLLLKLLLLLLHHHHHHHHHHHLHHHLLLLLLLLsssssssssSSSSSSSSSSSSSSSSSSSKssssSSSSSSSSK.....",
-  "......KHHHHHHHHLLLLKLLLLLHHHHHHHHHHHHLHLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSSsssssSSSSSSSK......",
-  "......KHHHHHHHHLLLssLLLLLHHHHHHHHHHHHLLLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSKssssSSSSSSSSK......",
-  ".....KHHHHHHHHLLLLsssLLLHHHHHHHHHHHLLLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSSssssSSSSSSSSSSSK.....",
-  ".....KKHHHHHHHLLLLssSSKLHHHHHHHHHLLLLLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSKssssSSSSSSSSSSSK.....",
-  "....KHHHHHHHHLLLLsssSSSKHHHHHHHLLLLLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSSKsssSSSSSSSSSSSSSSK....",
-  "....KHHHLHHHHLLLLsssSSSKHHHHHLLLLLLLLLLLLssssssssssSSSSSSSSSSSSSsSSSSSSSSKsssSSSSSSSSSSSSSSK....",
-  "....KHHHLHHLLLLssssSSSSKHHHLLLLLLLLLLLLssssssssssSSSSSSSSSSSSSSSSSSSSSSSSKsSSSSSSSSSSSSSSSSK....",
-  "....KHHHHHHLLLLssssSSSSKLLLLLLLLLLLLLssssssssssssSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  "....KHHHHLLLLsssssSSSSSKLLLLLLLLLLLssssssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  "....KLLLLLLLLsssssSSSSSKLLLLLLHsLssssssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSsSK....",
-  "....KLLLLLLssssssSSSSSSKLLLLLLLSsssssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  "....KLLLLLLssssssSSSSSSKSSsssssssssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  "....KLLLLssssssSSSSSSSSKSSsssssssssssssSSSSSSSSKSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  "....KssssssssssSSSSSSSSKSSsssssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKSSSSSSSSSSSSSSSSSK....",
-  ".....KssssssssSSSSSSSSSKSSsssssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKKSSSSSSSSSSSSSSSSK.....",
-  ".....KHHHHHHHHHHLLLLLLRRKSssssssSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKRRRSssssssSSSSSSSSK.....",
-  "......KHHHHHHHHLLLLLLLRRRRKKKKKKSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKKKKKKRRRRKssssssSSSSSSSK......",
-  "......KHHHHHHHHLLLLLLsRRRRRRRRRRKSSSSSSSSSSSSSSSSSSSSSSSSSSSSSSKKRRRRRRRRRRKsssssSSsSSSSSK......",
-  ".....KHHHHHHHLLLLLLsssRRRRRRRRRRRKKKKSSSSSSSSSSSSSSSSSSSSSSKKKKRRRRRRRRRRRKssssSSSSSSSSSSSK.....",
-  ".....KKHHHHHHsLLLssssSSRrrrrrrrrrrrrrrKSSSSSSSSSSSSSSSSSSKKRRRRRRRRRRRRRRRKssSSSSSSSSSSSSSK.....",
-  "....KHHHHHHLLsLssssSSSSKrrrrrrrrrrrrrrrrKKKKKKKKKKKKKKKKKRRRRRRRRRRRRRRRRKsSSSSSSSSSSSSSSSSK....",
-  "....KHHHHSLLLSsssSSSSSSKrrrrrrRrrrrrrrrrRrrrrrrrrrRrrrrrRRRRRRRRRRRRRRRRRKSSSSSSSSSSSSSSSSSK....",
-  "....KHHHSSLLSSssSSSSSSSKrrrrrrrRrrrrrrrrRrrrrrrrrrRrrrrrRRRRRRRRRRRRRRRRKKSSSSSKSSSKSSSKSSSK....",
-  "....KLLLLKsssSsssSSSSSSKKrrrrrrRrrrrrrrrrRrrrrrrrrRrrrrrRRRRRRRRRRRRRRRKKKSSSSSKSSSKSSSKSSSK....",
-  ".....KLLKssssKsssKSSSSKKKKKKKKKKKKKKKrrrrRrrrrrrrrRrrrrrRRRKKKKKKKKKKKKKKSSSSSSKSSSKSSSKSSK.....",
-  ".....KKsssssSSSSSSSSSSKLLLLLssssssSSSSKrrRrrrrrrrrrrrrrrrKKsssssssSSSSSSSSKSSSSSSSSSSSSSSKK.....",
-  ".......KssssSSSSSSSSSLLLLLLssssssSSSSSSrrrrrrrrrrrrrrrrrrKsssssssSSSSSSSSSSKKSSSSSSSSSSSK.......",
-  ".......KKsssSSSSSSSKKLLLLLLssssssSSSSSSKRRRRRrRRRRRrRRRRRKsssssssSSSSSSSSSSKSSSSSSSSSSSKK.......",
-  ".........KKKKKKKKSKLLLLLLssssssSSSSSSSSKRRRRRrRRRRRrRRRRRKsssssSSSSSSSSSSSSSSKSKKKKKKKK.........",
-  ".................KLLLLLLLssssssSSSSSSSSKRRRRRrRRRRRrRRRRRKsssSSSSSSSSSSSSSSSSSK.................",
-  "..................KLLLLssssssSSSSSSSSSSKRRRRRrRRRRRRRRRRKKsSSSSSSSSSSSSSSSSSSK..................",
-  "..................KssssssssssSSSSSSSSSSKKRRRRRRRRRRRRRRKKSSSSSSSSSSSSSSSSSSSSK..................",
-  ".................KsssssssssSSSSSSSSSSSSKKKKKKKKKKKKKKKKKKSSSSSSSSSSSSSSSSSSSSSK.................",
-  "...............KKsKssssssSSSSSSSsSSSSSK..................KSSSSSSSSSSSSSSSSSSsSSKK...............",
-  "..............KSSssssssSSSSSSSSSSSSSSK....................KSSSSSSSSSSSSSSSSSSSSSSK..............",
-  "..............KSSSSSSSsSSSSSSSSSSSSSSK....................KSSSSSSSsSSSSSSSSSSSSSSK..............",
-  "..............KSSSSSSSKSSSSSSKSSSSSSKK....................KKSSSSSSKSSSSSSKSSSSSSSK..............",
-  "..............KSSSSSSSKSSSSSSKSSSSSSSK....................KSSSSSSSKSSSSSSKSSSSSSSK..............",
-  "...............KKttTSSKSStTSSKSStTTKK......................KKttTSSKSStTSSKSStTTKK...............",
-  ".................KKSSSKSSSSSSKSSSKK..........................KKSSSKSSSSSSKSSSKK.................",
-  "...................KKKKKKKKKKKKKK..............................KKKKKKKKKKKKKK...................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  "................................................................................................",
+  ".......................................oo........oo........oo...................................",
+  "......................................ooYoo....ooYyoo....ooyoo..................................",
+  "......................................oYYYo....oYYyyo....oyyyo..................................",
+  "......................................oYYYYo..oYYYyyyo..oyyyyo..................................",
+  "......................................oYYYYYooooYYyyyyooooyyyo..................................",
+  "......................................oYYYYYYYooYyyyyyyyoyyyyo..................................",
+  "......................................oYYYYYYYyyyyyyyyyyyyyuuo..................................",
+  "......................................oYYYYYYYYyyyyyyyyyyyuuuo..................................",
+  "......................................oYYYYYYYYYYYYYYYYYYYYYYo..................................",
+  "......................................oYYYYYYYYYYYYYYYYYYYYYooo.................................",
+  "......................................oyyyyyrryyyyyyyyrryyuuooooooo.............................",
+  "......................................oyyyyyrryyyyyyyyrryuuuooobbbboo...........................",
+  "......................................ouuuuuuuuuuuuuuuuuuuuuooobbbbbo...........................",
+  ".....................................oooouuuuuuuuuuuuuuuuuuooobbbbbbbo..........................",
+  ".....................................ooooooooooooooooooooooooobbbddddo..........................",
+  "....................................oooooooooooooooooooooooooobbddddooo.........................",
+  "....................................ooogiiiijjjjjjjjjjjjjjggeeeeccbbbbo.........................",
+  "...................................ooogiiiijjjjjjjjjjjjjjjjgeeeeccbbbbbo........................",
+  "...................................obbiiijjjjjjjjjjjjjjjjjjjiiggccbbbbbo........................",
+  ".................................ooobiijjjjjjjjjjjjjjjjjjjjjjiiggcbbbbbbo.......................",
+  "...............................oooaaiiijjjjjjjjjjjjjjjjjjjjjjjigggeeebbbo.......................",
+  "..............................ooooaaiijjjjjjjjjjjjjjjjjjjjjjjjiiggeeeeebbo......................",
+  "..............................ooobaaiijjjjjjjjjjjjjjjjjjjjjjjiiiggeeeeeeeo......................",
+  "..............................obbbaaiijjjjjjjjjjjjjjjjjjjjjjiiiigeeeeeeeooo.....................",
+  "..............................oeeeeeiijjjjjjjjjjjjjjjjjjjjjjiiiieeeeeeeeboooooo.................",
+  "..............................oeeeeiiijjjjjjjjjjjjjjjjjjjjjjiiiieeeeeeeebbojiieoo...............",
+  "..............................obbbiiiijjjjjjjjjjjjjjjjjjjjjjiiiieeeeeeeeiijjiieeo...............",
+  "...............................obbiiiijjjjjjjjjjjjjjjjjjjjjjiiiieeeeeeeeijjjiieeooo.............",
+  "................................oggiiibjjjjjjjjjjjjjjjbbjjjjiiiieeeeeeejjjjjiiffffo.............",
+  "................................ogggiiibbjjjjjjjjjjjjbbbjjjjiiiieeeeeejjjjjjifffffooo...........",
+  "...............................obbeeaiibbbbjjjjjjjjjjbbbiibbiiiieeeeeijjjgggfffdddddo...........",
+  ".............................oobbbbeaaiibbbbjjjjjjjjbbbbiibbiiiieeeeiijjgggfffdddddddo..........",
+  ".............................obbbbbbaaiirroojjjjjjjooorrbbbdiiigeeeeiieeeeffffdddddbbo..........",
+  "............................obbbbbbbaaiirroojjjjjjoooorrbddiiiggeeeeiieeeeffffdddbbbo...........",
+  "............................odddabbbaabbbbiiiiiiiibbaabbbddiiiggeeeeeeeeeeffffdddbbbo...........",
+  "............................odddaabbaabbbbiiiiiiiiibaabbddiiiiiggeeeeeeeeeefffddbbbo............",
+  "............................offfaaebbbbdggjjggggjjiiaabbhhiiiiiggeeeefgeeeeeeeaabbbo............",
+  "...........................oooffaaeebbddggjjjggjjjjiaabbhhiiiiiiggefffggeeeeeeaabbo.............",
+  "...........................obbffcciiiiiioojjjjjjiiijjjjjoojiiiiiggffffggeeeeccaaao..............",
+  "..........................obbbffcciiiiiioojjjjjjiijjjjjooojjiiiiggffffgeeeeeccaaao..............",
+  "...........oo.............obbbffcciijjiioowwoooooooowwooojjjiiiieeddddeeeeeeeeeebbo.............",
+  ".........ooaaoo...........obbfffcciijjiiiowwoooooooowwoojjjjiiiieedddeeeeeeeeeeebbaoo...........",
+  ".........oaaaaooo.........offfffccbiiiiiiiiiiiiiiiiiiijjjjjjiiigeeaaeeeeeeiieeefffaao...........",
+  ".......oooaaaaofboo......offffffccbbiiiiiiiiiiiiiiiiiijjjjjiiggeeeaaeeeeeeiiieffffaaao..........",
+  ".......obbhhhhffbbo......oabghhgggebbiiiiiicggggjeecbbiijjjiiggecbbbceegiijjjiihffffao..........",
+  ".....oobdfhhhhffdbao...ooobfghiiigebbeiiiicbaaaaaaaaacijjjjiigeebabbceegjjjjjjihffffooo.........",
+  ".....obbffhhhhfddaao...oabfghiiiiigcbcegiigcababbbbcbijjjiiiieebbbbbeeggijjjjihhhfffdbo.........",
+  "....obafffhhhffddbao..obafhhhiiiiigebbcegigeegiiijjjiijjiiigeebbbbbbeegiijjjihhhhhhhfeeo........",
+  "....oaadfffhhfdddbbooobbdiiiiiiiiggeebbbeggggiiijjjjjiiiggeecbbbbbbbeegiiijjhhhhhhihgeeo........",
+  "....oadddfffdddddbbabbbbhijjjjihhfffcbbbbeeggiiiiijjiiigeecbbbbbbbbbeeeiiiihhhhhhhiggggo........",
+  "....oadddffdddddbbbaababhijjjjhhhffddcbbbbcceggiiiiiiieeebbbbbbbbbbbceeeeggfhhhhhiiggggo........",
+  "....oaddddddddddbbbbaabeeiijjjhhhfdddddbabbbbbccceeeccebbbbbbcbbbbbbbceeeeeffhhiijjjiiieo.......",
+  "....odddddddddddbbbbaabeggijjjhhffdddddboobbbbbbbbaaaaabbbbbbcbbbbbbbbceeecffhhijjjjjiigo.......",
+  "....oadddddddddddbbbaabgggiiiihhffddbbbooobbbbaaaaaaaaabbccbcccbbbbbbabbebbcfgijjjjjjiiigo......",
+  "....oaaddddddddddbbbbabggiiigghhfddbbboooobbbbbbbbbbbbbbccccceedbbbbbbbabaacegiijjjjiiiigo......",
+  ".....obbbbdddddddbbbbabgiiiggeeedddaaaooooobbddcccccccccceeggggfdbbbbbbbbaabbcgijjjiiiiggo......",
+  ".....obbbbbddddddbbbbabeiiigeeeecccaooo..obabbdcccccccceeeggiigdddbbbbbbbbbabbcgijjiiiiigo......",
+  "......obbbbbbbbdddbbbabbgiigeeeeccbbo.....oabbbcccccceeeegggggfdddbbbbbbbbbaabegijjjiiiigo......",
+  "......oaabbbbbbbddbbbabbbbgceeeecbboo.....obbbbbbccccccccccccddddbbbbbaabbbaaeiijjjjiiiggo......",
+  ".......oabbbbbbbbbbbbaabbbbcccccbbo......obbbbbbbbbbbbbbbbbbbbbbbbbbbbbaabaaeijjjjjjjiiggo......",
+  ".......ooabbbbbbbbbbbabbbbbcdddbooo......oaabbbbbddbbbbbbbbbbbbbbbbbbbbbaabeiijjjjjjjiigeo......",
+  ".........oabbbbbbbbbbbfhhfdddddbao.....oobabbbbbbdddfggggggfbbbbbbbbbbbbaabgiijjjjjjjiigbo......",
+  ".........oooaabbbbbbbadiihdddddbao.....obbdbbbbbdbbbfhhhhhggbbddbbdbbbbbaabegiijjjjjjiiebo......",
+  "...........obaaaababfdfghgbddddbao...oobbdddbbbbdbbbbbbbbbbbbddddddbbbbbbabeegiijjjjjigeo.......",
+  "...........oaaaaabbiiigggfbbdddbao...obabddddbbbdbbbbbbbbbbbfffdddbbbbbbbaabceciijjjigooo.......",
+  "............oaabhiiiiihgdbbbbddbbo..obbbeddddbbbbbdddddfffffffddbbbbddbbbaabbcccdgjiigeo........",
+  "............oaabfgggghhdbbbbbbbbao..obbeeddddddbbbddddfffffffddbbbbddddbbbabbbcdffgigeeo........",
+  ".............oaabdfffggddbbbbbaao...oeeeedddddddbbbddddfffdddddbbbbddddecbabbbbdfffggebo........",
+  ".............ooobdddddddddbbbbao...oooggiedddddddbbbbbddddddddbbbbbddceeeibbbbbfffddfebo........",
+  "..............oabdddddddddbaaao...ooooggiigeddddddbbbbbbbbbbbbbbbbbbcijjiiicbbbbfddddbo.........",
+  "..............oaabddddddddbaooo...oooceggigecccdddbbbaabbbbbbbbbbbbcijjjjiigcbbbbbbdboo.........",
+  "...............oaabddddddbbbao....oabbeeggeeccbbbbbbbaoobabbbbbbbbbciijjjjiggcbbaaaao...........",
+  "...............ooadddobbbbbbbo....oaabbbeeeeccbbbbbbao..obaaaoaabbcceiijjjiggecbaaaoo...........",
+  ".................oooooabbbbooo....oaaabbcccccbbbbbbao....oooooaabccceeiijjigeecbaao.............",
+  ".....................ooabbbooo....oaaabbbcbbbbbbbbbao........ooobbcccegiiigeeecbooo.............",
+  ".......................oooooo....ooobbbdddbbbbbbbbao...........oaabbcceegggeeecbao..............",
+  ".................................obbbbdddddbbbbbbbao...........obaaaccceeggeeecbao..............",
+  "................................obbbbddddddbbbbbbooo............obabbdddeegeeeddbo..............",
+  "................................oaabbddddddbbbbbbooo............obabddddfeeeeedddo..............",
+  ".................................oaabdddddbbbbbbaoo.............ooobddddddeegfdddo..............",
+  ".................................ooaaaaaaaaaaaaoo...............ooooddddddfhhfdbbo..............",
+  "...................................oooooooooooo..................oooobdddddhgfbbo...............",
+  "...................................................................oodddccffddaoo...............",
+  "....................................................................oooooooooooo................",
 ];
 
 // MOSS GOLEM, and the GLACIER GOLEM in ice (ICE_GOLEM_PALETTE)

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { BATTLE_BODIES } from "./art/monsters";
 import { ART_PX, scale2x, texelsOf } from "./pixelart";
 
 // The battle draws its fighters at 2x, so a cell of their 32-cell art (48 for
@@ -27,8 +28,12 @@ import { ART_PX, scale2x, texelsOf } from "./pixelart";
 //
 // What reads the art itself (a fighter's footing, statusFx.ts's body cell by
 // cell) reads the art under its own key (battleSource), not either of these.
+// A monster whose field art is another drawing than its "@hd" (the second
+// sprite sheet's, where the battle keeps the first's, art/monsters.ts) has
+// the "@hd" drawing's own grid baked under "<key>@body" for that.
 
 const HD = "@hd";
+const BODY = "@body";
 // what empty is to scale2x(): its edges and the boundary the corners keep to
 const EMPTY = ".";
 
@@ -161,7 +166,13 @@ export function battleTexture(scene: Phaser.Scene, key: string): string {
   return hd;
 }
 
-/** The art a battle texture stands for; any other key as it is. */
+/**
+ * The art a battle texture stands for: "<key>@hd"'s <key>, or "<key>@body"
+ * where its field art is another drawing (BATTLE_BODIES, art/monsters.ts);
+ * any other key as it is.
+ */
 export function battleSource(key: string): string {
-  return key.endsWith(HD) ? key.slice(0, -HD.length) : key;
+  if (!key.endsWith(HD)) return key;
+  const base = key.slice(0, -HD.length);
+  return BATTLE_BODIES.has(base) ? `${base}${BODY}` : base;
 }

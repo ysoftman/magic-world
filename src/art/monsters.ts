@@ -4,17 +4,26 @@ import { ART_PX, makeTexture } from "../pixelart";
 // The monsters, every one a grid drawn at ART_PX, under the texture keys
 // src/monsters.ts gives the enemies. A grid can carry several of them:
 // SLIME_32 the green, golden and magma slimes, GOBLIN_32 both goblins,
-// MOSS_GOLEM_48 the GLACIER GOLEM, WASP_32 and FROST_MOTH_32 their jackpot
-// variants too.
+// MOSS_GOLEM_48 the GLACIER GOLEM, WASP_32, FROST_MOTH_32 and FIRE_IMP_32
+// their jackpot variants too.
 //
-// The slimes, the KING SLIME, the goblins, the WOLF, the BAT, the NIGHT WISP,
-// the golems and the FLAME DRAKE come from a sprite sheet's row of monsters
-// (2026-11): cut at the sheet's dot size, scaled to the battle's grids
-// (art/hdMonsters.ts, art/hdBosses.ts) with their palettes cut to a dozen or
-// so colours, cleaned by hand (a one-cell outline, the noise and the blur
-// gone) and halved into these. They face left, toward the hero, or the
-// camera; their outline o is near black, clear of every field floor by RGB
-// distance 40 and more (AGENTS.md's ring measure: none of it lost).
+// Most come from two sprite sheets (2026-11), cut at their dot size, their
+// palettes cut to a dozen or so colours and cleaned by hand (a one-cell
+// outline, the noise and the blur gone). The second sheet drew each monster
+// several ways, so the field art under <key> is its: the slimes, the KING
+// SLIME, the goblins, the TROLL KING, the WOLF, the BAT, the NIGHT WISP, the
+// golems, the imps, the SALAMANDER and the FLAME DRAKE, facing left (the
+// field mirrors <key> walking right) or the camera, with "<key>-down" (its
+// front) and "<key>-up" (its back) where the sheet has one or where only the
+// face had to come off (sceneCommon's roamers turn to them). The battle keeps
+// the first sheet's drawing of the seven it had (art/hdMonsters.ts,
+// art/hdBosses.ts), and reads that drawing's body (its footing, the status
+// repaints) from its own grid baked as "<key>@body" (the *_BODY_ grids); the
+// rest it draws from these grids doubled. A palette carries both drawings'
+// chars (the second sheet's in capitals where the two met), so a variant
+// recolours both. The outlines are near black, clear of every field floor a
+// monster stands on by RGB distance 40 and more (AGENTS.md's ring measure:
+// none of it lost).
 //
 // The bosses and the giant (KING SLIME, TROLL KING, MOSS GOLEM, GLACIER
 // GOLEM, FLAME DRAKE) are 48-cell grids, a 96px texture; the rest are 32
@@ -25,10 +34,12 @@ import { ART_PX, makeTexture } from "../pixelart";
 // art/hdBosses.ts, under "<key>@hd") at 2x, on 2px cells as well.
 
 // The slimes on a 32-cell grid at ART_PX: a dome whose tip leans right over a
-// lobe at each side of its foot, lit from the top left (b c d e f g, the shade
-// to the light), a specular blob (h i) and two solid eyes. Every slime palette
-// walks the same chars, so the one grid recolours into the golden and magma
-// slimes. The golden slime is its own texture rather than the green one
+// lobe at each side of its foot, lit from the top left (B C D E F, the shade
+// to the light), a specular blob (w), two solid oval eyes and a small smile;
+// SLIME_UP_32 is its back, the face gone. SLIME_BODY_32 is the first sheet's
+// slime (b c d e f g, a specular h i) that the battle stands on. Every slime
+// palette walks the same chars, so the grids recolour into the golden and
+// magma slimes. The golden slime is its own texture rather than the green one
 // tinted: a multiply tint over green came out olive. A near-black outline
 // loses more of its edge on the dark battle backdrops (the cave, the ABYSS)
 // than on the field; the bodies, lighter, read there (screenshots).
@@ -42,6 +53,12 @@ export const SLIME_PALETTE = {
   g: 0x81f157,
   h: 0xbefbab,
   i: 0xfdfefc,
+  B: 0x119742,
+  C: 0x28bb35,
+  D: 0x50d53a,
+  E: 0x70e43a,
+  F: 0x9bf13e,
+  w: 0xfcfef9,
 };
 export const GOLD_SLIME_PALETTE = {
   o: 0x2a1a04,
@@ -53,8 +70,14 @@ export const GOLD_SLIME_PALETTE = {
   g: 0xfad643,
   h: 0xfdeea0,
   i: 0xfffdf0,
+  B: 0x8a520c,
+  C: 0xc27e14,
+  D: 0xdf9f1e,
+  E: 0xeeb92d,
+  F: 0xf9d648,
+  w: 0xfffbe6,
 };
-const SLIME_32 = [
+const SLIME_BODY_32 = [
   "................................",
   "................................",
   "................................",
@@ -88,30 +111,109 @@ const SLIME_32 = [
   "...ooffffffffffffffgiigggedo....",
   ".....oooooooooooooooooooooo.....",
 ];
+const SLIME_32 = [
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "..................ooo...........",
+  ".................oEFFo..........",
+  ".............ooooCEEFDo.........",
+  "...........ooEEEFEEDDCo.........",
+  ".........ooDFFFFFFFECCo.........",
+  "........oDDFFFFFFFFFEDoo........",
+  ".......oDEFFwwwFFFFFFEDCo.......",
+  "......oDEFFwwwFFFFFFFFEDCo......",
+  "......oDFFFwwFFFFFFFFFFDCo......",
+  ".....oCDFFFFFFFFFFFFFFFFDCo.....",
+  ".....oCEFFFFFFFFFFFFFFFFECo.....",
+  ".....oCFFFoFFFFFFFoFFFFFDDCo....",
+  "....oCEFFoooFFFFFoooFFFEEDCo....",
+  "....oCEFFoooFFFFFoooFFFEEDCo....",
+  "...oCCEFFoooFFFFFoooFFFEDCCCo...",
+  "...oCCCEFFoFFFFFFFoFFFFEDCCCCo..",
+  "..oCCCCDEFFFFFFFFFFFFFEDCCCCCo..",
+  "..oCCCCCEFFFFCCFFFFFFEDCCCCDCo..",
+  "..oCCECCCDEEFFFFFEEDDDCCCCCCCo..",
+  "..oCCCECCCCCCDDDDDDCCCCCECCCCo..",
+  "...ooCCCECCCCCCCCCCCCCCCCCCoo...",
+  "....ooooCCCCCCCCCCCCCCCoooo.....",
+  "........ooooooooooooooo.........",
+];
+const SLIME_UP_32 = [
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "..................ooo...........",
+  ".................oEFFo..........",
+  ".............ooooCEEFDo.........",
+  "...........ooEEEFEEDDCo.........",
+  ".........ooDFFFFFFFECCo.........",
+  "........oDDFFFFFFFFFEDoo........",
+  ".......oDEFFwwwFFFFFFEDCo.......",
+  "......oDEFFwwwFFFFFFFFEDCo......",
+  "......oDFFFwwFFFFFFFFFFDCo......",
+  ".....oCDFFFFFFFFFFFFFFFFDCo.....",
+  ".....oCEFFFFFFFFFFFFFFFFECo.....",
+  ".....oCFFFFFFFFFFFFFFFFFDDCo....",
+  "....oCEFFFFFFFFFFFFFFFFEEDCo....",
+  "....oCEFFFFFFFFFFFFFFFFEEDCo....",
+  "...oCCEFFFFFFFFFFFFFFFFEDCCCo...",
+  "...oCCCEFFFFFFFFFFFFFFFEDCCCCo..",
+  "..oCCCCDEFFFFFFFFFFFFFEDCCCCCo..",
+  "..oCCCCCEFFFFFFFFFFFFEDCCCCDCo..",
+  "..oCCECCCDEEFFFFFEEDDDCCCCCCCo..",
+  "..oCCCECCCCCCDDDDDDCCCCCECCCCo..",
+  "...ooCCCECCCCCCCCCCCCCCCCCCoo...",
+  "....ooooCCCCCCCCCCCCCCCoooo.....",
+  "........ooooooooooooooo.........",
+];
 
-// KING SLIME on its own 48-cell grid: the slime's shape and face twice as big
-// in red (the same chars and bands), under a gold crown (u y Y) of three
-// ball-tipped points over a band set with three blue gems (j J, a glint w).
-// The slime's tip shows behind the crown's right point. Its outline o clears
-// the cave floor it roams by RGB distance 69.
+// KING SLIME on its own 48-cell grid: the second sheet's blue slime (a c d F
+// H l n, the shade to the light) with oval eyes and a small smile, under a
+// gold crown (u y B) of a tall middle point and two side points with ball
+// tips, a blue velvet cap bulging between them and a sapphire set in the
+// band; KING_SLIME_UP_48 is its back, the face and the gem gone. The battle's
+// body (KING_SLIME_BODY_48) is the first sheet's slime recoloured into the
+// same blues (o b c d e f g h i) under that sheet's crown of three points over
+// three gems (u y Y, j J, a glint w). Its outline o clears the cave floor it
+// roams.
 export const KING_SLIME_PALETTE = {
-  o: 0x1f040b,
-  b: 0x4c0a18,
-  c: 0x6e1022,
-  d: 0x93162d,
-  e: 0xb81d2c,
-  f: 0xd92e36,
-  g: 0xef4444,
-  h: 0xf9a08a,
-  i: 0xfff1e8,
+  o: 0x000217,
+  b: 0x001a88,
+  c: 0x0846c4,
+  d: 0x0155f5,
+  e: 0x1079fd,
+  f: 0x248efe,
+  g: 0x48a8fe,
+  h: 0x8bc8fd,
+  i: 0xebf7fe,
   u: 0xb45309,
   y: 0xfacc15,
   Y: 0xfde68a,
   j: 0x38bdf8,
   J: 0x1d4ed8,
   w: 0xffffff,
+  a: 0x001a88,
+  F: 0x1079fd,
+  H: 0x248efe,
+  A: 0x48a8fe,
+  l: 0x8bc8fd,
+  n: 0xebf7fe,
+  B: 0xf6c33a,
 };
-const KING_SLIME_48 = [
+const KING_SLIME_BODY_48 = [
   "................................................",
   "................................................",
   "................................................",
@@ -161,14 +263,116 @@ const KING_SLIME_48 = [
   "......oooooooddfffffffffffeefggggggggoooo.......",
   ".............oooooooooooooooooooooooo...........",
 ];
+const KING_SLIME_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "........................ooo.....................",
+  ".......................oBByo....................",
+  ".......................oByuo....................",
+  "........................oyo.....................",
+  ".......................oByuo....................",
+  "..............ooo......oByuo......ooo...........",
+  ".............oBByo.ooooByyyuoooo.oBByo..........",
+  ".............oByuooHHFoByyyuoHHFooByuo..........",
+  "..............oyoHHFcoByyyyyuoHHFcoyo...........",
+  ".............oByuoHFcoByyyyyuoHFcoByuo..........",
+  ".............oByuoFcoByyyyyyyuoFcoByuo..........",
+  ".............oByyuocoByyyyyyyuocoByyuo..........",
+  "............ooooooooooooooooooooooooooo.........",
+  "............oBBBBBBBBBBBoooBBBBBBBBBBBo.........",
+  "............oyyyyyyyyyyoncaoyyyyyyyyyyo.........",
+  "............oyyyyyyyyyyocaaoyyyyyyyyyyo.........",
+  "...........oouuuuuuuuuuuooouuuuuuuuuuuo.........",
+  "..........odoooooooooooooooooooooooooooo........",
+  ".........odddFFFFFFFFFFFFFFFFFFFHHFFFFFo........",
+  "........oddddFFFHHHHFFFFFFFFFFHHHHHHFFFco.......",
+  ".......oddddFFHHHHHHHHHHHHHHHHHAnnnAHFFFFo......",
+  "......oddddFFFHHHHHHHHHHHHHHHAAlnnnnHHHFFFo.....",
+  ".....oddddFFFHHHHHHHHHHHHHHHHAAlnnnnlHHFFFo.....",
+  ".....oddddFHHHHHHHHHHHHHHHHHHHHlnnnnnAHHFFFo....",
+  "....oddddFFHHHHHHHHHHHHHHHHHHHHAlnnnlAHHFFdo....",
+  "....oddddFHHHHHHHHHHHHHHHHHHHHHHAlnnAAHHFFddo...",
+  "...oddddFFHHHHHaaFHHHHHHHHHHaaHHHAAAAHHHFFddo...",
+  "...oddddFFFHHHalaaHHHHHHHHHalaaHHHAAHHHHFFFdo...",
+  "..odddddFHHHHHaaaaHHHHHHHHHaaaaHHHHHHHHHFFFddo..",
+  "..oddddFFHHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFFddo..",
+  "..odddddFFHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFFddo..",
+  "..oddddFFFHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFdddo..",
+  "..oddddddFFHHHHaaHHHHHHHHHHHaaHHHHHHHHFFFddddo..",
+  "..oddddddFFHHHHHHHHHHcHHcHHHHHHHHHHHHFFFFddddo..",
+  "...oddddddFFHHHHHHHHHHccHHHHHHHHHHHFHFFFddddo...",
+  "...oddddddFFFHHHHHHHHHHHHHHHHHHHHHFFFFFFddFco...",
+  "....oddddddFFFFFHHHHHHHHHHHHHHHHFFFFFFFFFFFFo...",
+  "....oFFFddddFFFFFFFHHHHHHHHHHHFFFFFFFddFFFFo....",
+  ".....oFFFddddddFFFFFFFFFFFFFFFFFFFdddFFFFFo.....",
+  "......oFdddddddddddFFFFFFFFFFddddFFdFFFFFo......",
+  ".......ooddFFFFdddddddddddddddddFFFddcFoo.......",
+  ".........oooFFFFdddddddddddddddccFFoooo.........",
+  "............oooooddddddddddddddoooo.............",
+  ".................oooooooooooooo.................",
+];
+const KING_SLIME_UP_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "........................ooo.....................",
+  ".......................oBByo....................",
+  ".......................oByuo....................",
+  "........................oyo.....................",
+  ".......................oByuo....................",
+  "..............ooo......oByuo......ooo...........",
+  ".............oBByo.ooooByyyuoooo.oBByo..........",
+  ".............oByuooHHFoByyyuoHHFooByuo..........",
+  "..............oyoHHFcoByyyyyuoHHFcoyo...........",
+  ".............oByuoHFcoByyyyyuoHFcoByuo..........",
+  ".............oByuoFcoByyyyyyyuoFcoByuo..........",
+  ".............oByyuocoByyyyyyyuocoByyuo..........",
+  "............ooooooooooooooooooooooooooo.........",
+  "............oBBBBBBBBBBBBBBBBBBBBBBBBBo.........",
+  "............oyyyyyyyyyyyyyyyyyyyyyyyyyo.........",
+  "............oyyyyyyyyyyyyyyyyyyyyyyyyyo.........",
+  "...........oouuuuuuuuuuuuuuuuuuuuuuuuuo.........",
+  "..........odoooooooooooooooooooooooooooo........",
+  ".........odddFFFFFFFFFFFFFFFFFFFHHFFFFFo........",
+  "........oddddFFFHHHHFFFFFFFFFFHHHHHHFFFco.......",
+  ".......oddddFFHHHHHHHHHHHHHHHHHAnnnAHFFFFo......",
+  "......oddddFFFHHHHHHHHHHHHHHHAAlnnnnHHHFFFo.....",
+  ".....oddddFFFHHHHHHHHHHHHHHHHAAlnnnnlHHFFFo.....",
+  ".....oddddFHHHHHHHHHHHHHHHHHHHHlnnnnnAHHFFFo....",
+  "....oddddFFHHHHHHHHHHHHHHHHHHHHAlnnnlAHHFFdo....",
+  "....oddddFHHHHHHHHHHHHHHHHHHHHHHAlnnAAHHFFddo...",
+  "...oddddFFHHHHHHHFHHHHHHHHHHHHHHHAAAAHHHFFddo...",
+  "...oddddFFFHHHHHHHHHHHHHHHHHHHHHHHAAHHHHFFFdo...",
+  "..odddddFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFddo..",
+  "..oddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddo..",
+  "..odddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddo..",
+  "..oddddFFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFdddo..",
+  "..oddddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFddddo..",
+  "..oddddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddddo..",
+  "...oddddddFFHHHHHHHHHHHHHHHHHHHHHHHFHFFFddddo...",
+  "...oddddddFFFHHHHHHHHHHHHHHHHHHHHHFFFFFFddFco...",
+  "....oddddddFFFFFHHHHHHHHHHHHHHHHFFFFFFFFFFFFo...",
+  "....oFFFddddFFFFFFFHHHHHHHHHHHFFFFFFFddFFFFo....",
+  ".....oFFFddddddFFFFFFFFFFFFFFFFFFFdddFFFFFo.....",
+  "......oFdddddddddddFFFFFFFFFFddddFFdFFFFFo......",
+  ".......ooddFFFFdddddddddddddddddFFFddcFoo.......",
+  ".........oooFFFFdddddddddddddddccFFoooo.........",
+  "............oooooddddddddddddddoooo.............",
+  ".................oooooooooooooo.................",
+];
 
-// The goblin on a 32-cell grid, half turned: a tuft of brown hair, a pale
-// left ear and a big right one, angry brows over red eyes (i l), a smirk, a
-// leather vest on straps (a b d g j m) over green skin (c e h k n, the shade
-// to the light), a club raised in its right hand and bowed legs. The cursed
-// goblin is its own violet palette with gold eyes, as the golden slime is: its
-// skin's light violet keeps it off the cave floor (luma 54), where an old
-// darker purple vanished.
+// The goblin on a 32-cell grid, the second sheet's, half turned to the left:
+// a brown tuft, a small left ear and a big pointed right one, dark lids over
+// red eyes (r), a grin with a fang (w), green skin (E F G, the shade to the
+// light), a leather vest (B C) over a belt (y), a club (H) in its right hand
+// and bowed legs; GOBLIN_DOWN_32 is the same goblin facing the camera.
+// GOBLIN_BODY_32 is the first sheet's goblin that the battle stands on. The
+// cursed goblin is its own violet palette with gold eyes, as the golden slime
+// is: its skin's light violet keeps it off the cave floor (luma 54), where an
+// old darker purple vanished.
 export const GOBLIN_PALETTE = {
   o: 0x040403,
   a: 0x3c2127,
@@ -185,6 +389,16 @@ export const GOBLIN_PALETTE = {
   l: 0xd28549,
   m: 0xb3a847,
   n: 0x9fd040,
+  B: 0x48291f,
+  C: 0x7a4a2c,
+  H: 0xa8683e,
+  D: 0x71672e,
+  E: 0x6f8a2a,
+  F: 0x98a937,
+  G: 0xb6c64a,
+  r: 0xe8462a,
+  w: 0xe9e4c6,
+  y: 0xc9a640,
 };
 export const CURSED_GOBLIN_PALETTE = {
   o: 0x0c0410,
@@ -202,8 +416,18 @@ export const CURSED_GOBLIN_PALETTE = {
   l: 0xfde68a,
   m: 0xc3b8d8,
   n: 0xc99af0,
+  B: 0x2e2438,
+  C: 0x574766,
+  H: 0x8a7fa8,
+  D: 0x5a4070,
+  E: 0x7a4fb0,
+  F: 0xa06ad0,
+  G: 0xc49af0,
+  r: 0xf5c518,
+  w: 0xe9e4c6,
+  y: 0xfde68a,
 };
-const GOBLIN_32 = [
+const GOBLIN_BODY_32 = [
   "................................",
   "................................",
   "................................",
@@ -237,91 +461,209 @@ const GOBLIN_32 = [
   "................................",
   "................................",
 ];
-
-// TROLL KING on a 48-cell grid: a hulking hunched body built of rounded
-// masses (deltoids, pecs, a lit gut, heavy forearms) each shaded on its own
-// under one light from the top left, long arms with knuckled fists near the
-// ground, a small head sunk between the shoulders under a gold crown (y Y o,
-// a red gem g and two small ones), an angry brow ridge over small yellow
-// eyes, a broad nose, an underbite with tusks (t) and lower teeth, a
-// loincloth and short bowed legs. Its crown reaches the top row: at 2x in
-// battle that is y 264, under the enemy window (to 200).
-export const TROLL_PALETTE = {
-  K: 0x141c14,
-  S: 0x4a584c,
-  s: 0x6f7f70,
-  L: 0x98a598,
-  H: 0xc5cdc5,
-  e: 0xffd166,
-  r: 0x7c2d12,
-  R: 0x4a1a0a,
-  t: 0xe5e0c8,
-  o: 0xb45309,
-  y: 0xfacc15,
-  Y: 0xfde68a,
-  g: 0xdc2626,
-  // the battle grid's (art/hdBosses.ts): the tusks' and nails' shaded side,
-  // the crown stones' glint
-  T: 0xb3ad94,
-  G: 0xfecaca,
-};
-const TROLL_48 = [
-  ".................KK....KK....KK.................",
-  ".................KYK..KYyK..KyK.................",
-  ".................KYK..KYyK..KoK.................",
-  ".................KYYKKyyyyKKyoK.................",
-  ".................KYYYYyyyyyyyoK.................",
-  ".................KYYYYYYYYYYYyK.................",
-  ".................KygyyyYgyyygoK.................",
-  ".................KyyyyyggyyyooK.................",
-  ".................KooooooooooooK.................",
-  ".................KKKKKKKKKKKKKK.................",
-  ".................KHHHLLLLLLLssK.................",
-  ".................KKKKLLLLLsSKKK.................",
-  ".................KHSKKKsLLSKKKK.................",
-  ".................KLSeeKsLLSKeeK.................",
-  "....KKK.........KKLSSSsLLLsSSSKK.........KKK....",
-  "..KKHHHKKK....KKHKsssKLLLsSKSSKsKK....KKKsssKK..",
-  ".KHHHHHHLLK..KHHHKstsKLsSSSKStKsSSK..KLLsssSSSK.",
-  "KHHHHHHLLsKKKHHHSKKtKLKKsKKKKtKssSSKKKLsssSSSSSK",
-  "KHHHHHLLLsSKHHHSKHHtKKKKKKKKKtKSsSSSKssssSSSSSSK",
-  "KHHHHLLLssSKHHHKLLLKtKtKtKtKtKSKSSSSKsssSSSSSSSK",
-  "KHHHLLsssSSKHHHLKsssSKKKKKKKSSKSSSSSKSSSSSSSSSSK",
-  "KLLLLsssSSKHLLLLLKKKKSSSSSKKKKSSSSSSSKSSSSSSSSSK",
-  ".KLsssSSSSKSLLssssSSSKKSKKSSSSSSSSSSSKSSSSSSSSK.",
-  "..KsSSSSSSKHSsssSSSSHHHLLLLsSSSSSSSSSKSSSSSSSK..",
-  "..KHSSSLsSKHLSSSHHHHHHHLLLLsssSSSSSSSKsSSSSSSK..",
-  "..KHHLLssSKLLLLHHHHHHHLLLLssssSSSSSSSKSSSSSSSK..",
-  "..KHLLssSSKLLHHHHHHHHLLLLssssSSSSSSSSKSSSSSSSK..",
-  "...KHHHHLKLLLHHHHHHHLLLLsssssSSSSSSSSSKssSSSK...",
-  "...KHHHLLsKLHHHHHHLLLLLsssssSSSSSSSSSKssSSSSK...",
-  "..KHHHHLLsSKHHHHLLLLLLsssssSSSSSSSSSKssSSSSSSK..",
-  "..KHHHLLssSKHHLLLLLLsssssSSSSSSSSSSSKsSSSSSSSK..",
-  "..KHHLLssSSKLLLLLLssssssSSSSSSSSSSSSKSSSSSSSSK..",
-  "..KLLLsssSSKLLLLssssssSSSSSSSSSSSSSSKSSSSSSSSK..",
-  "..KLLsssSSSKSsssssssSSSSSSSSSSSSSSSSKSSSSSSSSK..",
-  "..KssssSSSSKSsssssSSSSSSSSSSSSSSSSSSKSSSSSSSSK..",
-  "...KHHHHLLLRKKKKSSSSSSSSSSSSSSSSKKKKRKsssSSSK...",
-  "...KHHHLLLsRRRRRKKKSSSSSSSSSSKKKRRRRRKssSSSSK...",
-  "..KHHHLLssSKrrrrrrrKKKKKKKKKKRRRRRRRKsSSSSSSSK..",
-  "..KHSLSsSSSKrrrrrrrrrrrrrrrrRRRRRRRRKSSKSKSKSK..",
-  "..KLKsKsKSSKKKKKKKKrrrrrrrrrRKKKKKKKKSSKSKSKSK..",
-  "...KssSSSSKLLLsssSSKrrrrrrrrKssssSSSSKSSSSSSK...",
-  "....KKKKKKLLLsssSSSKRRRRRRRRKsssSSSSSSKKKKKK....",
-  ".........KLLsssSSSSKRRRRRRRRKsSSSSSSSSK.........",
-  ".........KssssSSSSSKKKKKKKKKKSSSSSSSSSK.........",
-  ".......KKsssSSSSSSK..........KSSSSSSSSSKK.......",
-  ".......KSSSSSSSSSSK..........KSSSSSSSSSSK.......",
-  ".......KKSSSSSSSSKK..........KKSSSSSSSSKK.......",
-  ".........KKKKKKKK..............KKKKKKKK.........",
+const GOBLIN_32 = [
+  "................................",
+  "................................",
+  "................................",
+  ".................oo.............",
+  "..............o.oCBoo.o.........",
+  ".............oCoBCCBCoBo........",
+  "...........ooFGGGGGGFFBBo.......",
+  "...........oFGGGGGGGFFFEo.......",
+  "..........oEFGGGGGGGGFFEEo......",
+  "..........oEFGGGGGGGGFFFEo......",
+  ".........ooEGGGGGGGGGGFFEo..oo..",
+  ".........oFooGGGGGGooFFFEFooFo..",
+  ".........oFEEooGGGooFFFFEFFCFo..",
+  "..........oErooGGGoroFFFEFCCFo..",
+  "..........oEFGGGFGGGGGFFEECooo..",
+  "...........oEGoooooGFFFEEoo.....",
+  "....oo.....oEEGwGFFFFFEEo.......",
+  "...oHCo.....oEEFFFFFFEEo........",
+  "...oHHCo...oFoBBBBBBBBEEo.......",
+  "....oHCCo.oEEBBCCCCCBBFEo.......",
+  "....oCCCo.oEoBBBBBBBBBFFEo......",
+  ".....oCCCoFFByyyyyyyBoFEo.......",
+  "......oCCooEBBBBBBBBBoFEo.......",
+  ".......ooo.oBBCCooCBBooo........",
+  "...........oEBBo..oBBEo.........",
+  "...........oEFEo..oEFFo.........",
+  "..........oEEEo...oEEEo.........",
+  "..........ooooo...ooooo.........",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const GOBLIN_DOWN_32 = [
+  "................................",
+  "................................",
+  "................................",
+  ".................oo.............",
+  "..............o.oCBoo.o.........",
+  ".............oCoBCCBCoBo........",
+  "...........ooFGGGGGGFFBBo.......",
+  "...........oFGGGGGGGFFFEo.......",
+  "..........oEFGGGGGGGGFFEEo......",
+  "..........oEFGGGGGGGGFFFEo......",
+  ".......oo.oEGGGGGGGGGGFFEo..oo..",
+  ".......oFoFoGooGGGGGGooFEFooFo..",
+  ".......oFCFEGEooGGGooFFFEFFCFo..",
+  "........oooEGrooGGGoroFFEFCCFo..",
+  "..........oEFGGGFGGGGGFFEECooo..",
+  "...........oEGooooooFFFEEoo.....",
+  "....oo.....oEEGGwGFFFFEEo.......",
+  "...oHCo.....oEEFFFFFFEEo........",
+  "...oHHCo...oFoBBBBBBBBEEo.......",
+  "....oHCCo.oEEBBCCCCCBBFEo.......",
+  "....oCCCo.oEoBBBBBBBBBFFEo......",
+  ".....oCCCoFFByyyyyyyBoFEo.......",
+  "......oCCooEBBBBBBBBBoFEo.......",
+  ".......ooo.oBBCCooCBBooo........",
+  "...........oEBBo..oBBEo.........",
+  "...........oEFEo..oEFFo.........",
+  "..........oEEEo...oEEEo.........",
+  "..........ooooo...ooooo.........",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
 ];
 
-// The wolf on a 32-cell grid, side-on and facing left (the field mirrors it
-// walking right, a roamer or a companion): spiky ears and ruff, an amber eye
-// (k), a pale muzzle and chest (l m) to a black nose, a grey-violet coat lit
-// along its back (b d e f h, the shade to the light), a raised bushy tail and
-// four legs mid-stride. Its outline clears the forest's scrub too (a
-// companion follows into it).
+// TROLL KING on a 48-cell grid, the second sheet's troll half turned to the
+// left: a hulking green body (c e g i j, the shade to the light) with a brown
+// mane and loincloth (b d f h), red eyes (r) under heavy brows, a grin with
+// tusks (w) and a club in its right hand, and on its head a gold crown (Y y u,
+// two red gems) the sheet does not draw: it is a KING, as the KING SLIME is.
+// TROLL_UP_48 is its back. The battle draws it doubled (art/hdBosses.ts);
+// the crown's top is y 288 there, under the enemy window (to 200).
+export const TROLL_PALETTE = {
+  o: 0x080606,
+  a: 0x090808,
+  b: 0x3d2c2b,
+  c: 0x484a27,
+  d: 0x684139,
+  e: 0x59612b,
+  f: 0x785a3b,
+  g: 0x68772a,
+  h: 0xaa714a,
+  i: 0x899d30,
+  j: 0xa8b93d,
+  r: 0xe5383b,
+  w: 0xefe9d4,
+  Y: 0xfde68a,
+  y: 0xfacc15,
+  u: 0xb45309,
+};
+const TROLL_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "...................oo...oo...oo.................",
+  "...................oYo.oYyo.oyo.................",
+  "...................oYYooYyyooyo.................",
+  "...................oYYYyyyyyyuo.................",
+  "...................oYYYYYYYYYYo.................",
+  "...................oyyryyyyryuoooo..............",
+  "...................ouuuuuuuuuuobbbo.............",
+  "..................ooooooooooooobddo.............",
+  "..................ogiijjjjjjjgeecbbo............",
+  ".................obijjjjjjjjjjigcbbo............",
+  "...............ooaijjjjjjjjjjjjigeebo...........",
+  "...............obaijjjjjjjjjjjiigeeeo...........",
+  "...............oeeijjjjjjjjjjjiieeeebooo........",
+  "...............obiijjjjjjjjjjjiieeeeijieo.......",
+  "................ogibjjjjjjjbjjiieeejjjiffo......",
+  "...............obeaibbjjjjbbibiieeijggfdddo.....",
+  "..............obbbairojjjoorbdigeeieeffddbo.....",
+  "..............odababbiiiibabdiigeeeeeffdbo......",
+  "..............ofaebdgjggjiabhiiigefgeeeabo......",
+  ".............obfciiiojjjijjjojiigffgeecao.......",
+  ".....oo......obfcijiowoooowojjiieddeeeeebo......",
+  "....oaaoo....offcbiiiiiiiiijjjigeaeeeieffao.....",
+  "...obhhfbo..ofgigbeiiigaeagjjigebbegjjiffdo.....",
+  "..obfhhfdo.obgiiicceggeiijijiiebbbeijjhhhfeo....",
+  "..odfhfddbobiiiigccbegiijjigeebbbbeiihhhhggo....",
+  "..odddddbaaaijjhfdbbbbceeeeebbbbbbceefhiiiio....",
+  "..odddddbbaggihhfdbbobbbaaabbbcbbbbbefgjjjiio...",
+  "..obbdddbbbgiigedbaoobbcbbccccedbbbbabejjjiio...",
+  "...obbbdbbbbieeecbo..obcccceeggddbbbbaeijjigo...",
+  "...obbbbbbbbbcecbo...obbcccccccdbbbabaijjjigo...",
+  "....obbbbbbbbddco...obbbbbcggbbbbbbbaeijjjigo...",
+  ".....oabbbbggdddo..obbbbbbdgffddbbbbacijjjibo...",
+  "......oagihgdbdbo.obddbbbbddffddbbbbabcfiigo....",
+  "......oadgfdbbbao.oedddbbddffddbbddbbbbdfgeo....",
+  ".......obddddbao.ooggdddbbbbbbbbbceiibbbddao....",
+  ".......oaddddbo..obeeecbbbaobbbbbcijigbbaao.....",
+  "........ooobbbo..oacccbbbbo.oooabcijigcbao......",
+  "...........oooo..oabcbbbbo.....obccggecbo.......",
+  "................obbddbbbbo......obceeeedo.......",
+  "................oabddbbboo......obddeeddo.......",
+  ".................ooooooo........ooddcfdbo.......",
+  "..................................oooooo........",
+];
+const TROLL_UP_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  ".................oo...oo...oo...................",
+  ".................oYo.oYyo.oyo...................",
+  ".................oYYooYyyooyo...................",
+  ".................oYYYyyyyyyuo...................",
+  ".................oYYYYYYYYYYo...................",
+  ".................oyyyyyyyyyuo...................",
+  ".................ouuuuuuuuuuo...................",
+  "...............ooooooooooooooo..................",
+  "...............oadffhhhhffffoo..................",
+  "..............oagffhiijjihfffao.................",
+  ".............oeiigiiijjjjjiigeao................",
+  "............oaiiggiijjjjjjiiieao................",
+  "............ogiiigiijjjjjjiiigfdo...............",
+  "............oiiijiiijjjjjjiiiiffdo..............",
+  "...........ofiijjihijjjjjjjiiiiiifo.............",
+  "..........oafijjjjhhjjjjjjjiijjjiio.............",
+  "..........oddfjjjjhhijjjjjjijjjjiifo............",
+  ".........oadfijjiihhijjjjiiijjjjjifo............",
+  ".........oafiiiiiihhijjjigiijjjjiffo............",
+  "..........ogiiiiiihhhhhiffijjjjjifao............",
+  "..........oaiiiiiighhfffffijjjjiifdo............",
+  "...........ofiijjigfeeffgijiiiiiiffo............",
+  "...........oafiiieefeeegiiiiiiijihfo............",
+  "...........oaffeeecceiijjiigggiihhufo...........",
+  "...........offfdcccgiiiiiiigeefuhhhfo...........",
+  "..........ociiffaaceggggggigccfuhjiio...........",
+  "..........ofiiigcacceegggeeeccahjjiiao..........",
+  "..........ofhiigaaaddffeedddaaagjjiigo..........",
+  ".........oaffffcaabdddfufdddbaaegiiggo..........",
+  ".........odffffaaccddddffddddbaagiggeo..........",
+  ".........offffcaacccdfffffggeeaddgfefo..........",
+  ".........oafcccaaeccefggggiigeaddfffo...........",
+  "..........occccoaeeecfffggiiieaddfffo...........",
+  "...........oooooceggcccaagiiigcaaaao............",
+  "................ocgeecaoacgiggcaaoo.............",
+  "................occccco.oacceccao...............",
+  "...............occcccco..occcccao...............",
+  "..............oaaccccao.oabdfccao...............",
+  "...............oooooooo.ooabfcaao...............",
+  "..........................oooooo................",
+];
+
+// The wolf on a 32-cell grid, the second sheet's shaggy wolf side-on and
+// facing left (the field mirrors it walking right, a roamer or a companion):
+// two pointed ears, a white brow over an amber eye (k), a pale muzzle (F G)
+// to a black nose, an open red mouth (r), a grey-violet coat (B C D, the
+// shade to the light), a bushy tail lit along its top and four legs;
+// WOLF_DOWN_32 is its front, WOLF_UP_32 its back. WOLF_BODY_32 is the first
+// sheet's wolf that the battle stands on. Its outline clears the forest's
+// scrub too (a companion follows into it).
 export const WOLF_PALETTE = {
   o: 0x06030c,
   a: 0x28232f,
@@ -337,8 +679,16 @@ export const WOLF_PALETTE = {
   k: 0xf1a029,
   l: 0xcdb7c7,
   m: 0xf3e6e9,
+  A: 0x171127,
+  B: 0x4a4273,
+  C: 0x655a80,
+  D: 0x80729b,
+  E: 0xb29eb4,
+  F: 0xd9ccdb,
+  G: 0xf2e4eb,
+  r: 0xa8323e,
 };
-const WOLF_32 = [
+const WOLF_BODY_32 = [
   "................................",
   "................................",
   "................................",
@@ -372,11 +722,123 @@ const WOLF_32 = [
   "................................",
   "................................",
 ];
+const WOLF_32 = [
+  "................................",
+  "................................",
+  "................................",
+  "..........oo.....oo.............",
+  ".........oBo....oBo.............",
+  ".........oBAo..oBBAo............",
+  "........oBBBAooBBBBo............",
+  "........oBBBBBBBBBBo............",
+  ".......oBBBBBBBBBBBo............",
+  "......oBBBBCCCCCCBBAo...........",
+  "......oBBBCCCCCCCCBBAo..........",
+  "...oo.oBBBBCCCCCCCBBBBooo.......",
+  "..oDDoBDBBCCCCCCCCBBBCDDCoo.....",
+  "..oBDDBBECCFFGGCCCCBBCCDDCCo....",
+  "..oBBCBBDCCCGkoCCEFDBCCCCCCo....",
+  "..oBBBEEBCCCBFoGGEEBABBBBBBBo...",
+  "...oBBoFFDDFEGGGGFFBABBBBBBBo...",
+  "...oBBBDDGGGGGGGFFBCACBBBBBBo...",
+  "....oBBBorroGGFFFBBCACBBBBBBo...",
+  ".....oBBoFGBEDCCCCCCAEBBBBBBo...",
+  "......oCCCCCFCCCCCCDDDBBBBBBo...",
+  ".......oCCCCCEDCCCCCDDBBoooo....",
+  "........oCACCCECACCCDDDo........",
+  ".........oCCCCCCDCCCDEo.........",
+  "........oCDCCooBBEBBEEo.........",
+  "........oFCBo..oEEBoooo.........",
+  "........oECBo.oEEEo.............",
+  "........oooo...oooo.............",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const WOLF_DOWN_32 = [
+  "...............ooo..............",
+  "............oooABBo.............",
+  "...........oBAABBBo.............",
+  "........oooBBBBBBBBo............",
+  ".......oDDBBBBBBBBBBo...........",
+  ".......oDABBBBBBBBBBo...........",
+  ".......oDBBBBCBBCCBBBo..........",
+  ".......oCBBCCCCCCCCBBo..........",
+  ".......oBBCCCCCCCCCBBBo.........",
+  ".......oBCCCCCCCCCCBBBo.........",
+  ".......oCCCCCCCCCCCCBBo.........",
+  "......oDDCCCCCCCCCCBBBBo........",
+  "......oDDFFCCCCFFCCCBBBo........",
+  "......oEEFkoCCokFCCCBBBo........",
+  "......oBEEGGFFGGECCCBBBo........",
+  ".......oEEGFooFGECCBBBBo........",
+  ".......oEEFrrrrFEFFDBBCDo.......",
+  "......oEEEForroFCFFDBBDDo.......",
+  "......oFEEBBBBCEDCCDDFGEo.......",
+  ".....oEFDCBDEEFBCEEDCBFEBo......",
+  ".....oDEDCCEFFFGFFFECBFFDo......",
+  "......oECCFFFFEEEFFFECFDDo......",
+  ".......oCCFFFEooCCFGFCooo.......",
+  "........oCFFEo..oBDGEo..........",
+  "........oBFEDo...oDFEo..........",
+  ".......oDBBDo....oCFDDo.........",
+  ".......ooADDo....oDBBBo.........",
+  ".........ooo......oooo..........",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const WOLF_UP_32 = [
+  "................................",
+  "...........oo......oo...........",
+  "..........oBBooooooBBo..........",
+  "..........oBBBBBBBBBBo..........",
+  "..........oBBBBBBBBBBo..........",
+  ".........oABBBBBBBBBBBo.........",
+  "........oABBBBBBBBBBBBBo........",
+  "........oBBCCCCCBBBBBBBo........",
+  ".......oABBCCCCCCCCBBBBBo.......",
+  ".......oBBBCCCCCCCCCBBBBo.......",
+  ".......oBBBCCCCCCCCCCBBBo.......",
+  ".......oBBCCCCCCCCCCCCBBo.......",
+  "......oBBCCCCCCCCCCCCCCBBo......",
+  "......oBBCCCCCCCCCCDCCCBBo......",
+  "......oBBDDGFDDCCCDDDCCCo.......",
+  ".......oBDEGFDDCBDDDDEEAo.......",
+  ".......oCDEFFBDDBBFDEFFBo.......",
+  ".......oBBEEABBCCBBFFFCBo.......",
+  "......oADCCABBCCCBBBBBCCCo......",
+  "......oCCCBBBBCCCCBBBBCCCo......",
+  "......oACCABBCCCCCBBBBBEFo......",
+  ".......oDCABBCCCCCBBBBBEo.......",
+  "........ooABBDCCCCCBBBDBo.......",
+  "..........oBBACDCCCABooo........",
+  "..........oBBAEEECCCo...........",
+  "...........oDAEEECAo............",
+  "............oooEEAoo............",
+  "...............ooo..............",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
 
-// NIGHT WISP on a 32-cell grid: a lavender ghost (a b c d e f g, the shade to
-// the light) drifting left, its ragged hem trailing off to the right, one dark
-// hollow for a face with pale glints, its outline a deep navy.
-export const WISP_PALETTE = { o: 0x100852, a: 0x4f3e97, b: 0x876ed2, c: 0x9c83e6, d: 0xb99ff4, e: 0xcfbbfc, f: 0xe3d6fd, g: 0xf4ebfd };
+// NIGHT WISP on a 32-cell grid, the second sheet's will-o'-the-wisp: a blue
+// flame of three tongues (a b c d e, the shade to the light) round a white
+// core (w) with a face in it, outlined in a deep navy; WISP_DOWN_32 faces the
+// camera and WISP_UP_32 is its back, the face gone. The battle draws it
+// doubled (art/hdMonsters.ts).
+export const WISP_PALETTE = {
+  o: 0x0a1240,
+  a: 0x1238a8,
+  b: 0x1d5ee8,
+  c: 0x3f8cff,
+  d: 0x7cc4ff,
+  e: 0xc4ecff,
+  w: 0xffffff,
+};
 const WISP_32 = [
   "................................",
   "................................",
@@ -386,30 +848,98 @@ const WISP_32 = [
   "................................",
   "................................",
   "................................",
-  "............oooooo..............",
-  "...........obbdaddo.............",
-  "..........oddeeeddco............",
-  ".........oddffffeedbo...........",
-  "........oddffffffeeco...........",
-  "........odffffffffedco..........",
-  ".......odfffffffffeedcoo........",
-  ".......odffoofffffeedccao.......",
-  ".......odfooooggoffedccao.......",
-  ".......odooooogooffeedcbdoo.....",
-  ".....ooddfoooooooffeeeeeddbo....",
-  "....oabbdfoooooofffffffdddo.....",
-  "....ocbbeffoooofffffddddbo......",
-  "....occbfffffoffffffdcbao.......",
-  ".....obbdffffffffffeedbo........",
-  "......obdeffffffeffeedbo........",
-  ".......oddefffffdefeddbo........",
-  ".......oaddeeffedeeedbo.........",
-  "........oddddefdddeddco.........",
-  ".........odcdddddbdccao.........",
-  "..........obccddbbocco..........",
-  "...........ooobddo.ooo..........",
-  "..............oaao..............",
+  "................................",
+  "................................",
   "...............oo...............",
+  "..............obo...............",
+  "..............obbo..............",
+  ".............obcbo..............",
+  ".......oo...obccbbo.............",
+  "......obbo.obbcccbbo..ooo.......",
+  "......obbbobbbccccbboobo........",
+  "......obbccbcccdccbbbbbo........",
+  ".......obcccccdddcccccco........",
+  "......obbcdcdddeddcdccco........",
+  "......obbcddddeeeddddcbbo.......",
+  ".....obcccdeeeeeeeeddccbbo......",
+  ".....obccdeewwwwwweedcccbo......",
+  ".....obbcddaawwwaawddcccbo......",
+  "......obcddwawwwawwedccbo.......",
+  "......obbdewwwbbwwwedccbo.......",
+  ".......obcdeewwwweeddccbo.......",
+  ".......obbcddewweeddccbo........",
+  "........obbcdddeeddccbo.........",
+  ".........oobccdddccbbo..........",
+  "...........ooocccbooo...........",
+  "..............oooo..............",
+];
+const WISP_DOWN_32 = [
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................o...............",
+  "...............obo..............",
+  "...............obo..............",
+  ".......oo.....obbbo.............",
+  ".......oo....obbcbbo............",
+  ".......obo..obbccbbo..ooo.......",
+  ".......obboobbbcccbboobbo.......",
+  ".......obcbbbcccdccbbbbbo.......",
+  ".......obccbcccdddccbcccbo......",
+  ".......obcddcddddddcccccbo......",
+  "......obbbdddddeeddddccbbo......",
+  ".....obbccddeeeeeeeddcbbbbo.....",
+  ".....obbcceewwwwwwwweecbbbo.....",
+  ".....obbcddwaawwaawwwdccbbo.....",
+  "......obcddwwawwawwwwdccbo......",
+  "......obbcdwwwwwwwwwwdcbo.......",
+  ".......obcdeewwbbwweedbbo.......",
+  ".......obbcdddewwwdddcbbo.......",
+  "........obccddddddddcbbo........",
+  ".........oobbddddcccboo.........",
+  "...........oobcccbbbo...........",
+  ".............ooooooo............",
+];
+const WISP_UP_32 = [
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................oo..............",
+  "...............obo..............",
+  "..............obbo..............",
+  "..............obbbo.............",
+  "..........o..obcccbo.o..........",
+  ".........oboobccccbbobo.........",
+  "........obbbbbcddcbbbbo.........",
+  "........obbcbcdddcbbbcbo........",
+  "........obccccddddccccbo........",
+  "........obcddddeeddddcbo........",
+  ".......obbcdddeeeddddcbo........",
+  ".......obedddeewweeddebbo.......",
+  ".......obeddeewwwweddeebo.......",
+  "......obcedeewwwwweeddecbo......",
+  "......obcddedwwwwweedddbbo......",
+  "......obcdeeddwwweewedebbo......",
+  "......obcedewewwwdwwedebo.......",
+  ".......obedewwwwwwwedeebo.......",
+  ".......obeddeewwwweddebbo.......",
+  "........obeddeeeeeddeebo........",
+  "........obbcdddedddccbo.........",
+  ".........oobbccccccbboo.........",
+  "...........oobbbbbboo...........",
+  ".............oooooo.............",
 ];
 
 // frost moth on a 32-cell grid: four frosted wings with an eye-spot each, a
@@ -527,9 +1057,9 @@ const YETI_32 = [
   "................................",
 ];
 
-// GLACIER GOLEM: MOSS_GOLEM_48 (below) in ice, its stone a pale blue (a b e h
-// j, the shade to the light), its moss glowing crystal (c d f g i) and its
-// eyes (k) a dark navy, as the golden slime recolours the slime.
+// GLACIER GOLEM: the MOSS GOLEM's grids (below) in ice, its stone pale blues
+// and its moss glowing crystal in both drawings' chars, as the golden slime
+// recolours the slime.
 export const ICE_GOLEM_PALETTE = {
   o: 0x07141f,
   a: 0x1e3a5f,
@@ -543,6 +1073,20 @@ export const ICE_GOLEM_PALETTE = {
   i: 0xcffafe,
   j: 0xe6f7ff,
   k: 0x0a2540,
+  A: 0x0a1a2e,
+  B: 0x0b4a5e,
+  C: 0x0e6478,
+  D: 0x2e5a80,
+  E: 0x3f6f99,
+  F: 0x0e7490,
+  G: 0x5f8fb8,
+  H: 0x1fa6c4,
+  I: 0x7fb3d5,
+  J: 0x9cc6e2,
+  K: 0x22d3ee,
+  l: 0xb9e2f5,
+  m: 0x67e8f9,
+  n: 0xe6f7ff,
 };
 
 // Volcano roster. The magma slime is SLIME_32 again in a molten ramp, the
@@ -557,118 +1101,124 @@ export const MAGMA_SLIME_PALETTE = {
   g: 0xf97316,
   h: 0xfdba74,
   i: 0xfef3c7,
+  B: 0x7c2d12,
+  C: 0xc2410c,
+  D: 0xe2580e,
+  E: 0xf26f1a,
+  F: 0xfb923c,
+  w: 0xfef3c7,
 };
-// fire imp on a 32-cell grid: bone horns (pale on their lit side, so they read
-// on the ash), slanted glowing eyes, a fanged grin, flame-orange wings on
-// their bones and a lit tail tip
+// fire imp on a 32-cell grid, the second sheet's red devil facing the camera:
+// pale curved horns (h H), angry eyes with a white glint (w), a small grin,
+// bat wings at its sides (a b c, its darker reds) and stubby legs. The battle
+// draws it doubled (art/hdMonsters.ts).
 export const FIRE_IMP_PALETTE = {
-  K: 0x1c0a0a,
-  R: 0x991b1b,
-  r: 0xdc2626,
-  l: 0xef4444,
-  h: 0xf87171,
-  O: 0xc2410c,
-  o: 0xf97316,
-  a: 0xfb923c,
-  y: 0xfde047,
-  Y: 0xfef9c3,
-  n: 0x78716c,
-  N: 0xd6d3d1,
+  o: 0x140408,
+  a: 0x180610,
+  b: 0x791935,
+  c: 0x901936,
+  d: 0xb91938,
+  e: 0x68434a,
+  f: 0xe02236,
+  g: 0xfb2c3e,
+  h: 0x9b7876,
+  H: 0xd8c8b4,
+  w: 0xfff4ec,
 };
 // GILDED IMP (the volcano's jackpot, met only as a runner, ui/Runner.ts): the
-// fire imp cast in gold, amber in its shade, pale gold wings, its eyes and
-// the flame at its tail's tip aquamarine. The outline and the horns are the fire imp's own, which hold
-// on the ash and the scorch.
+// fire imp cast in gold, amber in its shade and its wings, its glint
+// aquamarine. The outline and the horns are the fire imp's own, which hold on
+// the ash and the scorch.
 export const GILDED_IMP_PALETTE = {
-  K: 0x1c0a0a,
-  R: 0x92400e,
-  r: 0xd97706,
-  l: 0xf59e0b,
-  h: 0xfcd34d,
-  O: 0xb45309,
-  o: 0xfbbf24,
-  a: 0xfde68a,
-  y: 0x67e8f9,
-  Y: 0xecfeff,
-  n: 0x78716c,
-  N: 0xd6d3d1,
+  o: 0x1c0a0a,
+  a: 0x2a1606,
+  b: 0x92400e,
+  c: 0xa8560e,
+  d: 0xd97706,
+  e: 0x6b4a2a,
+  f: 0xf59e0b,
+  g: 0xfcd34d,
+  h: 0x9b7876,
+  H: 0xd8c8b4,
+  w: 0xecfeff,
 };
 const FIRE_IMP_32 = [
   "................................",
-  "................................",
-  "........Nn............Nn........",
-  "........Nn............Nn........",
-  "........Nn............Nn........",
-  ".........Nn..........Nn.........",
-  "..........Nn.KKKKKK.Nn..........",
-  "...........NKhhllllKN...........",
-  "...........KhhhlllrrK...........",
-  "..........KKKllllrrrKK..........",
-  "..........KlYyylrYyyKK..........",
-  "..........KllyyrryyrRK..........",
-  "..........KrrrrrrrrRRK..........",
-  ".KKK......KrKrrrrrRKRK......KKK.",
-  "KaaaKK.....KKKKKKKKKK.....KKoooK",
-  "KOaaaaKK.....YKKKKY.....KKooooOK",
-  "KaOaaOaaKK...KllllK...KKooOoOOOK",
-  "KooOooOoooK.KllllrrK.KoooOOOOOOK",
-  ".KKooooOoolKlllllrrrKRoOOOOOOKK.",
-  ".K.KooooolllllllrrrrRRROOOOOK.K.",
-  ".K..KKoorroKllrrrrrrKORROOKK..K.",
-  "....K.KOrKK.KrrrrrrK.KKROK.K....",
-  "....K..KK...KrrrrrrK...KK..Ky...",
-  "............KrrrrrRRK......yyy..",
-  "............KrrKKRRRKK.....yYYy.",
-  "............KrK..KRK.KK....yYyy.",
-  "............KRK..KRK..KKK.KKKy..",
-  "............KRK..KRK....KKK.....",
-  "...........KKKK..KKKK...........",
+  ".........o...........oo.........",
+  ".......ooo...........oHoo.......",
+  ".......oHo...........oHHo.......",
+  ".......oHo...ooooooo..oHHo......",
+  "......ohhHooodddddddoohhHo......",
+  "......ohhHHHbdffffffdbhHHo......",
+  ".......ohHHHbbfgggfffdbHho......",
+  ".......ohhhhbdgggggggfdbho......",
+  "........oeeedffgggggggfbo.......",
+  ".....oo.obbdffgggggggggfo.......",
+  ".....obobbddfabggggggbafaoo.....",
+  "....obbbbabdfgooggggoogfgco.....",
+  "....obbbbaddfgwoggggowgfabo.....",
+  "...obcbcbbdfgggggggggggfacco....",
+  "...occbdbbbffgggggggggggacco....",
+  "...occabbcbddffgfggggggfaobo....",
+  "...obobaooaaddfffoogbffbo.oo....",
+  "....o.oo..oabbbdfgfgffao........",
+  "......oo.obddddbbbbbbbbo........",
+  "......obobffddfffbddbddbo.......",
+  "......oddfffbbfgggfdbddfdo......",
+  "......obcggcaddggggdaaffdo......",
+  ".......ocdfbadddffddbbddo.......",
+  "........oboadggcdddffaoo........",
+  ".........o.odfgdoadfdo..........",
+  "...........obcbo.odfco..........",
+  "...........obddo.obdco..........",
+  "............oooo..ooo...........",
   "................................",
   "................................",
   "................................",
 ];
-// side-on fire lizard on a 32-cell grid: flame tongues along its spine (a
-// white-hot root, yellow, orange tips), dark spots, a pale belly, an eye with
-// a pupil and a tail hooked under it
+// SALAMANDER on a 32-cell grid, the second sheet's little red dragon side-on
+// and facing left: horns and a wing behind its head (a b c, its darker reds),
+// an eye with a glint (w), open jaws with teeth at (3, 15) (fx.ts
+// fx-spit-fire's focus), a yellow belly (g) and a tail; SALAMANDER_DOWN_32
+// is half turned to the camera. The battle draws it doubled.
 export const SALAMANDER_PALETTE = {
-  K: 0x1c0a0a,
-  d: 0x7c2d12,
-  O: 0xc2410c,
-  o: 0xf97316,
-  l: 0xfb923c,
-  h: 0xfdba74,
-  b: 0xfcd34d,
-  y: 0xfde047,
-  Y: 0xfef9c3,
-  w: 0xfef3c7,
+  o: 0x140204,
+  a: 0x400d19,
+  b: 0x591a1b,
+  c: 0x912329,
+  d: 0xb82d2f,
+  e: 0xde432f,
+  f: 0xf76024,
+  g: 0xf89d30,
+  w: 0xf7f8fa,
 };
 const SALAMANDER_32 = [
   "................................",
-  "................................",
-  "................................",
-  "................................",
-  "................................",
-  "................................",
-  "..............o.................",
-  "...........o..y..o..............",
-  "...........y.oyo.y..............",
-  "........o.oyooyooyo.o...........",
-  "........Y.yYyyYyyYy.Y...........",
-  ".......yYyyYyyYyyYyyYy..........",
-  "..KKKKKKK.KKKKKKKKK.............",
-  ".KhhwKlooKhllllddooKKK..........",
-  "KKllwwoooOddllooooooOOKK........",
-  "KlllloooOOllooooooOddOOOKKK.....",
-  "KKKKKooOOOoooooooOOOOOdddoOKK...",
-  ".KKoOObOOooooddOOOOOddbKKKKKOK..",
-  "...KKKObbbbOOOOOOObbbbK.....KdK.",
-  "......dddKKbbbbbbbdddK......KdK.",
-  "......Kdd..KKKKKKKddd.......KdK.",
-  "......KoK.........KOK.......KdK.",
-  "......KOK.........KOK........KK.",
-  ".....KKKKK.......KKKKK......KK..",
-  "............................KK..",
-  "..........................KKK...",
+  "..............oo.ooo............",
+  ".............oaooaobo...........",
+  "............ocoobaaddo..........",
+  "...........occobboadbbo.........",
+  ".........ooocaoodbaoacco........",
+  "........odacaaoddbbobccco.......",
+  ".......oddacoeedaccobdddo.......",
+  ".......oddeeffeboacccdddco......",
+  "......odeeeffeeddoocccddbo......",
+  ".....odeefefeeedaaccccobbo......",
+  "....oeeefffowedaaacbco.oo.......",
+  "...oeeffffooffedcccaoo..........",
+  "...oefffffffffedccoo............",
+  "...oeefffffffedddddaooo.........",
+  "...oawaawoffeddddeedcco...o.....",
+  "....odddeefeedeeeefedcao..oo....",
+  ".....oeeooodeeeeefffeddoooco....",
+  "......oo..odggeeefffeddcccco....",
+  "...........oggfeeeefeddddddo....",
+  "...........ocgfdeeeeecedddo.....",
+  "...........occaoeecdccaeeco.....",
+  "...........occooeecoodaooo......",
+  "..........oddcooedcoddo.........",
+  "..........ooooodddcoooo.........",
+  "...............oooo.............",
   "................................",
   "................................",
   "................................",
@@ -676,12 +1226,48 @@ const SALAMANDER_32 = [
   "................................",
   "................................",
 ];
-// The volcano's boss on a 48-cell grid, side-on and facing left: a horned head
-// with a dark eye (a glint j), its jaws open on teeth (j) over a dark throat,
-// spines down its back, a wing raised behind it (a violet membrane c on red
-// bones), a gold belly (f i), four clawed legs and a tail curling up. It
-// stands (not `flying`, src/monsters.ts). Its mouth's front is low at the
-// left, about (3, 32) of 48: BREATHS' focus (fx.ts fx-breath-fire).
+const SALAMANDER_DOWN_32 = [
+  ".............oo..oo.............",
+  ".............ocoooco............",
+  ".............oocobcco...........",
+  ".............oocoobco...........",
+  ".............occboboco..........",
+  "............obbecbboodo.........",
+  "....ooo.....odbbeeobodo.........",
+  "....ocbo....obboefeeoddo........",
+  "....obbbo....odecdeeeeddo.......",
+  "....ocbbbo...obddeeffeeddo......",
+  ".....ocbbbo..obodeeffeeedo......",
+  ".....ocbcccooobodffowffeedo.....",
+  ".....occdcbbooobeffoffffeeo.....",
+  ".....ocbdcbbboooeeeffffffdo.....",
+  "......obdccbbdddddeeeffffdo.....",
+  ".......oobcdddededdffaafddo.....",
+  ".........odedeeeeecceeeoooo.....",
+  "..........obdefffeffboeeoo......",
+  "...........obeffefgfcbooo.......",
+  "............odfeegfcccooo.......",
+  "............oefddfdcccdbo.......",
+  ".............ofdboddodeeo.......",
+  ".............odcoodcoccoo.......",
+  "............oodcooccocco........",
+  "............ocdcooddcoo.........",
+  ".............oooooooo...........",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+// The volcano's boss on a 48-cell grid, the second sheet's great dragon side-on
+// and facing left, long and low: a horned head with an eye (a glint w) and
+// open jaws with teeth, spines down its back, a wing raised behind it (a
+// violet membrane), a gold belly and a tail curling up; FLAME_DRAKE_UP_48 is
+// its back, both wings spread. It stands (not `flying`, src/monsters.ts). The
+// battle draws the first sheet's drake (FLAME_DRAKE_BODY_48, its jaws j, its
+// wing c, its belly f i) doubled: its mouth's front is low at the left, about
+// (3, 32) of 48, BREATHS' focus (fx.ts fx-breath-fire).
 export const FLAME_DRAKE_PALETTE = {
   o: 0x0c0306,
   a: 0x471d22,
@@ -694,8 +1280,13 @@ export const FLAME_DRAKE_PALETTE = {
   h: 0xfc6037,
   i: 0xfbad3b,
   j: 0xf7f8fa,
+  B: 0x611b5b,
+  C: 0x791a37,
+  F: 0xe84625,
+  H: 0xef8830,
+  w: 0xf7f8fa,
 };
-const FLAME_DRAKE_48 = [
+const FLAME_DRAKE_BODY_48 = [
   "................................................",
   "................................................",
   "................................................",
@@ -745,12 +1336,126 @@ const FLAME_DRAKE_48 = [
   "............oo........ooooooo.....ooo...........",
   "................................................",
 ];
-// The bat on a 32-cell grid: wings spread on finger bones (outline lines in the
-// membrane) and scalloped along their trailing edge, a round body with tall
-// ears, angry yellow eyes (h), two fangs (j) and small feet, in purple (a b c,
-// the shade to the light, g a rim).
-export const BAT_PALETTE = { o: 0x06020d, a: 0x3d1f6d, b: 0x6b3aa2, c: 0x8352c0, g: 0xc096e5, h: 0xf5c542, j: 0xfcf3dd };
-const BAT_32 = [
+const FLAME_DRAKE_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  ".......................ooooo....................",
+  ".....................ooeCeaoo.....oooo..........",
+  "..................oooodBoao......ooFeaooo.......",
+  ".................oodBBoodo.......oeeeeeeooo.....",
+  ".............o.ooddoBoooodo......oeBBBBBBdoo....",
+  "...........ooooedoBBooooCoo.....oedBBBBBBBddo...",
+  "..........oeeoddooooeeooCo.....ooeBBBBddCBBBdo..",
+  ".........oeeoodooCFeeooCCCoo...oeBBBBBBdeedBBoo.",
+  "........oedCooeFiFeCBooaooo...oeeBBBdBBdeeedBCo.",
+  "......ooeeeeeFFiFeeaadeeeo...oeeBBBCeBBBeeeedBoo",
+  ".....ooeeFFFFFFFeeoeeeoao..oodeBBBBeeBBBeeeedCCo",
+  "....ooeFFFFFFFFFFFFeeodCo.ooddBBBedeeeBBeeooooCo",
+  "...ooeFFFFFFFFFFFeeoooooooeeBBBBeeeeeeBBeo....oo",
+  "..oeeFFFFFFFooFFFFeeeeooddeBBBooeddooodBo.......",
+  ".oeFFFFFFFFowFFFFFFeeeoeeeeeeeeeooooo.oBo.......",
+  "oFFFFFFFFFoooFFFFFeeeeeeeFFFFFFeeeodo..o........",
+  "oeFeeFFFFFFFFFFFFeeFFeeFFFFFFFFFeeedoo....o.....",
+  "oeFFFFFFFFFFFFFFFeFFFFFFFFFFFFFFFeeedo....oo....",
+  "oeeFFFFowaooFFFFeeFFFFFeFFFFFFFFFeeeeoo..odo....",
+  ".owoowoeeedFFFFeeeFFFFFeFFFFFFFFFeeFeeoooddo....",
+  "..oaooeeeFFFFeeeFiFFFFeeFFFeFFFFeeFFeeeeeedo....",
+  "...oddHCFFeeoooooiiieeeCFFFeeeFFedFFeCeeeeo.....",
+  "...oeFFFeeooo...ooaHHFeoFFFeeeFFeoFFeeeeeeo.....",
+  "...oeeeeeoo.....oeeeoooeFFeooooooeeeedoooo......",
+  "....ooooo.......ooooooeFFeeo....oFeeedooo.......",
+  "......................ooooo......ooooo..........",
+  "................................................",
+];
+const FLAME_DRAKE_UP_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  ".......ooooooo....................ooooooo.......",
+  ".....ooddeeeeeoo................ooeeeeeddoo.....",
+  ".....ooBBBBBBdeeo.............ooFeeBBBBBBao.....",
+  ".......odddBBBBeFo...........oFFdBBBdddddo......",
+  ".......odeeedBBdeeo..........oFdBBddeeedo.......",
+  "........odFdddBddeeo........oeeddCddeeeo........",
+  "........oddBBdddBCeo........oeBBBBBBdeeo........",
+  "........oBBdedBBBBeo.......odCBBBBdeeBBao.......",
+  ".......oddeFFdBedBBeo......odBBddBeeeedCo.......",
+  ".......oooeeeBeFBBBeo.....oedBBdedBeeeooo.......",
+  "..........oeBBFFdeBBeo....oeBBddeeBddo..........",
+  "..........odddFFFeddeeo..odBBdeeeedBo...........",
+  "......oo..ooooCCeaoddedooeeaaaeoooddo...........",
+  ".....oao..o..ooeeaoFFeedeeFFeeoooCaao...........",
+  "....oao....ooaoeCeFFFeeFFFFFFeeeooaoo...o.......",
+  "....odo..oooCCodeeFFFFFFFFFFFFeddaCo....o.......",
+  "....oeaoooeaadeeeFFFFFFFFFFFFFFedddo...oeo......",
+  "....oeeoaaoaddeFFFFFFFFFFFFFFFFeedddo..oeo......",
+  "....oeeeaooeeeFFFFFFFeFFFFFFFFFeeFeeaooeeo......",
+  "....oeeeeeeeFFFFeeeFFdFFFFFFFFedBFeFFeeedo......",
+  ".....oeeeeeFFdFeaHHHedFFFFdFFeedaFFFFeeeeo......",
+  "......oeFFeFdddooooHHaFFFFaFFededaFFFFFeo.......",
+  ".......oodeedeo....ooaeFFeoooadedCoFFFFoo.......",
+  "........oooooo.....ooeFFFo...oaFooooooo.........",
+  ".....................ooooo....oo................",
+  "................................................",
+];
+// The bat on a 32-cell grid, the second sheet's round purple bat half turned
+// to the left: tall ears, angry eyes (e) and a fang (w), the near wing spread
+// on its bones and scalloped, the far one behind; BAT_DOWN_32 faces the camera
+// with both wings spread and BAT_UP_32 is its back, its wings raised.
+// BAT_BODY_32 is the first sheet's bat that the battle stands on: wings on
+// finger bones, angry yellow eyes (h) and two fangs (j).
+export const BAT_PALETTE = {
+  o: 0x06020d,
+  a: 0x3d1f6d,
+  b: 0x6b3aa2,
+  c: 0x8352c0,
+  g: 0xc096e5,
+  h: 0xf5c542,
+  j: 0xfcf3dd,
+  B: 0x5b2a92,
+  d: 0xa070dc,
+  e: 0xf5c542,
+  w: 0xfcf3dd,
+};
+const BAT_BODY_32 = [
   "................................",
   "................................",
   "................................",
@@ -770,6 +1475,108 @@ const BAT_32 = [
   "...........oo.oaaaabo...........",
   "............oooabbooo...........",
   "...............ooo..............",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const BAT_32 = [
+  "................................",
+  ".........o......o...............",
+  "...oo...oco....oBo.....ooooo....",
+  "..oaaoo.occo...oBo...ooccccco...",
+  "..oaaaaooccooooBBBooocccccccco..",
+  ".oaaaaaaocccddcBBBoccccBBBBBBBo.",
+  ".oaaaaaaocddcccccBoccBBBBBBBBBo.",
+  ".oBBBBBBoddcccccccocBBBBBBBBBBBo",
+  ".oBBBBBodccccccccccoaBBBBBBBBBo.",
+  "..oBoBBocccccccccccoaaaaBBBBBBo.",
+  "...ooBBoccocccccocBoBaaBaaaooBo.",
+  "....oBooccooeceooBBoBaBaoBBo.o..",
+  ".....o.occcccccBBBBooBao.oBo....",
+  "........occccooBBBoo.oBo..o.....",
+  ".........occBwBBBBo...o.........",
+  "..........ooBBBooo..............",
+  "..........oBoooBo...............",
+  "...........o..oBo...............",
+  "...............o................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const BAT_DOWN_32 = [
+  "................................",
+  "...........o........o...........",
+  "..........oco......oBo..........",
+  "...oooooooocco....oBBoooooooo...",
+  "..occcccccocccooooBBBoBBBBBBBo..",
+  "..occBBcccocccodcoBBBoBBBaaBBo..",
+  ".oBBBBBBBcocoddccccoBoBaaaaaaao.",
+  "oBBBBBBBBBodddcccccccoaaaaaaaaao",
+  "oBBBBBBBBBodcccccccccoaaaaaaaaao",
+  ".oBBBBBBBodcccccccccccoaaaaaaao.",
+  ".oBoBoooooccocccccoccBoaaaaaoao.",
+  "..o.oBBooocccoeceocBBBoaaaao.o..",
+  "....ooooBBocccccccBBBoaaooao....",
+  ".....o..oooccccooBBBBooo..o.....",
+  "...........occcwwBBBo...........",
+  "............ocBBBBBo............",
+  ".............oooooo.............",
+  ".............oBooBo.............",
+  "..............o..o..............",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+  "................................",
+];
+const BAT_UP_32 = [
+  "........o..............o........",
+  ".......oco.o........o.oBo.......",
+  "......occcoco......oBoBBao......",
+  ".....oBBccocco....oBBoBaaao.....",
+  ".....oBBBcocccooooBBBoaaaao.....",
+  ".....oBBBBocccodcoBBBoaaaao.....",
+  ".....oBBBBocoddccccoBoaaaao.....",
+  "....oBBBBBodddcccccccoaaaaao....",
+  "....oBBBBBodcccccccccoaaaaao....",
+  "....oBBBBodcccccccccccoaaao.....",
+  ".....oBBBocccccccccccBoaaao.....",
+  ".....oBBBocccccccccBBBoaaao.....",
+  ".....oBBBBocccccccBBBoaaaao.....",
+  ".....oBBBoocccccBBBBBoaaaao.....",
+  ".....oBBoBBocccBBBBBoaaaaao.....",
+  "......oooBoBocBBBBBoaaaooo......",
+  ".........oooBooooooaooo.........",
+  "............ooBooBoo............",
+  "..............o..o..............",
   "................................",
   "................................",
   "................................",
@@ -959,12 +1766,13 @@ const ORC_32 = [
   "................................",
 ];
 
-// MOSS GOLEM on a 48-cell grid, head-on: boulders for a head, a chest,
-// shoulders, arms with heavy fists and stumpy legs, lit from the top left (a b
-// e h j, the shade to the light), moss (c d g, f i where it thins on the
-// stone) on the head, the shoulders, the chest and a knee, two dark angry eyes
-// (k, its own char so the GLACIER GOLEM can colour them) and a straight mouth.
-// The GLACIER GOLEM wears this grid too (ICE_GOLEM_PALETTE above).
+// MOSS GOLEM on a 48-cell grid, the second sheet's upright golem head-on:
+// boulders for a head, a chest, shoulders, arms with heavy fists and stumpy
+// legs (D E G I J l n, the stone's shade to its light), moss (B C F H K m) over
+// its face and shoulders, two dark eyes under a stone brow and a straight
+// mouth; MOSS_GOLEM_UP_48 is its back. MOSS_GOLEM_BODY_48 is the first
+// sheet's golem that the battle stands on (moss c d g, eyes k). The GLACIER
+// GOLEM wears these grids too (ICE_GOLEM_PALETTE above).
 export const MOSS_GOLEM_PALETTE = {
   o: 0x060508,
   a: 0x352e37,
@@ -978,8 +1786,22 @@ export const MOSS_GOLEM_PALETTE = {
   i: 0xcbc97f,
   j: 0xe8c6a9,
   k: 0x0b0a10,
+  A: 0x100a0a,
+  B: 0x2e311d,
+  C: 0x3a461f,
+  D: 0x584546,
+  E: 0x61504f,
+  F: 0x586626,
+  G: 0x7e645c,
+  H: 0x6a8321,
+  I: 0x907262,
+  J: 0xa08061,
+  K: 0x829e3f,
+  l: 0xbe9c7d,
+  m: 0xb0b259,
+  n: 0xdebda0,
 };
-const MOSS_GOLEM_48 = [
+const MOSS_GOLEM_BODY_48 = [
   "................................................",
   "................................................",
   "................................................",
@@ -1029,31 +1851,177 @@ const MOSS_GOLEM_48 = [
   "...........................ooooooooo............",
   "................................................",
 ];
+const MOSS_GOLEM_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  "................................................",
+  "........................oooooo..................",
+  "....................ooooJKlllBoo................",
+  "....................ommHKmlllJJGo...............",
+  "...................oBKKKKmmllllJJo..............",
+  "..................oBFHKKHmmlllllJloo............",
+  "..................oBFFFFFKlllllnllBo............",
+  "..................oBFFFFFllnnnnnllJAo...........",
+  "................ooAFFFFllllnllllllGDAo..........",
+  "................oBFFFFHlllllllllllJEEo..........",
+  "................oIDFFFHllnnnlllllllGGo..........",
+  "...............oAllFFFHllnnnnnnnnllGDo..........",
+  ".........ooooooCBJllFFHDDDDDDlllDDDDDBooo.......",
+  ".......ooAIBJHHFFFJJJElDloooolmloooolAFKmo......",
+  "......oAGIIllmKFFFFFmmllloooAlmlAooomCKmmBo.....",
+  ".....oAIIIllllmmFFFmmmmllAAAllmllAAAlBKmllBo....",
+  ".....olIGllnnlmmFFFKKmmnJDGAmmmmmmlBBBJlllGo....",
+  "....oAJGGllnnlmHHCFHKmmlJlllHmmmmmmmHBBJlEDo....",
+  "...oADllGIlnnmmJHCFHKmmmmmlBooooBmmmFCBIGDDAo...",
+  "...oBIllGIlllllGHBFFFKmmmmmmmmmmmmmKFDBDEDDDo...",
+  "...oIIlllHEEJllGGDECFKKmmmmmmmmmmFKFFDBDEGEGo...",
+  "..oGGGIJKFFGGGGGEDIGCFFKKKKFFFFFFFKKFCABEIJJJo..",
+  "..oDGGJJKKCCGGGDDGIlCFFHKmmKFFFKKKKHFBDGJJJJAo..",
+  "..oDIIGGJJHDEDDBBGGlGBFFFFKKKKKKKKFFDBGGllIIIo..",
+  "..oDIJlIJJJHBooBDEGIIICCCFKKKKKKHHDDBBGGllIGDo..",
+  "..oDIJllJHGGo..oDEGlJIIDCBCCFFFFCEEDDGGGGGIGGo..",
+  "..oDGGGGFHHGo..oADGllIDDDDCCCFFDDDEDDDEEEGGGAo..",
+  "..oAGGGFFKHBAo..oBDDEEGJIJHEEEGGGDDAADDIIIEEo...",
+  "..oADGGFFFGIJo..oADDDGIIHHHJJJIGEDDABBBIGGIIo...",
+  "...oDGGGJJIJJo...oDDDDEGGGGHGEEGDDoABBIIGGIAo...",
+  "...oDEEGlGGEEo...oBBDEGGGGmmmmGEDDBBBBDJJGIBo...",
+  "....oDEEEGGGDo..oABFFBBDGHFFFFBDDDDBBBBJJlDo....",
+  "....ooGDDEDAo...oBFFFKHDGEFFFFCDDDDDABBABBo.....",
+  "......oooooo....oDFFHKFGDJJEDGGDDJEEABoooo......",
+  "...............oAEEJHHGGDDGGGGGDGIGEDo..........",
+  "...............oDEElllGGDDDEEBBDIIlGEo..........",
+  "...............oBEEJJlGGDDAoADDDGllGEo..........",
+  "................oDEGGlGGDDo.oDDDGGGDDo..........",
+  "...............oADDEEDEDDo..oBDDEEEDEAo.........",
+  "...............oEEEEIDEDBo..oADDEGGGGGo.........",
+  "..............oEGGIIIGEEEo..oADDEllGGEEo........",
+  "..............oAGGGIIGEEDo..oADEGGGGGEBo........",
+  "...............oDDGIIIGEAo...oAEEDDGGAo.........",
+  "................ooooooooo.....oooooooo..........",
+  "................................................",
+];
+const MOSS_GOLEM_UP_48 = [
+  "................................................",
+  "................................................",
+  "................................................",
+  ".......................oooooo...................",
+  "....................oooAAABlAo..................",
+  ".................oooHHHHHKlJlAo.................",
+  "...............ooAHHHHHHHCJJllo.................",
+  "..............oAAFHHKHHHKFGlllo.................",
+  "..............oGGFHKKKHKKKKFllo.................",
+  ".............oAGJFHKKKHKHlKKHGAo................",
+  "............oABGJGHHKKHKlllKKIGo................",
+  "............oBEGGJHHHHKlllllJJGAo...............",
+  "...........oGGEGGJHHHllllllKJJGAo...............",
+  "...........oEDEDGEGHJlllllHHJJGBo...............",
+  "..........oAABBllnnnnnlllllGGGGDAo..............",
+  ".........oAAIGlnnnnnnnllnnnnnGGFFAooo...........",
+  "........oAGlJIJnlllnnllnnnnnnnlJFFABAo..........",
+  ".......oADllnlllllllnnnnnnnnnlJJGElllAoo........",
+  ".......oGGlnnKlnnnnnllnnnnnnnlJGBnlnlJBo........",
+  "......oAGGnnnHKKnnnnlnnnnnlnnlJGnnlnlJFBo.......",
+  "......oJEEllKHKKKnnnllnnnlllllDBnllllJFCo.......",
+  "......oJEGGGKHKKKKKKllnlllllllAllllllJFFo.......",
+  "......oJDEEGCFHHKKKKKKnllllllGAJJJJJJCHFAo......",
+  ".....oAGJBEGEFHKKKKKKKJlJJHHGGEAIGGGGCKFEo......",
+  ".....oBGEBDEEEGFKKKKKKllllKKKEEABGGGEHJGEAo.....",
+  "....oAGGEEBDEGGGGHHHHHllllKKGGEBAAEFFmJGGAo.....",
+  "....oAGGHHABBEGGGFHHlllJJJFFFEEDAACFHKJGGGo.....",
+  "....oABEFFABBDEEGGFFllJIGEFCCDDBACCFFFlGGGo.....",
+  "....oGHCCCFAABDDBGGGGGGGGCCCCDAABBCCFFIGDBo.....",
+  "....oAGJFEEAABBBBGGEEGGGECCCDDooFBCFFCGGDAo.....",
+  "....oAJJEEEGAAEEGGEEDDDEJlGGGGoAFBBGIEGGDo......",
+  "....oAIIEDDGAAEEGJJnlllllJJGGAACCBGGGDGGAo......",
+  ".....oGIGDDAAADBGJGlJllJJJJJBAAEBEGGGDDEo.......",
+  ".....oDGGGEAADBBGGIIJJJJJJEGHBABBAGGGDBAo.......",
+  ".....ooJGAAAAEEDBIIIIJJIJFFKHGBAooADDBBo........",
+  ".......oooAABGGGDGGJJJJIDEHllIBo..ooooo.........",
+  "..........oAGGJJJBEGJGGGDJJllIEAo...............",
+  "...........oGGlJFEBDBBGAGJnnlJGGo...............",
+  "...........oEGGHHFDAAooAGGlnlGGGo...............",
+  "..........oDDDEKFFEAo..oGGGIJGEGo...............",
+  "..........oADDCCCEEAo..oBDDEEEEDo...............",
+  ".........oADDGHFFEEAo.oABDGGHEEDEo..............",
+  ".........oEEGGHFFEEBo.oABGGGKGEEEo..............",
+  ".........oDEGGllHGEBo.oEEGJlHGGGEo..............",
+  "..........oADGGJIGEAo.oDDGJJJIGGAo..............",
+  "..........ooAAAGGAAo...oAGGJJAAoo...............",
+  "............ooooooo.....ooooooo.................",
+  "................................................",
+];
+
+// The monsters the battle draws from another drawing than their field art:
+// "<key>@hd" is the first sheet's, so the battle reads the body (its footing,
+// the status repaints) from that drawing's own grid, "<key>@body" (battleHd.ts
+// battleSource). Every one is baked below.
+export const BATTLE_BODIES: ReadonlySet<string> = new Set([
+  "slime",
+  "goldSlime",
+  "magmaSlime",
+  "king",
+  "goblin",
+  "cursedGoblin",
+  "wolf",
+  "bat",
+  "mossGolem",
+  "iceGolem",
+  "flameDrake",
+]);
 
 // Called with the scene as `this`, as drawHero is: the form check:art reads
 // to pair each grid with its palette.
 export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "slime", SLIME_32, SLIME_PALETTE, ART_PX);
+  makeTexture(this, "slime-up", SLIME_UP_32, SLIME_PALETTE, ART_PX);
+  makeTexture(this, "slime@body", SLIME_BODY_32, SLIME_PALETTE, ART_PX);
   makeTexture(this, "goldSlime", SLIME_32, GOLD_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "goldSlime-up", SLIME_UP_32, GOLD_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "goldSlime@body", SLIME_BODY_32, GOLD_SLIME_PALETTE, ART_PX);
   makeTexture(this, "king", KING_SLIME_48, KING_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "king-up", KING_SLIME_UP_48, KING_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "king@body", KING_SLIME_BODY_48, KING_SLIME_PALETTE, ART_PX);
   makeTexture(this, "goblin", GOBLIN_32, GOBLIN_PALETTE, ART_PX);
+  makeTexture(this, "goblin-down", GOBLIN_DOWN_32, GOBLIN_PALETTE, ART_PX);
+  makeTexture(this, "goblin@body", GOBLIN_BODY_32, GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "cursedGoblin", GOBLIN_32, CURSED_GOBLIN_PALETTE, ART_PX);
+  makeTexture(this, "cursedGoblin-down", GOBLIN_DOWN_32, CURSED_GOBLIN_PALETTE, ART_PX);
+  makeTexture(this, "cursedGoblin@body", GOBLIN_BODY_32, CURSED_GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "troll", TROLL_48, TROLL_PALETTE, ART_PX);
+  makeTexture(this, "troll-up", TROLL_UP_48, TROLL_PALETTE, ART_PX);
   makeTexture(this, "mossGolem", MOSS_GOLEM_48, MOSS_GOLEM_PALETTE, ART_PX);
+  makeTexture(this, "mossGolem-up", MOSS_GOLEM_UP_48, MOSS_GOLEM_PALETTE, ART_PX);
+  makeTexture(this, "mossGolem@body", MOSS_GOLEM_BODY_48, MOSS_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "wolf", WOLF_32, WOLF_PALETTE, ART_PX);
+  makeTexture(this, "wolf-down", WOLF_DOWN_32, WOLF_PALETTE, ART_PX);
+  makeTexture(this, "wolf-up", WOLF_UP_32, WOLF_PALETTE, ART_PX);
+  makeTexture(this, "wolf@body", WOLF_BODY_32, WOLF_PALETTE, ART_PX);
   makeTexture(this, "bat", BAT_32, BAT_PALETTE, ART_PX);
+  makeTexture(this, "bat-down", BAT_DOWN_32, BAT_PALETTE, ART_PX);
+  makeTexture(this, "bat-up", BAT_UP_32, BAT_PALETTE, ART_PX);
+  makeTexture(this, "bat@body", BAT_BODY_32, BAT_PALETTE, ART_PX);
   makeTexture(this, "wasp", WASP_32, WASP_PALETTE, ART_PX);
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
   makeTexture(this, "wisp", WISP_32, WISP_PALETTE, ART_PX);
+  makeTexture(this, "wisp-down", WISP_DOWN_32, WISP_PALETTE, ART_PX);
+  makeTexture(this, "wisp-up", WISP_UP_32, WISP_PALETTE, ART_PX);
   makeTexture(this, "frostMoth", FROST_MOTH_32, FROST_MOTH_PALETTE, ART_PX);
   makeTexture(this, "auroraMoth", FROST_MOTH_32, AURORA_MOTH_PALETTE, ART_PX);
   makeTexture(this, "yeti", YETI_32, YETI_PALETTE, ART_PX);
   makeTexture(this, "iceGolem", MOSS_GOLEM_48, ICE_GOLEM_PALETTE, ART_PX);
+  makeTexture(this, "iceGolem-up", MOSS_GOLEM_UP_48, ICE_GOLEM_PALETTE, ART_PX);
+  makeTexture(this, "iceGolem@body", MOSS_GOLEM_BODY_48, ICE_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "magmaSlime", SLIME_32, MAGMA_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "magmaSlime-up", SLIME_UP_32, MAGMA_SLIME_PALETTE, ART_PX);
+  makeTexture(this, "magmaSlime@body", SLIME_BODY_32, MAGMA_SLIME_PALETTE, ART_PX);
   makeTexture(this, "fireImp", FIRE_IMP_32, FIRE_IMP_PALETTE, ART_PX);
   makeTexture(this, "gildedImp", FIRE_IMP_32, GILDED_IMP_PALETTE, ART_PX);
   makeTexture(this, "salamander", SALAMANDER_32, SALAMANDER_PALETTE, ART_PX);
+  makeTexture(this, "salamander-down", SALAMANDER_DOWN_32, SALAMANDER_PALETTE, ART_PX);
   makeTexture(this, "flameDrake", FLAME_DRAKE_48, FLAME_DRAKE_PALETTE, ART_PX);
+  makeTexture(this, "flameDrake-up", FLAME_DRAKE_UP_48, FLAME_DRAKE_PALETTE, ART_PX);
+  makeTexture(this, "flameDrake@body", FLAME_DRAKE_BODY_48, FLAME_DRAKE_PALETTE, ART_PX);
 }
