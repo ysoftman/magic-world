@@ -894,9 +894,13 @@ export function buildVolcano(): number[][] {
     map[y][8] = T_LAVA_A;
     map[y][15] = T_LAVA_A;
   }
-  // the moat bulges out here and there, so its walls aren't ruled lines
-  stamp(map, 7, 12, ["L", "L"]);
-  stamp(map, 16, 11, ["L"]);
+  // The moat bulges out here and there, so its walls aren't ruled lines: low
+  // on both sides, under the ways south past the salamanders to the chests,
+  // the shrine and a star shard. Up at (7,12) and (16,11) they narrowed those
+  // ways to the half tile beside the salamanders' boxes: no walk there could
+  // keep a tile off them (temper.ts salamander).
+  stamp(map, 7, 13, ["L", "L"]);
+  stamp(map, 16, 13, ["L"]);
 
   // basalt outcrops
   stamp(map, 7, 2, ["R"]);
