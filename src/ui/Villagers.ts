@@ -25,9 +25,9 @@ const LABEL_H = LABEL_SIZE * 4 * 1.3;
 const LABEL_DY = 48;
 const LABEL_MARGIN = 8;
 // the figure's opaque box on its 64px frame (32-cell art at 2px: columns
-// 4..27, rows 2..29 in every frame), centred on the sprite
-const BODY_W = 48;
-const BODY_H = 56;
+// 6..26, rows 1..29 in every frame), centred on the sprite
+const BODY_W = 42;
+const BODY_H = 58;
 
 export interface Rect {
   x: number;

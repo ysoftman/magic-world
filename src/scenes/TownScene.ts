@@ -456,7 +456,7 @@ export class TownScene extends Phaser.Scene {
 
     this.addNpc("NPC_POS", NPC_POS, "ELDER", 0xffffff, "#9f9fd0");
     this.addNpc("SHOP_POS", SHOP_POS, "SHOP", 0xffd166);
-    // the keeper's produce, a tile east of him by the north-south road
+    // the keeper's produce, a tile east of her by the north-south road
     this.addProp("SHOP_POS", { x: SHOP_POS.x + TILE, y: SHOP_POS.y }, "produce-crate");
 
     this.track("CAVE_POS", addGroundShadow(this, CAVE_POS, { w: 104, h: 24, yOffset: 56 }));
@@ -984,7 +984,7 @@ export class TownScene extends Phaser.Scene {
 
   // sprite + shadow + name tag, the shape every town NPC shares. A role with
   // art of its own (`npc-<label>`, e.g. npc-elder) is drawn as it is; the
-  // rest share the robed "npc" figure, told apart by tint.
+  // rest share the plain "npc" figure (the farm boy's, pale), told apart by tint.
   private addNpc(landmark: string, pos: { x: number; y: number }, label: string, tint: number, labelColor?: string): void {
     const key = `npc-${label.toLowerCase()}`;
     const own = this.textures.exists(key);
