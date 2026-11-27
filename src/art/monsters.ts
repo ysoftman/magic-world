@@ -1714,9 +1714,12 @@ const SPIDER_32 = [
 
 // orc on a 32-cell grid: olive skin (a step off the goblin's mint and the
 // forest floor's blue-green), a topknot, a heavy brow over red eyes, tusks, a
-// bandolier and a club in its right hand
+// bandolier and a club in its right hand. Its outline is a near-black olive:
+// a dark olive 0x1f2a0c lay 37 from the spring forest's scrub (0x263f2a), and
+// the whole of it was lost there (AGENTS.md's ring measure); this clears
+// every forest floor by 50 and more
 export const ORC_PALETTE = {
-  K: 0x1f2a0c,
+  K: 0x10160a,
   S: 0x5a7a2a,
   s: 0x7fa23a,
   L: 0xa6c65a,
