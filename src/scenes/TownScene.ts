@@ -168,10 +168,15 @@ const EXIT_LABEL_GAP = 20;
 const NPC_TAG_NEAR = 2.5 * TILE;
 const NPC_TAG_FAR = 3.5 * TILE;
 const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
-// The southern meadow's dressing, as tiles: flower patches and stones in the
-// open grass between the footpath, the groves and the slime meadows. Nothing
+// The meadows' dressing, as tiles: flower patches and stones in the open
+// grass between the footpath, the groves and the slime meadows. Nothing
 // collides with them, a spot the map editor has turned into something other
-// than grass is skipped, and the flowers sleep under the winter snow.
+// than grass is skipped, and the flowers sleep under the winter snow. The
+// last three: the grass between the HUNTER's lodge and the GAMBLER's tent
+// and the band north of the wolves' meadow, the two spots with nothing
+// within two tiles, and the end of the footpath east off the north-south
+// road, which stopped in plain grass. None is in a talk circle or under a
+// tag.
 const MEADOW_DECOR: ReadonlyArray<readonly ["flowers" | "stones", number, number]> = [
   ["flowers", 11, 15],
   ["flowers", 14, 15],
@@ -184,7 +189,9 @@ const MEADOW_DECOR: ReadonlyArray<readonly ["flowers" | "stones", number, number
   ["stones", 11, 17],
   ["stones", 16, 19],
   ["stones", 22, 13],
-  ["stones", 2, 13],
+  ["stones", 12, 10],
+  ["stones", 15, 14],
+  ["flowers", 17, 1],
 ];
 const GOLDEN_SLIME_CHANCE = 0.08;
 // The house art and its shadow, one step above the object layer so neither the
