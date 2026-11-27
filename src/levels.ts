@@ -694,7 +694,10 @@ export const workplaceCells = (): Array<[number, number]> =>
   });
 
 export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = [
-  { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  // the north-west moths, a tile south-east of the ice hole's sign: in a box
+  // at (4-5, 3-4) they flew over its "ICE FISHING" tag and the hole itself
+  // was half a tile from their grass
+  { cx: 6 * TILE, cy: 5 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
   { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
   { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
   { cx: 19 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
@@ -704,7 +707,7 @@ export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = 
 ];
 
 // Ice fishing spot on the north-west frozen pond's south bank (3,4) — clear
-// of the frostMoth zone at (4-5, 3-4) and reachable straight off the entry
+// of the frostMoth zone at (5-6, 4-5) and reachable straight off the entry
 // path at (9,3-5) by walking west across open grass.
 export const SNOW_FISH_POS = { x: 3 * TILE + TILE / 2, y: 4 * TILE + TILE / 2 };
 
