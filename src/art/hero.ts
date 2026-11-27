@@ -1,257 +1,319 @@
 import Phaser from "phaser";
 import { lookUnlocked } from "../achievements";
 import { ART_PX, buildRamp, makeTexture } from "../pixelart";
-import { EQUIP_SHIELD_64, EQUIP_SWORD_64, HERO_HEAD_64, HERO_LEGS_STRIDE_A_64, HERO_TORSO_64 } from "./hdHero";
+import { EQUIP_SHIELD_64, EQUIP_SWORD_64, HERO_HEAD_64, HERO_LEGS_64, HERO_TORSO_64 } from "./hdHero";
 
 // The hero: its 32-cell frames, the looks it can wear (HERO_LOOKS, bakeHero)
 // and the gear in its hands. The villagers (npcs.ts) have bodies of their own.
 
-// The base colours, then the light and shade the 32-cell hero is drawn with:
-// hair shine (H) and contour (d), the tunic's lit (T) and shaded (u) sides,
-// the trousers' shadow (P), off buildRamp() of each base colour (heroShades
-// below, which bakeHero applies to every look; these literals are BLUE's,
-// and check:art holds them to it). Then the skin's shadow (S), the boots'
-// shine (O), the eyes' glint (w) and the belt buckle (y), the same in every look.
-// Past them, the shades only the battle's 64-cell hero draws (art/hdHero.ts):
-// the hair's glint (I) and shade (K), the tunic's deepest shade (U) and
-// brightest light (V), the belt's shade (B) and the trousers' light (Q), off
-// the look's colours as the others are; then the iris (i), the mouth (m), the
-// buckle's shade (Y) and the boots' soles (z).
+// The hero's colours. Fixed in every look: the outline (k), the skin and its
+// shade (s, S), the iris (i), the white of the chest plate and the glints
+// (w), the gold trim (y). A look sets five bases: the hair (h), the armour
+// (t), the leather of the belt and the boots (b), the trousers (p) and the
+// cape (c); the shades are off buildRamp() of each (heroShades below, which
+// bakeHero applies to every look; these literals are BLUE's, and check:art
+// holds them to it): the hair's shine (H) and shade (d), the armour's lit (T)
+// and shaded (u) sides and its deepest shade (U), which is also the cape's
+// lining, the boots' shine (B) and the cape's folds (C). Past them, the
+// shades only the battle's 64-cell hero draws (art/hdHero.ts): the hair's
+// glint (I), the armour's brightest light (V), the cape's light (R), and,
+// fixed, the gold's shade (Y) and the mouth (m).
+//
+// The outline is one near-black (k) round the whole body in every look, the
+// sheet's own, so no look's edge depends on its colours: RGB distance 44 or
+// more from every ground the hero walks on, the darkest being the cave path's
+// specks (0x26231f) and the volcano's scorch (0x2c2527).
 const HERO_PALETTE = {
-  h: 0x6b4226,
-  s: 0xf8c896,
-  e: 0x141414,
-  t: 0x3b6ef0,
-  b: 0x8a5a2b,
-  p: 0x2f3a56,
-  o: 0x4a2f1a,
-  H: 0x916838,
-  d: 0x402319,
-  T: 0x75a7ee,
-  u: 0x1b37d8,
-  P: 0x1b1f31,
-  S: 0xe3ac80,
-  O: 0x71532b,
-  w: 0xffffff,
-  y: 0xffd166,
-  I: 0xae9053,
-  K: 0x4f2c1c,
-  U: 0x212399,
-  V: 0xaed1ed,
-  B: 0x5d3620,
-  Q: 0x435a7a,
-  i: 0x2a3566,
-  m: 0xa0584a,
-  Y: 0xc98a2a,
-  z: 0x2b1a0e,
+  k: 0x080610,
+  s: 0xf8cdb4,
+  S: 0xe39c84,
+  i: 0x3a6ad8,
+  w: 0xf9f3f0,
+  y: 0xf5b448,
+  h: 0x734647,
+  t: 0x4f5da4,
+  b: 0x6e4030,
+  p: 0x3a4890,
+  c: 0xb23238,
+  H: 0x96625b,
+  d: 0x503136,
+  T: 0x7287b9,
+  u: 0x3e407d,
+  U: 0x343053,
+  B: 0x936243,
+  C: 0x832939,
+  I: 0xa88b81,
+  V: 0x9dafc6,
+  R: 0xc95d53,
+  Y: 0xc1753c,
+  m: 0xc8706a,
 };
 
 // The hero on a 32-cell grid, drawn at ART_PX (2px), so its texture is the
-// same 64px as every other sprite's. A young adventurer of about 3.6 heads,
-// not the old two-head chibi (a head half the height): 29 rows from the hair
-// (row 1) to the boots (row 29, where the battle's footing and the shadow read
-// the feet), the head 8 rows (28%), a neck and shoulders (rows 9-10, 14 wide)
-// over a torso of 9 rows (31%) with the arms hanging at its sides (16 wide
-// with the cuffs) and 12 rows of legs (41%). The hands are cells 8-9 and 22-23
-// on rows 18-20, a hand's grip being what ui/HeroGear.ts puts the gear on. The
-// face is a 10x8 head, a swept fringe and a clean cheek (a dark outline round
-// a face this small read as a beard): two one-cell eyes, the lower face and
-// the chin edged in the skin's shade (S). Head, torso and legs stack as 9 + 9 +
-// 14 rows (the legs' last two rows empty); the back and the side view wear the
-// torso without the V neck and the buckle. The villagers do not share these
-// legs any more (HERO_LEGS_* below).
+// same 64px as every other sprite's: the sheet's young swordsman, a two-head
+// chibi. 29 rows from the hair's tallest spike (row 1) to the soles (row 29,
+// where the battle's footing and the shadow read the feet), the head 15 of
+// them (52%) down to the chin's outline (row 15), spiky hair over a face of
+// big eyes (two cells wide, three tall: a dark lash over the iris); a scarf
+// under the chin (row 16), pauldrons, a chest plate and the arms hanging to
+// fists at the hips (rows 21-22, cells 9-11 and 20-22: a fist's grip is what
+// ui/HeroGear.ts puts the gear on), the belt (row 22), the armour's skirt with
+// its gold (23-24), short legs and the boots with gold cuffs (25-29). The
+// cape hangs from the shoulders behind it all, red outside and lined in the
+// armour's deepest shade, its hem at row 28. Symmetric about the texture's
+// middle (cells 15|16) but for the hair's spikes.
+// Head, torso and legs stack as 16 + 7 + 9 rows (the legs' last two rows
+// empty), so a walk frame swaps the legs alone: the front and the back step
+// one boot up a row at a time (stand, left, stand, right), the side strides
+// and passes. The back is the hair from behind over the whole cape, the
+// boots' heels under its hem; the side is the face turned three quarters to
+// the right (the left is it mirrored), the cape trailing behind.
 const HERO_HEAD_32 = [
   "................................",
-  ".............dddddd.............",
-  "............dhHHhhhd............",
-  "...........dhHhhhhhhd...........",
-  "...........dhhhsssshd...........",
-  "...........SssessessS...........",
-  "...........SssessesSS...........",
-  "............SsssssSS............",
-  ".............SSSSSS.............",
+  "................kk..............",
+  "..........k....khk....kk........",
+  ".........khk..khHdk..khk........",
+  "........khhk.khHhhdk.khhk.......",
+  ".......khHhhkhHhhhhdkhhhdk......",
+  "......khHHhhhHHhhhhhhhhhhdk.....",
+  ".....kdHHhhhhhhhhhhhhhhhddk.....",
+  ".....kdhhhdhhhhdhhhhdhhhddk.....",
+  "......kdhhdhhhdhhhdhhhdhdk......",
+  ".....kdhhdhhsdhhhhdshhdhhdk.....",
+  "......kdhdskkssshsskksdhdk......",
+  "......kdhSskissssssiksShdk......",
+  ".......kdSsiissssssiisSdk.......",
+  "........kdSsssssSssssSdk........",
+  "........kkkkkkkkkkkkkkkk........",
 ];
 
 const HERO_UP_HEAD_32 = [
   "................................",
-  ".............dddddd.............",
-  "............dhHHhhhd............",
-  "...........dhhhhhhhhd...........",
-  "...........dhhhhhhhhd...........",
-  "...........dhhhhhhhhd...........",
-  "...........dhhhhhhhhd...........",
-  "............dhhhhhhd............",
-  ".............dddddd.............",
+  "................kk..............",
+  "..........k....khk....kk........",
+  ".........khk..khHdk..khk........",
+  "........khhk.khHhhdk.khhk.......",
+  ".......khHhhkhHhhhhdkhhhdk......",
+  "......khHHhhhHHhhhhhhhhhhdk.....",
+  ".....kdHHhhhhhhhhhhhhhhhddk.....",
+  ".....kdhhhdhhhhdhhhhdhhhddk.....",
+  "......kdhhdhhhdhhhdhhhdhdk......",
+  ".....kdhhhdhhhdhhdhhhdhhhdk.....",
+  "......kdhhdhhhdhhdhhhdhhdk......",
+  "......kdhSdhhdhhhhdhhdShdk......",
+  ".......kdShdhhddddhhdhSdk.......",
+  "........kddhddhddhddhddk........",
+  "........kkkkkkkkkkkkkkkk........",
 ];
 
 const HERO_SIDE_HEAD_32 = [
   "................................",
-  ".............dddddd.............",
-  "............dhHHhhhd............",
-  "...........dhHhhhhhhd...........",
-  "...........dhhhhhhssS...........",
-  "...........dhhhhhsseS...........",
-  "...........dhhhhhsseSS..........",
-  "............dhhhsssSd...........",
-  ".............dddddd.............",
+  "...............kk...............",
+  ".........kk...khdk..kk..........",
+  "........khk..khHhdk.khk.........",
+  ".......khhk.kHhhhdkkhhdk........",
+  "......khHhhkhHHhhhhhhhhdk.......",
+  "....kkhHHhhhHHhhhhhhhhhhdk......",
+  "...khhHHhhhhhhhhhhhhhhhhhdk.....",
+  "....kdhhhdhhhhdhhhhhhhhhhhdk....",
+  "...kddhhdhhhhdhhhhhdhhhdhhkk....",
+  "....kdhhhdhhhdhhhshhshhhkk......",
+  ".....kdhhdhhhdsskkshsksk........",
+  "......kdhhdhSssskisssiSk........",
+  ".......kdhdhSsssiisssiSk........",
+  "........kdhdSsssssssSSk.........",
+  ".........kkkkkkkkkkkkk..........",
 ];
 
 const HERO_TORSO_32 = [
-  "..............sssS..............",
-  ".........TTtttsssStttuu.........",
-  "........TTtttttsStttttuu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttubbbbyybbbbutu........",
-  "........uuuBBBByyBBBBuuu........",
+  ".......kcccCCCCCCCCCCccck.......",
+  "......kckwwTkCccccCkTwwkck......",
+  ".....kcckTTtuwwwwwwutTTkcck.....",
+  ".....kcckTttutTwwTtuttTkcck.....",
+  "....kccUkTttuttttttuttTkUcck....",
+  "....kccUksSSkttttttkSSskUcck....",
+  "....kccUkSSSkbbyybbkSSSkUcck....",
 ];
 
 const HERO_TORSO_BACK_32 = [
-  "..............sssS..............",
-  ".........TTttttttttttuu.........",
-  "........TTttttttttttttuu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttuttttttttttutu........",
-  "........Ttubbbbbbbbbbutu........",
-  "........uuuBBBBBBBBBBuuu........",
+  ".......kcccccccccccccccck.......",
+  "......kcccccccccccccccccck......",
+  "......kcccccCccccccCccccck......",
+  ".....kccccccCccccccCcccccck.....",
+  ".....kcccCccCccccccCccCccck.....",
+  ".....kcccCccCccccccCccCccck.....",
+  "....kccccCcccCccccCcccCcccck....",
 ];
 
-const HERO_STRIDE_A_32 = [
-  "........ss.pppppppppP.ss........",
-  "........ss.pppppppppP.ss........",
-  "........sS.pppP..pppP...........",
-  "........SSpppP....pppP..........",
-  "..........pppP....pppP..........",
-  ".........pppP......pppP.........",
-  ".........pppP......pppP.........",
-  "........pppP........pppP........",
-  "........pppP........pppP........",
-  "........pppP........pppP........",
-  ".......OOOOO........OOOOO.......",
-  ".......ooooo........ooooo.......",
-  "................................",
-  "................................",
+const HERO_TORSO_SIDE_32 = [
+  ".......kkkcccCCCCCCcckk.........",
+  "......kcckwwTkCcccckTkck........",
+  ".....kccckTTtuwwwtttukck........",
+  ".....kccckTttutTwttttuck........",
+  "....kcccUkTttuttttttuSk.........",
+  "....kcccUksSSkttttttusk.........",
+  "....kcccUkSSSkbbbbybbkk.........",
 ];
 
-const HERO_PASS_A_32 = [
-  "........ss.pppppppppP.ss........",
-  "........ss.pppppppppP.ss........",
-  "........sS.pppppppppP.sS........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "..........OOOOO..OOOOO..........",
-  "..........ooooo..ooooo..........",
+// standing, and each boot a row up
+const HERO_LEGS_32 = [
+  "...kccUUkkkkuttttttukkkkUUcck...",
+  "...kccUUUkttyttttttyttkUUUcck...",
+  "...kccUUUUkppppkkppppkUUUUcck...",
+  "...kccUUUkyyyyk..kyyyykUUUcck...",
+  "...kccUUUkbBbbk..kbbBbkUUUcck...",
+  "....kcckkbbBbbk..kbbBbbkkcck....",
+  ".....kkk.kkkkkk..kkkkkk.kkk.....",
   "................................",
   "................................",
 ];
 
-const HERO_STRIDE_B_32 = [
-  "........ss.pppppppppP.ss........",
-  "........ss.pppppppppP.ss........",
-  "..........pppP....pppPsS........",
-  "..........pppP....pppPSS........",
-  "..........pppP....pppP..........",
-  "..........pppP....pppP..........",
-  "..........pppP....pppP..........",
-  "..........pppP....pppP..........",
-  "..........pppP....pppP..........",
-  "..........pppP....pppP..........",
-  ".........OOOOO....OOOOO.........",
-  ".........ooooo....ooooo.........",
+const HERO_STEP_A_32 = [
+  "...kccUUkkkkuttttttukkkkUUcck...",
+  "...kccUUUkttyttttttyttkUUUcck...",
+  "...kccUUUkyyyykkkppppkUUUUcck...",
+  "...kccUUUkbBbbk..kyyyykUUUcck...",
+  "...kccUUUkbbBbk..kbbBbkUUUcck...",
+  "....kcckkkkkkkk..kbbBbbkkcck....",
+  ".....kkk.........kkkkkk.kkk.....",
   "................................",
   "................................",
 ];
 
-const HERO_PASS_B_32 = [
-  "........ss.pppppppppP.ss........",
-  "........ss.pppppppppP.ss........",
-  "........sS.pppppppppP.sS........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppppppppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "..........OOOOO..OOOOO..........",
-  "..........ooooo..ooooo..........",
+const HERO_STEP_B_32 = [
+  "...kccUUkkkkuttttttukkkkUUcck...",
+  "...kccUUUkttyttttttyttkUUUcck...",
+  "...kccUUUUkppppkkkyyyykUUUcck...",
+  "...kccUUUkyyyyk..kbbBbkUUUcck...",
+  "...kccUUUkbBbbk..kbBbbkUUUcck...",
+  "....kcckkbbBbbk..kkkkkkkkcck....",
+  ".....kkk.kkkkkk.........kkk.....",
   "................................",
   "................................",
 ];
 
-const HERO_IDLE_32 = [
-  "........ss.pppppppppP.ss........",
-  "........ss.pppppppppP.ss........",
-  "........sS.pppP..pppP.sS........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "...........pppP..pppP...........",
-  "..........OOOOO..OOOOO..........",
-  "..........ooooo..ooooo..........",
+// from behind: the heels under the cape's hem
+const HERO_BACK_LEGS_32 = [
+  "....kccccCcccCccccCcccCcccck....",
+  "...kcccccCcccCccccCcccCccccck...",
+  "...kccccCcccCccccccCcccCcccck...",
+  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
+  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
+  ".........kbBbbk..kbbBbk.........",
+  ".........kkkkkk..kkkkkk.........",
   "................................",
   "................................",
 ];
 
-// The looks a hero can wear: hair (h), tunic (t), belt (b) and trousers (p)
-// over the same skin, eyes and boots. BLUE restates HERO_PALETTE's own slots,
-// so picking it again restores the original. Each tunic keeps at least the
-// default blue's contrast against every ground (grass 1.7-3.0:1, cave/ash
-// 2.5-4.5:1); where one fades (GREEN on snow, 1.4:1) its dark trousers
-// (5.8:1) and hair still outline the hero. The hair's darker shade (d) is the
-// head's outline; VIOLET names its own, as the silver ramp's (0xaeb0c5) sat
-// within RGB distance 40 of the snow and left the head no top edge there.
-// Any mid shade landed on the trodden snow or a battle backdrop instead, so
-// it is a dark violet grey, as dark as the other looks' outlines.
-// The last four are earned with achievements (achievements.ts
-// LOOK_MILESTONES: 10, 20, 30 and 38), GOLD the showiest; the pale-haired
-// two name a dark outline as VIOLET does. Names stay within 7 glyphs, the
-// picker's 144px frames at retroStyle(5).
+const HERO_BACK_STEP_A_32 = [
+  "....kccccCcccCccccCcccCcccck....",
+  "...kcccccCcccCccccCcccCccccck...",
+  "...kccccCcccCccccccCcccCcccck...",
+  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
+  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
+  ".........kkkkkk..kbbBbk.........",
+  ".................kkkkkk.........",
+  "................................",
+  "................................",
+];
+
+const HERO_BACK_STEP_B_32 = [
+  "....kccccCcccCccccCcccCcccck....",
+  "...kcccccCcccCccccCcccCccccck...",
+  "...kccccCcccCccccccCcccCcccck...",
+  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
+  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
+  ".........kbBbbk..kkkkkk.........",
+  ".........kkkkkk.................",
+  "................................",
+  "................................",
+];
+
+// side on: a stride, the legs passing (also the standing frame), the other
+// stride, the other pass
+const HERO_SIDE_STRIDE_A_32 = [
+  "...kccccUUkkkttttttttk..........",
+  "...kccccUUUkttyttttyk...........",
+  "...kccccUUUkppukppppk...........",
+  "...kcccUUUkyyyk.kyyyyk..........",
+  "...kccUUUkbbbBk..kbbBbk.........",
+  "....kcckkbbBbk...kbbBbbk........",
+  ".....kk.kkkkkk...kkkkkkk........",
+  "................................",
+  "................................",
+];
+
+const HERO_SIDE_PASS_A_32 = [
+  "...kccccUUkkkttttttttk..........",
+  "...kccccUUUkttyttttyk...........",
+  "...kccccUUUUkppppkkk............",
+  "...kcccUUUUUkyyyyk..............",
+  "...kccUUUUUkbbbBbk..............",
+  "....kcckkkkkbbbBbbk.............",
+  ".....kk.....kkkkkkk.............",
+  "................................",
+  "................................",
+];
+
+const HERO_SIDE_STRIDE_B_32 = [
+  "...kccccUUkkkttttttttk..........",
+  "...kccccUUUkttyttttyk...........",
+  "...kccccUUUkppukpppkk...........",
+  "...kcccUUUUkyyykkkyyyk..........",
+  "...kccUUUUkbbBbk..kbbBk.........",
+  "....kcckkbbbBkk..kbbbBbk........",
+  ".....kk.kkkkkk...kkkkkkk........",
+  "................................",
+  "................................",
+];
+
+const HERO_SIDE_PASS_B_32 = [
+  "...kccccUUkkkttttttttk..........",
+  "...kccccUUUkttyttttyk...........",
+  "...kccccUUUUkuppukkk............",
+  "...kcccUUUUUkyyyyk..............",
+  "...kccUUUUUkbbBbbk..............",
+  "....kcckkkkkbbbBbbk.............",
+  ".....kk.....kkkkkkk.............",
+  "................................",
+  "................................",
+];
+
+// The looks a hero can wear: hair (h), armour (t), leather (b), trousers (p)
+// and cape (c) over the same skin, eyes, gold and outline. BLUE restates
+// HERO_PALETTE's own bases, so picking it again restores the original. Each
+// cape stands apart from its armour and its hair, as the sheet's red does
+// from the blue. The last four are earned with achievements (achievements.ts
+// LOOK_MILESTONES: 10, 20, 30 and 38), GOLD the showiest. Names stay within
+// 7 glyphs, the picker's 144px frames at retroStyle(5).
 export const HERO_LOOKS = [
-  { name: "BLUE", h: 0x6b4226, t: 0x3b6ef0, b: 0x8a5a2b, p: 0x2f3a56 },
-  { name: "RED", h: 0xe0b354, t: 0xd23c3c, b: 0x5a3a20, p: 0x3d2b2b },
-  { name: "GREEN", h: 0x9c4a1e, t: 0x34b55e, b: 0x7a5530, p: 0x34402a },
-  { name: "VIOLET", h: 0xcfd2dc, t: 0x9258dc, b: 0x5b3a6e, p: 0x2c2645, d: 0x4a4266 },
-  { name: "TEAL", h: 0x2b2118, t: 0x14b8a6, b: 0x6b4a2a, p: 0x253244 },
-  { name: "CRIMSON", h: 0x1c1917, t: 0xb91c3c, b: 0xd4a24c, p: 0x1f2937 },
-  { name: "NIGHT", h: 0xe7e5f0, t: 0x3730a3, b: 0xa1a1aa, p: 0x18181b, d: 0x3f3d56 },
-  // its outline a deep brown: a gold-brown 0x6b4a14 lost 47% of it on the
-  // forest's leaf-litter path
-  { name: "GOLD", h: 0xfde68a, t: 0xf2b705, b: 0x7f1d1d, p: 0x3b2410, d: 0x4a2e0a },
+  { name: "BLUE", h: 0x734647, t: 0x4f5da4, b: 0x6e4030, p: 0x3a4890, c: 0xb23238 },
+  { name: "RED", h: 0xe0b354, t: 0xd23c3c, b: 0x5a3a20, p: 0x3d2b2b, c: 0x2f4a9a },
+  { name: "GREEN", h: 0x9c4a1e, t: 0x34b55e, b: 0x7a5530, p: 0x34402a, c: 0xd9a43a },
+  { name: "VIOLET", h: 0xcfd2dc, t: 0x9258dc, b: 0x5b3a6e, p: 0x2c2645, c: 0x2aa198 },
+  { name: "TEAL", h: 0x2b2118, t: 0x14b8a6, b: 0x6b4a2a, p: 0x253244, c: 0xe0782a },
+  { name: "CRIMSON", h: 0x1c1917, t: 0xb91c3c, b: 0xd4a24c, p: 0x1f2937, c: 0xe8e0d0 },
+  { name: "NIGHT", h: 0xe7e5f0, t: 0x3730a3, b: 0xa1a1aa, p: 0x18181b, c: 0x5b2a86 },
+  { name: "GOLD", h: 0xfde68a, t: 0xf2b705, b: 0x7f1d1d, p: 0x3b2410, c: 0xa3162b },
 ] as const;
 
-// a look's hair, tunic, belt and trouser shading, off its own colours (K a
-// step between the hair and its outline, from a finer ramp)
-const heroShades = ({ h, t, b, p }: { h: number; t: number; b: number; p: number }) => {
-  const [hair, tunic, belt, trousers] = [buildRamp(h), buildRamp(t), buildRamp(b), buildRamp(p)];
+// a look's hair, armour, leather and cape shading, off its own colours
+const heroShades = ({ h, t, b, c }: { h: number; t: number; b: number; c: number }) => {
+  const [hair, armour, leather, cape] = [buildRamp(h), buildRamp(t), buildRamp(b), buildRamp(c)];
   return {
     H: hair[3],
     d: hair[1],
-    T: tunic[3],
-    u: tunic[1],
-    P: trousers[1],
+    T: armour[3],
+    u: armour[1],
+    U: armour[0],
+    B: leather[3],
+    C: cape[1],
     I: hair[4],
-    K: buildRamp(h, 7)[2],
-    U: tunic[0],
-    V: tunic[4],
-    B: belt[1],
-    Q: trousers[3],
+    V: armour[4],
+    R: cape[3],
   };
 };
 
-// a look's own slots last, so one that names a shade (VIOLET's d) keeps it
 const heroLookPalette = (look: number) => {
   const { name: _name, ...slots } = HERO_LOOKS[look] ?? HERO_LOOKS[0];
   return { ...HERO_PALETTE, ...heroShades(slots), ...slots };
@@ -262,36 +324,53 @@ const flipRows = (rows: string[]): string[] => rows.map((r) => [...r].reverse().
 // Every hero frame, drawn with HERO_PALETTE as it stands. A `this` function
 // rather than a scene method so bakeHero() can redraw from any scene, and
 // still `makeTexture(this, ..., HERO_PALETTE)` so check:art pairs these grids
-// with their palette like every other bake.
+// with their palette like every other bake (its ALIAS names the legs of
+// each walk below).
 function drawHero(this: Phaser.Scene): void {
-  const walkFrames = [HERO_STRIDE_A_32, HERO_PASS_A_32, HERO_STRIDE_B_32, HERO_PASS_B_32];
-  for (let i = 0; i < walkFrames.length; i++) {
-    const legs = walkFrames[i];
-    makeTexture(this, `hero-down-${i}`, [...HERO_HEAD_32, ...HERO_TORSO_32, ...legs], HERO_PALETTE, ART_PX);
-    makeTexture(this, `hero-up-${i}`, [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...legs], HERO_PALETTE, ART_PX);
-    makeTexture(this, `hero-right-${i}`, [...HERO_SIDE_HEAD_32, ...HERO_TORSO_BACK_32, ...legs], HERO_PALETTE, ART_PX);
-    makeTexture(this, `hero-left-${i}`, [...flipRows(HERO_SIDE_HEAD_32), ...HERO_TORSO_BACK_32, ...legs], HERO_PALETTE, ART_PX);
+  const frontWalk = [HERO_LEGS_32, HERO_STEP_A_32, HERO_LEGS_32, HERO_STEP_B_32];
+  const backWalk = [HERO_BACK_LEGS_32, HERO_BACK_STEP_A_32, HERO_BACK_LEGS_32, HERO_BACK_STEP_B_32];
+  const sideWalk = [HERO_SIDE_STRIDE_A_32, HERO_SIDE_PASS_A_32, HERO_SIDE_STRIDE_B_32, HERO_SIDE_PASS_B_32];
+  for (let i = 0; i < frontWalk.length; i++) {
+    const front = frontWalk[i];
+    const back = backWalk[i];
+    const side = sideWalk[i];
+    makeTexture(this, `hero-down-${i}`, [...HERO_HEAD_32, ...HERO_TORSO_32, ...front], HERO_PALETTE, ART_PX);
+    makeTexture(this, `hero-up-${i}`, [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...back], HERO_PALETTE, ART_PX);
+    makeTexture(this, `hero-right-${i}`, [...HERO_SIDE_HEAD_32, ...HERO_TORSO_SIDE_32, ...side], HERO_PALETTE, ART_PX);
+    makeTexture(
+      this,
+      `hero-left-${i}`,
+      [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(HERO_TORSO_SIDE_32), ...flipRows(side)],
+      HERO_PALETTE,
+      ART_PX,
+    );
   }
 
-  makeTexture(this, "hero-idle-down", [...HERO_HEAD_32, ...HERO_TORSO_32, ...HERO_IDLE_32], HERO_PALETTE, ART_PX);
-  makeTexture(this, "hero-idle-up", [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...HERO_IDLE_32], HERO_PALETTE, ART_PX);
-  makeTexture(this, "hero-idle-right", [...HERO_SIDE_HEAD_32, ...HERO_TORSO_BACK_32, ...HERO_IDLE_32], HERO_PALETTE, ART_PX);
-  makeTexture(this, "hero-idle-left", [...flipRows(HERO_SIDE_HEAD_32), ...HERO_TORSO_BACK_32, ...HERO_IDLE_32], HERO_PALETTE, ART_PX);
+  makeTexture(this, "hero-idle-down", [...HERO_HEAD_32, ...HERO_TORSO_32, ...HERO_LEGS_32], HERO_PALETTE, ART_PX);
+  makeTexture(this, "hero-idle-up", [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...HERO_BACK_LEGS_32], HERO_PALETTE, ART_PX);
+  makeTexture(this, "hero-idle-right", [...HERO_SIDE_HEAD_32, ...HERO_TORSO_SIDE_32, ...HERO_SIDE_PASS_A_32], HERO_PALETTE, ART_PX);
+  makeTexture(
+    this,
+    "hero-idle-left",
+    [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(HERO_TORSO_SIDE_32), ...flipRows(HERO_SIDE_PASS_A_32)],
+    HERO_PALETTE,
+    ART_PX,
+  );
 
   // the frame the battle shows, at twice the cells (battleHd.ts), in the same look
-  makeTexture(this, "hero-down-0@hd", [...HERO_HEAD_64, ...HERO_TORSO_64, ...HERO_LEGS_STRIDE_A_64], HERO_PALETTE, 1);
+  makeTexture(this, "hero-down-0@hd", [...HERO_HEAD_64, ...HERO_TORSO_64, ...HERO_LEGS_64], HERO_PALETTE, 1);
 }
 
 // One idle frame per look for the pickers (ui/LookPicker.ts), under keys of
-// their own, so showing all four at once never touches the hero-* textures;
+// their own, so showing all of them at once never touches the hero-* textures;
 // and the battle's frame at twice the cells in that look ("@hd"), which the
 // look picker draws at 2x: its 2px cells, where the idle frame at 2x was 4px.
 // Drawn through `scene`, not `this`: check:art reads `makeTexture(this, ...)`
 // calls with a named palette, and a computed one would throw its pairing off.
 function drawLookPreviews(scene: Phaser.Scene): void {
   HERO_LOOKS.forEach((_, i) => {
-    makeTexture(scene, `hero-look-${i}`, [...HERO_HEAD_32, ...HERO_TORSO_32, ...HERO_IDLE_32], heroLookPalette(i), ART_PX);
-    makeTexture(scene, `hero-look-${i}@hd`, [...HERO_HEAD_64, ...HERO_TORSO_64, ...HERO_LEGS_STRIDE_A_64], heroLookPalette(i), 1);
+    makeTexture(scene, `hero-look-${i}`, [...HERO_HEAD_32, ...HERO_TORSO_32, ...HERO_LEGS_32], heroLookPalette(i), ART_PX);
+    makeTexture(scene, `hero-look-${i}@hd`, [...HERO_HEAD_64, ...HERO_TORSO_64, ...HERO_LEGS_64], heroLookPalette(i), 1);
   });
 }
 

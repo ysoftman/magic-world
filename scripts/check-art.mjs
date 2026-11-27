@@ -80,9 +80,11 @@ const use = (g, p) => {
   if (!usage.has(g)) usage.set(g, new Set());
   usage.get(g).add(p);
 };
-// `const legs = walkFrames[i]` inside the hero loop
+// `const front = frontWalk[i]` and the others inside the hero loop
 const ALIAS = {
-  legs: ["HERO_STRIDE_A_32", "HERO_PASS_A_32", "HERO_STRIDE_B_32", "HERO_PASS_B_32"],
+  front: ["HERO_LEGS_32", "HERO_STEP_A_32", "HERO_STEP_B_32"],
+  back: ["HERO_BACK_LEGS_32", "HERO_BACK_STEP_A_32", "HERO_BACK_STEP_B_32"],
+  side: ["HERO_SIDE_STRIDE_A_32", "HERO_SIDE_PASS_A_32", "HERO_SIDE_STRIDE_B_32", "HERO_SIDE_PASS_B_32"],
 };
 const expand = (expr) => {
   const names = [];
@@ -592,40 +594,52 @@ for (const [key, , palette] of hdPx) {
     );
 }
 
-// The hero's proportions: a head 25-29% of the standing height (3.5-4 heads), the
-// feet on the row the battle's footing reads (29 of 32 cells, 59 of 64), the
-// back and side views as tall as the front, every walk frame ending on the
-// feet row. Stacked head + torso + legs as drawHero does.
+// The hero's proportions: the sheet's two-head chibi, a head (hair's spikes
+// to the chin) 49-55% of the standing height, the feet on the row the
+// battle's footing reads (29 of 32 cells, 59 of 64), the back and side views
+// as tall as the front, every walk frame ending on the feet row. Stacked head
+// + torso + legs as drawHero does, each view with its own torso and legs.
 {
   const span = (rows) => {
     const ys = rows.map((r, i) => ([...r].some((c) => c !== TRANSPARENT) ? i : -1)).filter((i) => i >= 0);
     return [ys[0], ys[ys.length - 1]];
   };
   const stackOf = (...names) => names.flatMap((n) => grids.get(n) ?? fail(`hero grid ${n} missing`) ?? []);
+  // [label, feet row, the front head every head spans like, [head, torso, legs[]] per view]
   const sets = [
-    ["32-cell", 32, 29, "HERO_HEAD_32", ["HERO_UP_HEAD_32", "HERO_SIDE_HEAD_32"], "HERO_TORSO_32", ["HERO_IDLE_32", ...ALIAS.legs]],
-    ["64-cell", 64, 59, "HERO_HEAD_64", [], "HERO_TORSO_64", ["HERO_LEGS_STRIDE_A_64"]],
+    [
+      "32-cell",
+      29,
+      "HERO_HEAD_32",
+      [
+        ["HERO_HEAD_32", "HERO_TORSO_32", ALIAS.front],
+        ["HERO_UP_HEAD_32", "HERO_TORSO_BACK_32", ALIAS.back],
+        ["HERO_SIDE_HEAD_32", "HERO_TORSO_SIDE_32", ALIAS.side],
+      ],
+    ],
+    ["64-cell", 59, "HERO_HEAD_64", [["HERO_HEAD_64", "HERO_TORSO_64", ["HERO_LEGS_64"]]]],
   ];
-  for (const [label, , feet, head, otherHeads, torso, legSets] of sets) {
-    if (!grids.has(head)) continue;
-    const headRows = grids.get(head).length;
-    const [top, headBottom] = span(grids.get(head));
-    for (const other of otherHeads) {
-      const [t, b] = span(grids.get(other) ?? []);
-      if (t !== top || b !== headBottom) fail(`${other} spans rows ${t}-${b}, not ${top}-${headBottom} like ${head}`);
+  for (const [label, feet, front, views] of sets) {
+    if (!grids.has(front)) {
+      fail(`hero grid ${front} missing`);
+      continue;
     }
-    for (const legs of legSets) {
-      const rows = stackOf(head, torso, legs);
-      const [, bottom] = span(rows);
-      if (bottom !== feet) fail(`${legs} ends on row ${bottom} of the ${label} hero, not the feet row ${feet}`);
-      const height = bottom - top + 1;
-      const share = (headBottom - top + 1) / height;
-      if (share < 0.25 || share > 0.29)
-        fail(
-          `the ${label} hero's head is ${(share * 100).toFixed(1)}% of its height (${headBottom - top + 1} of ${height} rows), not 25-29%`,
-        );
+    const [top, headBottom] = span(grids.get(front));
+    for (const [head, torso, legSets] of views) {
+      const [t, b] = span(grids.get(head) ?? []);
+      if (t !== top || b !== headBottom) fail(`${head} spans rows ${t}-${b}, not ${top}-${headBottom} like ${front}`);
+      for (const legs of legSets) {
+        const rows = stackOf(head, torso, legs);
+        const [, bottom] = span(rows);
+        if (bottom !== feet) fail(`${legs} ends on row ${bottom} of the ${label} hero, not the feet row ${feet}`);
+        const height = bottom - top + 1;
+        const share = (headBottom - top + 1) / height;
+        if (share < 0.49 || share > 0.55)
+          fail(
+            `the ${label} hero's head is ${(share * 100).toFixed(1)}% of its height (${headBottom - top + 1} of ${height} rows), not 49-55%`,
+          );
+      }
     }
-    void headRows;
   }
 }
 
@@ -634,19 +648,18 @@ for (const [key, , palette] of hdPx) {
 // from the hero BootScene bakes
 {
   const hero = paletteColours("HERO_PALETTE");
-  const [hair, tunic, belt, trousers] = [buildRamp(hero.h), buildRamp(hero.t), buildRamp(hero.b), buildRamp(hero.p)];
+  const [hair, armour, leather, cape] = [buildRamp(hero.h), buildRamp(hero.t), buildRamp(hero.b), buildRamp(hero.c)];
   const want = {
     H: hair[3],
     d: hair[1],
-    T: tunic[3],
-    u: tunic[1],
-    P: trousers[1],
+    T: armour[3],
+    u: armour[1],
+    U: armour[0],
+    B: leather[3],
+    C: cape[1],
     I: hair[4],
-    K: buildRamp(hero.h, 7)[2],
-    U: tunic[0],
-    V: tunic[4],
-    B: belt[1],
-    Q: trousers[3],
+    V: armour[4],
+    R: cape[3],
   };
   for (const [k, v] of Object.entries(want))
     if (hero[k] !== v) fail(`HERO_PALETTE.${k} is ${hero[k]?.toString(16)}, but heroShades gives BLUE ${v.toString(16)}`);
