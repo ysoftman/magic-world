@@ -316,24 +316,26 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
   // a boss's strike (BattleScene breathOn, BOSS_TELLS): the breath leaves the
   // foe's mouth and streams left over the hero, as drawn mirrored
   // (directional). The sheet's anchor is the mouth and `focus` puts it on the
-  // foe's art, off its middle: FLAME DRAKE's head-on mouth 10 cells over the
-  // middle (its head is rows 7..15 of 48), GLACIER GOLEM's 11 over. The
-  // streams are loops, so BattleScene fades them in and out. BattleScene
-  // tilts each about the mouth down toward the hero (BREATHS): the crops keep
-  // the cone under y 224 (the stat windows end at 200) and over y 488 (the
-  // menu rows) all along it, the foe's mouth being at about y 328 and the far
-  // end 65px lower, and soften dithers the cut edges so flames thin out
-  // instead of ending on a line. Speed 400 (320 by default) stretches the fire to
-  // about 125 cells (500px), from the mouth to the hero's side across the
-  // 640px between the fighters. 18 frames of the loop's first 1.2s, 15fps.
+  // foe's art, off its middle (the mouth at cell (24 + fx, 24 - fy) of 48):
+  // the FLAME DRAKE's open jaws, side-on, low at its left at (4, 32), y 396;
+  // the GLACIER GOLEM's mouth, head-on, at (18, 18), y 340. The streams are
+  // loops, so BattleScene fades them in and out, and tilts the frost down
+  // toward the hero (BREATHS); the drake's mouth is level with the hero's
+  // middle (y 400), so its fire is not tilted. The crops keep each cone under
+  // y 224 (the stat windows end at 200) and over y 488 (the menu rows) all
+  // along it, and soften dithers the cut edges so flames thin out instead of
+  // ending on a line. Speed 400 (320 by default) stretches the fire to about
+  // 125 cells (500px), from the mouth to the hero's side across the 560px
+  // between them. 18 frames of the loop's first 1.2s, 15fps.
   "fx-breath-fire": {
     fx: soften(fireBreath),
     opts: { speed: 400 },
     span: [0, 1.2],
     frames: 18,
-    focus: [-5, 10],
+    focus: [-20, -8],
     directional: true,
-    crop: [0, 48, 160, 96],
+    // 40 over the mouth (y 236) and 22 under it (y 484), as the spit's
+    crop: [0, 32, 160, 94],
   },
   // FLAME SPIT (SALAMANDER), a thinner, shorter jet of the same fire: speed
   // 340 and spread 0.17 keep it to about 110 cells (440px) from a mouth at the foe's
@@ -349,16 +351,17 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
     crop: [0, 32, 160, 92],
   },
   // GLACIER GOLEM's FROST BREATH: a cone of icy wind, frost puffs and
-  // crystals; it sags as it slows, so it is cropped 36 under the mouth and 24
-  // over (the mouth at about y 324), tilted a little less (0.06). It reaches
-  // 150 cells of its 184; cut at 135 cells (540px) it ends at the hero.
+  // crystals; it sags as it slows, so it is cropped 28 under the mouth and 24
+  // over (the mouth at about y 340: y 244 and, the 0.06 tilt adding 32px at
+  // the far end, y 484). It reaches 150 cells of its 184; cut at 135 cells
+  // (540px) it ends at the hero.
   "fx-breath-frost": {
     fx: soften(frostBreath),
     span: [0, 1.2],
     frames: 18,
-    focus: [-6, 11],
+    focus: [-6, 6],
     directional: true,
-    crop: [0, 26, 147, 86],
+    crop: [0, 26, 147, 78],
   },
 };
 

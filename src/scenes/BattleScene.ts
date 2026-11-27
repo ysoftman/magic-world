@@ -319,7 +319,7 @@ const RESTORE_FX_MS = 1200;
 const BREATH_FX_MS = 900;
 const BREATH_LAND_MS = 300;
 const BREATHS: Record<string, { key: string; tilt: number }> = {
-  [ENEMIES.flameDrake.name]: { key: "fx-breath-fire", tilt: -0.13 },
+  [ENEMIES.flameDrake.name]: { key: "fx-breath-fire", tilt: 0 },
   [ENEMIES.salamander.name]: { key: "fx-spit-fire", tilt: 0 },
   [ENEMIES.iceGolem.name]: { key: "fx-breath-frost", tilt: -0.06 },
 };
@@ -1482,10 +1482,10 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Bosses and giants draw at 2x as every battler does, their 48-cell art
-    // (96px) making them 192px. On the ground their tops are at y 264 (KING
-    // SLIME, TROLL KING) and 268 (the golems, the FLAME DRAKE), about 235-240
-    // through the 1.15x charge pulse: clear of the enemy window (to y 200),
-    // which a boss centred at 280 ran under, hiding the drake's horns. The
+    // (96px) making them 192px. On the ground their tops are at y 264 (the
+    // TROLL KING), 284 (the golems), 304 (KING SLIME) and 312 (the FLAME
+    // DRAKE), the highest about 235 through the 1.15x charge pulse: clear of
+    // the enemy window (to y 200), which a boss centred at 280 ran under. The
     // fliers' tops are at 256 at most.
     this.enemyBaseScale = 2;
     // each foe in its place (FOE_XS), made before the hero, whose lunge then
