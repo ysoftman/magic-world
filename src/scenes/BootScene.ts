@@ -9,6 +9,7 @@ import { bakeMonsters } from "../art/monsters";
 import { bakeNpcs } from "../art/npcs";
 import { bakeProps } from "../art/props";
 import { bakeTilesets } from "../art/tilesets";
+import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakePixelFonts } from "../pixelText";
 import { bakeCraftedGear } from "../ui/Blacksmith";
@@ -54,6 +55,7 @@ export class BootScene extends Phaser.Scene {
     bakeHdBosses.call(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
+    bakeVolcanoDecor.call(this);
     bakeIcons.call(this);
     bakeLandmarks.call(this);
     makeBattleBgs(this);

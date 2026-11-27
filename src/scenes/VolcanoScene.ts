@@ -1,4 +1,12 @@
 import Phaser from "phaser";
+import {
+  cinderKey,
+  VOLCANO_DECOR_DEPTH,
+  VOLCANO_DECOR_KEYS,
+  VOLCANO_FLOOR_DEPTH,
+  VOLCANO_SLAB_KEYS,
+  type VolcanoDecorKind,
+} from "../art/volcanoDecor";
 import { Sfx, VOLCANO_THEME } from "../audio";
 import { GAME_WIDTH } from "../config";
 import { encounterOut } from "../fx";
@@ -113,6 +121,43 @@ function lavaVents(level: readonly (readonly number[])[]): Array<{ x: number; y:
   return picked.map(([x, y]) => ({ x: (x + 0.5) * TILE, y: (y + 0.5) * TILE + 12 }));
 }
 
+// The ash's dressing (art/volcanoDecor.ts), [kind, tx, ty]: gravel, a crack
+// and obsidian in turn, on ash cells taken in the order of a hash of the
+// cell, three cells apart, from those that keep off what a walk here has to
+// read: two cells off every point (the way out and the cell it sets the hero
+// down on, the sign, the chests, the shrine, the stall, the seal's stone and
+// plates, the nest, the star shards, the bridge) and so off their tags, 24px
+// and more off every monster zone with no scorch beside them (the roamers
+// are drawn up to 24px past their box), off the walks a bot takes from the
+// way in to each point (one that keeps a tile off the chasers' boxes and one
+// that does not), and out from under the touch discs from every cell within
+// two of them. The middle, between the pools and round the seal, is someone's
+// way somewhere and is left bare. The ash read as one wide grey sheet: a
+// floor of one frame, and six basalt outcrops on it.
+const ASH_DECOR: ReadonlyArray<readonly [VolcanoDecorKind, number, number]> = [
+  ["pebbles", 14, 1],
+  ["crack", 6, 1],
+  ["obsidian", 4, 14],
+  ["pebbles", 16, 7],
+  ["crack", 20, 6],
+  ["obsidian", 7, 7],
+  ["pebbles", 22, 11],
+  ["crack", 1, 10],
+  ["obsidian", 3, 1],
+  ["pebbles", 16, 14],
+];
+// The crater's floor inside its moat (levels.ts buildVolcano), cinders a step
+// darker than the ash with a rim of the ash round them, and the two cells of
+// the bridge into it, the tops of basalt columns across them. Its floor was
+// the ash outside it and its bridge a gap in the lava, so the crater did not
+// read as one. The minimap still shows it as ash: the FLAME DRAKE's crater is
+// left off the map on purpose.
+const CRATER = { x0: 9, y0: 11, x1: 14, y1: 14 };
+const BRIDGE: ReadonlyArray<readonly [number, number]> = [
+  [11, 10],
+  [12, 10],
+];
+
 // The last region, past the GLACIER GOLEM: same skeleton as SnowScene (roamer
 // zones, chests, an exit back to town, a boss that roams its own corner) on
 // the volcano's own ash/lava/basalt tiles rather than tinted grass.
@@ -175,6 +220,22 @@ export class VolcanoScene extends Phaser.Scene {
     // out of step with each other, so the field never bubbles as one
     const vents = lavaVents(level);
     for (const [i, v] of vents.entries()) addProp(this, LAVA_BUBBLES, v.x, v.y, LAVA_BUBBLE_DEPTH, i / vents.length);
+    // the crater's floor and bridge, and the ash's dressing (art/volcanoDecor.ts)
+    for (let ty = CRATER.y0; ty <= CRATER.y1; ty++) {
+      for (let tx = CRATER.x0; tx <= CRATER.x1; tx++) {
+        const at = cellCentre([tx, ty]);
+        const sides = (ty === CRATER.y0 ? "n" : ty === CRATER.y1 ? "s" : "") + (tx === CRATER.x0 ? "w" : tx === CRATER.x1 ? "e" : "");
+        this.add.image(at.x, at.y, cinderKey(sides)).setDepth(VOLCANO_FLOOR_DEPTH);
+      }
+    }
+    BRIDGE.forEach(([tx, ty], i) => {
+      const at = cellCentre([tx, ty]);
+      this.add.image(at.x, at.y, VOLCANO_SLAB_KEYS[i]).setDepth(VOLCANO_FLOOR_DEPTH);
+    });
+    for (const [kind, tx, ty] of ASH_DECOR) {
+      const at = cellCentre([tx, ty]);
+      this.add.image(at.x, at.y, VOLCANO_DECOR_KEYS[kind]).setDepth(VOLCANO_DECOR_DEPTH);
+    }
 
     this.physics.world.setBounds(0, 0, VOLCANO_W * TILE, VOLCANO_H * TILE);
 
