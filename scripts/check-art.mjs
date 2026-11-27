@@ -96,11 +96,12 @@ const expand = (expr) => {
 };
 // (an optional last argument is the cell size of a grid drawn as it stands;
 // ART_PX marks a 32- or 48-cell grid, 1 the battle's own grid of a fighter
-// at twice the cells, 64 or 96 (battleHd.ts), each checked further down)
+// at twice the cells, 64 or 96 (battleHd.ts), each checked further down; a
+// call the formatter wrapped over several lines ends in a trailing comma)
 const artPx = [];
 const hdPx = [];
 for (const m of src.matchAll(
-  /makeTexture\(\s*this,\s*[`"]([^`"]*)[`"],\s*(\[[\s\S]*?\]|[A-Za-z_][\w.]*),\s*([A-Z0-9_]+)\s*(?:,\s*([\w.]+)\s*)?\)/g,
+  /makeTexture\(\s*this,\s*[`"]([^`"]*)[`"],\s*(\[[\s\S]*?\]|[A-Za-z_][\w.]*),\s*([A-Z0-9_]+)\s*(?:,\s*([\w.]+)\s*)?,?\s*\)/g,
 )) {
   if (m[2].trim().startsWith("[") && m[2].includes('"') && !m[2].includes("...")) continue; // inline literal, e.g. ["dd","dd"]
   for (const g of expand(m[2])) use(g, m[3]);
