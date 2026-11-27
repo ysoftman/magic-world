@@ -56,6 +56,7 @@ import {
   NPC_POS,
   PLAYER_SPAWN,
   RANK_BOARD_POS,
+  rollZoneCount,
   SHOP_POS,
   SNOW_POS,
   T_GRASS,
@@ -64,6 +65,7 @@ import {
   TILE,
   VOLCANO_POS,
   WORKPLACE_LANDMARKS,
+  zoneSpots,
 } from "../levels";
 import { allSpeciesCaught, CATCHABLE } from "../monsters";
 import { objectiveLine } from "../objective";
@@ -2449,12 +2451,22 @@ export class TownScene extends Phaser.Scene {
     // No warning signpost by each zone any more: the clump of tall grass and
     // the monsters wandering in it say it, and the slime hunt's meadows are
     // on the minimap and the guide arrow.
+    // A pack's size is rolled and its roamers start spread over the box, as
+    // in the fields (levels.ts rollZoneCount, zoneSpots); the TROLL KING and
+    // the NIGHT WISP below keep a spot of their own.
     for (const zone of MONSTER_ZONES) {
       const kind: "slime" | "wolf" = zone.kind === "wolf" ? "wolf" : "slime";
-      for (let i = 0; i < zone.count; i++) {
+      const n = rollZoneCount(zone);
+      const spots = zoneSpots(zone, n);
+      for (let i = 0; i < n; i++) {
         const golden = kind === "slime" && Math.random() < GOLDEN_SLIME_CHANCE;
         const roamerKind: TownKind = golden ? "goldSlime" : kind;
-        this.roamers.push(addRoamer(this, this.roamerGroup, zone, roamerKind, roamerKind));
+        const roamer = addRoamer(this, this.roamerGroup, zone, roamerKind, roamerKind);
+        const at = spots[i];
+        roamer.sprite.setPosition(at.x, at.y);
+        roamer.targetX = at.x;
+        roamer.targetY = at.y;
+        this.roamers.push(roamer);
       }
     }
 

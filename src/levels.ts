@@ -87,14 +87,17 @@ export function zoneSpots(zone: MonsterZone, n: number, rand: () => number = Mat
   }));
 }
 
+// The town's packs roll as the fields' do (rollZoneCount). No temper here
+// (TownScene passes no hunt), so a pack only meets a hero who walks into
+// it: slimes go to 5, the wolves (near twice a slime's HP and ATK) to 4.
 export const MONSTER_ZONES: MonsterZone[] = [
-  { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3 },
-  { cx: 17 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3 },
-  { cx: 10 * TILE, cy: 17 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3 },
+  { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  { cx: 17 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  { cx: 10 * TILE, cy: 17 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
   // the north-east meadow, off the main road and two tiles from the cave's
   // spur road: it used to sit on the road itself, in front of the cave
-  { cx: 20 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "wolf" },
-  { cx: 23 * TILE, cy: 16 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "wolf" },
+  { cx: 20 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
+  { cx: 23 * TILE, cy: 16 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
   // no zone right by the CAVE: its tall grass crowded the cave mouth, and
   // three slime zones elsewhere already cover the overworld
 ];
