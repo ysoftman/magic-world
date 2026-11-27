@@ -17,6 +17,8 @@ export type AtbActor = "hero" | "companion" | (typeof FOE_ACTORS)[number];
 // round like the foe, so it fills like the foe. BATTLE SPEED does not touch
 // them: it hurries the animations, not the pace of play.
 export const HERO_FILL_MS = 2000;
+/** the hero's fill time at SPD `spd` (attributes.ts): spd% faster than HERO_FILL_MS, never slower */
+export const heroFillMs = (spd = 0): number => HERO_FILL_MS / (1 + Math.max(0, Number.isFinite(spd) ? spd : 0) / 100);
 export const COMPANION_FILL_MS = 3000;
 export const FOE_FILL_MS = 3000;
 // a boss or giant foe's fill time multiplier: over 1 slows its gauge, under 1
@@ -76,9 +78,12 @@ export function foeActor(slot: number): AtbActor {
  * - `stagger`: pack slot i starts at start - i * stagger (default 0; a
  *   non-finite or negative one is taken as 0, for the same reason), so a
  *   pack's foes do not all strike at once.
+ * - `spd`: the hero's SPD (attributes.ts, default 0), its gauge filling in
+ *   heroFillMs(spd); its start share stays HERO_START.
  */
 export function createAtb(opts: {
   companion: boolean;
+  spd?: number;
   boss?: boolean;
   foes?: number;
   foeMult?: number;
@@ -94,7 +99,7 @@ export function createAtb(opts: {
   const clock: AtbClock = {
     fill: { hero: HERO_START, companion: opts.companion ? COMPANION_START : 0, foe: 0, foe1: 0, foe2: 0, foe3: 0, foe4: 0 },
     ms: {
-      hero: HERO_FILL_MS,
+      hero: heroFillMs(opts.spd),
       companion: opts.companion ? COMPANION_FILL_MS : Infinity,
       foe: Infinity,
       foe1: Infinity,

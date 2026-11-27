@@ -1,3 +1,5 @@
+import { type AttrKey, BOOST_MAX, BOOST_STEP } from "./attributes";
+
 // How many of each consumable the bag holds. Without a cap a late fight's
 // gold (about 65 G in the volcano) bought two HI-POTIONs (30 G), so a boss
 // could be outlasted on a stack of them and its wind-ups never answered.
@@ -20,6 +22,9 @@
 // doesn't fit at its SHOP price instead. A save holding more than a cap (from
 // before there were any) keeps it: it only can't gain until it has used its
 // way under.
+// how many tonics take `attr` from none to BOOST_MAX
+const tonicsToMax = (attr: AttrKey): number => Math.ceil(BOOST_MAX[attr] / BOOST_STEP[attr]);
+
 export const ITEM_CAPS = {
   potion: 9,
   mPotion: 9,
@@ -29,6 +34,12 @@ export const ITEM_CAPS = {
   elixir: 3,
   bomb: 5,
   candy: 9,
+  // drunk in the bag for good, never in a fight (GameState.useTonic): as
+  // many as take an attribute from none to its BOOST_MAX (attributes.ts), so
+  // an elite's drop doesn't pile up as resale stock
+  swiftTonic: tonicsToMax("spd"),
+  luckTonic: tonicsToMax("crit"),
+  vitalTonic: tonicsToMax("regen"),
 } as const;
 export type CappedItem = keyof typeof ITEM_CAPS;
 
@@ -47,8 +58,8 @@ export function addItem<K extends string>(inventory: Record<K, number>, key: K, 
 
 /**
  * " (3/9)" for a capped item, "" for the rest: what the shop's and the bag's
- * info line ends on. The longest line with it is CANDY's, 47 glyphs of the
- * 55 a line is sized for (itemInfo.ts).
+ * info line ends on. The longest line with it is VITAL TONIC's, 48 glyphs of
+ * the 55 a line is sized for (itemInfo.ts; tests/unit/items measures them).
  */
 export const capNote = <K extends string>(inventory: Record<K, number>, key: K): string =>
   Number.isFinite(itemCap(key)) ? ` (${inventory[key]}/${itemCap(key)})` : "";

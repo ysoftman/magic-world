@@ -1,4 +1,5 @@
 import { ABYSS_FLOOR_MAX } from "./abyss";
+import { ATTR_KEYS, type AttrKey, type Attrs, attrsFor, BOOST_MAX, BOOST_STEP } from "./attributes";
 import { boardPay, MAX_BOARD_RANK } from "./boardRank";
 import { type BountyKind, DEEDS, type DeedCounters, deedProgress, isBountyKind, OMEN_DEED, OMEN_FAVOR, rollDeed } from "./bounties";
 import { MAX_GOLD, MAX_HP, MAX_LEVEL, MAX_MP } from "./config";
@@ -96,6 +97,14 @@ export interface InventoryState extends Record<MaterialKey, number> {
   talisman: number;
   glacierMail: number;
   drakeBlade: number;
+  // the attribute accessories (attributes.ts EQUIP_ATTRS) and the tonics that
+  // raise an attribute for good (useTonic)
+  swiftRing: number;
+  luckyCharm: number;
+  vitalRing: number;
+  swiftTonic: number;
+  luckTonic: number;
+  vitalTonic: number;
 }
 
 export type EquipSlot = "weapon" | "armor" | "accessory";
@@ -109,6 +118,9 @@ export type EquipmentKey =
   | "mythrilShield"
   | "antidoteCharm"
   | "emberRing"
+  | "swiftRing"
+  | "luckyCharm"
+  | "vitalRing"
   | CraftedKey;
 
 export const EQUIP_SLOT: Record<EquipmentKey, EquipSlot> = {
@@ -125,6 +137,9 @@ export const EQUIP_SLOT: Record<EquipmentKey, EquipSlot> = {
   talisman: "accessory",
   glacierMail: "armor",
   drakeBlade: "weapon",
+  swiftRing: "accessory",
+  luckyCharm: "accessory",
+  vitalRing: "accessory",
 };
 
 // One table per equipment property, so adding a tier is one line each instead
@@ -145,6 +160,10 @@ export const EQUIP_BONUS: Record<EquipmentKey, number> = {
   talisman: 0,
   glacierMail: 8,
   drakeBlade: 8,
+  // what these do is an attribute (attributes.ts EQUIP_ATTRS)
+  swiftRing: 0,
+  luckyCharm: 0,
+  vitalRing: 0,
 };
 
 export const EQUIP_TEXTURE: Record<EquipmentKey, string> = {
@@ -163,6 +182,9 @@ export const EQUIP_TEXTURE: Record<EquipmentKey, string> = {
   // builds before any scene can draw a worn weapon or armor
   glacierMail: "equip-glacier-mail",
   drakeBlade: "equip-drake-blade",
+  swiftRing: "equip-sword", // accessory: never drawn as an overlay
+  luckyCharm: "equip-sword", // accessory: never drawn as an overlay
+  vitalRing: "equip-sword", // accessory: never drawn as an overlay
 };
 
 // Max HP a worn piece adds (GameState.effMaxHp). Partial: only these carry
@@ -184,9 +206,34 @@ export const EQUIP_RESIST: Partial<Record<EquipmentKey, ResistKind[]>> = {
   talisman: ["poison", "freeze"], // forged: both at once
 };
 
-// every count added since the first saves — materials and forged gear — so
-// a fresh state, reset() and an old save's load all fill the same keys
-const LATER_INVENTORY_KEYS = [...MATERIAL_KEYS, ...RECIPES.map((r) => r.key)];
+// The tonics (useTonic): each raises its attribute by BOOST_STEP, for good,
+// until the tonics' share of it reaches BOOST_MAX (attributes.ts).
+export type TonicKey = "swiftTonic" | "luckTonic" | "vitalTonic";
+export const TONIC_ATTR: Record<TonicKey, AttrKey> = { swiftTonic: "spd", luckTonic: "crit", vitalTonic: "regen" };
+export const TONIC_KEYS = Object.keys(TONIC_ATTR) as TonicKey[];
+export const isTonic = (key: string): key is TonicKey => Object.keys(TONIC_ATTR).includes(key);
+// the attribute accessories, sold in the shop (shopItems.ts)
+const ATTR_GEAR_KEYS = ["swiftRing", "luckyCharm", "vitalRing"] as const;
+
+/** no tonic drunk: a new game's, and an old save's */
+const noBoosts = (): Attrs => ({ spd: 0, crit: 0, regen: 0 });
+// A save's tonic shares: whole numbers, at most BOOST_MAX each; anything
+// else (none on saves from before the tonics, a hand-edited code) reads as 0.
+export function loadBoosts(data: unknown): Attrs {
+  const out = noBoosts();
+  if (!data || typeof data !== "object") return out;
+  const from = data as Record<string, unknown>;
+  for (const k of ATTR_KEYS) {
+    const n = from[k];
+    if (typeof n === "number" && Number.isInteger(n) && n > 0) out[k] = Math.min(BOOST_MAX[k], n);
+  }
+  return out;
+}
+
+// every count added since the first saves — materials, forged gear, the
+// attribute accessories and the tonics — so a fresh state, reset() and an
+// old save's load all fill the same keys
+const LATER_INVENTORY_KEYS = [...MATERIAL_KEYS, ...RECIPES.map((r) => r.key), ...ATTR_GEAR_KEYS, ...TONIC_KEYS];
 const laterInventory = (from?: Record<string, unknown>): Record<(typeof LATER_INVENTORY_KEYS)[number], number> =>
   Object.fromEntries(LATER_INVENTORY_KEYS.map((k) => [k, typeof from?.[k] === "number" ? (from[k] as number) : 0])) as Record<
     (typeof LATER_INVENTORY_KEYS)[number],
@@ -759,6 +806,11 @@ export const GameState = {
   peddler: null as PeddlerState | null,
   // the star shards picked up in the fields, by id (shards.ts)
   shards: [] as string[],
+  // what the tonics drunk add to each attribute, BOOST_STEP a tonic up to
+  // BOOST_MAX (useTonic, attributes.ts). HARD MODE drinks them anew, as it
+  // picks the star shards up again: beginNewGamePlus doesn't keep it (the
+  // purse's sink comes round again with the halved gold)
+  boosts: noBoosts(),
   quest: {
     slimes: 0,
     goldenSlimes: 0,
@@ -846,6 +898,29 @@ export const GameState = {
 
   effMaxHp(): number {
     return Math.min(MAX_HP, this.player.maxHp + (this.equipped.accessory ? (EQUIP_MAXHP[this.equipped.accessory] ?? 0) : 0));
+  },
+  /** The hero's SPD, CRIT and REGEN: the level's, the worn gear's and the tonics', each cut to its cap (attributes.ts). */
+  attrs(): Attrs {
+    const worn = Object.values(this.equipped).filter((k): k is EquipmentKey => k !== null);
+    return attrsFor(this.player.level, worn, this.boosts);
+  },
+  /** How much more the tonics can add to `attr` (0 at BOOST_MAX). */
+  boostRoom(attr: AttrKey): number {
+    return Math.max(0, BOOST_MAX[attr] - this.boosts[attr]);
+  },
+  /**
+   * Drinks one `key` from the bag: its attribute up by BOOST_STEP for good,
+   * the last one only up to BOOST_MAX. Returns the rise; 0 when there is none
+   * in the bag or the tonics' share is already at BOOST_MAX, and then nothing
+   * is spent. The caller saves.
+   */
+  useTonic(key: TonicKey): number {
+    const attr = TONIC_ATTR[key];
+    const rise = Math.min(BOOST_STEP[attr], this.boostRoom(attr));
+    if (this.inventory[key] <= 0 || rise <= 0) return 0;
+    this.inventory[key] -= 1;
+    this.boosts[attr] += rise;
+    return rise;
   },
   gainGold(n: number): number {
     const added = Math.min(MAX_GOLD, this.gold + n) - this.gold;
@@ -1145,7 +1220,9 @@ export const GameState = {
       this.bounty = null;
     }
     const gear = Object.fromEntries((Object.keys(EQUIP_SLOT) as EquipmentKey[]).map((k) => [k, this.inventory[k]]));
-    const materials = Object.fromEntries(MATERIAL_KEYS.map((k) => [k, this.inventory[k]]));
+    // the tonics still in the bag with them: bought, not a quest's payout to
+    // be replayed. What was drunk (boosts) goes: a cycle drinks them anew
+    const materials = Object.fromEntries([...MATERIAL_KEYS, ...TONIC_KEYS].map((k) => [k, this.inventory[k]]));
     const records = Object.fromEntries(NG_KEEP_QUEST.map((k) => [k, this.quest[k]]));
     const kept = {
       player: { ...this.player },
@@ -1276,6 +1353,7 @@ export const GameState = {
     this.companionBond = {};
     this.openedTreasures = [];
     this.shards = [];
+    this.boosts = noBoosts();
     this.seals = {};
     this.prayers = 0;
     this.runnersCaught = 0;
@@ -1385,6 +1463,7 @@ export const GameState = {
           companionBond: this.companionBond,
           openedTreasures: this.openedTreasures,
           shards: this.shards,
+          boosts: this.boosts,
           seals: this.seals,
           prayers: this.prayers,
           runnersCaught: this.runnersCaught,
@@ -1531,6 +1610,8 @@ export const GameState = {
       this.openedTreasures = strings(data.openedTreasures);
       // none on saves from before the star shards
       this.shards = loadShards(data.shards);
+      // no tonic drunk on saves from before them
+      this.boosts = loadBoosts(data.boosts);
       // every seal shut on saves from before them
       this.seals = loadSeals(data.seals);
       this.prayers = Number.isInteger(data.prayers) && data.prayers > 0 ? data.prayers : 0;

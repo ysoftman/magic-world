@@ -1,5 +1,6 @@
 import { ABYSS_GUARDIAN_GOLD_SHARE, type AbyssBout, abyssScale, boutDepth } from "./abyss";
 import { ARENA_GOLD_SHARE } from "./arena";
+import { BASE_ATTRS, heroCrit } from "./attributes";
 import { MAX_LEVEL } from "./config";
 import { type EliteKind, eliteDef } from "./elite";
 import type { EquipmentKey, GameState } from "./gameState";
@@ -436,7 +437,7 @@ export interface WeaponTech extends MoveBase {
   name: TechName;
   mpShare: number; // its MP, a share of max MP (skillCost)
   mult: number; // each hit's, on the hero's ATK
-  crit?: number; // a one-hit tech's crit odds, CRIT_CHANCE if not given
+  crit?: number; // a one-hit tech's crit odds, the hero's (its CRIT, KEEN's) if those are better or none is given
   defShare?: number; // the share of the foe's DEF it meets
   flierMult?: number; // x this on a flier
 }
@@ -811,7 +812,7 @@ export interface SkillTarget {
   level: number;
   weakness?: Element;
   flying?: boolean;
-  /** the worn weapon's (edgeOf), a weapon tech's alone */
+  /** the worn weapon's (edgeOf: its crit the hero's CRIT), a weapon tech's alone */
   edge?: Edge;
 }
 
@@ -824,7 +825,8 @@ export interface SkillTarget {
 // - HEAVY (IRON SWORD): the blade goes by half the foe's DEF, whatever put it
 //   there. A HARDEN, CRUST or ARMOR had only spells for an answer.
 // - KEEN (MYTHRIL SWORD): FIGHT and a one-hit weapon tech crit twice as often
-//   (a tech with odds of its own keeps the better of the two).
+//   as the hero's CRIT says (attributes.ts heroCrit, cut to ATTR_CAP.crit; a
+//   tech with odds of its own keeps the better of the two).
 // - QUICK (SWORD): the fight's first FIGHT deals half again. The first sword
 //   is 4 to 6 ATK under the rest and no nature closes that over a long fight
 //   (a combo bonus x1.5 was tried on paper: +14% at five blows against a 25%
@@ -836,7 +838,7 @@ export interface SkillTarget {
 export interface Edge {
   /** the share of the foe's DEF the blade meets */
   defShare: number;
-  /** FIGHT's crit odds */
+  /** FIGHT's crit odds: the hero's CRIT, KEEN's twice it */
   crit: number;
   /** what the fight's first FIGHT is multiplied by */
   opener: number;
@@ -844,23 +846,26 @@ export interface Edge {
   burn: number;
 }
 export const HEAVY_DEF_SHARE = 0.5;
-export const KEEN_CRIT = 0.2;
+export const KEEN_CRIT_MULT = 2;
 export const QUICK_OPENER = 1.5;
 export const SEAR_CHANCE = 0.15;
-export const WEAPON_NATURE: Partial<Record<EquipmentKey, { name: string; info: string; edge: Partial<Edge> }>> = {
+export const WEAPON_NATURE: Partial<
+  Record<EquipmentKey, { name: string; info: string; edge: Partial<Omit<Edge, "crit">>; critMult?: number }>
+> = {
   sword: { name: "QUICK", info: "FIRST BLOW +50%", edge: { opener: QUICK_OPENER } },
   drakeBlade: { name: "SEAR", info: "FIGHT MAY BURN", edge: { burn: SEAR_CHANCE } },
   ironSword: { name: "HEAVY", info: "CUTS HALF DEF", edge: { defShare: HEAVY_DEF_SHARE } },
-  mythrilSword: { name: "KEEN", info: "CRIT X2", edge: { crit: KEEN_CRIT } },
+  mythrilSword: { name: "KEEN", info: "CRIT X2", edge: {}, critMult: KEEN_CRIT_MULT },
 };
-/** The worn weapon's edge; a bare hand's or a plain sword's changes nothing. */
-export const edgeOf = (weapon: EquipmentKey | null): Edge => ({
-  defShare: 1,
-  crit: CRIT_CHANCE,
-  opener: 1,
-  burn: 0,
-  ...(weapon ? WEAPON_NATURE[weapon]?.edge : undefined),
-});
+/**
+ * The worn weapon's edge for a hero of CRIT `crit` (attributes.ts, a Lv1
+ * hero's BASE_ATTRS.crit if not given: CRIT_CHANCE); a bare hand's or a plain
+ * sword's changes nothing.
+ */
+export const edgeOf = (weapon: EquipmentKey | null, crit: number = BASE_ATTRS.crit): Edge => {
+  const nature = weapon ? WEAPON_NATURE[weapon] : undefined;
+  return { defShare: 1, opener: 1, burn: 0, ...nature?.edge, crit: heroCrit(crit, nature?.critMult) };
+};
 /** The foe's DEF as FIGHT's blade meets it. */
 export const edgedDef = (def: number, edge: Edge): number => Math.round(def * edge.defShare);
 
@@ -884,8 +889,9 @@ export function skillHit(
     const roll = power + Math.floor(rand() * Math.ceil(power / 2));
     return { dmg: Math.floor(roll * w), crit: false, weak };
   }
+  // a weapon tech's the hero's CRIT (KEEN's twice it) or its own, a blow's CRIT_CHANCE
   const keen = target.edge?.crit ?? CRIT_CHANCE;
-  const odds = skill.hits > 1 ? 0 : skill.style === "weapon" ? Math.max(skill.crit ?? CRIT_CHANCE, keen) : CRIT_CHANCE;
+  const odds = skill.hits > 1 ? 0 : skill.style === "weapon" ? Math.max(skill.crit ?? 0, keen) : CRIT_CHANCE;
   const crit = odds > 0 && rand() < odds;
   let roll: number;
   let def: number;

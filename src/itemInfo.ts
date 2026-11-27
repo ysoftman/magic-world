@@ -1,3 +1,4 @@
+import { ATTR_KEYS, ATTR_LABEL, BOOST_MAX, BOOST_STEP, EQUIP_ATTRS } from "./attributes";
 import { WEAPON_NATURE } from "./battleRules";
 import { isRefinable, MATERIAL_KEYS, MATERIALS, type MaterialKey, REFINE_STEP } from "./drops";
 import {
@@ -10,6 +11,8 @@ import {
   type InventoryState,
   RESIST_KINDS,
   type ResistKind,
+  TONIC_ATTR,
+  type TonicKey,
 } from "./gameState";
 
 // What each consumable gives. InventoryUI's use() and BattleScene's
@@ -41,6 +44,9 @@ function equipInfo(key: EquipmentKey, refine = 0): string {
   else for (const r of resists) parts.push(`BLOCKS ${RESIST_NAME[r]}`);
   const hp = EQUIP_MAXHP[key];
   if (hp) parts.push(`MAX HP +${hp}`);
+  // its attributes (attributes.ts EQUIP_ATTRS): "SPD +10%"
+  const attrs = EQUIP_ATTRS[key] ?? {};
+  for (const k of ATTR_KEYS) if (attrs[k]) parts.push(`${ATTR_LABEL[k]} +${attrs[k]}%`);
   // a sword's nature (battleRules WEAPON_NATURE). The longest line with it,
   // the bag's "DRAKE BLADE: WEAPON, ATK +13 (+5), SEAR: FIGHT MAY BURN", is
   // 55 glyphs of bodyStyle(22), 770px (x 255..1025), in the bag's and the
@@ -50,6 +56,12 @@ function equipInfo(key: EquipmentKey, refine = 0): string {
   if (nature) parts.push(`${nature.name}: ${nature.info}`);
   return parts.join(", ");
 }
+
+// a tonic's rise and how far the tonics take it: "SPD +2% FOR GOOD, UP TO +20%"
+const tonicInfo = (key: TonicKey): string => {
+  const k = TONIC_ATTR[key];
+  return `${ATTR_LABEL[k]} +${BOOST_STEP[k]}% FOR GOOD, UP TO +${BOOST_MAX[k]}%`;
+};
 
 // a material says what it's for and where it comes from (drops.ts)
 const materialInfo = Object.fromEntries(MATERIAL_KEYS.map((k) => [k, `SMITHING, FROM ${MATERIALS[k].from}`])) as Record<
@@ -84,6 +96,12 @@ export const ITEM_INFO: Record<keyof InventoryState, string> = {
   talisman: equipInfo("talisman"),
   glacierMail: equipInfo("glacierMail"),
   drakeBlade: equipInfo("drakeBlade"),
+  swiftRing: equipInfo("swiftRing"),
+  luckyCharm: equipInfo("luckyCharm"),
+  vitalRing: equipInfo("vitalRing"),
+  swiftTonic: tonicInfo("swiftTonic"),
+  luckTonic: tonicInfo("luckTonic"),
+  vitalTonic: tonicInfo("vitalTonic"),
   ...materialInfo,
 };
 

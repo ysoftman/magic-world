@@ -15,6 +15,7 @@ import {
   foeActor,
   HERO_FILL_MS,
   HERO_START,
+  heroFillMs,
   MAX_STEP_MS,
   spendAtb,
 } from "../../../src/atb";
@@ -52,6 +53,16 @@ describe("createAtb", () => {
       foe3: Infinity,
       foe4: Infinity,
     });
+  });
+
+  test("the hero's SPD speeds its gauge by that share, its start as ever; none, a negative or a NaN SPD is 0", () => {
+    const fast = createAtb({ companion: false, spd: 25 });
+    expect(fast.ms.hero).toBe(HERO_FILL_MS / 1.25);
+    expect(heroFillMs(25)).toBe(HERO_FILL_MS / 1.25);
+    expect(fast.fill.hero).toBe(HERO_START);
+    // no one else's
+    expect(fast.ms.foe).toBe(FOE_FILL_MS);
+    for (const spd of [undefined, 0, -10, Number.NaN]) expect(createAtb({ companion: false, spd }).ms.hero).toBe(HERO_FILL_MS);
   });
 
   test("an absent companion has no fill time and an empty gauge", () => {
