@@ -88,7 +88,7 @@ import { nestFightOn } from "../nest";
 import { PACK_FILL_MULT, PACK_MAX, packGauges } from "../pack";
 import { settleLevels, settleWin } from "../payout";
 import { perkOpened } from "../perks";
-import { ART_PX, bodyStyle, DIM_TEXT, gridOutline, retroStyle, showToast, texelsOf } from "../pixelart";
+import { ART_PX, BODY_GLYPH_W, bodyStyle, DIM_TEXT, gridOutline, retroStyle, showToast, texelsOf } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { endPracticeRun, type PracticeRun, practiceEnemy, practiceHp, randomStep } from "../practice";
 import { openRelicBout, relicAtk, relicDef } from "../relics";
@@ -241,9 +241,9 @@ const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motio
 // BATTLE SPEED (GameState.battleSpeed: 1 / 1.5 / 2) divides every animation
 // in a battle through anim(): lunges, projectiles, NOVA, the boss wind-up,
 // damage pop-ups, the typewriter, a plain line's beat (LINE_BEAT_MS) and the
-// closing fades. What it leaves alone: the input waits (a line of news still
-// needs Z), the ATB gauges (atb.ts: the pace of play is the same at any
-// speed), the game logic and its rolls, the fx wrappers' SCREEN SHAKE /
+// closing fades. What it leaves alone: the input waits (a line once the
+// fight is decided still needs Z), a news bubble's reading (bubble), the
+// ATB gauges (atb.ts: the pace of play is the same at any speed), the game logic and its rolls, the fx wrappers' SCREEN SHAKE /
 // FLASHES settings, and the slow fade into the ending or epilogue (a story
 // beat, not battle chrome). The floors keep FASTER readable: a damage or heal
 // number stays up at least POPUP_MIN_MS, a status pop STATUS_POP_MIN_MS, a
@@ -286,9 +286,21 @@ const NEWS_HOLD_MS = 350;
 // When each plain line held the action for its typing and 700ms more, a lone
 // ORC's wait between its blows was 5.9s with the clock running 3.0s of it,
 // and a pack of three's first blow from its third foe came 21.5s in (QA,
-// 2026-11-27). News (a payout, a level, a tip, a boss's warning) still
-// waits for a press, the ATB clock held meanwhile.
+// 2026-11-27). News in a fight (a tip, a boss's warning) is a speech bubble
+// that holds up nothing either (bubble); only the lines once the fight is
+// decided (the payout, a level) wait for a press.
 const LINE_BEAT_MS = 250;
+// A line of news in a fight (bubble): its rows' width in glyphs (a 54-glyph
+// tip in two), how long it stays (a reading: 3.6s for 54 glyphs) before it
+// fades out, and its top's highest, under the stat windows and the ATB
+// gauges (to y 200). Up while the fight goes on: when each held the clock
+// for a press, a fight's first READY stopped it twice (the gauges' tip and
+// a pack's target), and a boss's every wind-up once (user, 2026-11-27).
+const BUBBLE_GLYPHS = 30;
+const BUBBLE_READ_MS = 1200;
+const BUBBLE_GLYPH_MS = 45;
+const BUBBLE_FADE_MS = 600;
+const BUBBLE_TOP = 208;
 const FREEZE_TINT = 0x67e8f9;
 // a poison tick's purple, filled on the foe and multiplied on the hero, which
 // warmStatuses bakes their poison sheets in ahead
@@ -932,10 +944,10 @@ export class BattleScene extends Phaser.Scene {
   private running = false;
   private night = false;
   // ATB (atb.ts): each fighter acts as its gauge fills. The clock runs on
-  // through every action and its plain lines, and stands still only while
-  // something is to be read or the fight can't go on: a line of news (a tip,
-  // a warning; say), the help, the opening blow and the intro before the
-  // first wait, and the fight decided (`clockHolds`, holdClock). One stage:
+  // through every action and its lines (news a bubble over it), and stands
+  // still only while something is to be read or the fight can't go on: the
+  // help, the opening blow and the intro before the first wait, and the
+  // fight decided (`clockHolds`, holdClock). One stage:
   // one action at a time is `busy` (its animation; the PARRY's and the
   // PERFECT's press are one blow's), and the gauges that fill meanwhile and
   // the hero's pick wait in `atbQueue` (the pick at its head) to take it the
@@ -953,11 +965,15 @@ export class BattleScene extends Phaser.Scene {
   // (`menuAway`, hidden) only by a freeze, whose READY is lost (reopenMenu)
   private menuOpen = false;
   private menuAway = false;
+  // the news bubble up over each speaker (bubble), one at a time, and when
+  // the last one said by it will have been read, the next one's to wait
+  private bubbles = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Container>();
+  private bubbleReadAt = new Map<Phaser.GameObjects.Sprite, number>();
   // the last line said (say), shown in full on the box's top row above the
   // next while the two fit its two rows
   private boxLine = "";
   // the fight is decided (won, lost, fled, left, caught: endAtb): a line from
-  // then on waits for a key as news does (say)
+  // then on has the box to itself and waits for a key (say)
   private decided = false;
   private picked: MenuAction = "fight";
   private origin: "Town" | "Dungeon" | "Forest" | "Snow" | "Volcano" | "Abyss" = "Town";
@@ -1043,11 +1059,11 @@ export class BattleScene extends Phaser.Scene {
     super("Battle");
   }
 
-  // The menu takes a press: up, not put away by a freeze, and nothing to be
-  // read holding the clock (a line of news takes the press). Through
-  // another's action it does: the pick waits for the stage (resolveAction),
-  // and a blow's press is taken first (onKey, timedInput). The playtest
-  // harness reads it too (wait_menu).
+  // The menu takes a press: up, not put away by a freeze, and the clock not
+  // held (the intro, the opening blow). Through another's action it does:
+  // the pick waits for the stage (resolveAction), and a blow's press is
+  // taken first (onKey, timedInput). The playtest harness reads it too
+  // (wait_menu).
   private get waitingAction(): boolean {
     return this.menuOpen && !this.menuAway && this.clockHolds.size === 0;
   }
@@ -1415,6 +1431,8 @@ export class BattleScene extends Phaser.Scene {
     this.clockHolds = new Set();
     this.menuOpen = false;
     this.menuAway = false;
+    this.bubbles = new Map();
+    this.bubbleReadAt = new Map();
     this.boxLine = "";
     this.atbQueue = [];
     this.atbWake = null;
@@ -2977,9 +2995,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // What stops the ATB clock (tickAtb) until the returned call lets go (once,
-  // however often called): a line of news (say), the intro and the opening
-  // blow (runBattle). The help holds it by being open, the fight's end by
-  // `decided`.
+  // however often called): the intro and the opening blow (runBattle). The
+  // help holds it by being open, the fight's end by `decided`.
   private holdClock(): () => void {
     // this battle's set: a hold let go after the scene has started over
     // (create) can't touch the next battle's
@@ -3034,8 +3051,8 @@ export class BattleScene extends Phaser.Scene {
   // pack's on its plate): 50 glyphs, 49 for a breath, which no PARRY meets
   // (bossStrike). PERFECT's FIGHT timing,
   // before the first menu of a later fight than PARRY's, and of one that has
-  // said no other yet: the first fight already stops for PARRY (and often
-  // the foe's tag), and its own hint, ANY KEY:PERFECT, has been up over
+  // said no other yet: the first fight already has PARRY's (and often the
+  // foe's tag's), and its own hint, ANY KEY:PERFECT, has been up over
   // every FIGHT since; 51 glyphs (touch 47), in the battle help's words,
   // the MP a PERFECT gives back with them. The ATB gauges, at the first READY
   // (heroReady), before every other: 42 glyphs on either input, the foe's
@@ -4520,7 +4537,7 @@ export class BattleScene extends Phaser.Scene {
     if (goesOn) this.dropFoe(fled);
     Sfx.run();
     this.tweens.add({ targets: this.enemySprite, x: GAME_WIDTH + 200, alpha: 0, duration: this.anim(420), ease: "Quad.easeIn" });
-    await this.say(`${this.enemy.name} flees with your ${gold}G!`, true);
+    await this.say(`${this.enemy.name} flees with your ${gold}G!`, true, this.enemySprite);
     if (goesOn) return;
     GameState.save();
     this.end();
@@ -4659,7 +4676,7 @@ export class BattleScene extends Phaser.Scene {
     this.glowBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
     this.glowBurst.explode(16);
     shake(this.cameras.main, 200, 0.004);
-    await this.say(tell.warn, true);
+    await this.say(tell.warn, true, this.enemySprite);
     this.restoreEnemyTint();
   }
 
@@ -4752,7 +4769,7 @@ export class BattleScene extends Phaser.Scene {
     // one heartbeat of rage as it snaps, about the throb's 720ms, its body in
     // the ENRAGE_TINT just put on; the tint and the RAGE tag carry it on
     this.statusOn(this.enemySprite, "rage", 750, STATUS_POP_MIN_MS);
-    await this.say(`${this.enemy.name} is ENRAGED! ATK UP!`, true);
+    await this.say(`${this.enemy.name} is ENRAGED! ATK UP!`, true, this.enemySprite);
   }
 
   // A wind-up or enrage throb on the foe, from the size it was made at rather
@@ -5904,11 +5921,12 @@ export class BattleScene extends Phaser.Scene {
   // said and types out while the action that said it goes on (logLine): what
   // it hands back is that action's beat (LINE_BEAT_MS), not the line's typing
   // or a reading of it, so the next action takes the stage as soon as this
-  // one's animation is done, the ATB clock running all the while.
-  // A line of `news` (the payout, a level, a map, a boss's warning, a tip),
-  // and every line once the fight is decided (endAtb), has the box to itself
-  // and goes on at a key or tap (awaitAdvance), the clock held meanwhile
-  // (holdClock): it is there to be read. A press while it still types shows
+  // one's animation is done, the ATB clock running all the while. A line of
+  // `news` in the fight (a tip, a boss's warning) is a speech bubble over
+  // `by` (the hero if none) and holds up no more than a plain one (bubble).
+  // Every line once the fight is decided (endAtb: the payout, a level, a
+  // map) has the box to itself and goes on at a key or tap (awaitAdvance):
+  // it is there to be read, and the clock is stopped. A press while it still types shows
   // the rest of it at once and is not the one that goes on: a late PARRY or
   // PERFECT press lands here, and must not skip the line of the blow it
   // missed. But the line then stays as long as its typing would have taken
@@ -5919,19 +5937,18 @@ export class BattleScene extends Phaser.Scene {
   // after, as it always did, so who reads loses no time to this. While it
   // types or holds the hint line is blank, since no press goes on yet, and
   // it is blank again once the line has gone on.
-  private say(text: string, isNews = false): Promise<void> {
-    if (!isNews && !this.decided) {
-      this.logLine(text);
+  private say(text: string, isNews = false, by: Phaser.GameObjects.Sprite = this.playerSprite): Promise<void> {
+    if (!this.decided) {
+      if (isNews) this.bubble(text, by);
+      else this.logLine(text);
       return this.wait(this.anim(LINE_BEAT_MS));
     }
-    const release = this.decided ? () => true : this.holdClock();
     this.boxLine = text;
     return new Promise((resolve) => {
       const typed = text.length * this.anim(TYPE_MS, TYPE_MIN_MS);
       const ready = this.time.now + Math.max(LINE_MIN_MS, typed) + this.anim(NEWS_HOLD_MS, NEWS_HOLD_MS / 2);
       const next = (): void =>
         this.awaitAdvance(() => {
-          release();
           this.hintText.setText("");
           resolve();
         });
@@ -5959,6 +5976,73 @@ export class BattleScene extends Phaser.Scene {
       this.input.on("pointerdown", rush);
       this.hintText.setText("");
       this.type(text, () => shown());
+    });
+  }
+
+  // A line of news in the fight (say): a speech bubble over `by`'s head, its
+  // tail at it, up for a reading of it (BUBBLE_READ_MS and BUBBLE_GLYPH_MS a
+  // glyph, not BATTLE SPEED's) and fading out, the fight going on under it.
+  // One a speaker: the next said by it waits for this one's reading and
+  // takes its place (a pack's first READY said two tips 250ms apart, the
+  // first gone unread, QA). Not once the fight is decided (the payout's box).
+  private bubble(text: string, by: Phaser.GameObjects.Sprite): void {
+    const read = BUBBLE_READ_MS + text.length * BUBBLE_GLYPH_MS;
+    const wait = Math.max(0, (this.bubbleReadAt.get(by) ?? 0) - this.time.now);
+    this.bubbleReadAt.set(by, this.time.now + wait + read);
+    if (wait === 0) return this.popBubble(text, by, read);
+    this.time.delayedCall(wait, () => {
+      if (!this.decided && by.active) this.popBubble(text, by, read);
+    });
+  }
+
+  // The bubble up (bubble), in place of the last over `by`, fading out after
+  // `read`. Kept on the screen, its white rim 20px in, and under the stat
+  // windows (BUBBLE_TOP): a boss's or a flier's head is higher, and its
+  // bubble then lies over the top of it. In the message box's size (touch
+  // 33), white on the windows' navy, a white rim as the town's HOME bubble
+  // has. At depth 0, after the bodies and the plates: what pops up after it
+  // (a damage number, PARRY!, a status, a hit's sheet) is over it, as a
+  // tip's bubble over the hero hid the PARRY! of the blow it told of (QA).
+  // A pack's foe's covers the plates over its head.
+  private popBubble(text: string, by: Phaser.GameObjects.Sprite, read: number): void {
+    const old = this.bubbles.get(by);
+    if (old) {
+      this.tweens.killTweensOf(old);
+      old.destroy();
+    }
+    const even = (v: number): number => Math.round(v / ART_PX) * ART_PX;
+    const size = msgLayout().size;
+    // a glyph's half more: a row of just BUBBLE_GLYPHS wrapped at the width
+    const wrap = (BUBBLE_GLYPHS + 0.5) * BODY_GLYPH_W[size];
+    const t = this.add.pixelText(0, 0, text, bodyStyle(size, "#f5f5f5")).setWordWrapWidth(wrap, true);
+    // a whole 4px either side of the middle, so the clamp's ends are even
+    const w = Math.ceil(t.width / (2 * ART_PX)) * 2 * ART_PX + 24;
+    const h = even(t.height) + 16;
+    // the tail's tip (16px under the box) 8px into the frame's top
+    const x = even(Phaser.Math.Clamp(by.x, w / 2 + 24, GAME_WIDTH - w / 2 - 24));
+    const y = even(Math.max(by.getBounds().top + 8 - 16, BUBBLE_TOP + 4 + h));
+    const tail = even(Phaser.Math.Clamp(by.x - x, -w / 2 + 20, w / 2 - 20));
+    t.setPosition(-w / 2 + 12, -h + 8);
+    const g = this.add.graphics();
+    g.fillStyle(0xffffff).fillRect(-w / 2 - 4, -h - 4, w + 8, h + 8);
+    g.fillStyle(0x0b0b2b).fillRect(-w / 2, -h, w, h);
+    // the tail in 4px steps down from the box's rim, which it opens
+    for (let r = 0; r < 4; r++) {
+      const half = 12 - 4 * r;
+      g.fillStyle(0xffffff).fillRect(tail - half - 4, 4 * r, 2 * half + 8, 4);
+      if (half > 0) g.fillStyle(0x0b0b2b).fillRect(tail - half, 4 * r, 2 * half, 4);
+    }
+    const c = this.add.container(x, y, [g, t]);
+    this.bubbles.set(by, c);
+    this.tweens.add({
+      targets: c,
+      alpha: 0,
+      delay: read,
+      duration: BUBBLE_FADE_MS,
+      onComplete: () => {
+        if (this.bubbles.get(by) === c) this.bubbles.delete(by);
+        c.destroy();
+      },
     });
   }
 
