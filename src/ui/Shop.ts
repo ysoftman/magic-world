@@ -4,15 +4,32 @@ import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD, PIXEL } from "../config";
 import { isRefinable, REFINE_STEP } from "../drops";
 import { eventToday, MARKET_DISCOUNT, shopPrice } from "../events";
-import { EQUIP_BONUS, EQUIP_MAXHP, EQUIP_RESIST, EQUIP_SLOT, type EquipmentKey, econDay, GameState, refinedName } from "../gameState";
+import {
+  EQUIP_BONUS,
+  EQUIP_MAXHP,
+  EQUIP_RESIST,
+  EQUIP_SLOT,
+  type EquipmentKey,
+  econDay,
+  GameState,
+  isTonic,
+  refinedName,
+} from "../gameState";
 import { capNote } from "../itemCaps";
 import { itemInfo } from "../itemInfo";
 import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
-import { SHOP_ITEMS } from "../shopItems";
+import { SHOP_ITEMS, type ShopItem } from "../shopItems";
 import { type FieldFx, GOLD_BURST, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
-import { coverHudUnder, hudRow2Cover, PANEL_TOP_OVER_HUD, PANEL_TOP_UNDER_HUD_ROW1, showHudRow2Cover } from "./StatusHud";
+import {
+  coverHudUnder,
+  hudRow2Cover,
+  PANEL_TOP_OVER_HUD,
+  PANEL_TOP_UNDER_HUD_ROW1,
+  STATUS_HUD_HEIGHT,
+  showHudRow2Cover,
+} from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 
 // half the buy price, floored, never free
@@ -40,54 +57,73 @@ function outclassesWorn(key: EquipmentKey): boolean {
 // "MYTHRIL SHIELD" -> "Mythril Shield", the case the shop's messages use
 const titleCase = (name: string): string => name.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 
-// One column per kind (supplies left, equipment right) rather than splitting
-// the list in half, so the headers stay true once the two kinds differ in
-// length. SHOP_ITEMS lists every supply before any equipment.
-const SUPPLY_COUNT = SHOP_ITEMS.filter((item) => !item.key).length;
-const SHOP_ROWS = Math.max(SUPPLY_COUNT, SHOP_ITEMS.length - SUPPLY_COUNT);
+// One column per kind rather than splitting the list in half, so the headers
+// stay true whatever their lengths, two columns a page as in the bag
+// (InventoryUI): the supplies and the weapons and armor on the first, the
+// tonics and the accessories on the second. On one page the 22 rows the
+// tonics and the attribute accessories brought (10 supplies, 12 pieces) were
+// 730px tall, past the screen. Each page pairs a short-named column on the
+// left with a long-named one on the right (see PRICE_DX). The columns read as
+// one strip: LEFT/RIGHT past a page's outer column lands on the other page.
+const isAccessory = (item: ShopItem): boolean => !!item.key && EQUIP_SLOT[item.key] === "accessory";
+const COLUMNS: Array<{ header: string; items: ShopItem[] }> = [
+  { header: "SUPPLIES", items: SHOP_ITEMS.filter((item) => !item.key && !isTonic(item.invKey)) },
+  { header: "WEAPONS & ARMOR", items: SHOP_ITEMS.filter((item) => !!item.key && !isAccessory(item)) },
+  { header: "TONICS", items: SHOP_ITEMS.filter((item) => isTonic(item.invKey)) },
+  { header: "ACCESSORIES", items: SHOP_ITEMS.filter(isAccessory) },
+];
+// every row, column by column: the cursor's index is into this
+const LIST = COLUMNS.flatMap((c) => c.items);
+const SLOTS = COLUMNS.flatMap((c, col) => c.items.map((_, row) => ({ col, row })));
+const slotOf = (i: number): { col: number; row: number } => SLOTS[i];
+const firstOf = (col: number): number => COLUMNS.slice(0, col).reduce((n, c) => n + c.items.length, 0);
+const pageOf = (i: number): number => Math.floor(SLOTS[i].col / 2);
+const PAGES = Math.ceil(COLUMNS.length / 2);
+const SHOP_ROWS = Math.max(...COLUMNS.map((c) => c.items.length));
 const SHOP_ROW_GAP = 44;
-const slotOf = (i: number): { col: number; row: number } => (i < SUPPLY_COUNT ? { col: 0, row: i } : { col: 1, row: i - SUPPLY_COUNT });
 
 // Each row is the item's icon (32px, BootScene "icon-<key>"), its name 8px
 // after it and its price on a column of its own, so prices line up in a
 // readable money column and a long name can't shove the next column
-// sideways. The equipment column's prices sit 40px further out than the
-// supplies' (x 1050 against 490): its names run to 14 glyphs (336px from
-// x=680, to 1016), the supplies' to 9 ("HI-POTION", to 376), and the
-// supplies' widest price, "100G" (96px, to 586), stays 16px short of the
-// cursor beside the equipment column (x>=602). "LOCKED" (6 x 24 = 144px from
-// x=1050) ends 26px inside the right edge. The height grows with the rows:
+// sideways. The right column's prices sit further out than the left's
+// (x 1050 against 456): its names run to 14 glyphs (MYTHRIL SHIELD, ANTIDOTE
+// CHARM: 336px from x=680, to 1016), the left's to 11 (SWIFT TONIC, to 424;
+// the supplies' to 9, HI-POTION). The left's widest price, "LOCKED" or a
+// tonic's "+2500G" (6 x 24 = 144px, to 600), stays short of the cursor
+// beside the right column (x>=602); the right's, the same 144px from
+// x=1050, ends 26px inside the right edge. The height grows with the rows:
 // 130 to the first row, 116 from the last row to the bottom (msg + hint).
 const PANEL_W = 1160;
 const PANEL_H = 202 + SHOP_ROWS * SHOP_ROW_GAP;
-// Up in the HUD either way (statusHud.ts): centered on a keyboard it would
-// start at y=61, through the HUD's second row, so it starts under the first
-// instead (y 40..638). On touch it's pinned over the HUD instead, so the last
-// equipment row (y 478..502) ends above the Z button (y>=532) instead of
-// under it. The msg then sits at y 543..569, and centered it's bounded by the
-// nearer obstacle, the d-pad (x<=258): at bodyStyle(22) 51 glyphs (714px,
-// x 283..997) at most — the longest message, "Antidote Charm: blocks
-// poison!", is 30 (420px).
-const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : PANEL_TOP_UNDER_HUD_ROW1;
+// Seven rows at most (SUPPLIES), 510 tall: centred on a keyboard, under the
+// HUD (y 105..615). On touch it's pinned over the HUD instead, so the last
+// row (y 390..414) ends well above the d-pad (y>=508) and Z (y>=532). The
+// msg then sits at y 455..481, clear of both: at bodyStyle(22) 59 glyphs
+// (826px, x 227..1053) at most — the longest message, "Antidote Charm:
+// blocks poison!", is 30 (420px).
+const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : Math.max(STATUS_HUD_HEIGHT, GAME_HEIGHT / 2 - PANEL_H / 2);
 const COL_W = 520;
 const NAME_X = GAME_WIDTH / 2 - PANEL_W / 2 + 60;
 // a row's icon starts at its column's x, its name ICON_DX after, its price
 // PRICE_DX[col] after
 const ICON_DX = 40;
-const PRICE_DX = [370, 410];
+const PRICE_DX = [336, 410];
 // a sell row ("IRON SHIELD (x1) (E)") may run past the price column; drop
-// the count, then the (E) — the gold color still marks it as worn. A refined
-// piece keeps its "+3" (refinedName) to the last: "MYTHRIL SHIELD+5" alone
-// (16 x 24 = 384px) is past the equipment column's 362px, so it drops to
-// retroStyle(5) (320px) rather than lose the level.
-const sellNameW = (col: number): number => PRICE_DX[col] - ICON_DX - 8;
+// the count, then the (E) — the gold color still marks it as worn. A name
+// ends a glyph (24px) short of its price: with the left prices at x 456,
+// "MPOTION (x1)" ran up to 8px from its "+7G" and read as one word (its
+// count is still on the info line). A refined piece keeps its "+3"
+// (refinedName) to the last: "MYTHRIL SHIELD+5" alone (16 x 24 = 384px) is
+// past the right column's 346px, so it drops to retroStyle(5) (320px) rather
+// than lose the level.
+const sellNameW = (col: number): number => PRICE_DX[col % 2] - ICON_DX - 24;
 // an icon for what can't be had here and now (LOCKED, SOLD, none to sell)
 const ICON_NONE_ALPHA = 0.35;
 // The cursor item's "NAME: INFO" line, on its own row halfway between the
 // last item row and the msg (9 and 7px apart at bodyStyle(22)'s 26px), so a
-// buy/sell message never covers it. The longest, 40 glyphs, is 560px
-// (x 360..920): inside the panel on a keyboard, and on touch (y 510..536)
-// clear of the d-pad's up arrow (x<=194) and of Z (x>=1076).
+// buy/sell message never covers it. The longest, a tonic's 48 glyphs ("VITAL
+// TONIC: REGEN +1% FOR GOOD, UP TO +2% (2/2)"), is 672px (x 304..976): inside
+// the panel, and on touch (y 422..448) far above the d-pad and Z.
 const INFO_Y = PANEL_TOP + PANEL_H - 83;
 
 // A sale's moment (ui/fieldFx.ts): a gold coin flips up out of the sold
@@ -129,6 +165,9 @@ export class ShopUI {
   private icons: Phaser.GameObjects.Image[] = [];
   private prices: PixelText[] = [];
   private headers: PixelText[] = [];
+  // "< 1/2 >" on the header row, tapped on either half to turn the page
+  private pager: PixelText;
+  private page = 0;
   private cursor: PixelText;
   private goldText: PixelText;
   private msg: PixelText;
@@ -187,10 +226,10 @@ export class ShopUI {
       .setDepth(152)
       .setVisible(false);
 
-    ["SUPPLIES", "EQUIPMENT"].forEach((label, col) => {
+    COLUMNS.forEach(({ header }, col) => {
       this.headers.push(
         scene.add
-          .pixelText(NAME_X + col * COL_W, PANEL_TOP + 84, label, retroStyle(5, "#8ecbff"))
+          .pixelText(NAME_X + (col % 2) * COL_W, PANEL_TOP + 84, header, retroStyle(5, "#8ecbff"))
           .setOrigin(0, 0.5)
           .setScrollFactor(0)
           .setDepth(152)
@@ -199,9 +238,9 @@ export class ShopUI {
     });
 
     const startY = PANEL_TOP + 130;
-    SHOP_ITEMS.forEach((item, i) => {
+    LIST.forEach((item, i) => {
       const { col, row } = slotOf(i);
-      const x = NAME_X + col * COL_W;
+      const x = NAME_X + (col % 2) * COL_W;
       const y = startY + row * SHOP_ROW_GAP;
       this.icons.push(
         scene.add
@@ -221,7 +260,7 @@ export class ShopUI {
       );
       this.prices.push(
         scene.add
-          .pixelText(x + PRICE_DX[col], y, "", retroStyle(6, "#ffffff"))
+          .pixelText(x + PRICE_DX[col % 2], y, "", retroStyle(6, "#ffffff"))
           .setOrigin(0, 0.5)
           .setScrollFactor(0)
           .setDepth(152)
@@ -234,6 +273,21 @@ export class ShopUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
+    // The pager shares the header row, right aligned at the panel's inner
+    // column edge: "< 1/2 >" (7 x 20 = 140px, x 1040..1180), 100px clear of
+    // the longest right-hand header, WEAPONS & ARMOR (15 x 20 = 300px from
+    // x=640; the bag's "< PAGE 1/3 >" would have touched it). Tapping its
+    // left or right half turns the page, as in the bag.
+    this.pager = scene.add
+      .pixelText(GAME_WIDTH / 2 + PANEL_W / 2 - 40, PANEL_TOP + 84, "", retroStyle(5, "#9f9fd0"))
+      .setOrigin(1, 0.5)
+      .setScrollFactor(0)
+      .setDepth(152)
+      .setVisible(false);
+    this.pager.setInteractive({ useHandCursor: true }).on("pointerdown", (p: Phaser.Input.Pointer) => {
+      const turn = p.x < this.pager.x - this.pager.width / 2 ? -1 : 1;
+      if (this.active) this.toColumn(((this.page + turn + PAGES) % PAGES) * 2);
+    });
 
     this.goldText = scene.add
       .pixelText(GAME_WIDTH / 2 + PANEL_W / 2 - 40, PANEL_TOP + 40, "G 0", retroStyle(6, "#8ecbff"))
@@ -256,8 +310,8 @@ export class ShopUI {
     // the keyboard line (896px) would run under the d-pad and ESC on touch,
     // which switches modes with the chip below instead of TAB. A pad switches
     // with LB/RB (B/U, below) and its line is as long, 57 glyphs (912px), so
-    // on a touch screen it gives up D-PAD: MOVE: 43 glyphs, x 296..984, clear
-    // of the d-pad (x<=258) and Z (x>=1076) on its y 578..594.
+    // on a touch screen it gives up D-PAD: MOVE: 43 glyphs, x 296..984, on its
+    // y 490..506 clear of the d-pad (y>=508) and Z (y>=532).
     this.hint = bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 20, "", retroStyle(4, DIM_TEXT)), () =>
       keyHint("HJKL: MOVE   Z: BUY/SELL   TAB: SWITCH MODE   ESC: CLOSE", "D-PAD: MOVE   Z: BUY/SELL   ESC: CLOSE", {
         pad: `${isTouchDevice() ? "" : "HJKL: MOVE   "}Z: BUY/SELL   B/U: SWITCH MODE   ESC: CLOSE`,
@@ -358,11 +412,10 @@ export class ShopUI {
     this.hint.setVisible(true);
     this.modeChip?.setVisible(true);
     this.modeChipBack?.setVisible(true);
-    for (const t of this.items) t.setVisible(true);
-    for (const t of this.icons) t.setVisible(true);
-    for (const t of this.prices) t.setVisible(true);
-    for (const t of this.headers) t.setVisible(true);
+    this.pager.setVisible(true);
     this.cursor.setVisible(true);
+    this.page = 0;
+    this.showPage();
     this.refresh();
   }
 
@@ -392,20 +445,17 @@ export class ShopUI {
     const prev = this.index;
     if (this.upQueued) {
       this.upQueued = false;
-      this.index = (this.index + SHOP_ITEMS.length - 1) % SHOP_ITEMS.length;
+      this.index = (this.index + LIST.length - 1) % LIST.length;
     }
     if (this.downQueued) {
       this.downQueued = false;
-      this.index = (this.index + 1) % SHOP_ITEMS.length;
+      this.index = (this.index + 1) % LIST.length;
     }
-    if (this.leftQueued || this.rightQueued) {
-      this.leftQueued = false;
-      this.rightQueued = false;
-      // same row in the other column, or its last row if that one is shorter
-      const { col, row } = slotOf(this.index);
-      this.index = col === 0 ? SUPPLY_COUNT + Math.min(row, SHOP_ITEMS.length - SUPPLY_COUNT - 1) : Math.min(row, SUPPLY_COUNT - 1);
-    }
-    if (this.index !== prev) {
+    const dir = (this.rightQueued ? 1 : 0) - (this.leftQueued ? 1 : 0);
+    this.leftQueued = false;
+    this.rightQueued = false;
+    if (dir !== 0) this.toColumn(slotOf(this.index).col + dir);
+    else if (this.index !== prev) {
       this.pendingSell = -1;
       Sfx.move();
       this.renderCursor();
@@ -417,8 +467,31 @@ export class ShopUI {
     }
   }
 
+  // same row in the target column (wrapping round the strip), or its last
+  // row if that column is shorter; the cursor's page comes along with it
+  private toColumn(col: number): void {
+    const to = (col + COLUMNS.length) % COLUMNS.length;
+    this.index = firstOf(to) + Math.min(slotOf(this.index).row, COLUMNS[to].items.length - 1);
+    this.pendingSell = -1;
+    Sfx.move();
+    this.renderCursor();
+  }
+
+  private showPage(): void {
+    LIST.forEach((_, i) => {
+      const shown = pageOf(i) === this.page;
+      this.items[i].setVisible(shown);
+      this.icons[i].setVisible(shown);
+      this.prices[i].setVisible(shown);
+    });
+    this.headers.forEach((t, col) => {
+      t.setVisible(Math.floor(col / 2) === this.page);
+    });
+    this.pager.setText(`< ${this.page + 1}/${PAGES} >`);
+  }
+
   private buy(): void {
-    const item = SHOP_ITEMS[this.index];
+    const item = LIST[this.index];
     if (item.unlocked && !item.unlocked()) {
       Sfx.error();
       this.showMsg(item.lockedMsg ?? "Not for sale yet!");
@@ -458,7 +531,7 @@ export class ShopUI {
   }
 
   private sell(): void {
-    const item = SHOP_ITEMS[this.index];
+    const item = LIST[this.index];
     const count = GameState.inventory[item.invKey];
     if (count <= 0) {
       Sfx.error();
@@ -527,8 +600,8 @@ export class ShopUI {
       this.modeChip.setText(this.mode === "buy" ? "SELL" : "BUY");
       this.modeChipBack?.setSize(this.modeChip.width + 20, this.modeChip.height + 16);
     }
-    for (let i = 0; i < SHOP_ITEMS.length; i++) {
-      const item = SHOP_ITEMS[i];
+    for (let i = 0; i < LIST.length; i++) {
+      const item = LIST[i];
       if (this.mode === "sell") {
         const count = GameState.inventory[item.invKey];
         const equipped = item.key ? GameState.isEquipped(item.key) : false;
@@ -569,9 +642,13 @@ export class ShopUI {
   // what the cursor is on — a LOCKED item included, so the player can see
   // what the boss fight opens up (Z on it still names that boss)
   private renderCursor(): void {
+    if (pageOf(this.index) !== this.page) {
+      this.page = pageOf(this.index);
+      this.showPage();
+    }
     const target = this.items[this.index];
     this.cursor.setPosition(target.x - ICON_DX - 26, target.y);
-    const item = SHOP_ITEMS[this.index];
+    const item = LIST[this.index];
     this.info.setText(`${item.name}: ${itemInfo(item.invKey)}${capNote(GameState.inventory, item.invKey)}`);
   }
 
@@ -594,6 +671,7 @@ export class ShopUI {
     for (const t of this.icons) t.setVisible(false);
     for (const t of this.prices) t.setVisible(false);
     for (const t of this.headers) t.setVisible(false);
+    this.pager.setVisible(false);
     this.cursor.setVisible(false);
   }
 
@@ -614,6 +692,7 @@ export class ShopUI {
     for (const t of this.icons) t.destroy();
     for (const t of this.prices) t.destroy();
     for (const t of this.headers) t.destroy();
+    this.pager.destroy();
     this.cursor.destroy();
     // keys are shared instances from kb.addKey (same keycode → same object);
     // destroying them would wipe other panels' listeners. Scene shutdown
