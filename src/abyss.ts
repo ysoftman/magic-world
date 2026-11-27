@@ -217,6 +217,10 @@ export interface AbyssZone extends MonsterZone {
   kinds: string[];
 }
 
+// the floor's dressing (art/caveDecor.ts), as its CaveDecorKind: kept as a
+// plain string union here so this module stays free of the art's Phaser import
+export type AbyssDecorKind = "stalagmite" | "crystal" | "bones" | "stones";
+
 export interface AbyssFloor {
   floor: number;
   // the logical grid: T_PATH floor, T_ROCK walls and boulders, T_WATER_A
@@ -232,6 +236,8 @@ export interface AbyssFloor {
   // a GUARDIAN floor's boss (ENEMIES key) and the box it roams, on the stair
   guardian: string | null;
   lair: MonsterZone | null;
+  // things lying on the open floor that block nothing (dressFloor)
+  decor: Array<Cell & { kind: AbyssDecorKind }>;
 }
 
 export const cellCenter = (c: Cell): { x: number; y: number } => ({ x: c.tx * TILE + TILE / 2, y: c.ty * TILE + TILE / 2 });
@@ -611,10 +617,74 @@ function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloo
   // a chest half the time, on plain floor off the stairs and outside every
   // zone's ring, and off the walk between the stairs where the floor allows
   const chest = rand() < CHEST_CHANCE ? (pickInView(g, chestSpots(g, landmarks, spawn, down), rand, CHEST_INSET, spawn) ?? null) : null;
-  // the last roll, so the floors dug before cursed chests are the same floors
+  // the last roll of the floor's own, so the floors dug before cursed chests
+  // are the same floors
   const cursed = chest !== null && rand() < CURSED_CHANCE;
+  // and the dressing after it, so the floors dug before it are too
+  const decor = dressFloor(g, [up, spawn, down, ...(chest ? [chest] : [])], spawn, down, chest, rand);
 
-  return { floor, tiles: g, up, spawn, down, chest, cursed, zones, guardian: null, lair: null };
+  return { floor, tiles: g, up, spawn, down, chest, cursed, zones, guardian: null, lair: null, decor };
+}
+
+// A cave floor's dressing (art/caveDecor.ts): DECOR_MIN to DECOR_MIN +
+// DECOR_SPAN - 1 things on the open floor, as the cave above has its own
+// (DungeonScene CAVE_DECOR). Nothing blocks, but each keeps where it would
+// be in the way of reading the floor: two cells off the stairs, the landing
+// and the chest (their art and tags), out of every zone's ring (the roamers
+// are drawn up to 24px past their box), off every shortest walk from the
+// landing to the stair down and to the chest, out from under the touch discs
+// from the cells round it, and two cells from each other. The kinds by
+// DECOR_KINDS' weights.
+const DECOR_MIN = 2;
+const DECOR_SPAN = 3;
+const DECOR_KINDS: ReadonlyArray<readonly [AbyssDecorKind, number]> = [
+  ["stones", 0.35],
+  ["stalagmite", 0.3],
+  ["bones", 0.2],
+  ["crystal", 0.15],
+];
+// the dressing's art reaches 6px in from its cell's side (art/caveDecor.ts)
+const DECOR_INSET = 6;
+
+function dressFloor(g: number[][], things: Cell[], spawn: Cell, down: Cell, chest: Cell | null, rand: () => number): AbyssFloor["decor"] {
+  const key = (c: Cell): number => c.ty * ABYSS_W + c.tx;
+  const fromUp = bfs(g, spawn, walkable);
+  // on some shortest walk from the landing to `to`
+  const onWay = (to: Cell): ((c: Cell) => boolean) => {
+    const back = bfs(g, to, walkable);
+    const through = fromUp.get(key(to)) ?? 0;
+    return (c) => (fromUp.get(key(c)) ?? Infinity) + (back.get(key(c)) ?? Infinity) === through;
+  };
+  const ways = [onWay(down), ...(chest ? [onWay(chest)] : [])];
+  const nearZone = (c: Cell): boolean => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (g[c.ty + dy]?.[c.tx + dx] === T_TALL) return true;
+    return false;
+  };
+  const wanted = DECOR_MIN + Math.floor(rand() * DECOR_SPAN);
+  const spots = shuffle(
+    cellsOf(g, T_PATH).filter(
+      (c) =>
+        things.every((t) => cheb(c, t) >= 2) &&
+        !nearZone(c) &&
+        !ways.some((way) => way(c)) &&
+        clearOfTouch(artBoxes(c, DECOR_INSET), standingRound(g, c, [spawn])),
+    ),
+    rand,
+  );
+  const decor: AbyssFloor["decor"] = [];
+  for (const c of spots) {
+    if (decor.length >= wanted) break;
+    if (decor.some((d) => cheb(c, d) < 2)) continue;
+    let roll = rand();
+    let kind: AbyssDecorKind = "stones";
+    for (const [k, share] of DECOR_KINDS) {
+      kind = k;
+      roll -= share;
+      if (roll < 0) break;
+    }
+    decor.push({ ...c, kind });
+  }
+  return decor;
 }
 
 // Where a floor's chest may go: plain floor two or more from the stairs and
@@ -685,5 +755,5 @@ function guardianFloor(floor: number, guardian: string, rand: () => number): Aby
     h: LAIR.h * TILE,
     count: 1,
   };
-  return { floor, tiles: g, up, spawn, down, chest: null, cursed: false, zones: [], guardian, lair };
+  return { floor, tiles: g, up, spawn, down, chest: null, cursed: false, zones: [], guardian, lair, decor: [] };
 }

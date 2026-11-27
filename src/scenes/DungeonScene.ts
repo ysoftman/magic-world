@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { abyssOpen } from "../abyss";
+import { bakeCaveDecor, CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS, type CaveDecorKind } from "../art/caveDecor";
 import { CAVE_ZONE_SHORE } from "../art/tilesets";
 import { DUNGEON_THEME, Sfx } from "../audio";
 import { buildTransitionLayer } from "../autotile";
@@ -112,6 +113,30 @@ const EXIT_TORCHES = [
 ];
 
 type CaveKind = "slime" | "goblin" | "king" | "bat" | "cursedGoblin";
+
+// The cave floor's dressing (art/caveDecor.ts), [kind, tx, ty]: a stalagmite's
+// stump in the north-east corner and against the west wall, crystals on the
+// north-east pool's bank and in the south-east hall, bones in the king's
+// room and along the south passage, rubble by the north pool and under the
+// south wall. All on open floor that blocks nothing, and all off what a walk
+// in the cave has to read: 24px and more clear of every monster zone and its
+// marked floor (the roamers are drawn up to 24px past their box), two cells
+// off every point (the way out, the chests, the stones, plates, nest, stall,
+// stair and star shards) and so off their tags, off every way a bot walks
+// from the way in to each of them (the shortest and one that keeps its
+// distance from the zones), and out from under the touch discs from every
+// cell round it. The wide middle hall is left bare: every way across it is
+// someone's way somewhere.
+const CAVE_DECOR: ReadonlyArray<readonly [CaveDecorKind, number, number]> = [
+  ["stalagmite", 22, 1],
+  ["crystal", 21, 5],
+  ["stones", 13, 2],
+  ["stalagmite", 1, 8],
+  ["bones", 7, 12],
+  ["stones", 6, 14],
+  ["bones", 10, 14],
+  ["crystal", 18, 12],
+];
 
 // what stands in the field with a body (the runner's walls), and with the
 // seal's plates where a fight's return must not set the hero down
@@ -231,6 +256,14 @@ export class DungeonScene extends Phaser.Scene {
         .setDepth(95);
       fadeAreaTitle(this, title, "dungeon");
     }
+
+    bakeCaveDecor.call(this);
+    CAVE_DECOR.forEach(([kind, tx, ty], i) => {
+      this.add
+        .image(tx * TILE + TILE / 2, ty * TILE + TILE / 2, CAVE_DECOR_KEYS[kind])
+        .setDepth(CAVE_DECOR_DEPTH)
+        .setFlipX(i % 2 === 1);
+    });
 
     addGroundShadow(this, DUNGEON_ENTRY, { w: 104, h: 24, yOffset: 56 });
     this.add.image(DUNGEON_ENTRY.x, DUNGEON_ENTRY.y, "cave").setDepth(9);
@@ -414,6 +447,12 @@ export class DungeonScene extends Phaser.Scene {
       // them come back to their own colours, its doorway stays black. In the
       // air the glow washed the doorway brown and the TOWN tag orange.
       ...EXIT_TORCHES.map((t) => ({ x: t.x, y: t.y - 60, radius: 96, color: 0xff9a3c, strength: 0.5, pulseMs: 800 })),
+      // the dressing's crystals, faintly
+      ...CAVE_DECOR.filter(([kind]) => kind === "crystal").map(([, tx, ty]) => ({
+        ...CAVE_CRYSTAL_GLOW,
+        x: tx * TILE + TILE / 2,
+        y: ty * TILE + TILE / 2,
+      })),
     ]);
 
     this.panels = new FieldPanels(this, this.fieldKeys);

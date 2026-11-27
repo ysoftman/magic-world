@@ -13,6 +13,7 @@ import {
   generateFloor,
   portalOnLeave,
 } from "../abyss";
+import { bakeCaveDecor, CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS } from "../art/caveDecor";
 import { DUNGEON_THEME, Sfx } from "../audio";
 import { GAME_WIDTH } from "../config";
 import { encounterOut } from "../fx";
@@ -404,6 +405,15 @@ export class AbyssScene extends Phaser.Scene {
     const down = cellCenter(floor.down);
     this.add.image(up.x, up.y, STAIRS_UP_KEY).setDepth(3);
     this.add.image(down.x, down.y, STAIRS_DOWN_KEY).setDepth(3);
+    // the floor's dressing (abyss.ts dressFloor), as the cave's (DungeonScene)
+    bakeCaveDecor.call(this);
+    floor.decor.forEach((d, i) => {
+      const c = cellCenter(d);
+      this.add
+        .image(c.x, c.y, CAVE_DECOR_KEYS[d.kind])
+        .setDepth(CAVE_DECOR_DEPTH)
+        .setFlipX(i % 2 === 1);
+    });
     const pillarFires =
       floor.guardian && !r.guardianDown
         ? level.flatMap((row, ty) =>
@@ -528,6 +538,8 @@ export class AbyssScene extends Phaser.Scene {
         air: true,
       }),
       { x: down.x, y: down.y, radius: 128, color: 0x8b5cf6, strength: 0.4, pulseMs: 2400, air: true },
+      // the dressing's crystals, as the cave's
+      ...floor.decor.filter((d) => d.kind === "crystal").map((d) => ({ ...CAVE_CRYSTAL_GLOW, ...cellCenter(d) })),
       ...pillarFires.map((c) => ({ ...PILLAR_GLOW, x: c.x, y: c.y + PILLAR_FIRE_DY - 24 })),
       // a cursed chest glows as the guardian's fires do, until it is opened
       ...(floor.chest && floor.cursed && !r.chestOpened ? [{ ...PILLAR_GLOW, ...cellCenter(floor.chest) }] : []),
