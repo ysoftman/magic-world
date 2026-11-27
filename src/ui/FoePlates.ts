@@ -10,7 +10,7 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // backdrop under the fighters, the lists open while the clock runs (Active
 // ATB), so a plate there would lie across them. Over the head the column is
 // clear from the foe window's outline (y 202) down: a pack's foes stand in x
-// 768..1152 (BattleScene FOE_XS), under the stat windows and the ATB
+// 720..1152 (BattleScene FOE_XS), under the stat windows and the ATB
 // window between them (to y 202), and no foe in a pack is a boss or giant
 // (tops at 264..284).
 // The highest heads in a pack (pack.ts FIELD_FOES) are the WASP's and the
@@ -23,9 +23,9 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // A plate: a window as the ATB gauges' (#0b0b2b, alpha 1, its white outline a
 // 2px band outside the fill, gridOutline), 72 x 20 inside, 76 x 24 with the
 // band: as wide as half a 128px foe (the BAT and the FIRE IMP, the widest in
-// a pack), so three foes 160px apart keep 84px between plates, four 120px
-// apart 44px and five 96px apart 20px (BattleScene FOE_XS), the back row's a
-// step higher besides. In it, 4px in from each side, two bars 64px (32
+// a pack), so three foes 190px apart keep 114px between plates, four 140px
+// apart 64px and five 108px apart 32px (BattleScene FOE_XS), the back row's
+// a step higher besides. In it, 4px in from each side, two bars 64px (32
 // cells) long: HP over the ATB gauge, 2px apart.
 const PLATE_W = 72;
 const PLATE_H = 20;
@@ -103,7 +103,7 @@ const STACK_TOP_MIN = 208;
 // 484..676, BattleScene timedNote, from y 326 up to 234 as it rises, over a
 // flier's plate's 262..288), and 16px inside the screen's right edge. A foe
 // left of x 718 would have its plate (and mark) moved right to that line;
-// none stands there (the leftmost at 768, FOE_XS). It was x 808, right of
+// none stands there (the leftmost at 720, FOE_XS). It was x 808, right of
 // FIRST STRIKE's OFF GUARD! (x 480..800, y 214..264, OPENING_WORD_Y), which
 // kept five foes to x 848..1208; the plates are hidden while that word is
 // up instead (BattleScene runBattle).
