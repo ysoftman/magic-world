@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { AbyssBout } from "../abyss";
 import { ARENA_BOSSES, ARENA_CLEAR_BONUS, ARENA_GOLD_SHARE, ARENA_RECOVER_PCT, type ArenaRun } from "../arena";
 import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, dropAtb, FOE_ACTORS, foeActor, spendAtb } from "../atb";
+import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
 import {
@@ -409,6 +410,12 @@ const POPUP_STACK_GAP = 4;
 // windows' bottom (200), and the least it rises from where it starts
 const POPUP_TOP = 216;
 const POPUP_MIN_RISE = 48;
+// REGEN's number (regenTick): from the hero's middle + this, its feet, up
+// POPUP_MIN_RISE to its waist (popNumber starts a rise that short where it
+// is given), at size 8 and a smaller pop than a heal's 10 and POPUP_POP
+const REGEN_POP_DROP = 64;
+const REGEN_POP_SIZE = 8;
+const REGEN_POP = 1.25;
 const STATUS_POP_MIN_MS = 600;
 // The COMBO row in the foe window (updateCombo): its middle y (the glyphs at
 // 168..192), its colour by tier, the count's pop as it grows (addCombo) and
@@ -1371,6 +1378,9 @@ export class BattleScene extends Phaser.Scene {
   private comboCount!: PixelText;
   private comboBonusText!: PixelText;
   private poisonTurns = 0;
+  // the hero's SPD, CRIT and REGEN (attributes.ts), read as the fight starts:
+  // nothing in it changes them (no tonic in the ITEM list, a level only after it)
+  private attrs: Attrs = { ...BASE_ATTRS };
   private frozen = false;
   private freezeGrace = 0;
   private chargeText!: PixelText;
@@ -1678,6 +1688,7 @@ export class BattleScene extends Phaser.Scene {
     this.blessing = this.practice ? null : takeBlessingCharge(GameState);
     this.combo = 0;
     this.poisonTurns = 0;
+    this.attrs = GameState.attrs();
     this.frozen = false;
     this.thawing = false;
     this.timedPress = undefined;
@@ -1962,14 +1973,15 @@ export class BattleScene extends Phaser.Scene {
       ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE).setFlipX(true)
       : undefined;
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
-    // the ATB clock (a boss's or giant's foe gauge at BOSS_FILL_MULT), a
-    // companion's gauge only with one along, and a gauge a foe: a pack's
+    // the ATB clock (the hero's gauge at its SPD, a boss's or giant's foe
+    // gauge at BOSS_FILL_MULT), a companion's gauge only with one along, and a gauge a foe: a pack's
     // slower each (PACK_FILL_MULT), started so its leader first strikes as a
     // lone foe would and the rest some seconds apart after it (packGauges),
     // so its blows come one by one and fewer than its count in one foe's time
     const n = this.foes.length;
     this.atb = createAtb({
       companion: !!this.companionSprite,
+      spd: this.attrs.spd,
       boss: !!(this.enemy.boss || this.enemy.giant),
       foes: n,
       foeMult: PACK_FILL_MULT[n] ?? 1,
@@ -3321,13 +3333,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // The hero's gauge full (READY): a thaw's no-PARRY over (it lasts to this
-  // READY), the poison's tick and the first-time tips, then the menu up
-  // until a pick, the clock running on meanwhile (Active); or, frozen, the
-  // READY lost (loseTurn). DEFEND holds on through it to the next action
-  // (heroAct).
+  // READY), the poison's tick, REGEN's heal and the first-time tips, then the
+  // menu up until a pick, the clock running on meanwhile (Active); or,
+  // frozen, the READY lost (loseTurn). DEFEND holds on through it to the next
+  // action (heroAct).
   private async heroReady(): Promise<void> {
     this.thawing = false;
     if (this.poisonTurns > 0) await this.poisonTick();
+    this.regenTick();
     await this.readyTips();
     if (this.frozen) return this.loseTurn();
     this.menuOpen = true;
@@ -3356,6 +3369,7 @@ export class BattleScene extends Phaser.Scene {
   // their slower gauges make up for (pack.ts PACK_FILL_MULT).
   private async readyAside(): Promise<void> {
     this.thawing = false;
+    this.regenTick();
     await this.readyTips();
     if (!this.running || this.decided) return;
     if (this.frozen || this.poisonTurns > 0) {
@@ -3698,8 +3712,9 @@ export class BattleScene extends Phaser.Scene {
     // a blow that met air no longer raised it (or COMBO MASTER's flag).
     const comboBonus = this.comboBonus(this.combo + 1);
     // a foe that can't move (stunned, webbed) takes it as a crit
-    // the worn sword's nature (battleRules WEAPON_NATURE): HEAVY's share of the DEF, KEEN's odds
-    const edge = edgeOf(GameState.equipped.weapon);
+    // the worn sword's nature (battleRules WEAPON_NATURE): HEAVY's share of
+    // the DEF; the odds the hero's CRIT, KEEN's twice it
+    const edge = edgeOf(GameState.equipped.weapon, this.attrs.crit);
     const roll = rollDamage(this.heroAtk(), edgedDef(this.enemy.def, edge), Math.random, edge.crit);
     const crit = roll.crit || this.foe.stuck !== null;
     const dmg = roll.crit || !this.foe.stuck ? roll.dmg : roll.dmg * CRIT_MULT;
@@ -4244,8 +4259,8 @@ export class BattleScene extends Phaser.Scene {
     if (at === "hit" && crit) Sfx.critical();
   }
 
-  // what a move's hit is thrown at (skillHit): the hero's ATK and sword, and
-  // the foe in focus
+  // what a move's hit is thrown at (skillHit): the hero's ATK and sword (a
+  // weapon tech's crit the hero's CRIT, KEEN's twice it), and the foe in focus
   private skillTarget(): SkillTarget {
     return {
       atk: this.heroAtk(),
@@ -4253,7 +4268,7 @@ export class BattleScene extends Phaser.Scene {
       level: GameState.player.level,
       weakness: this.enemy.weakness,
       flying: this.enemy.flying,
-      edge: edgeOf(GameState.equipped.weapon),
+      edge: edgeOf(GameState.equipped.weapon, this.attrs.crit),
     };
   }
 
@@ -5821,6 +5836,27 @@ export class BattleScene extends Phaser.Scene {
     if (dmg > 0) this.setPlayerTint(this.frozen ? FREEZE_TINT : undefined);
   }
 
+  // REGEN (attributes.ts) at each READY of the hero's (heroReady,
+  // readyAside), after the poison's tick, a frozen READY's too, as the tick
+  // is: its number and no line or wait, so a READY with the stage taken still
+  // opens the menu at once (readyAside). The number rises from the hero's
+  // feet to its waist (REGEN_POP_*), smaller than a heal's: over the head,
+  // where a POTION's goes, it ran into the READY's first-time tip bubble
+  // (the playtest's first READY, 2026-11-27). Not in the TRAINING YARD,
+  // whose HP is full every frame (refillHero), and not before the clock runs
+  // (an AMBUSH or OFF GUARD blow, openingBlow, is no READY). A heal, not
+  // damage: the LIMIT gauge counts what is lost, as ever (updatePlayerStats,
+  // syncLimit).
+  private regenTick(): void {
+    if (this.practice || !this.running || this.decided) return;
+    const healed = regenHeal(GameState.effMaxHp(), GameState.player.hp, this.attrs.regen);
+    if (healed <= 0) return;
+    GameState.player.hp += healed;
+    const y = this.playerSprite.y + REGEN_POP_DROP;
+    this.popNumber(this.playerSprite.x, y, `+${healed}`, REGEN_POP_SIZE, "#4ade80", POPUP_MIN_RISE, REGEN_POP);
+    this.updatePlayerStats();
+  }
+
   private async thaw(): Promise<void> {
     this.frozen = false;
     this.thawing = true;
@@ -7106,7 +7142,12 @@ export class BattleScene extends Phaser.Scene {
       // "GLACIER GOLEM falls! +2599G (STREAK +1050)  EXP +1260", is 53 of a
       // row's 54 glyphs ("is defeated!" made it 59). The second row at most,
       // "Found a HI-POTION & 9 FROST SCALE!  FISH STEW +150 HP", is 53 (an
-      // ABYSS GUARDIAN's x3; the KOI FEAST's 18 takes the meal's place).
+      // ABYSS GUARDIAN's x3; the KOI FEAST's 18 takes the meal's place); an
+      // elite's loot may be a tonic (drops.ts ELITE_TONIC_CHANCE), "Found a
+      // VITAL TONIC & 2 SPIDER SILK!  FISH STEW +99 HP" 54 (an elite is
+      // always alone and never in the ABYSS; +100 HP and over needs a max HP
+      // of 667, past the game's). Past 54 a lone foe's row drops its NO ROOM
+      // tail ("NO ROOM: VITAL TONIC", 20), as ever.
       // A pack's head is its count, "5 foes fall! +9999G (STREAK +9999)  EXP
       // +9999" 45 glyphs; its finds, up to five foes' loot and materials, can
       // run past a row, and then go on in rows of their own (packRows), two to
@@ -7143,7 +7184,7 @@ export class BattleScene extends Phaser.Scene {
         // a line and a key of its own)
         const perk = perkOpened(leveled.from, leveled.level) ? "  PERK: see the ELDER!" : "";
         const rank = leveled.rank > 0 ? `  RANK #${leveled.rank}!` : "";
-        await this.say(`LEVEL UP! LV ${leveled.level}${rank}${perk}${this.learnedLine(leveled.from)}`, true);
+        await this.say(this.levelUpLine(leveled.from, `LEVEL UP! LV ${leveled.level}${rank}${perk}`), true);
       }
       // now and then a TREASURE MAP (treasure.ts), never in the ABYSS, whose
       // pay model has no room for it; its own line, news the payout's page
@@ -7182,21 +7223,29 @@ export class BattleScene extends Phaser.Scene {
     this.end();
   }
 
-  // The level up's second row, what it taught: nothing announced a spell, and
-  // the SKILL button turning up at Lv2 would go unexplained. The longest of
-  // one level, "New spell: NOVA  New skill: FROST NOVA" (Lv24), is 37 glyphs;
-  // a jump over many gates at once, past a row's 54, only says there are some.
-  private learnedLine(from: number): string {
+  // The level up's two rows: `head` (the level, a RANK, a PERK) and what it
+  // taught, nothing having announced a spell, and the SKILL button turning up
+  // at Lv2 would go unexplained; the attributes it raised (attributes.ts
+  // attrGains, "SPD +1%") after the head where they fit, else after the moves.
+  // The longest of one level, "New spell: NOVA  New skill: FROST NOVA" (Lv24),
+  // is 37 glyphs; a jump over many gates at once, past a row's 54 with the
+  // gains, only says there are some ("New spells and skills!", 22, and at
+  // most "SPD +4%  CRIT +3%  REGEN +1%", 28, after it: 52). The head with a
+  // RANK and a PERK is 48, so a gain goes to the second row then.
+  private levelUpLine(from: number, head: string): string {
     const level = GameState.player.level;
     const learned = (list: ReadonlyArray<{ name: string; learnLevel: number }>): string[] =>
       list.filter((s) => s.learnLevel > from && s.learnLevel <= level).map((s) => s.name);
     const spells = learned(SPELLS);
     const skills = learned(SKILLS);
-    const line = [spells.length > 0 && `New spell: ${spells.join(", ")}`, skills.length > 0 && `New skill: ${skills.join(", ")}`]
-      .filter(Boolean)
-      .join("  ");
-    if (!line) return "";
-    return `\n${line.length <= 54 ? line : "New spells and skills!"}`;
+    const row = (...parts: (string | false)[]): string => parts.filter(Boolean).join("  ");
+    const named = row(spells.length > 0 && `New spell: ${spells.join(", ")}`, skills.length > 0 && `New skill: ${skills.join(", ")}`);
+    const some = spells.length > 0 && skills.length > 0 ? "New spells and skills!" : spells.length > 0 ? "New spells!" : "New skills!";
+    const moves = named.length <= 54 ? named : some;
+    const gains = attrGains(from, level).join("  ");
+    let rows = [row(head, gains), moves];
+    if (rows[0].length > 54) rows = [head, row(moves, gains).length <= 54 ? row(moves, gains) : row(named && some, gains)];
+    return rows.filter(Boolean).join("\n");
   }
 
   // Losing used to wipe the save outright, so a death at level 30 meant

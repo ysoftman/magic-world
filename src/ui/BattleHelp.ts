@@ -30,7 +30,9 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // all three are (the foe's buff); ALL (the tag beside an ALL move's name,
 // battleRules AOE_SPLASH), under TARGET as it is the target's move that
 // spreads, as CHG went into >MOVE's, both the foe's window telling what it
-// does next.
+// does next. The green +HP a READY pops with REGEN (attributes.ts, BattleScene
+// regenTick) came in as SWORDS went into its row, both what the hero brings
+// that ITEMS (the bag) lists: SPD, CRIT and the sword's nature.
 const PANEL_X = 24;
 const PANEL_TOP = 16;
 const PANEL_W = GAME_WIDTH - PANEL_X * 2;
@@ -66,7 +68,7 @@ const rows = (): [string, string][] => [
   ["WEAK", "Its weak element (x1.5), once you fought one."],
   ["AMBUSH!", "Its back: a free FIGHT. OFF GUARD!: it hits first."],
   ["ELITE", "FIERCE, STURDY or SWIFT: tougher, richer loot."],
-  ["SWORDS", "Each has a nature: see its line in ITEMS."],
+  ["+HP REGEN", "As your bar fills. SPD, CRIT and swords: see ITEMS."],
 ];
 
 export class BattleHelp {

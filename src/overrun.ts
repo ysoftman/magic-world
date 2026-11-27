@@ -57,6 +57,8 @@
 // the forest, the snow field and the volcano a meeting not overrun is now a
 // fight of 2.9 foes on average, which pays and lasts more, so there it must
 // be measured again and is not grounds for the share until it is.
+
+import { attrGains } from "./attributes";
 import { CRIT_MULT, MIN_DAMAGE_SHARE, SKILLS, SPELLS, scaleEnemy } from "./battleRules";
 import { MEALS, type MealDef } from "./cooking";
 import { type EliteKind, rollElite } from "./elite";
@@ -183,7 +185,13 @@ const TOAST_GLYPHS = 52;
  * at once and a second overrun's replaces it) and the news after it. Longest
  * status with its finds, "OVERRUN MAGMA SLIME: +9999G +9999EXP  +2 ITEMS",
  * is 46 glyphs; the finds are named while the line stays inside TOAST_GLYPHS.
- * "LEVEL UP! LV 30  PERK: SEE THE ELDER!  NEW MOVES" is 47.
+ * A level up is one news line, the attributes it raised after the level
+ * (attributes.ts attrGains), "LEVEL UP! LV 9  SPD +1%  NEW: ICE, WHIP CRACK"
+ * 41: the moves named while they fit, else NEW MOVES. Every PERK level
+ * teaches a move and raises an attribute, "LEVEL UP! LV 24  CRIT +1%  PERK:
+ * SEE THE ELDER!  NEW MOVES" 57, so the PERK goes on a news line of its own
+ * then; a jump over many levels, "LEVEL UP! LV 14  SPD +2%  CRIT +2%  REGEN
+ * +1%" 44, says its moves there too ("NEW MOVES!", or their names).
  */
 export function overrunLines(o: Overrun): { status: string; news: string[] } {
   const base = `OVERRUN ${o.name}: +${o.payout.gold}G +${o.payout.exp}EXP`;
@@ -193,9 +201,17 @@ export function overrunLines(o: Overrun): { status: string; news: string[] } {
   if (o.levels) {
     const { from, level } = o.levels;
     const learned = [...SPELLS, ...SKILLS].filter((s) => s.learnLevel > from && s.learnLevel <= level).map((s) => s.name);
-    const head = `LEVEL UP! LV ${level}${perkOpened(from, level) ? "  PERK: SEE THE ELDER!" : ""}`;
-    const moves = learned.length === 0 ? "" : `  NEW: ${learned.join(", ")}`;
-    news.push(head + (moves && (head + moves).length <= TOAST_GLYPHS ? moves : moves ? "  NEW MOVES" : ""));
+    const join = (...parts: string[]): string => parts.filter(Boolean).join("  ");
+    const fits = (line: string): boolean => line.length <= TOAST_GLYPHS;
+    const head = join(`LEVEL UP! LV ${level}`, ...attrGains(from, level).map((g) => g.toUpperCase()));
+    const perk = perkOpened(from, level) ? "PERK: SEE THE ELDER!" : "";
+    const named = learned.length === 0 ? "" : `NEW: ${learned.join(", ")}`;
+    // what the moves are said as after `line`: their names while they fit
+    const moves = (line: string): string => (!named ? "" : fits(join(line, named)) ? named : "NEW MOVES");
+    const one = join(head, perk);
+    if (fits(join(one, moves(one)))) news.push(join(one, moves(one)));
+    else if (fits(join(head, moves(head)))) news.push(join(head, moves(head)), perk);
+    else news.push(head, `${join(perk, moves(perk))}${perk ? "" : "!"}`);
   }
   if (o.map) news.push("TREASURE MAP FOUND! READ IT IN ITEMS, PAGE 3");
   return { status, news };
