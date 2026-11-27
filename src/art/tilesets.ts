@@ -91,8 +91,13 @@ import {
 // floor. At luma ~188 the moth's rim still clears it by ~50. The terrain keeps
 // the green field's calm limits (check:art).
 const SNOW_GRASS_PALETTE = { g: 0xaebfce, h: 0xb5c5d3 };
-// trampled snow over frozen dirt, a clear step darker than the field
-const SNOW_PATH_PALETTE = { p: 0x8c8f96, h: 0x92959c, D: 0x5c5f66, P: 0x7d8087, m: 0x9a9da4, S: 0xa6a9b0 };
+// trampled snow over frozen dirt, a clear step darker than the field. A warm
+// grey-brown, the dirt showing through: it was a cool grey (0x8c8f96, the
+// same steps of luma as now), and the wasp's pale blue wings (0x8ea2c6) lay
+// 36 from it, 38% of their outline lost on the winter forest's and town's
+// paths, the yeti's 22 off and the moths' a tenth of theirs. Apart from the
+// snow's and the monsters' cool blues in hue, all clear it by 40 and more.
+const SNOW_PATH_PALETTE = { p: 0x988c80, h: 0x9e9286, D: 0x625849, P: 0x897d71, m: 0xa69c90, S: 0xb0a69a };
 // monster zones: snowed-over scrub, a dry sage showing through with its twigs
 // as darker marks. It was the field's own blue-grey (0xa2b4c4), and once the
 // winter town and forest took this skin the wasp's pale blue wings (0x8ea2c6)
@@ -109,7 +114,7 @@ const SNOW_TREE_PALETTE = { b: 0x0b231d, S: 0x123329, D: 0x1d4a3e, c: 0xa9bfcf, 
 // the shore's d and the road's h are the snow water's and path's, which their
 // fills carry on (art/tiles.ts SHORE_PALETTE), as in every skin below
 const SNOW_SHORE_PALETTE = { W: 0x2a6690, B: 0x1b4d72, h: 0xc4e6f5, l: 0x5d9ac0, d: 0x123a57, g: 0xaebfce, q: 0xb5c5d3 };
-const SNOW_ROAD_PALETTE = { p: 0x8c8f96, h: 0x92959c, P: 0x7d8087, S: 0x999ca3, m: 0x9a9da4, g: 0xaebfce, q: 0xb5c5d3 };
+const SNOW_ROAD_PALETTE = { p: 0x988c80, h: 0x9e9286, P: 0x897d71, S: 0xa29890, m: 0xa69c90, g: 0xaebfce, q: 0xb5c5d3 };
 
 // The texture keys buildTileLayers() reads for the snow field.
 export const SNOW_SKIN = { tiles: "tiles16-snow", shore: "shore16-snow", road: "road16-snow" } as const;

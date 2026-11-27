@@ -943,7 +943,9 @@ const WISP_UP_32 = [
 ];
 
 // frost moth on a 32-cell grid: four frosted wings with an eye-spot each, a
-// furred body, feathered antennae and red eyes
+// furred body, feathered antennae and red eyes. The antennae's tips (F) are
+// a tenth of its outline: a pale 0x92b5ca lay 30 from the snow (0xaebfce)
+// and lost them there; a deeper steel blue clears every winter floor by 50
 export const FROST_MOTH_PALETTE = {
   K: 0x1c4f6e,
   d: 0x0369a1,
@@ -951,7 +953,7 @@ export const FROST_MOTH_PALETTE = {
   W: 0xbae6fd,
   w: 0xe0f2fe,
   q: 0xf4fbff,
-  F: 0x92b5ca,
+  F: 0x6f9ab8,
   f: 0xdaf2fe,
   e: 0xef4444,
   i: 0xffffff,
