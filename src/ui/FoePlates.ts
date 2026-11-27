@@ -14,10 +14,11 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // window between them (to y 202), and no foe in a pack is a boss or giant
 // (tops at 264..284).
 // The highest heads in a pack (pack.ts FIELD_FOES) are the WASP's and the
-// FROST MOTH's, fliers, at y 296, as high in a pack of four or five's back
-// row (BattleScene BACK_ROW_LIFT lifts only those on the ground, 12px); the
-// lowest the SLIME's and the MAGMA SLIME's at 364 (read off their textures'
-// opaque rows as BattleScene footingOf does, 2x art, at rest, front row).
+// FROST MOTH's, fliers, at y 296, as high in either row of a pack of four
+// or five (BattleScene BACK_ROW_LIFT and FRONT_ROW_DROP move only those on
+// the ground, 16px up and 8 down); the lowest the SLIME's and the MAGMA
+// SLIME's at 364, 372 in a front row (read off their textures' opaque rows
+// as BattleScene footingOf does, 2x art, at rest).
 //
 // A plate: a window as the ATB gauges' (#0b0b2b, alpha 1, its white outline a
 // 2px band outside the fill, gridOutline), 72 x 20 inside, 76 x 24 with the
