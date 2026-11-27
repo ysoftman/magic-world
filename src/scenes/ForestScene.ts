@@ -13,7 +13,9 @@ import {
   FOREST_TREASURE_POS,
   FOREST_W,
   FOREST_ZONES,
+  rollZoneCount,
   TILE,
+  zoneSpots,
 } from "../levels";
 import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
@@ -536,10 +538,20 @@ export class ForestScene extends Phaser.Scene {
     this.roamerGroup = this.physics.add.group();
     for (const zone of FOREST_ZONES) {
       const isBoss = zone.count === 1;
-      for (let i = 0; i < zone.count; i++) {
+      const n = rollZoneCount(zone);
+      // the golem keeps addRoamer's spot; a pack starts spread over its box
+      const spots = isBoss ? [] : zoneSpots(zone, n);
+      for (let i = 0; i < n; i++) {
         const base: ForestKind = isBoss ? "mossGolem" : (zone.kind ?? "wasp");
         const kind: ForestKind = base === "wasp" && Math.random() < SILVER_WASP_CHANCE ? "silverWasp" : base;
-        this.roamers.push(addRoamer(this, this.roamerGroup, zone, kind, ENEMIES[kind].texture, isBoss));
+        const roamer = addRoamer(this, this.roamerGroup, zone, kind, ENEMIES[kind].texture, isBoss);
+        const at = spots[i];
+        if (at) {
+          roamer.sprite.setPosition(at.x, at.y);
+          roamer.targetX = at.x;
+          roamer.targetY = at.y;
+        }
+        this.roamers.push(roamer);
       }
     }
   }

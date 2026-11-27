@@ -36,8 +36,55 @@ export interface MonsterZone {
   cy: number;
   w: number;
   h: number;
+  // roamers in it: `count`, or with `most` anything from `count` to `most`,
+  // rolled each time the field is made (rollZoneCount). A count of 1 is a
+  // boss's room: the scenes, markZones and objective.ts tell it by that.
   count: number;
+  most?: number;
   kind?: "slime" | "goblin" | "wolf" | "bat" | "wasp" | "spider" | "orc" | "frostMoth" | "yeti" | "magmaSlime" | "fireImp" | "salamander";
+}
+
+/**
+ * How many roam `zone` this time its field is made: a number in the zone's
+ * range, so a pack on the map is not the same size every visit (every zone
+ * held 3 or 2 and the map read as "packs of three", while a battle's pack,
+ * which pack.ts rolls on its own, runs to five). The field is made again
+ * after every fight, so nothing is saved. The ranges, in the zones' rows:
+ * 4..5 for a blind or shy kind and in a 3x2 box, 3..4 for one that gives
+ * chase, 3..5 for the spiders, which see under two tiles. Measured with a
+ * bot (2026-11, against the old 3s and 2s): a walk round each field met
+ * roamers 1-10% more often in the cave, the forest and the volcano and 39%
+ * more in the snow field (still the fewest), with 23-58% more of them out;
+ * a hero inside a pack's notice who walked off 0.3s after its "!" was
+ * caught no more often than before in each field (the cave's bats by the
+ * way in aside, 76% then 94% of a few dozen tries). That is the walk's
+ * speed against the kind's (temper.ts), not the size of the pack.
+ */
+export const rollZoneCount = (zone: MonsterZone, rand: () => number = Math.random): number =>
+  zone.most && zone.most > zone.count ? zone.count + Math.floor(rand() * (zone.most - zone.count + 1)) : zone.count;
+
+/**
+ * Where `n` roamers of `zone` start: over the middle 60% of the box, as
+ * addRoamer places one, but a cell each of a grid laid over it (a shuffled
+ * pick when it has a cell to spare), jittered inside the cell. Each placed
+ * on its own at random, five in a 2x2 box came up stacked on a spot or two,
+ * a heap of sprites and not a pack, and the field is made again after every
+ * fight, right where the hero is set down.
+ */
+export function zoneSpots(zone: MonsterZone, n: number, rand: () => number = Math.random): Array<{ x: number; y: number }> {
+  const w = zone.w * 0.6;
+  const h = zone.h * 0.6;
+  const cols = Math.max(1, Math.ceil(Math.sqrt((n * w) / h)));
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const cells = Array.from({ length: cols * rows }, (_, i) => i);
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [cells[i], cells[j]] = [cells[j], cells[i]];
+  }
+  return cells.slice(0, n).map((c) => ({
+    x: zone.cx - w / 2 + ((c % cols) + 0.5 + (rand() - 0.5) * 0.5) * (w / cols),
+    y: zone.cy - h / 2 + (Math.floor(c / cols) + 0.5 + (rand() - 0.5) * 0.5) * (h / rows),
+  }));
 }
 
 export const MONSTER_ZONES: MonsterZone[] = [
@@ -304,8 +351,9 @@ export const DUNGEON_H = 16;
 export const DUNGEON_ENTRY = { x: 10 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
 
 export const DUNGEON_ZONES: MonsterZone[] = [
-  { cx: 4 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 3 },
-  { cx: 15 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 3 },
+  // slimes and goblins, half each: the goblins give chase, the slimes don't
+  { cx: 4 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
+  { cx: 15 * TILE, cy: 6 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5 },
   // The king's room is x 7..12, rows 11-12, under the doorway at (9..10, 10);
   // rows 13-14 under it are the cave's south passage, open from x 1 to 18.
   // A box on rows 12..14 took the king's body (36px under its middle) down
@@ -316,9 +364,9 @@ export const DUNGEON_ZONES: MonsterZone[] = [
   // clear of the entry spawn at (10.5, 3.5) — this zone used to cover it, so
   // walking into the cave dropped the player straight onto a bat. A column
   // right of x=11, where a bat at its left limit overlapped the pillar at (9,4).
-  { cx: 12 * TILE, cy: 5 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "bat" },
-  { cx: 21 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "bat" },
-  { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "bat" },
+  { cx: 12 * TILE, cy: 5 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
+  { cx: 21 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
+  { cx: 4 * TILE, cy: 12 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "bat" },
 ];
 
 // The stair down to the ABYSS (abyss.ts), shown once the FLAME DRAKE has
@@ -427,11 +475,11 @@ export const FOREST_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
 export const FOREST_POS = { ...LANDMARKS.FOREST_POS };
 
 export const FOREST_ZONES: Array<MonsterZone & { kind?: "wasp" | "spider" | "orc" }> = [
-  { cx: 4 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "wasp" },
-  { cx: 21 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "wasp" },
-  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "spider" },
-  { cx: 21 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "spider" },
-  { cx: 6 * TILE, cy: 14 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "orc" },
+  { cx: 4 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
+  { cx: 21 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
+  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5, kind: "spider" },
+  { cx: 21 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5, kind: "spider" },
+  { cx: 6 * TILE, cy: 14 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "orc" },
   { cx: 14 * TILE, cy: 13 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 }, // moss golem boss
 ];
 
@@ -612,12 +660,12 @@ export const workplaceCells = (): Array<[number, number]> =>
   });
 
 export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = [
-  { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "frostMoth" },
-  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "frostMoth" },
-  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "yeti" },
-  { cx: 19 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "yeti" },
+  { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
+  { cx: 19 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
   // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES
-  { cx: 12 * TILE, cy: 6 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "frostMoth" },
+  { cx: 12 * TILE, cy: 6 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
   { cx: 12 * TILE, cy: 12 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 }, // glacier golem boss
 ];
 
@@ -705,12 +753,12 @@ export const VOLCANO_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 }
 // out of the entry's haven was inside their notice with lava on both sides:
 // a walk from the entry to the bridge met an imp 10 times in 10 (none since).
 export const VOLCANO_ZONES: Array<MonsterZone & { kind?: "magmaSlime" | "fireImp" | "salamander" }> = [
-  { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "magmaSlime" },
-  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "fireImp" },
+  { cx: 5 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "magmaSlime" },
+  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "fireImp" },
   // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES
-  { cx: 12 * TILE, cy: 7 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, kind: "magmaSlime" },
-  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "salamander" },
-  { cx: 19 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 2, kind: "salamander" },
+  { cx: 12 * TILE, cy: 7 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "magmaSlime" },
+  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "salamander" },
+  { cx: 19 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "salamander" },
   // flame drake boss: the crater floor is x 9..14, y 11..14, and the 1.5x
   // sprite roaming this box stays inside it, a row clear of the bridge
   { cx: 12 * TILE, cy: 13 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 },

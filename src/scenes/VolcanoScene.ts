@@ -6,6 +6,7 @@ import { GameState, isNight } from "../gameState";
 import {
   buildVolcano,
   escapeFromZones,
+  rollZoneCount,
   T_ASH,
   T_LAVA_A,
   T_LAVA_B,
@@ -17,6 +18,7 @@ import {
   VOLCANO_TREASURE_POS,
   VOLCANO_W,
   VOLCANO_ZONES,
+  zoneSpots,
 } from "../levels";
 import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
@@ -491,9 +493,19 @@ export class VolcanoScene extends Phaser.Scene {
     this.roamerGroup = this.physics.add.group();
     for (const zone of VOLCANO_ZONES) {
       const isBoss = zone.count === 1;
-      for (let i = 0; i < zone.count; i++) {
+      const n = rollZoneCount(zone);
+      // the drake keeps addRoamer's spot; a pack starts spread over its box
+      const spots = isBoss ? [] : zoneSpots(zone, n);
+      for (let i = 0; i < n; i++) {
         const kind: VolcanoKind = isBoss ? "flameDrake" : (zone.kind ?? "magmaSlime");
-        this.roamers.push(addRoamer(this, this.roamerGroup, zone, kind, ENEMIES[kind].texture, isBoss));
+        const roamer = addRoamer(this, this.roamerGroup, zone, kind, ENEMIES[kind].texture, isBoss);
+        const at = spots[i];
+        if (at) {
+          roamer.sprite.setPosition(at.x, at.y);
+          roamer.targetX = at.x;
+          roamer.targetY = at.y;
+        }
+        this.roamers.push(roamer);
       }
     }
   }

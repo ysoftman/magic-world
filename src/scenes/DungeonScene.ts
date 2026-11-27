@@ -14,12 +14,14 @@ import {
   DUNGEON_W,
   DUNGEON_ZONES,
   escapeFromZones,
+  rollZoneCount,
   T_GRASS,
   T_PATH,
   T_WATER_A,
   T_WATER_B,
   TILE,
   TREASURE_POS,
+  zoneSpots,
 } from "../levels";
 import { ENEMIES } from "../monsters";
 import { NESTS } from "../nest";
@@ -588,7 +590,10 @@ export class DungeonScene extends Phaser.Scene {
     this.roamerGroup = this.physics.add.group();
     for (const zone of DUNGEON_ZONES) {
       const isBoss = zone.count === 1;
-      for (let i = 0; i < zone.count; i++) {
+      const n = rollZoneCount(zone);
+      // the king keeps addRoamer's spot; a pack starts spread over its box
+      const spots = isBoss ? [] : zoneSpots(zone, n);
+      for (let i = 0; i < n; i++) {
         const kind: Exclude<CaveKind, "cursedGoblin"> = isBoss
           ? "king"
           : zone.kind === "bat"
@@ -600,7 +605,14 @@ export class DungeonScene extends Phaser.Scene {
         // own texture plus the bookkeeping "kind" used for battle dispatch
         const cursed = kind === "goblin" && Math.random() < CURSED_GOBLIN_CHANCE;
         const roamerKind: CaveKind = cursed ? "cursedGoblin" : kind;
-        this.roamers.push(addRoamer(this, this.roamerGroup, zone, roamerKind, ENEMIES[roamerKind].texture, isBoss));
+        const roamer = addRoamer(this, this.roamerGroup, zone, roamerKind, ENEMIES[roamerKind].texture, isBoss);
+        const at = spots[i];
+        if (at) {
+          roamer.sprite.setPosition(at.x, at.y);
+          roamer.targetX = at.x;
+          roamer.targetY = at.y;
+        }
+        this.roamers.push(roamer);
       }
     }
   }
