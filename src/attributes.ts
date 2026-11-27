@@ -58,6 +58,15 @@ import type { EquipmentKey } from "./gameState";
 //   GUARDIAN beside the WOLF 97 -> 100% (alone 46 -> 93%: REGEN 2 alone made
 //   it 86%), HARD 1's FLAME DRAKE in the forged kit 89 -> 94% (alone 71 ->
 //   81%), B10, B15 and the other HARD 1 bosses 100% as before.
+// - FIRST STRIKE (sceneCommon firstStrike; sim-battle has none, so a one-off
+//   wrapper put BattleScene openingBlow before its clock: the hero's FIGHT on
+//   the leader, or the leader's plain blow), pack.ts's eight cells, --pack 1
+//   and mix, 8000 fights, --think-spread 500, before the attributes -> with
+//   them (2026-11-28): AMBUSH saves 0.5-1.0 rounds beside the WOLF -> the
+//   same to +0.2 (alone 0.7-1.8 -> 0.8-1.9), OFF GUARD costs 2.9-4.2% of max
+//   HP more -> the same within 0.2 points, every fight won either way. (The
+//   wrapper puts OFF GUARD under AGENTS.md's 6-7% before the attributes too:
+//   that gap is the wrapper's, not theirs.)
 // - Field packs (pack.ts's cells, --pack 1..5,mix, WOLF+GEAR): a pack's foe
 //   costs x0.81 to x1.21 a lone fight's (x0.92 to x1.30 before), every fight
 //   won; the cave's x1.8 and over is a tenth of a point of max HP, as before.
