@@ -32,6 +32,15 @@
 // (poison tick, hero, WOLF, foe, WARD tick a round), to set the two side by
 // side; "rounds" in the tables are the hero's turns either way.
 //
+// The hero's attributes (attributes.ts): the level's (levelAttrs) and the
+// gear's (EQUIP_ATTRS), no tonic, as GameState.attrs() adds them up. SPD fills
+// its ATB gauge faster (atb.ts heroFillMs), CRIT is FIGHT's and a one-hit
+// tech's crit odds (KEEN's twice it; heroCrit), REGEN heals at each READY
+// after the poison's tick (regenHeal; not subtracted from the damage taken).
+// --attrs spd=N,crit=N,regen=N sets those (the rest as the level has them);
+// --attrs spd=0,crit=10,regen=0 is the hero from before them. --wear KEY puts
+// an accessory on (amulet, swiftRing...), set against none or the AMULET.
+//
 // The model, kept simple: day, HARD 0, no meal, not rested, no accessory, no
 // bestiary bonus. The hero FIGHTs; at 35% HP or less drinks a POTION (while
 // any are left) or casts HEAL; answers a boss wind-up with WARD once learned,
@@ -129,6 +138,7 @@
 // seconds); --pack 1 alone is the run above.
 
 import { type AtbActor, advanceAtb, createAtb, dropAtb, FOE_ACTORS, foeActor, MAX_STEP_MS, spendAtb } from "../src/atb";
+import type { AttrKey, Attrs } from "../src/attributes";
 import type { BossTell, Edge, Skill, SkillEffect, Spell } from "../src/battleRules";
 import type { EquipmentKey } from "../src/gameState";
 import type { PackRegion } from "../src/pack";
@@ -203,6 +213,7 @@ const { COMPANION_CHILL_MULT, COMPANION_DOT_PCT, COMPANION_DOT_TURNS, COMPANION_
   await import("../src/companionSkills");
 const { MAX_HP, MAX_LEVEL, MAX_MP } = await import("../src/config");
 const { GameState } = await import("../src/gameState");
+const { ATTR_KEYS, attrsFor, heroCrit, regenHeal } = await import("../src/attributes");
 const { HI_POTION_HP, POTION_HP } = await import("../src/itemInfo");
 const { ENEMIES } = await import("../src/monsters");
 const { abyssGuardian } = await import("../src/abyss");
@@ -289,13 +300,16 @@ if (args.includes("--help") || args.includes("-h")) {
   console.log(`bun run sim:battle [--boss KING|TROLL|MOSS|GLACIER|DRAKE] [--level 8 | --level 6,12,18] [--n 2000] [--potions 3] [--bond N]
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
-                    [--think MS | --turns]
+                    [--think MS [--think-spread MS] | --turns] [--attrs spd=N,crit=N,regen=N] [--wear ACCESSORY]
                     [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y..]] [--pack-first MS]
                      [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]] [--aoe-splash S]
        bun run sim:battle --skill-table
        bun run sim:battle --aoe-table [--aoe-splash S]
   --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
+  --think-spread  each pick --think plus or minus up to this many ms, evenly drawn (default 0: every pick --think)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
+  --attrs      the hero's SPD, CRIT and REGEN set (attributes.ts; the rest the level's and gear's), spd=0,crit=10,regen=0 the hero before them
+  --wear       an accessory worn in every column (EQUIPMENT key: amulet, swiftRing...; --talisman's TALISMAN otherwise)
   --boss       one boss instead of all five
   --foe        any ENEMIES key instead (slime, orc, yeti...), its row's intended level the first --level
   --gear       that fight's GEAR columns, EQUIPMENT keys "weapon,armor" (default sword,shield)
@@ -316,6 +330,8 @@ if (args.includes("--help") || args.includes("-h")) {
   --nobrace    the hero answers no wind-up (no WARD or DEFEND for a CHG)
   --brace      the hero braces a boss's announced blast too (SPLASH, SPORES, SWEEP), not only its wind-up
   --noward     the braces are DEFENDs, WARD never cast
+  --tell-mult  TAG=X,..: those bosses' wind-up strike multiplier (BOSS_TELLS mult) set, to search a retune
+  --blast-mult TAG=X,..: those bosses' blast multiplier (monsters.ts move mult) set, the same
   late-game kits (none changes the default run):
   --refine     the GEAR columns' weapon and armor at BLACKSMITH REFINE +N
   --forged     the GEAR columns in DRAKE BLADE + GLACIER MAIL, not the intended gear
@@ -360,7 +376,32 @@ if (!(THINK >= 0)) {
   console.error(`--think takes ms, 0 or more: ${opt("think")}`);
   process.exit(1);
 }
+// --think-spread MS: each pick takes THINK plus or minus up to MS, evenly
+// drawn. A fixed pick locks the hero's gauge to the foe's (2s + 1s against
+// 3s: one move before each blow, every time), so a change to either fill
+// time moves the phase and a table swings 20 points either way with it
+// (attributes.ts: SPD); a spread pick, as a player's, averages that out.
+const THINK_SPREAD = Number(opt("think-spread") ?? 0);
+if (!(THINK_SPREAD >= 0 && THINK_SPREAD <= THINK)) {
+  console.error(`--think-spread takes ms, 0 up to --think: ${opt("think-spread")}`);
+  process.exit(1);
+}
 const TURNS = args.includes("--turns");
+// --attrs spd=N,crit=N,regen=N: those attributes set, whatever the level and gear say
+const ATTRS_SET: Partial<Attrs> = Object.fromEntries(
+  (opt("attrs") ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((kv) => {
+      const [k, v] = kv.split("=");
+      if (!ATTR_KEYS.includes(k as AttrKey) || !(Number(v) >= 0)) {
+        console.error(`--attrs takes ${ATTR_KEYS.map((a) => `${a}=N`).join(",")} (N 0 or more): ${kv}`);
+        process.exit(1);
+      }
+      return [k, Number(v)];
+    }),
+);
+const WEAR = opt("wear") as EquipmentKey | undefined;
 const SKILLS_ON = args.includes("--skills");
 const GREEDY = SKILLS_ON || args.includes("--greedy");
 // what an ALL move's rest takes of its roll (battleRules splashDamage); 0 makes
@@ -374,6 +415,33 @@ const FORGED: BossCase["gear"] = { weapon: "drakeBlade", armor: "glacierMail" };
 GameState.reset();
 GameState.ngPlus = NG;
 const NG_SCALE = GameState.enemyScale();
+// --tell-mult TAG=X,..: a boss's wind-up strike (BOSS_TELLS mult) and
+// --blast-mult TAG=X,..: its blast (monsters.ts move mult) set, to search a
+// retune before writing it in (the tables in memory only)
+for (const [flag, set] of [
+  [
+    "tell-mult",
+    (key: FoeKey, x: number) => {
+      BOSS_TELLS[ENEMIES[key].name].mult = x;
+    },
+  ],
+  [
+    "blast-mult",
+    (key: FoeKey, x: number) => {
+      (ENEMIES[key].move as { mult?: number }).mult = x;
+    },
+  ],
+] as const) {
+  for (const kv of opt(flag)?.split(",") ?? []) {
+    const [tag, x] = kv.split("=");
+    const boss = BOSSES.find((b) => b.tag === tag.toUpperCase());
+    if (!boss || !(Number(x) > 0)) {
+      console.error(`--${flag} takes ${BOSSES.map((b) => b.tag).join("|")}=X, X over 0: ${kv}`);
+      process.exit(1);
+    }
+    set(boss.key, Number(x));
+  }
+}
 const bossArg = opt("boss")?.toUpperCase();
 let bosses = bossArg ? BOSSES.filter((b) => b.tag === bossArg) : BOSSES;
 if (args.includes("--forged")) bosses = bosses.map((b) => ({ ...b, gear: FORGED }));
@@ -497,12 +565,14 @@ interface Hero {
   spells: Spell[];
   skills: Skill[]; // only with --skills
   resists: { poison: boolean; freeze: boolean };
-  edge: Edge; // the worn sword's nature (battleRules WEAPON_NATURE)
+  attrs: Attrs; // SPD, CRIT, REGEN (attributes.ts)
+  edge: Edge; // the worn sword's nature (battleRules WEAPON_NATURE), its crit the hero's CRIT
 }
 
 // A hero of `level`: reset()'s Lv1 stats with every level-up applied —
-// BattleScene.ts victory(): maxHp +5, maxMp +2, atk +1, def +1 a level —
-// then the gear's bonus through the game's own effAtk/effDef/effMaxHp.
+// payout.ts settleLevels(): maxHp +5, maxMp +2, atk +1, def +1 a level —
+// then the gear's bonus through the game's own effAtk/effDef/effMaxHp, and
+// the attributes as GameState.attrs() adds them (no tonic), --attrs over them.
 function makeHero(level: number, gear: BossCase["gear"] | null): Hero {
   GameState.reset();
   for (let l = 1; l < level; l++) {
@@ -515,8 +585,12 @@ function makeHero(level: number, gear: BossCase["gear"] | null): Hero {
   for (const key of PERK_LIST) GameState.takePerk(key as keyof typeof PERKS);
   GameState.equipped.weapon = gear?.weapon ?? null;
   GameState.equipped.armor = gear?.armor ?? null;
-  GameState.equipped.accessory = TALISMAN ? "talisman" : null;
+  GameState.equipped.accessory = TALISMAN ? "talisman" : (WEAR ?? null);
   if (gear && REFINE > 0) GameState.refine = { [gear.weapon]: REFINE, [gear.armor]: REFINE };
+  const worn = [GameState.equipped.weapon, GameState.equipped.armor, GameState.equipped.accessory].filter(
+    (k): k is EquipmentKey => k !== null,
+  );
+  const attrs = { ...attrsFor(level, worn, { spd: 0, crit: 0, regen: 0 }), ...ATTRS_SET };
   // a meal multiplies the worn total, as BattleScene's playerAtk()/playerDef()
   return {
     level,
@@ -527,7 +601,8 @@ function makeHero(level: number, gear: BossCase["gear"] | null): Hero {
     spells: SPELLS.filter((s) => level >= s.learnLevel),
     skills: SKILLS_ON ? SKILLS.filter((s) => level >= s.learnLevel) : [],
     resists: { poison: GameState.resists("poison"), freeze: GameState.resists("freeze") },
-    edge: edgeOf(GameState.equipped.weapon),
+    attrs,
+    edge: edgeOf(GameState.equipped.weapon, attrs.crit),
   };
 }
 
@@ -1152,12 +1227,13 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   };
 
   // the hero's gauge full (the turn's start --turns): its poison ticks (never
-  // to 0 HP, poisonTickDamage)
+  // to 0 HP, poisonTickDamage), then REGEN heals (BattleScene regenTick)
   const heroReady = (): void => {
     if (poisonTurns > 0) {
       hurt(poisonTickDamage(hero.maxHp, hp));
       poisonTurns -= 1;
     }
+    hp += regenHeal(hero.maxHp, hp, hero.attrs.regen);
   };
 
   // the hero's move, which ends its last DEFEND (thawing too): a frozen
@@ -1251,6 +1327,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   // (pack.ts packGauges).
   const clock = createAtb({
     companion: wolf,
+    spd: hero.attrs.spd,
     boss: foes.some((f) => !!(f.foe.boss || f.foe.giant)),
     ...(n > 1 ? { foes: n, foeMult: FILL_MULT[n], ...packGauges(n, { fill: FILL_MULT[n], firstMs: FIRST_MS, gapMs: GAP_MS[n] }) } : {}),
   });
@@ -1280,7 +1357,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     const actor = queue.shift();
     if (actor === "hero") {
       heroReady();
-      menu = THINK;
+      menu = THINK + (THINK_SPREAD > 0 ? (Math.random() * 2 - 1) * THINK_SPREAD : 0);
     } else if (actor) {
       if (actor === "companion") companion(target());
       else foeAct(foes.find((f) => f.actor === actor) ?? foes[0]);
@@ -1420,7 +1497,8 @@ function packTables(): void {
 // (all its hits), against what a FIGHT (no combo) would: at the level it is
 // learned, the hero there in the gear of the boss before it against the DEF
 // of the region it is learned in (DEF 1 to Lv7, 2 to Lv12, 3 to Lv18, then
-// 4), and at Lv30 (LATE). GAIN is the cast's damage over the FIGHT's, a MP:
+// 4), and at Lv30 (LATE), its CRIT the level's (FIGHT's and a one-hit
+// weapon tech's, no sword nature). GAIN is the cast's damage over the FIGHT's, a MP:
 // what the MP buys. WEAK is the cast on a foe weak to its element. What it
 // leaves (poison, burn, chill, stun, HP) isn't in the damage.
 const LATE = { level: 30, atk: 47, def: 5 }; // MYTHRIL's 41, the bestiary's +5, a PARTNER's +1
@@ -1431,7 +1509,7 @@ if (args.includes("--skill-table")) {
     lv: number;
     mp: (maxMp: number, level: number) => number;
     hits: number;
-    at: (level: number, atk: number, def: number, weak: boolean) => number;
+    at: (level: number, atk: number, def: number, weak: boolean, crit: number) => number;
     note: string;
   };
   const effectNote = (e: Skill["effect"]): string => (e ? `${e.kind} ${Math.round(e.chance * 100)}%` : "");
@@ -1442,7 +1520,7 @@ if (args.includes("--skill-table")) {
         lv: s.learnLevel,
         mp: (_maxMp, level) => grownCost(s, level),
         hits: 1,
-        at: (level, _atk, _def, weak) => spellMean(s, weak && s.element !== undefined, level),
+        at: (level, _atk, _def, weak, _crit) => spellMean(s, weak && s.element !== undefined, level),
         note: `SPELL ${[s.element, effectNote(s.effect)].filter(Boolean).join(", ")}`,
       }),
     ),
@@ -1452,7 +1530,7 @@ if (args.includes("--skill-table")) {
         lv: s.learnLevel,
         mp: (maxMp, level) => skillCost(s, maxMp, level),
         hits: s.hits,
-        at: (level, atk, def, weak) => skillMean(s, level, atk, def, weak && s.element !== undefined),
+        at: (level, atk, def, weak, crit) => skillMean(s, level, atk, def, weak && s.element !== undefined, false, edgeOf(null, crit)),
         note: [
           s.style === "weapon" ? `weapon x${s.mult}${s.hits > 1 ? " each" : ""}` : s.style,
           s.element,
@@ -1479,14 +1557,14 @@ if (args.includes("--skill-table")) {
     const hero = makeHero(r.lv, gear);
     const def = regionDef(r.lv);
     const mp = r.mp(hero.maxMp, r.lv);
-    const dmg = r.at(r.lv, hero.atk, def, false);
-    const fight = fightMean(hero.atk, def);
+    const dmg = r.at(r.lv, hero.atk, def, false, hero.attrs.crit);
+    const fight = fightMean(hero.atk, def, heroCrit(hero.attrs.crit));
     const lateMp = r.mp(late.maxMp, LATE.level);
-    const lateDmg = r.at(LATE.level, LATE.atk, LATE.def, false);
-    const lateFight = fightMean(LATE.atk, LATE.def);
+    const lateDmg = r.at(LATE.level, LATE.atk, LATE.def, false, late.attrs.crit);
+    const lateFight = fightMean(LATE.atk, LATE.def, heroCrit(late.attrs.crit));
     console.log(
       `${r.name.padEnd(13)} ${String(r.lv).padStart(2)} | ${String(hero.atk).padStart(3)} ${String(def).padStart(3)} ${String(mp).padStart(2)} ` +
-        `${f(dmg)} ${f(fight)} ${f((dmg - fight) / mp, 5)} ${f(r.at(r.lv, hero.atk, def, true))} | ${String(lateMp).padStart(2)} ` +
+        `${f(dmg)} ${f(fight)} ${f((dmg - fight) / mp, 5)} ${f(r.at(r.lv, hero.atk, def, true, hero.attrs.crit))} | ${String(lateMp).padStart(2)} ` +
         `${f(lateDmg)} ${f((lateDmg - lateFight) / lateMp, 5)} ${f(lateDmg / lateFight, 5)}  | ${r.note}`,
     );
   }
@@ -1574,9 +1652,18 @@ const kit = [
   GREEDY && (SKILLS_ON ? "greedy, SKILLs" : "greedy, spells only"),
 ].filter(Boolean);
 console.log(
-  `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}ms to pick`}, ${N} fights a cell, day, HARD ${NG}, ` +
+  `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}${THINK_SPREAD > 0 ? `±${THINK_SPREAD}` : ""}ms to pick`}, ${N} fights a cell, day, HARD ${NG}, ` +
     `${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
     `${POTIONS} POTION(s), WOLF bond ${BOND ?? "min(5, floor(level/4))"}${kit.length > 0 ? ` | ${kit.join(", ")}` : ""}`,
+);
+console.log(
+  `attributes: ${
+    Object.keys(ATTRS_SET).length > 0
+      ? `set ${Object.entries(ATTRS_SET)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(",")}, `
+      : ""
+  }` + `the level's and gear's otherwise (attributes.ts)${WEAR ? `, wearing ${WEAR}` : ""}`,
 );
 if (PACK_MODE) {
   packTables();
