@@ -1297,10 +1297,6 @@ export function addRoamer<K extends string>(
   const y = zone.cy + (Math.random() - 0.5) * zone.h * 0.6;
   const sprite = group.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
   sprite.setDepth(10);
-  // its side picture from the start, before its first step turns it
-  const side = roamerPicture(sprite, texture, "side");
-  if (side !== texture) sprite.setFrame(scene.textures.getFrame(side), true, false);
-  roamerLooks.set(sprite, { base: texture, face: "side", mirrors: true });
   // the hit box low in the middle of the art, in proportion to the texture:
   // a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x
   const k = sprite.width / 64;
@@ -1396,13 +1392,10 @@ const ALERT_SFX_GAP_MS = 400;
 let alertSfxAt = 0;
 
 // A roamer's picture for the way it walks: `<key>-down` (its front) walking
-// down, `<key>-up` (its back) walking up, `<key>-side` to the side, mirrored
-// walking right (the art faces left). `<key>` stays the battle's picture (the
-// battle reads its footing and repaints off it), so a kind whose field art
-// differs from its battle art has a `<key>-side` of its own. A kind with no
-// such picture, or one not the size of `<key>` (the hit box, the hop's lift
-// and the feet are set by it), keeps `<key>` and mirrors as before: by its
-// heading's sideways part,
+// down, `<key>-up` (its back) walking up, `<key>` to the side, mirrored
+// walking right (the art faces left). A kind with no such picture, or one not
+// the size of `<key>` (the hit box, the hop's lift and the feet are set by
+// it), keeps `<key>` and mirrors as before: by its heading's sideways part,
 // held while that is under ROAMER_FLIP_X so straight up or down does not
 // flicker. Between the side picture and the front or back the other axis
 // must lead by ROAMER_TURN (about 8 degrees either side of the diagonal), so
@@ -1436,8 +1429,8 @@ function faceRoamer(r: Roamer): void {
   const face: RoamerFace = upright ? (y > 0 ? "down" : "up") : "side";
   if (face !== look.face) {
     look.face = face;
-    const key = roamerPicture(s, look.base, face);
-    look.mirrors = face === "side" || key === look.base;
+    const key = face === "side" ? look.base : roamerPicture(s, look.base, face);
+    look.mirrors = key === look.base;
     // same size, so the display origin (and the hop's lift in it) stays put
     if (s.texture.key !== key) s.setFrame(s.scene.textures.getFrame(key), true, false);
     if (!look.mirrors) s.setFlipX(false);
@@ -1446,7 +1439,7 @@ function faceRoamer(r: Roamer): void {
 }
 
 // `<base>-<face>` if there is one the size of `base`, else `base`
-function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: RoamerFace): string {
+function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: "down" | "up"): string {
   const key = `${base}-${face}`;
   const textures = s.scene.textures;
   if (!textures.exists(key)) return base;
