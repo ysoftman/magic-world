@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { STREAK_CAP, STREAK_MIN } from "../../../src/battleRules";
+import { ELITE_TONIC_CHANCE } from "../../../src/drops";
 import { GameState } from "../../../src/gameState";
 import { ITEM_CAPS } from "../../../src/itemCaps";
 import { ENEMIES } from "../../../src/monsters";
@@ -114,5 +115,39 @@ describe("settleWin with a pack", () => {
     const empty = settleWin(win(ENEMIES.slime, []), seq(...draws));
     expect(empty).toEqual(lone);
     expect(JSON.stringify([GameState.gold, GameState.player, GameState.inventory, GameState.quest])).toBe(after);
+  });
+});
+
+// An elite's loot (drops.ts rollEliteTonic): its tonic roll is drawn after
+// the loot roll, the elite's only, and a hit takes FIELD_LOOT's place.
+describe("an elite's tonic", () => {
+  const elite = (): Win => ({ ...win(ENEMIES.slime), elite: "fierce" });
+  const HIT = ELITE_TONIC_CHANCE / 2;
+  const MISS = 0.99;
+  // the second draw picks one of the three: the last
+  const LAST = 0.99;
+
+  test("a hit leaves a tonic in place of the loot", () => {
+    const p = settleWin(elite(), seq(LOOT_POTION, HIT, LAST, NO_DROP));
+    expect(p.found).toEqual(["a VITAL TONIC"]);
+    expect([GameState.inventory.vitalTonic, GameState.inventory.potion]).toEqual([1, 2]);
+  });
+
+  test("a miss leaves the loot as before, the elite's material doubled", () => {
+    const p = settleWin(elite(), seq(LOOT_POTION, MISS, DROPS));
+    expect(p.found).toEqual(["a POTION", "2 SLIME GEL"]);
+    expect(GameState.inventory.vitalTonic + GameState.inventory.swiftTonic + GameState.inventory.luckTonic).toBe(0);
+  });
+
+  test("a bag full of that tonic leaves it behind, named", () => {
+    GameState.inventory.vitalTonic = ITEM_CAPS.vitalTonic;
+    const p = settleWin(elite(), seq(NO_LOOT, HIT, LAST, NO_DROP));
+    expect(p.found).toEqual([]);
+    expect(p.lost).toBe("VITAL TONIC");
+  });
+
+  test("a fight with no elite draws no tonic roll", () => {
+    // seq throws on a draw past the two given
+    expect(settleWin(win(ENEMIES.slime), seq(LOOT_POTION, DROPS)).found).toEqual(["a POTION", "a SLIME GEL"]);
   });
 });

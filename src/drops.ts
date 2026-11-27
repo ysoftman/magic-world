@@ -1,3 +1,4 @@
+import type { TonicKey } from "./gameState";
 import { ENEMIES, type EnemyDef } from "./monsters";
 
 // Monster materials: what a won battle can leave behind besides gold and EXP,
@@ -102,6 +103,28 @@ export function rollDrop(
   const entry = BY_NAME.get(enemy.name);
   if (!entry || rand() >= entry.chance * (weakFinish ? WEAK_FINISH_DROP_MULT : 1)) return null;
   return { material: entry.material, count: entry.count };
+}
+
+// ELITE TONICS: an elite's (elite.ts) loot is now and then a tonic
+// (GameState.useTonic) in place of what FIELD_LOOT would leave, one of the
+// three alike. At ELITE_CHANCE's 8% of fights that is one in some 420
+// fights: a first run, some 50 fights past the KING SLIME, seldom sees one,
+// the long hunts after it do. A taste of what the shop sells at 2000-5000G
+// (shopItems.ts), not a way round it. A hero who sells it gets half, 1583G
+// on average, about +4G a fight over a hunt: +17% of the forest's ~23G, +6%
+// of the volcano's ~65G, the odd windfall rather than a wage (at 4% the
+// forest's was +22%).
+export const ELITE_TONIC_CHANCE = 0.03;
+export const TONIC_LOOT: ReadonlyArray<{ key: TonicKey; name: string }> = [
+  { key: "swiftTonic", name: "a SWIFT TONIC" },
+  { key: "luckTonic", name: "a LUCK TONIC" },
+  { key: "vitalTonic", name: "a VITAL TONIC" },
+];
+
+/** An elite's tonic, or null (nearly always). Pure apart from `rand`, so the odds can be tested. */
+export function rollEliteTonic(rand: () => number = Math.random): { key: TonicKey; name: string } | null {
+  if (rand() >= ELITE_TONIC_CHANCE) return null;
+  return TONIC_LOOT[Math.min(TONIC_LOOT.length - 1, Math.floor(rand() * TONIC_LOOT.length))];
 }
 
 export type CraftedKey = "lifeCharm" | "talisman" | "glacierMail" | "drakeBlade";

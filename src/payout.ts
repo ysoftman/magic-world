@@ -6,7 +6,7 @@ import { type AbyssBout, abyssDropMult } from "./abyss";
 import { BOSS_LOOT, FIELD_LOOT, STREAK_CAP, STREAK_MIN } from "./battleRules";
 import { MAX_HP, MAX_LEVEL, MAX_MP } from "./config";
 import type { MealDef } from "./cooking";
-import { MATERIALS, type MaterialKey, rollDrop } from "./drops";
+import { MATERIALS, type MaterialKey, rollDrop, rollEliteTonic } from "./drops";
 import { ELITE_DROP_MULT, type EliteKind } from "./elite";
 import { noteWin } from "./feats";
 import { econDay, expToNext, GameState } from "./gameState";
@@ -149,18 +149,22 @@ export function settleWin(win: Win, rand: () => number = Math.random): Payout {
     if (had) had.count += 1;
     else into.set(key, { name, count: 1 });
   };
-  for (const { enemy, weakFinish } of kills) {
-    // a boss's first kill always leaves a HI-POTION; anything else, a
-    // rematch too, rolls FIELD_LOOT
+  for (const [i, { enemy, weakFinish }] of kills.entries()) {
+    // a boss's first kill always leaves a HI-POTION; an elite (the foe met
+    // first: an elite fights alone) now and then a tonic (drops.ts
+    // ELITE_TONIC_CHANCE, drawn after the loot roll, and only for an elite);
+    // anything else, a rematch too, rolls FIELD_LOOT
     const roll = rand();
     let edge = 0;
+    const tonic = win.elite && i === 0 ? rollEliteTonic(rand) : null;
     const rolled =
       enemy.boss && !win.rematch
         ? BOSS_LOOT
-        : FIELD_LOOT.find((l) => {
+        : (tonic ??
+          FIELD_LOOT.find((l) => {
             edge += l.chance;
             return roll < edge;
-          });
+          }));
     const loot = rolled && (share >= 1 || rand() < share) ? rolled : undefined;
     // a bag at the item's cap (itemCaps.ts) leaves it behind: not `found`, but
     // named in `lost` for the line to say so
