@@ -740,16 +740,27 @@ export const workplaceCells = (): Array<[number, number]> =>
     ] as Array<[number, number]>;
   });
 
+// The moths' boxes are six tiles, not four: a pack of four or five moths
+// (each 64px of wings) in a 2x2 box stood heaped, as the town's slimes did
+// before sceneCommon's roamSpot, and still did after it. A box an odd number
+// of tiles across has its centre on a tile's middle, so the box and its
+// grass (markZones) are the same cells; such a box has no rim.
 export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = [
   // the north-west moths, a tile south-east of the ice hole's sign: in a box
   // at (4-5, 3-4) they flew over its "ICE FISHING" tag and the hole itself
-  // was half a tile from their grass
-  { cx: 6 * TILE, cy: 5 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
-  { cx: 19 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  // was half a tile from their grass. (5-7, 4-5): a tile clear of the road
+  // at x 9, a tile and a half of the hole
+  { cx: 6.5 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  // (18-20, 3-4), a tile and a half of the seal's plate at (16,1), the star
+  // shard at (22,1) and the chest at (21,6)
+  { cx: 19.5 * TILE, cy: 4 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
   { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
   { cx: 19 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
-  // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES
-  { cx: 12 * TILE, cy: 6 * TILE, w: 2 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES. Two
+  // wide and three deep (11-12, 5-7): the road runs a tile off its west,
+  // north and east sides (x 9, row 3, x 14), so it grew down, to a tile over
+  // the road's foot at row 9
+  { cx: 12 * TILE, cy: 6.5 * TILE, w: 2 * TILE, h: 3 * TILE, count: 4, most: 5, kind: "frostMoth" },
   { cx: 12 * TILE, cy: 12 * TILE, w: 3 * TILE, h: 2 * TILE, count: 1 }, // glacier golem boss
 ];
 
