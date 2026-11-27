@@ -57,7 +57,7 @@ function equipInfo(key: EquipmentKey, refine = 0): string {
   return parts.join(", ");
 }
 
-// a tonic's rise and how far the tonics take it: "SPD +2% FOR GOOD, UP TO +20%"
+// a tonic's rise and how far the tonics take it: "SPD +3% FOR GOOD, UP TO +15%"
 const tonicInfo = (key: TonicKey): string => {
   const k = TONIC_ATTR[key];
   return `${ATTR_LABEL[k]} +${BOOST_STEP[k]}% FOR GOOD, UP TO +${BOOST_MAX[k]}%`;

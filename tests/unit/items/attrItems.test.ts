@@ -63,11 +63,15 @@ describe("boosts in the save", () => {
     expect(GameState.inventory.vitalTonic).toBe(1);
   });
 
-  test("a hand-edited save's boosts are cut to whole steps under BOOST_MAX", () => {
+  test("a hand-edited save's boosts keep whole numbers from 0 to BOOST_MAX, the rest read as 0", () => {
     const data = oldSave();
     data.boosts = { spd: 999, crit: -3, regen: 1.5 };
     expect(loadRaw(data)).toBe(true);
     expect(GameState.boosts).toEqual({ spd: BOOST_MAX.spd, crit: 0, regen: 0 });
+    // not rounded to a multiple of BOOST_STEP: a whole number under the cap stays as it is
+    data.boosts = { spd: 7, crit: 0, regen: 0 };
+    expect(loadRaw(data)).toBe(true);
+    expect(GameState.boosts.spd).toBe(7);
     data.boosts = "junk";
     expect(loadRaw(data)).toBe(true);
     expect(GameState.boosts).toEqual({ spd: 0, crit: 0, regen: 0 });
