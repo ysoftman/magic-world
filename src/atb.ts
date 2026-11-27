@@ -1,12 +1,12 @@
-// ATB (Active Time Battle) clock: the hero, the companion and one to three
+// ATB (Active Time Battle) clock: the hero, the companion and one to five
 // foes each fill a gauge 0→1 over time, and a full gauge acts. Pure logic, no
 // Phaser: BattleScene advances it every frame, its actions playing out or
 // not, draws atbShare, and spends a gauge as its owner's action starts, so it
 // fills again while that plays out (a fill time is the time between one
 // action's start and the next's, as sim-battle counts it).
 
-/** the foe gauges, pack slots 0, 1 and 2: a one-foe fight uses only "foe" */
-export const FOE_ACTORS = ["foe", "foe1", "foe2"] as const;
+/** the foe gauges, pack slots 0 to 4: a one-foe fight uses only "foe" */
+export const FOE_ACTORS = ["foe", "foe1", "foe2", "foe3", "foe4"] as const;
 
 /** who has an ATB gauge */
 export type AtbActor = "hero" | "companion" | (typeof FOE_ACTORS)[number];
@@ -51,7 +51,7 @@ export interface AtbClock {
 }
 
 /**
- * The gauge of pack slot `slot`: 0 "foe" (the leader), 1 "foe1", 2 "foe2".
+ * The gauge of pack slot `slot`: 0 "foe" (the leader), 1 "foe1" .. 4 "foe4".
  * Throws a RangeError for any other slot: two foes sharing a gauge would act
  * as one.
  */
@@ -65,8 +65,8 @@ export function foeActor(slot: number): AtbActor {
  * A fight's clock with each gauge at its START share; an absent companion's
  * never fills.
  * - `boss`: every foe's fill time takes BOSS_FILL_MULT.
- * - `foes`: how many foe gauges fill, 1..3 (default 1, floored and clamped to
- *   that range); the unused pack slots never fill.
+ * - `foes`: how many foe gauges fill, 1..5 (FOE_ACTORS; default 1, floored and
+ *   clamped to that range); the unused pack slots never fill.
  * - `foeMult`: every foe's fill time multiplier (default 1; a non-finite one
  *   or one not over 0 is taken as 1: a 0ms gauge would fill on every step).
  * - `start`: pack slot 0's start share (default FOE_START; a non-finite one,
@@ -92,13 +92,15 @@ export function createAtb(opts: {
   const stagger = opts.stagger !== undefined && Number.isFinite(opts.stagger) ? Math.max(0, opts.stagger) : 0;
   const foeMs = FOE_FILL_MS * (opts.boss ? BOSS_FILL_MULT : 1) * foeMult;
   const clock: AtbClock = {
-    fill: { hero: HERO_START, companion: opts.companion ? COMPANION_START : 0, foe: 0, foe1: 0, foe2: 0 },
+    fill: { hero: HERO_START, companion: opts.companion ? COMPANION_START : 0, foe: 0, foe1: 0, foe2: 0, foe3: 0, foe4: 0 },
     ms: {
       hero: HERO_FILL_MS,
       companion: opts.companion ? COMPANION_FILL_MS : Infinity,
       foe: Infinity,
       foe1: Infinity,
       foe2: Infinity,
+      foe3: Infinity,
+      foe4: Infinity,
     },
   };
   for (let i = 0; i < foes; i++) {
@@ -112,7 +114,7 @@ export function createAtb(opts: {
  * Advances every gauge not already full by dtMs (clamped to MAX_STEP_MS; a
  * negative or NaN dtMs moves nothing). Returns the actors whose gauge reached
  * 1 in this step, earliest-filled first (by overshoot), ties hero, companion,
- * foe, foe1, foe2. Full gauges stay at 1 until spent. An absent companion, an
+ * foe, foe1 .. foe4. Full gauges stay at 1 until spent. An absent companion, an
  * unused pack slot and a dropped foe never fill.
  */
 export function advanceAtb(clock: AtbClock, dtMs: number): AtbActor[] {

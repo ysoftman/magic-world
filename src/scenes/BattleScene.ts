@@ -721,25 +721,57 @@ const REGION_BATTLE_THEMES: Record<string, typeof BATTLE_THEME> = {
 };
 
 // Where a fight's foes stand, by how many: one at x 960 as it always has, a
-// pack's (pack.ts) centred in x 820..1100 from the hero's side, the leader
-// nearest and the row centred on 960 as the one was. A pack has no boss or
-// giant, so its art is 128px at 2x: a pair 180px apart (x 806..934,
-// 986..1114), three 140px (756..884, 896..1024, 1036..1164), their textures
-// 12px apart at the least, so no two overlap. A tap picks a foe by its body,
-// not its texture (foeAt, FOE_TAP_PAD). The far one's damage number
-// (popNumber, 40px right) is centred at 1140, and a five-glyph crit's 280px
-// with its outline would end past the screen's edge: popNumber keeps it in.
-const FOE_XS: Record<number, readonly number[]> = { 1: [GAME_WIDTH - 320], 2: [870, 1050], 3: [820, 960, 1100] };
+// pack's (pack.ts) from the hero's side, the leader nearest. A pack has no
+// boss or giant, so its art is 128px at 2x, its body 100..124px of it (the
+// ORC's, the FIRE IMP's and the SALAMANDER's to the BAT's): a pair 180px
+// apart (x 806..934, 986..1114), three 140px (756..884, 896..1024,
+// 1036..1164), their textures 12px apart at the least, so no two overlap.
+// Four or five have no room in one row: their plates (ui/FoePlates.ts, 76px
+// with the band, over each head) must keep in x 808..1264, so five are 90px
+// apart at the most (plate centres 848..1208, 14px between bands), four
+// 112px (36px). Their bodies would meet, so every other one (FOE_BACK_ROW)
+// stands a step back, BACK_ROW_LIFT up the ground and drawn behind: the
+// front row's two or three 180..224px apart, the back row's between them,
+// half hidden as a formation's, the front row's bodies over its sides by up
+// to 34px at five and 12 at four (two BATs side by side, 22 and 0 for two
+// SLIMEs). The
+// rightmost texture ends at x 1272 (five's), 8px inside the screen. A tap
+// picks a foe by its body, not its texture (foeAt, FOE_TAP_PAD). The far
+// one's damage number (popNumber, 40px right) is centred at 1248 at five,
+// and a five-glyph crit's 280px with its outline would end past the screen's
+// edge: popNumber keeps it in.
+const FOE_XS: Record<number, readonly number[]> = {
+  1: [GAME_WIDTH - 320],
+  2: [870, 1050],
+  3: [820, 960, 1100],
+  4: [848, 960, 1072, 1184],
+  5: [848, 938, 1028, 1118, 1208],
+};
+// The pack slots that stand in the back row, by pack size; the leader
+// (slot 0) is always in front.
+const FOE_BACK_ROW: Record<number, readonly number[]> = { 4: [1, 3], 5: [1, 3] };
+// How far up the ground the back row stands: its feet at y 444 on the
+// backdrop's lit lip (440..452) and its shadow (12px for the widest feet in
+// a pack, stand()) at 438..450, over the horizon by 2px at the most; a step
+// of 3 of the fighters' 4px cells, enough to read as behind with the front
+// row drawn over it. Its heads rise as far, and the plates over them
+// (FoePlates) have room: the highest head on the ground in a pack is the
+// FIRE IMP's at y 344, 332 in the back row, its plate's stack from 246, well
+// under the stat windows. A flier stays as high as in the front row (its
+// head at 296 has no room for the plate's stack any higher, FoePlates
+// STACK_TOP_MIN), FLY_LIFT less this over its shadow.
+const BACK_ROW_LIFT = 12;
 // how far a pack's foe's tap box (foeAt) reaches past its body across and up,
 // for a finger: three foes' textures are 12px apart and a BAT's or a FIRE
 // IMP's body is its whole texture's width, so 6px a side and two boxes at
-// most touch
+// most touch; at four or five the boxes overlap, and the nearest body's
+// middle takes the tap
 const FOE_TAP_PAD = 6;
 
 // A pack's payout finds (victory) when they run past the one row its page
-// has for them, three foes' loot and materials: "Found a POTION & ..." broken
-// between its items ("& a YETI FUR!" goes on the next row), then the meal's
-// heal and a NO ROOM, each row a message row's 54 glyphs at most.
+// has for them, up to five foes' loot and materials: "Found a POTION & ..."
+// broken between its items ("& a YETI FUR!" goes on the next row), then the
+// meal's heal and a NO ROOM, each row a message row's 54 glyphs at most.
 const packRows = (found: string[], meal: string, lost: string | null): string[] => {
   const parts = found.map((f, i) => (i === 0 ? `Found ${f}` : ` & ${f}`) + (i === found.length - 1 ? "!" : ""));
   if (meal) parts.push(`  ${meal}`);
@@ -822,6 +854,12 @@ class Foe {
   limitKill = false;
   // its HP as the LIMIT gauge last brought itself up to date with (syncLimit)
   seenHp: number;
+  // Where it stands (create): its shadow's ground line (a pack's back row
+  // BACK_ROW_LIFT up), and its lowest pixel at rest, there on the ground or a
+  // flier's FLY_LIFT over the front row's ground in either row. What lands
+  // at its feet (a BOMB, a poof, its coins, a ground sheet) goes to these.
+  groundY = GROUND_Y;
+  feetY = GROUND_Y;
 
   /**
    * `slot`: its place in the pack, 0 the leader (its ATB gauge, atb.ts
@@ -859,6 +897,9 @@ export class BattleScene extends Phaser.Scene {
   // the pack's HP all told, the LIMIT gauge's measure of a fight's dealing
   // (syncLimit): felling a pack fills it as felling one foe does
   private packHp = 1;
+  // the foe sprite made first (create: a pack's back row before its front),
+  // the shadows' ceiling (stand): under it, they are under every fighter
+  private shadowFloor!: Phaser.GameObjects.Sprite;
   private get enemy(): Foe["enemy"] {
     return this.foe.enemy;
   }
@@ -1157,20 +1198,33 @@ export class BattleScene extends Phaser.Scene {
   // under its feet. Its texture's frame was the box at first, and ran 20px
   // under the SALAMANDER's feet (to y 478) onto the ITEM and SKILL lists'
   // first row (from y 466): a tap meant for an item picked the foe (QA).
+  // Where two boxes meet (four or five, a back row foe half behind its front
+  // neighbours: FOE_XS), the foe whose body's middle is nearest across takes
+  // it, so each has a band as wide as the row's step (90px at five) and a
+  // back row one is not lost under the front row's padding; the front row's
+  // outer 18px at the most (a BAT's) over a back one's side go to the back one.
   // A lone foe is never picked: it is the target already.
   private foeAt(x: number, y: number): Foe | undefined {
     if (this.foes.length < 2) return undefined;
-    return this.foes.find((f) => {
-      if (!standing(f)) return false;
+    let best: Foe | undefined;
+    let bestOff = Infinity;
+    for (const f of this.foes) {
+      if (!standing(f)) continue;
       const { sprite } = f;
       const body = footingOf(this, battleSource(sprite.texture.key));
       const k = sprite.scaleX;
-      const left = sprite.x + (body.bodyX - body.bodyW / 2) * k - FOE_TAP_PAD;
-      const right = sprite.x + (body.bodyX + body.bodyW / 2) * k + FOE_TAP_PAD;
+      const mid = sprite.x + body.bodyX * k;
+      const left = mid - (body.bodyW / 2) * k - FOE_TAP_PAD;
+      const right = mid + (body.bodyW / 2) * k + FOE_TAP_PAD;
       const top = sprite.y + body.head * k - FOE_TAP_PAD;
       const bottom = sprite.y + body.feet * k;
-      return x >= left && x <= right && y >= top && y <= bottom;
-    });
+      if (x < left || x > right || y < top || y > bottom) continue;
+      if (Math.abs(x - mid) < bestOff) {
+        best = f;
+        bestOff = Math.abs(x - mid);
+      }
+    }
+    return best;
   }
 
   // A pack's opening line: the one met, or the nearest left if FIRST STRIKE
@@ -1240,7 +1294,7 @@ export class BattleScene extends Phaser.Scene {
       this.hideStun();
       this.updateEnemyStatus();
       this.dropFoe(f);
-      this.time.delayedCall(this.fell(), () => playFx(this, "fx-coins", f.sprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale));
+      this.time.delayedCall(this.fell(), () => playFx(this, "fx-coins", f.sprite.x, f.groundY, this.anim(2800), this.enemyBaseScale));
     });
     await this.say(`${f.enemy.name} falls!`);
   }
@@ -1532,14 +1586,22 @@ export class BattleScene extends Phaser.Scene {
     // fliers' tops are at 256 at most.
     this.enemyBaseScale = 2;
     // each foe in its place (FOE_XS), made before the hero, whose lunge then
-    // passes over a pack's near ones to reach a far one
+    // passes over a pack's near ones to reach a far one; a back row's
+    // (FOE_BACK_ROW) first, so the front row draws over it, up the ground by
+    // BACK_ROW_LIFT, a flier's body as high as the front row's
     const xs = FOE_XS[this.foes.length];
-    for (const f of this.foes)
+    const back = FOE_BACK_ROW[this.foes.length] ?? [];
+    const made = [...this.foes].sort((a, b) => Number(back.includes(b.slot)) - Number(back.includes(a.slot)));
+    for (const f of made) {
       f.sprite = this.add.sprite(xs[f.slot], 0, battleTexture(this, f.enemy.texture)).setScale(this.enemyBaseScale);
+      f.groundY = back.includes(f.slot) ? GROUND_Y - BACK_ROW_LIFT : GROUND_Y;
+      f.feetY = f.enemy.flying ? GROUND_Y - FLY_LIFT : f.groundY;
+    }
+    this.shadowFloor = made[0].sprite;
     this.playerSprite = this.add.sprite(320, 0, battleTexture(this, "hero-down-0")).setScale(2);
     this.playerSprite.setFlipX(true);
     // every shadow goes under the first foe made (stand), so under every fighter
-    for (const f of this.foes) f.stance = this.stand(f.sprite, GROUND_Y, !!f.enemy.flying);
+    for (const f of made) f.stance = this.stand(f.sprite, f.groundY, !!f.enemy.flying, undefined, f.groundY - f.feetY);
     this.heroStance = this.stand(this.playerSprite, GROUND_Y);
     // the gear in the hero's hands as on the field facing the camera (ui/HeroGear.ts), at the battle's 2x
     this.weaponOverlay = this.add.sprite(0, 0, battleTexture(this, GameState.weaponTexture())).setScale(2);
@@ -1579,7 +1641,7 @@ export class BattleScene extends Phaser.Scene {
       const plates = new FoePlates(this);
       for (const f of this.foes) {
         const head = f.stance.restY + footingOf(this, battleSource(f.sprite.texture.key)).head * f.sprite.scaleY;
-        plates.add(f.slot, f.sprite.x, GROUND_Y - (f.enemy.flying ? FLY_LIFT : 0), head);
+        plates.add(f.slot, f.sprite.x, f.feetY, head);
       }
       plates.target(this.target);
       this.plates = plates;
@@ -1875,8 +1937,10 @@ export class BattleScene extends Phaser.Scene {
     // drawn once, by the first battle; later ones reuse the textures
     bakeBattleFx(this);
     this.statusFx = new StatusFx(this);
-    // a flier's death lands its debris on the ground, FLY_LIFT under it
-    for (const f of this.foes) if (f.enemy.flying) this.statusFx.hover(f.sprite, Math.round(FLY_LIFT / (ART_PX * this.enemyBaseScale)));
+    // a flier's death lands its debris on its ground, FLY_LIFT under it (a
+    // pack's back row's less, create)
+    for (const f of this.foes)
+      if (f.enemy.flying) this.statusFx.hover(f.sprite, Math.round((f.groundY - f.feetY) / (ART_PX * this.enemyBaseScale)));
     this.warmStatuses();
     this.hitBurst = this.add.particles(0, 0, "spark", {
       speed: { min: 40, max: 120 },
@@ -2128,7 +2192,7 @@ export class BattleScene extends Phaser.Scene {
     if (GameState.inventory[slot.key] <= 0) return "NONE LEFT";
     if (slot.key === "candy") {
       if (this.arena || this.practice) return "CAN'T CATCH HERE";
-      // a pack's last one may be caught, never one of two or three: "TOO
+      // a pack's last one may be caught, never one of two or more: "TOO
       // MANY FOES TO CATCH" is 22 glyphs, under the longest reason's 23
       // (see REFUSE_COLOR)
       return this.foes.filter(standing).length > 1 ? "TOO MANY FOES TO CATCH" : "CAN'T CATCH THIS FOE";
@@ -3422,8 +3486,8 @@ export class BattleScene extends Phaser.Scene {
       hero: this.playerSprite,
       foe: this.enemySprite,
       foeScale: this.enemyBaseScale,
-      groundY: GROUND_Y,
-      foeFeetY: GROUND_Y - (this.enemy.flying ? FLY_LIFT : 0),
+      groundY: this.foe.groundY,
+      foeFeetY: this.foe.feetY,
       anim: (ms) => this.anim(ms),
     };
     const play = skill.style === "blow" ? playSkill(this, skill.name, stage, land) : playTech(this, skill.name, stage, land);
@@ -3737,7 +3801,7 @@ export class BattleScene extends Phaser.Scene {
     GameState.inventory.bomb -= 1;
     await this.lobBomb();
     Sfx.hit();
-    playFx(this, "fx-bomb", this.enemySprite.x, GROUND_Y, this.anim(BOMB_FX_MS));
+    playFx(this, "fx-bomb", this.enemySprite.x, this.foe.groundY, this.anim(BOMB_FX_MS));
     shake(this.cameras.main, 220, 0.014);
     const dmg = BOMB_DAMAGE;
     this.enemy.curHp = Math.max(0, this.enemy.curHp - dmg);
@@ -3754,7 +3818,7 @@ export class BattleScene extends Phaser.Scene {
   // its middle.
   private async lobBomb(): Promise<void> {
     const [fromX, fromY] = [this.playerSprite.x + SHOT_START_X, this.playerSprite.y - 20];
-    const [toX, toY] = [this.enemySprite.x, GROUND_Y - 24];
+    const [toX, toY] = [this.enemySprite.x, this.foe.groundY - 24];
     const bomb = this.add.image(fromX, fromY, "icon-bomb");
     await new Promise<void>((resolve) => {
       this.tweens.addCounter({
@@ -4033,7 +4097,7 @@ export class BattleScene extends Phaser.Scene {
   // A skill's own sheet on the foe (SKILL_FX), at the foe's scale (4px over
   // a boss: fx.ts COMPANION_SHEETS); `mirrored`, raked the other way
   private skillFxOn(fx: SkillFx, mirrored = false): void {
-    const y = fx.ground ? GROUND_Y : GROUND_Y - (this.enemy.flying ? FLY_LIFT : 0);
+    const y = fx.ground ? this.foe.groundY : this.foe.feetY;
     const ms = this.anim(fx.ms);
     const drop = (dx: number): void => {
       const x = this.enemySprite.x + dx;
@@ -4440,7 +4504,7 @@ export class BattleScene extends Phaser.Scene {
       const fx = MOVE_FX[move.name];
       if (fx) {
         Sfx.emit(fx.sfx);
-        playFx(this, fx.key, this.enemySprite.x, GROUND_Y, this.anim(fx.ms), this.enemyBaseScale);
+        playFx(this, fx.key, this.enemySprite.x, this.foe.groundY, this.anim(fx.ms), this.enemyBaseScale);
       } else if (howl) Sfx.charge();
       else Sfx.ward();
       this.enemySprite.setTint(howl ? 0xfca5a5 : 0xcbd5e1).setTintMode(Phaser.TintModes.FILL);
@@ -5075,19 +5139,20 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // Puts a fighter, already at its scale, on the ground at groundY (a flier
-  // FLY_LIFT over it) with a shadow there, in place of the shadow it had (a
-  // caught monster's new texture). The shadow spans the feet two cells wider
-  // each side, or FLY_SHADOW_W of the body for a flier, 12 to 20px tall (3 to
-  // 5 cells of 4px), stepped in 2px as the fighters and the backdrop are, and
-  // lies under every fighter.
-  private stand(sprite: Phaser.GameObjects.Sprite, groundY: number, flying = false, old?: Stance): Stance {
+  // `lift` over it: FLY_LIFT, a pack's back row's less, create) with a shadow
+  // there, in place of the shadow it had (a caught monster's new texture).
+  // The shadow spans the feet two cells wider each side, or FLY_SHADOW_W of
+  // the body for a flier, 12 to 20px tall (3 to 5 cells of 4px), stepped in
+  // 2px as the fighters and the backdrop are, and lies under every fighter
+  // (shadowFloor).
+  private stand(sprite: Phaser.GameObjects.Sprite, groundY: number, flying = false, old?: Stance, lift = FLY_LIFT): Stance {
     old?.shadow.destroy();
     const scale = sprite.scaleX;
     // read off the art the battle copy (battleHd.ts) was made from: the copy
     // fills concave corners, which could widen the feet, and the shadow, a cell
     const art = battleSource(sprite.texture.key);
     const f = footingOf(this, art);
-    const restY = this.restY(art, scale, groundY, flying);
+    const restY = this.restY(art, scale, groundY, flying, lift);
     sprite.setY(restY);
     const w = flying ? f.bodyW * scale * FLY_SHADOW_W : f.footW * scale + PIXEL * 4;
     const half = Math.max(PIXEL * 2, Math.round(w / 2 / PIXEL) * PIXEL);
@@ -5100,7 +5165,7 @@ export class BattleScene extends Phaser.Scene {
       const hw = Math.round((half * Math.sqrt(1 - mid * mid)) / ART_PX) * ART_PX;
       shadow.fillRect(-hw, top, hw * 2, ART_PX);
     }
-    this.children.moveBelow(shadow, this.enemySprite);
+    this.children.moveBelow(shadow, this.shadowFloor);
     const stance = {
       sprite,
       shadow,
@@ -5115,9 +5180,9 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // where a fighter's centre rests for its feet (or a flier's lowest pixel,
-  // FLY_LIFT up) to be at groundY
-  private restY(key: string, scale: number, groundY: number, flying: boolean): number {
-    return groundY - (flying ? FLY_LIFT : 0) - footingOf(this, key).feet * scale;
+  // `lift` up) to be at groundY
+  private restY(key: string, scale: number, groundY: number, flying: boolean, lift = FLY_LIFT): number {
+    return groundY - (flying ? lift : 0) - footingOf(this, key).feet * scale;
   }
 
   // A shadow keeps to the ground under its fighter: along with a lunge, a
@@ -5357,7 +5422,7 @@ export class BattleScene extends Phaser.Scene {
       return Math.round(this.anim(DEATH_FX_MS) * breakOf(death));
     }
     this.tweenPromise(this.enemySprite, { scale: this.enemyBaseScale * 1.15, alpha: 0 }, this.anim(350));
-    playFx(this, "fx-poof", this.enemySprite.x, GROUND_Y, this.anim(1200), this.enemyBaseScale);
+    playFx(this, "fx-poof", this.enemySprite.x, this.foe.groundY, this.anim(1200), this.enemyBaseScale);
     return 0;
   }
 
@@ -5554,7 +5619,7 @@ export class BattleScene extends Phaser.Scene {
   // blow, tick and strike is counted without a line in each. The foe's is
   // the one in focus, each foe's last look its own (Foe seenHp), and what is
   // dealt counts against the pack's HP all told (packHp): a pack felled
-  // fills it as one foe does, not two or three times as much. The yard's
+  // fills it as one foe does, not two to five times as much. The yard's
   // stays full and leaves the saved one alone.
   private syncLimit(bonus = 0): void {
     const dealt = Math.max(0, this.foe.seenHp - this.enemy.curHp);
@@ -5672,7 +5737,7 @@ export class BattleScene extends Phaser.Scene {
         if (f.down) continue;
         this.time.delayedCall(
           this.withFoe(f, () => this.fell()),
-          () => playFx(this, "fx-coins", f.sprite.x, GROUND_Y, this.anim(2800), this.enemyBaseScale),
+          () => playFx(this, "fx-coins", f.sprite.x, f.groundY, this.anim(2800), this.enemyBaseScale),
         );
       }
       if (streakBonus > 0) {
@@ -5690,10 +5755,10 @@ export class BattleScene extends Phaser.Scene {
       // row's 54 glyphs ("is defeated!" made it 59). The second row at most,
       // "Found a HI-POTION & 9 FROST SCALE!  FISH STEW +150 HP", is 53 (an
       // ABYSS GUARDIAN's x3; the KOI FEAST's 18 takes the meal's place).
-      // A pack's head is its count, "3 foes fall! +9999G (STREAK +9999)  EXP
-      // +9999" 45 glyphs; its finds, three foes' loot and materials, can run
-      // past a row, and then go on in rows of their own (packRows), two to a
-      // page after the first.
+      // A pack's head is its count, "5 foes fall! +9999G (STREAK +9999)  EXP
+      // +9999" 45 glyphs; its finds, up to five foes' loot and materials, can
+      // run past a row, and then go on in rows of their own (packRows), two to
+      // a page after the first.
       const streak = streakBonus > 0 ? ` (STREAK +${streakBonus})` : "";
       const finds = [
         found.length > 0 && `Found ${found.join(" & ")}!`,

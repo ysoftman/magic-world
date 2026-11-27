@@ -44,10 +44,19 @@ const LEADERS: Record<PackRegion, string> = { dungeon: "goblin", forest: "spider
 
 describe("knobs", () => {
   test("the weights the battle and the sim import start at the spec's values", () => {
-    expect(PACK_SIZE_WEIGHTS).toEqual({ 2: 0.6, 3: 0.4 });
-    expect(PACK_FILL_MULT).toEqual({ 2: 1.5, 3: 2 });
-    expect(PACK_GAP_MS).toEqual({ 2: 4000, 3: 4500 });
-    expect(PACK_MAX).toBe(3);
+    expect(PACK_SIZE_WEIGHTS).toEqual({ 2: 0.35, 3: 0.45, 4: 0.13, 5: 0.07 });
+    expect(PACK_FILL_MULT).toEqual({ 2: 1.5, 3: 2, 4: 2.5, 5: 3 });
+    expect(PACK_GAP_MS).toEqual({ 2: 4000, 3: 4500, 4: 4500, 5: 4500 });
+    expect(PACK_MAX).toBe(5);
+  });
+
+  test("every size a pack can be has a fill and a gap, and an ATB foe slot each", () => {
+    expect(FOE_ACTORS.length).toBe(PACK_MAX);
+    for (let n = 2; n <= PACK_MAX; n++) {
+      expect(PACK_FILL_MULT[n]).toBeGreaterThan(0);
+      expect(PACK_GAP_MS[n]).toBeGreaterThanOrEqual(0);
+      expect(PACK_SIZE_WEIGHTS[n]).toBeGreaterThan(0);
+    }
   });
 
   test("a pack's leader first strikes when a lone foe does", () => {
@@ -64,7 +73,7 @@ describe("packGauges", () => {
   };
 
   test("a pack's leader first fills at PACK_FIRST_MS and each next one PACK_GAP_MS after", () => {
-    for (const n of [2, 3]) {
+    for (const n of [2, 3, 4, 5]) {
       const clock = createAtb({ companion: false, foes: n, foeMult: PACK_FILL_MULT[n], ...packGauges(n) });
       const at = firstFills(clock, PACK_FIRST_MS + n * PACK_GAP_MS[n]);
       for (let i = 0; i < n; i++) expect(at[FOE_ACTORS[i]]).toBeCloseTo(PACK_FIRST_MS + i * PACK_GAP_MS[n], -1);
@@ -72,7 +81,7 @@ describe("packGauges", () => {
   });
 
   test("every slot starts under a full gauge, so every foe acts", () => {
-    for (const n of [2, 3]) {
+    for (const n of [2, 3, 4, 5]) {
       const { start, stagger } = packGauges(n);
       expect(start).toBeLessThan(1);
       expect(stagger).toBeGreaterThanOrEqual(0);
@@ -127,17 +136,23 @@ describe("fieldFoe", () => {
 });
 
 describe("packSize", () => {
-  test("comes out 2 and 3 in the weights' shares over evenly spread rolls", () => {
+  test("comes out 2 to 5 in the weights' shares over evenly spread rolls", () => {
     const sizes = evenRolls(100).map((roll) => packSize(seq(roll)));
-    expect(sizes.filter((n) => n === 2).length).toBe(60);
-    expect(sizes.filter((n) => n === 3).length).toBe(40);
+    expect(sizes.filter((n) => n === 2).length).toBe(35);
+    expect(sizes.filter((n) => n === 3).length).toBe(45);
+    expect(sizes.filter((n) => n === 4).length).toBe(13);
+    expect(sizes.filter((n) => n === 5).length).toBe(7);
   });
 
-  test("is 2 below the 2's share of the roll and 3 from it on", () => {
+  test("steps up a size at each weight's share of the roll", () => {
     expect(packSize(seq(0))).toBe(2);
-    expect(packSize(seq(0.5999999))).toBe(2);
-    expect(packSize(seq(0.6))).toBe(3);
-    expect(packSize(seq(0.9999999))).toBe(3);
+    expect(packSize(seq(0.3499999))).toBe(2);
+    expect(packSize(seq(0.35))).toBe(3);
+    expect(packSize(seq(0.7999999))).toBe(3);
+    expect(packSize(seq(0.8))).toBe(4);
+    expect(packSize(seq(0.9299999))).toBe(4);
+    expect(packSize(seq(0.93))).toBe(5);
+    expect(packSize(seq(0.9999999))).toBe(5);
   });
 
   test("takes weights that do not sum to 1 by their shares", () => {
@@ -158,15 +173,17 @@ describe("packSize", () => {
   });
 
   test("keeps a size past the ATB's foe slots to PACK_MAX", () => {
-    expect(packSize(seq(0.5), { 5: 1 })).toBe(PACK_MAX);
+    expect(packSize(seq(0.5), { 7: 1 })).toBe(PACK_MAX);
   });
 });
 
 describe("rollPack", () => {
-  test("a pack of 2 is one more foe, of 3 two more, the leader not counted in", () => {
+  test("a pack of n is n - 1 more foes, the leader not counted in", () => {
     // size roll, then one roll a foe
     expect(rollPack("dungeon", { kind: "goblin" }, seq(0.1, 0.1))).toEqual(["slime"]);
-    expect(rollPack("dungeon", { kind: "goblin" }, seq(0.9, 0.5, 0.9))).toEqual(["goblin", "bat"]);
+    expect(rollPack("dungeon", { kind: "goblin" }, seq(0.5, 0.5, 0.9))).toEqual(["goblin", "bat"]);
+    expect(rollPack("dungeon", { kind: "goblin" }, seq(0.85, 0.1, 0.5, 0.9))).toEqual(["slime", "goblin", "bat"]);
+    expect(rollPack("dungeon", { kind: "goblin" }, seq(0.95, 0.9, 0.5, 0.1, 0.1))).toEqual(["bat", "goblin", "slime", "slime"]);
   });
 
   test("draws the rest from the field's table in its shares", () => {
@@ -186,15 +203,17 @@ describe("rollPack", () => {
   });
 
   test("comes out sized by the weights over evenly spread size rolls", () => {
-    const lengths = evenRolls(100).map((roll) => rollPack("forest", { kind: "orc" }, seq(roll, 0.5, 0.5)).length);
-    expect(lengths.filter((n) => n === 1).length).toBe(60);
-    expect(lengths.filter((n) => n === 2).length).toBe(40);
+    const lengths = evenRolls(100).map((roll) => rollPack("forest", { kind: "orc" }, seq(roll, 0.5, 0.5, 0.5, 0.5)).length);
+    expect(lengths.filter((n) => n === 1).length).toBe(35);
+    expect(lengths.filter((n) => n === 2).length).toBe(45);
+    expect(lengths.filter((n) => n === 3).length).toBe(13);
+    expect(lengths.filter((n) => n === 4).length).toBe(7);
   });
 
   test("never brings a rare variant, a boss or a giant into the rest", () => {
     for (const region of REGIONS) {
       for (const roll of evenRolls(200)) {
-        for (const kind of rollPack(region, { kind: LEADERS[region] }, seq(0.9, roll, 1 - roll))) {
+        for (const kind of rollPack(region, { kind: LEADERS[region] }, seq(0.99, roll, 1 - roll, roll, 1 - roll))) {
           const def = ENEMIES[kind];
           expect(!!def.boss || !!def.giant || !!def.rare).toBe(false);
         }

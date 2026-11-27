@@ -1,5 +1,5 @@
 // PACK: an ordinary fight met in the open of the cave, the forest, the snow
-// field or the volcano (the grass's roll, a roamer touched) brings one or two
+// field or the volcano (the grass's roll, a roamer touched) brings one to four
 // more out of the grass with the one met, all fought at once on the ATB clock
 // (atb.ts, a gauge each). No Phaser in here: the field scene rolls the pack as
 // its battle opens and hands the rest on as the Battle data's `pack`, the
@@ -27,21 +27,23 @@ import { ENEMIES } from "./monsters";
 
 /**
  * How many a pack is, the leader counted, by weight (they need not sum to 1).
- * Initial values, to be tuned with sim:battle against the pack's aim: won as
- * surely as a lone fight, at most 1.3x the HP lost per foe felled. 2.4 foes a
- * fight on average, the pair the rule and the three the spike, so a field's
- * hour is not every fight its hardest.
+ * 2.9 foes a fight on average: three the most often, the pair next, and four
+ * or five one fight in five, the spike, so a field's hour is not every fight
+ * its hardest. (2.4 when a pack was two or three, 60:40, 2026-11.) Every size
+ * is held to the pack's aim (PACK_GAP_MS), so the mix is too: its foe costs
+ * x0.98 to x1.27 a lone fight's in that table, the cave's +0.1 point.
  */
-export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.6, 3: 0.4 };
+export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.35, 3: 0.45, 4: 0.13, 5: 0.07 };
 
 /**
- * By pack size, what each foe's ATB fill time (ms) is multiplied by. Initial
- * values, to be tuned with sim:battle as PACK_SIZE_WEIGHTS is. A pack of n at
- * the lone pace would land n blows in one foe's time while the hero's gauge
- * stays as it was; at x1.5 a pair lands 1.33 of them and at x2 three land 1.5,
- * so the pressure grows with the pack but slower than its count.
+ * By pack size, what each foe's ATB fill time (ms) is multiplied by. A pack
+ * of n at the lone pace would land n blows in one foe's time while the hero's
+ * gauge stays as it was; at x1.5 a pair lands 1.33 of them, at x2 three 1.5,
+ * at x2.5 four 1.6 and at x3 five 1.67, so the pressure grows with the pack
+ * but slower than its count. A foe's blow every 2.25s on average at two, 2s
+ * at three, 1.9s at four and 1.8s at five, once all have struck.
  */
-export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2 };
+export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2, 4: 2.5, 5: 3 };
 
 /**
  * When a pack's leader (slot 0) first strikes, in ms of the battle clock: as
@@ -58,18 +60,35 @@ export const PACK_FIRST_MS = FOE_FILL_MS * (1 - FOE_START);
 /**
  * By pack size, how long after the foe before it each other one of a pack
  * first strikes (slot i at PACK_FIRST_MS + i x this): a pair at 3s and 7s, a
- * trio at 3s, 7.5s and 12s, then a blow every 2.25s or 2s on average as
- * before. Brought in sooner, the extra early blows cost the hero more than a
- * pack's aim allows (PACK_SIZE_WEIGHTS: at most 1.3x the HP lost a foe of a
- * lone fight's, or 1 point of max HP more), short as these fights are (2-3
- * of the hero's rounds): a trio at 3s, 6.5s and 10s lost the forest's Lv8
- * hero 1.39x and the snow's Lv14 one 1.55x, and the leader's 0.5 gauge start
- * with a quarter gauge between (a pair at 2.25s and 3.4s) 1.77x and 2.02x
- * (sim:battle, WOLF+GEAR, --think 1000). A trio's 4s gap held only 0.1
+ * trio at 3s, 7.5s and 12s, four on to 16.5s and five to 21s, then a blow as
+ * PACK_FILL_MULT says.
+ *
+ * The pack's aim: won as surely as a lone fight, and a foe felled costs the
+ * hero at most 1.3x the HP lost to a lone fight's foe, or 1 point of max HP
+ * more. Measured with sim:battle, WOLF+GEAR, --think 1000, at each field's
+ * entry and boss levels in the gear of the last boss at or under the level
+ * (sim-battle BOSSES): the cave Lv4/6, the forest Lv8/12, the snow Lv14/18,
+ * the volcano Lv18/24. Reproduce one (the knobs to search: --pack-fill and
+ * --pack-gap a value a size from 2, --pack-weights 2:W,3:W..):
+ *   bun run sim:battle --region snow --level 14 --gear ironSword,ironShield --pack 1,2,3,4,5,mix --n 8000
+ *
+ * Brought in sooner, the extra early blows cost the hero more than the aim
+ * allows, short as these fights are (2-3 of the hero's rounds a foe): a trio
+ * at 3s, 6.5s and 10s lost the forest's Lv8 hero 1.39x and the snow's Lv14
+ * one 1.55x, and the leader's 0.5 gauge start with a quarter gauge between
+ * (a pair at 2.25s and 3.4s) 1.77x and 2.02x. A trio's 4s gap held only 0.1
  * point inside the aim at the snow's Lv14, and a pair's 4.5s put its second
- * foe's first blow on the leader's second.
+ * foe's first blow on the leader's second. Four and five keep the trio's
+ * 4.5s: the snow's Lv14 hero, where a foe costs the most against a lone
+ * fight's, loses x1.32 (+0.8 point) at both, every other cell x0.95 to x1.17
+ * but the cave's, where a lone fight costs 0.3% of max HP at the most and a
+ * pack's foe 0.1 point more (8000 fights a cell, 2026-11-27). Five at 3.5s
+ * lost the forest's Lv8 hero x1.49 (+2.0) and the snow's x1.70 (+1.9), four
+ * at 4s the snow's x1.44 (+1.2), and five slower still (x3.5) at 4s the
+ * snow's x1.44 (+1.2) (4000 fights a cell). The five there cost the hero 18%
+ * of max HP with the WOLF and 43% alone, every fight won.
  */
-export const PACK_GAP_MS: Readonly<Record<number, number>> = { 2: 4000, 3: 4500 };
+export const PACK_GAP_MS: Readonly<Record<number, number>> = { 2: 4000, 3: 4500, 4: 4500, 5: 4500 };
 
 /**
  * A pack of `n`'s gauges at the fight's start (atb.ts createAtb's `start`,
@@ -86,7 +105,7 @@ export function packGauges(n: number, knobs: { fill?: number; firstMs?: number; 
 }
 
 /** The most a pack is, the leader counted: the ATB clock's foe slots (atb.ts FOE_ACTORS). */
-export const PACK_MAX = 3;
+export const PACK_MAX = 5;
 
 /** The fields whose ordinary fights come as packs. */
 export type PackRegion = "dungeon" | "forest" | "snow" | "volcano";
@@ -166,7 +185,7 @@ export interface PackLead {
 }
 
 /**
- * The rest of a pack led by `lead` in `region`'s open field: 0 to 2 species
+ * The rest of a pack led by `lead` in `region`'s open field: 0 to 4 species
  * keys from the field's table (FIELD_FOES), the leader not among them (the
  * same species may be). Empty, drawing nothing, for a lead that is fought
  * alone: a boss, a giant, a rare one, an elite, a keeper, or a species not in

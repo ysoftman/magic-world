@@ -10,16 +10,21 @@ import { BAR_TRACK, barShare } from "./StatusHud";
 // backdrop under the fighters, the lists open while the clock runs (Active
 // ATB), so a plate there would lie across them. Over the head the column is
 // clear from the foe window's outline (y 202) down: a pack's foes stand in x
-// 820..1120 (AGENTS.md, the pack spec), right of the ATB window's gap (x
+// 820..1208 (BattleScene FOE_XS), right of the ATB window's gap (x
 // 496..784), and no foe in a pack is a boss or giant (tops at 264..284).
 // The highest heads in a pack (pack.ts FIELD_FOES) are the WASP's and the
-// FROST MOTH's, fliers, at y 296; the lowest the SALAMANDER's at 376
-// (measured in the battle, 2x art, at rest).
+// FROST MOTH's, fliers, at y 296, as high in a pack of four or five's back
+// row (BattleScene BACK_ROW_LIFT lifts only those on the ground, 12px); the
+// lowest the SLIME's and the MAGMA SLIME's at 364 (read off their textures'
+// opaque rows as BattleScene footingOf does, 2x art, at rest, front row).
 //
 // A plate: a window as the ATB gauges' (#0b0b2b, alpha 1, its white outline a
 // 2px band outside the fill, gridOutline), 72 x 20 inside, 76 x 24 with the
 // band: as wide as half a 128px foe (the BAT and the FIRE IMP, the widest in
-// a pack), so three foes 150px apart keep 74px between plates. In it, 4px in
+// a pack), so three foes 140px apart keep 38px between plates at the least
+// (the leader's moved right to PLATE_LEFT_MIN), four 112px apart 36px and
+// five 90px apart 14px (BattleScene FOE_XS: five are as many as fit between
+// PLATE_LEFT_MIN and the screen's edge). In it, 4px in
 // from each side, two bars 64px (32 cells) long: HP over the ATB gauge, 2px
 // apart.
 const PLATE_W = 72;
@@ -171,7 +176,7 @@ interface Plate {
  * (CHG), and over the target's a gold mark (▼) that bobs. Display only:
  * BattleScene says where each foe stands (add), what its bars show (set),
  * what its tag says (tag), which one is the target (target) and when one is
- * gone (remove). Slots are the pack's (0..2), as atb.ts foeActor numbers
+ * gone (remove). Slots are the pack's (0..4), as atb.ts foeActor numbers
  * them. Its objects are the scene's and go with its SHUTDOWN.
  */
 export class FoePlates {
@@ -198,7 +203,7 @@ export class FoePlates {
   }
 
   /**
-   * The plate of pack slot `slot` (0..2), over the foe whose art is centred on
+   * The plate of pack slot `slot` (0..4), over the foe whose art is centred on
    * `x`, stands on `feetY` and has its top opaque row at `topY`, both at rest
    * (a flier's feet are its lowest pixel, FLY_LIFT over the ground). Made
    * over what was made before it (DEPTH): add it after the foe's sprite. Its

@@ -95,7 +95,7 @@
 // stuck foe) happen whenever a cast meets the status, in every run; only the
 // --skills / --greedy hero counts one's damage when it picks its move.
 //
-// --pack N (or a list, 1,2,3,mix) fights N foes at once, a field meeting's
+// --pack N (or a list, 1,2,3,4,5,mix) fights N foes at once, a field meeting's
 // pack (pack.ts): N of --foe's kind, the first N of --pack-foes a,b,c, or a
 // --region's table (pack.ts FIELD_FOES) rolled a foe each fight, its leader
 // too, no rare variant or elite; `mix` draws N by PACK_SIZE_WEIGHTS each
@@ -259,6 +259,8 @@ const BOSSES: BossCase[] = [
 ];
 const WOLF = ENEMIES.wolf;
 const HP_LOW_SHARE = 0.35;
+// the pack sizes a knob is set for (pack.ts PACK_FILL_MULT, PACK_GAP_MS)
+const PACK_SIZES_OVER_1 = Array.from({ length: PACK_MAX - 1 }, (_, i) => i + 2);
 // every gauge: an absent companion, an unused pack slot and a dropped foe
 // never fill (their ms Infinity)
 const ATB_ACTORS: AtbActor[] = ["hero", "companion", ...FOE_ACTORS];
@@ -274,8 +276,8 @@ if (args.includes("--help") || args.includes("-h")) {
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
                     [--think MS | --turns]
-                    [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y]] [--pack-first MS] [--pack-gap MS[,MS]]
-                     [--pack-hp H] [--pack-weights 2:W,3:W]]
+                    [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y..]] [--pack-first MS]
+                     [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]]
        bun run sim:battle --skill-table
   --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
@@ -310,11 +312,11 @@ if (args.includes("--help") || args.includes("-h")) {
   --pack       N foes at once, 1..${PACK_MAX}, a comma list, mix (N drawn by the size weights a fight); default 1..${PACK_MAX} with the two below
   --pack-foes  the pack's kinds in slot order, the leader first, e.g. orc,wasp,spider (N takes the first N)
   --region     dungeon|forest|snow|volcano: each foe rolled from that field's table (FIELD_FOES)
-  --pack-fill  each pack foe's ATB fill multiplier, for 2 and 3 foes (one value: both; default ${PACK_FILL_MULT[2]},${PACK_FILL_MULT[3]})
+  --pack-fill  each pack foe's ATB fill multiplier, for 2..${PACK_MAX} foes in order (fewer values: the last for the rest; default ${PACK_SIZES_OVER_1.map((n) => PACK_FILL_MULT[n]).join(",")})
   --pack-first  ms of the clock to the leader's first full gauge, over 0 (default ${PACK_FIRST_MS}, a lone foe's)
-  --pack-gap   ms from each foe's first full gauge to the next one's, for 2 and 3 foes (one value: both; default ${PACK_GAP_MS[2]},${PACK_GAP_MS[3]})
+  --pack-gap   ms from each foe's first full gauge to the next one's, for 2..${PACK_MAX} foes as --pack-fill (default ${PACK_SIZES_OVER_1.map((n) => PACK_GAP_MS[n]).join(",")})
   --pack-hp    each pack foe's HP multiplier (default 1)
-  --pack-weights  mix's size weights, 2:W,3:W (default ${Object.entries(PACK_SIZE_WEIGHTS)
+  --pack-weights  mix's size weights, 2:W,3:W,.. (default ${Object.entries(PACK_SIZE_WEIGHTS)
     .map(([n, w]) => `${n}:${w}`)
     .join(",")})`);
   process.exit(0);
@@ -427,11 +429,16 @@ for (const size of PACK_SIZES)
     fail(`--pack takes 1..${PACK_FOES?.length ?? PACK_MAX} or mix: ${packArg}`);
 // a pack's table: any size but 1, or the pack's kinds asked for; --pack 1 is the run above
 const PACK_MODE = PACK_FOES !== undefined || REGION !== undefined || PACK_SIZES.some((s) => s !== 1);
-const fillArg = opt("pack-fill")?.split(",").map(Number);
-const FILL_MULT: Record<number, number> = fillArg ? { 2: fillArg[0], 3: fillArg[1] ?? fillArg[0] } : { ...PACK_FILL_MULT };
+// a knob by pack size, 2..PACK_MAX: pack.ts's, or a comma list in size
+// order, its last value for the sizes past it (one value: every size)
+const perSize = (arg: string | undefined, base: Readonly<Record<number, number>>): Record<number, number> => {
+  const values = arg?.split(",").map(Number);
+  if (!values) return { ...base };
+  return Object.fromEntries(PACK_SIZES_OVER_1.map((n, i) => [n, values[Math.min(i, values.length - 1)]]));
+};
+const FILL_MULT = perSize(opt("pack-fill"), PACK_FILL_MULT);
 const FIRST_MS = Number(opt("pack-first") ?? PACK_FIRST_MS);
-const gapArg = opt("pack-gap")?.split(",").map(Number);
-const GAP_MS: Record<number, number> = gapArg ? { 2: gapArg[0], 3: gapArg[1] ?? gapArg[0] } : { ...PACK_GAP_MS };
+const GAP_MS = perSize(opt("pack-gap"), PACK_GAP_MS);
 const PACK_HP = Number(opt("pack-hp") ?? 1);
 const SIZE_WEIGHTS: Record<number, number> = opt("pack-weights")
   ? Object.fromEntries((opt("pack-weights") ?? "").split(",").map((w) => w.split(":").map(Number)))
@@ -441,7 +448,10 @@ if (PACK_MODE) {
     fail("a pack is a field's ordinary foes: one of --foe, --pack-foes or --region");
   if (ELITE !== undefined || ABYSS !== null) fail("a pack has no elite and no ABYSS: the field's ordinary fights only");
   if (PACK_SIZES.includes("mix") && (PACK_FOES?.length ?? PACK_MAX) < PACK_MAX) fail(`mix needs ${PACK_MAX} --pack-foes`);
-  if (![FILL_MULT[2], FILL_MULT[3], PACK_HP, FIRST_MS].every((x) => x > 0) || ![GAP_MS[2], GAP_MS[3]].every((x) => x >= 0))
+  if (
+    ![...PACK_SIZES_OVER_1.map((n) => FILL_MULT[n]), PACK_HP, FIRST_MS].every((x) => x > 0) ||
+    !PACK_SIZES_OVER_1.every((n) => GAP_MS[n] >= 0)
+  )
     fail("--pack-fill, --pack-hp and --pack-first take over 0, --pack-gap 0 or more");
 }
 // one fight's foes in slot order, the leader first
@@ -1175,7 +1185,7 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   // BattleScene's ATB loop: the clock runs to the next gauge to fill or to
   // the close of the hero's menu, whichever comes first, an action taking no
   // clock time (see the header). The fills come in advanceAtb's order (hero,
-  // companion, foe, foe1, foe2 on a tie). A pack's foes fill slower, the
+  // companion, foe, foe1 .. foe4 on a tie). A pack's foes fill slower, the
   // leader first full when a lone foe is and the rest seconds apart after it
   // (pack.ts packGauges).
   const clock = createAtb({
@@ -1320,7 +1330,8 @@ function packTables(): void {
     .map(([n, w]) => `${n}:${w}`)
     .join(" ");
   console.log(
-    `PACK  fill x${FILL_MULT[2]} (2 foes) x${FILL_MULT[3]} (3), first ${FIRST_MS}ms, gap ${GAP_MS[2]}ms (2) ${GAP_MS[3]}ms (3), HP x${PACK_HP}, mix ${weights}`,
+    `PACK  fill ${PACK_SIZES_OVER_1.map((n) => `x${FILL_MULT[n]}`).join(" ")} (2..${PACK_MAX} foes), first ${FIRST_MS}ms, ` +
+      `gap ${PACK_SIZES_OVER_1.map((n) => GAP_MS[n]).join(" ")}ms, HP x${PACK_HP}, mix ${weights}`,
   );
   console.log(
     "each cell: win%  KO% (the hero fell)  mean rounds  HP lost a fight, and a foe (% of max HP)  a foe's against the lone fight's  ATB clock a fight",
