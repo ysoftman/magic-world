@@ -654,9 +654,12 @@ export class ShopUI {
       }
       const locked = item.unlocked ? !item.unlocked() : false;
       const owned = item.key ? GameState.inventory[item.key] > 0 : false;
+      // A tonic that would go undrunk reads MAX, before FULL: its bag cap
+      // (itemCaps.ts) is the count that drinks its attribute to BOOST_MAX, so
+      // a full bag of one is a maxed one, and Z on it says so (buy()).
+      const maxed = !locked && tonicMaxed(item.invKey);
       // a consumable the bag is full of (itemCaps.ts) dims as an owned piece does
-      const full = !locked && !owned && GameState.itemRoom(item.invKey) <= 0;
-      const maxed = !locked && !full && tonicMaxed(item.invKey);
+      const full = !locked && !owned && !maxed && GameState.itemRoom(item.invKey) <= 0;
       const color = locked ? "#8b5cf6" : owned || full || maxed ? DIM_TEXT : "#ffffff";
       this.items[i]
         .setFontSize(`${6 * PIXEL}px`)
