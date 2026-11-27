@@ -701,6 +701,23 @@ const GAME_KIT: Record<string, SfxProgram> = {
       { at: 0.07, dur: 0.16, wave: "pulse25", freq: N("E7"), vol: 0.06, hold: 0.03, vib: { rate: 30, cents: 20 } },
     ],
   },
+  // A foe draws back for its blow (BattleScene enemyLunge): the PARRY's cue,
+  // with the ANY KEY:PARRY hint and the rear-up, 350ms before the blow. The
+  // hero's swing (attack) sweeps down; this one rises, an intake. Before
+  // every foe blow, so at the confirms' level, under the blows: 1.4dB under
+  // buy and 3dB under attack (A-weighted loudest 50ms, rendered offline,
+  // 2026-11-27); at half these volumes it was 5.7dB under buy and lost.
+  "foe:cue": {
+    id: "foe:cue",
+    kind: "se",
+    target:
+      "a foe rears back to strike: a 12.5% pulse tick on E6 and a noise intake rising through a band (900 -> 2.6kHz) over 140ms, a tell, not a hit",
+    pitch: "key",
+    steps: [
+      { at: 0, dur: 0.035, wave: "pulse12", freq: N("E6"), vol: 0.045, hold: 0.01 },
+      { at: 0, dur: 0.14, wave: "noise", freq: 30000, vol: 0.075, attack: 0.1, filter: { type: "bandpass", freq: 900, to: 2600, q: 2 } },
+    ],
+  },
   parry: {
     id: "parry",
     kind: "se",
