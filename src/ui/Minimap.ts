@@ -111,7 +111,9 @@ export const SNOW_TILE_COLORS: Record<number, number> = {
   [T_WATER_A]: 0x2a6690,
   [T_WATER_B]: 0x2a6690,
   [T_TREE]: 0x1d4a3e,
-  [T_PATH]: 0x6b6e75,
+  // the trodden path's warm frozen dirt (art/tilesets.ts SNOW_PATH_PALETTE),
+  // darkened as its old cool grey was: the same luma, 110
+  [T_PATH]: 0x746c64,
   // the scrub's dry sage (art/tilesets.ts SNOW_TALL_PALETTE), darkened as the
   // rest
   [T_TALL]: 0x7c8174,
