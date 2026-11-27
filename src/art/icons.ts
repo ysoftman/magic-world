@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { makeTexture } from "../pixelart";
+import { ART_PX, makeTexture } from "../pixelart";
 
 // Item icons: one per thing a panel lists (InventoryUI, Shop, the BLACKSMITH,
 // HOME's KITCHEN), as "icon-<key>" for the inventory, material, ingredient
@@ -227,6 +227,103 @@ const ICON_TALISMAN = [
   ".....brrrRb.....",
   ".....brRRRb.....",
   "......bbbb......",
+];
+// the SWIFT RING: a silver band with a cyan stone and a wing sweeping up
+// either side, so it never reads as the EMBER RING's gold one
+const ICON_WING_RING = [
+  "................",
+  "bb............bb",
+  "bwbb........bbwb",
+  "bwWWb......bWWwb",
+  ".bwwWb.bb.bWwwb.",
+  ".bbwWbbcCbbWwbb.",
+  "..bwwbbcDbbwwb..",
+  "...bbbsbbsbbb...",
+  "....bSb..bsb....",
+  "...bSb....bsb...",
+  "...bsb....bsb...",
+  "...bsb....bsb...",
+  "....bsb..bsb....",
+  ".....bssssb.....",
+  "......bbbb......",
+  "................",
+];
+// the LUCKY CHARM: a gold horseshoe, its nail holes dark
+const ICON_HORSESHOE = [
+  "................",
+  "................",
+  "................",
+  ".....bbbbbb.....",
+  "...bbYYYYyybb...",
+  "..bYYyyyyyyyDb..",
+  ".bYyyybbbbyyyDb.",
+  ".bYyyb....byyDb.",
+  ".bYkyb....bykDb.",
+  ".bYyyb....byyDb.",
+  ".bYkyb....bykDb.",
+  ".bYyyb....byyDb.",
+  ".bYyyb....byyDb.",
+  ".bbbbb....bbbbb.",
+  "................",
+  "................",
+];
+// the VITAL RING: a gold band under a green cross. On 32 cells at ART_PX,
+// the band as Scale2x bakes it from 16: through Scale2x the cross's arms
+// lost their corners and it read as a four-pointed gem
+const ICON_SIGNET_32 = [
+  "................................",
+  "................................",
+  ".............bbbbbb.............",
+  "............bbbbbbbb............",
+  "............bbGGGGbb............",
+  "............bbGggDbb............",
+  ".........bbbbbGggDbbbbb.........",
+  "........bbbbbbGggDbbbbbb........",
+  "........bbGGGGggggGGGDbb........",
+  "........bbGggggggggggDbb........",
+  "........bbGggggggggggDbb........",
+  "........bbDDDDggggDDDDbb........",
+  "........bbbbbbGggDbbbbbb........",
+  ".........bbbbbGggDbbbbb.........",
+  "............bbGggDbb............",
+  "............bbDDDDbb............",
+  ".........bbbbbbbbbbbbbb.........",
+  ".......bbbbbbbbbbbbbbbbbb.......",
+  ".......brrbbb......bbbRRb.......",
+  ".....bbrrrb..........bRRRbb.....",
+  ".....brrrbb..........bbRRRb.....",
+  "....bbrrbb............bbRRbb....",
+  "....bbrrbb............bbRRbb....",
+  "....bbrrbb............bbRRbb....",
+  "....bbrrbb............bbRRbb....",
+  ".....brrrb............bRRRb.....",
+  ".....bbrrrrrrrrrRRRRRRRRRbb.....",
+  ".......brrrrrrrrRRRRRRRRb.......",
+  ".......bbbbbbbbbbbbbbbbbb.......",
+  ".........bbbbbbbbbbbbbb.........",
+  "................................",
+  "................................",
+];
+// the tonics: a square-shouldered bottle, a gem on its label in the
+// colour of what it raises, so none reads as a POTION's round flask or the
+// HI-POTION's tall one
+const ICON_TONIC = [
+  "................",
+  "......bbbb......",
+  "......bkKb......",
+  "......bbbb......",
+  "......bgsb......",
+  "....bbbgsbbb....",
+  "...bgllLLLLDb...",
+  "...bglLLLLLDb...",
+  "...bglLLLLLDb...",
+  "...bwwwEEwwWb...",
+  "...bwwEEEEwWb...",
+  "...bwwwEEwwWb...",
+  "...bgLLLLLLDb...",
+  "...blLLLLLDDb...",
+  "....bbbbbbbb....",
+  "................",
 ];
 const ICON_GEL = [
   "................",
@@ -594,6 +691,58 @@ const ICON_ANTIDOTE_CHARM_PALETTE = { b: 0x1d1424, y: 0xfbbf24, l: 0x86efac, L: 
 const ICON_EMBER_RING_PALETTE = { b: 0x1d1424, y: 0xfbbf24, Y: 0xfde68a, r: 0xf97316, R: 0xc2410c, w: 0xfff3c4 };
 const ICON_LIFE_CHARM_PALETTE = { b: 0x1d1424, c: 0x8a5a2b, r: 0xef4444, R: 0xb91c1c, w: 0xfecaca };
 const ICON_TALISMAN_PALETTE = { b: 0x1d1424, w: 0xfdf6e3, W: 0xd8cfb4, r: 0xdc2626, R: 0x991b1b, k: 0x3b2a4a };
+const ICON_SWIFT_RING_PALETTE = {
+  b: 0x1d1424,
+  s: 0xa8b4c4,
+  S: 0xf8fafc,
+  c: 0xa5f3fc,
+  C: 0x22d3ee,
+  D: 0x0e7490,
+  w: 0xffffff,
+  W: 0xbae6fd,
+};
+const ICON_LUCKY_CHARM_PALETTE = { b: 0x1d1424, Y: 0xfef08a, y: 0xfacc15, D: 0xa16207, k: 0x4a3410 };
+const ICON_VITAL_RING_PALETTE = { b: 0x1d1424, G: 0xbbf7d0, g: 0x22c55e, D: 0x15803d, r: 0xfcd34d, R: 0xd97706 };
+// the tonics' glass, cork and label are the flasks' (the label the MAP's paper)
+const ICON_SWIFT_TONIC_PALETTE = {
+  b: 0x1d1424,
+  k: 0xa8743f,
+  K: 0x6b4423,
+  g: 0xe8f6ff,
+  s: 0xb8d8e8,
+  w: 0xf3e2c6,
+  W: 0xc8a878,
+  l: 0xa5f3fc,
+  L: 0x22d3ee,
+  D: 0x0e7490,
+  E: 0x0891b2,
+};
+const ICON_LUCK_TONIC_PALETTE = {
+  b: 0x1d1424,
+  k: 0xa8743f,
+  K: 0x6b4423,
+  g: 0xe8f6ff,
+  s: 0xb8d8e8,
+  w: 0xf3e2c6,
+  W: 0xc8a878,
+  l: 0xd9f99d,
+  L: 0x84cc16,
+  D: 0x3f6212,
+  E: 0x4d7c0f,
+};
+const ICON_VITAL_TONIC_PALETTE = {
+  b: 0x1d1424,
+  k: 0xa8743f,
+  K: 0x6b4423,
+  g: 0xe8f6ff,
+  s: 0xb8d8e8,
+  w: 0xf3e2c6,
+  W: 0xc8a878,
+  l: 0xfbcfe8,
+  L: 0xec4899,
+  D: 0x9d174d,
+  E: 0xbe185d,
+};
 const ICON_SLIME_GEL_PALETTE = { b: 0x1d1424, w: 0xeafff0, l: 0x86efac, L: 0x22c55e, D: 0x15803d };
 const ICON_BAT_WING_PALETTE = { b: 0x1d1424, z: 0xa78bfa, B: 0x6d28d9, d: 0x4c1d95 };
 const ICON_WOLF_FANG_PALETTE = { b: 0x1d1424, w: 0xffffff, W: 0xd8dde6 };
@@ -661,6 +810,12 @@ export function bakeIcons(this: Phaser.Scene): void {
   makeTexture(this, "icon-emberRing", ICON_RING, ICON_EMBER_RING_PALETTE);
   makeTexture(this, "icon-lifeCharm", ICON_HEART, ICON_LIFE_CHARM_PALETTE);
   makeTexture(this, "icon-talisman", ICON_TALISMAN, ICON_TALISMAN_PALETTE);
+  makeTexture(this, "icon-swiftRing", ICON_WING_RING, ICON_SWIFT_RING_PALETTE);
+  makeTexture(this, "icon-luckyCharm", ICON_HORSESHOE, ICON_LUCKY_CHARM_PALETTE);
+  makeTexture(this, "icon-vitalRing", ICON_SIGNET_32, ICON_VITAL_RING_PALETTE, ART_PX);
+  makeTexture(this, "icon-swiftTonic", ICON_TONIC, ICON_SWIFT_TONIC_PALETTE);
+  makeTexture(this, "icon-luckTonic", ICON_TONIC, ICON_LUCK_TONIC_PALETTE);
+  makeTexture(this, "icon-vitalTonic", ICON_TONIC, ICON_VITAL_TONIC_PALETTE);
   makeTexture(this, "icon-slimeGel", ICON_GEL, ICON_SLIME_GEL_PALETTE);
   makeTexture(this, "icon-batWing", ICON_WING, ICON_BAT_WING_PALETTE);
   makeTexture(this, "icon-wolfFang", ICON_FANG, ICON_WOLF_FANG_PALETTE);
