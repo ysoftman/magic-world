@@ -150,4 +150,11 @@ describe("an elite's tonic", () => {
     // seq throws on a draw past the two given
     expect(settleWin(win(ENEMIES.slime), seq(LOOT_POTION, DROPS)).found).toEqual(["a POTION", "a SLIME GEL"]);
   });
+
+  test("a keeper's bout, an elite by force, draws none either: its draws as before the tonics", () => {
+    // a seal's keeper or a nest's bout (Win.keeper): the loot roll then the material, no tonic draw between
+    const p = settleWin({ ...elite(), keeper: true }, seq(LOOT_POTION, DROPS));
+    expect(p.found).toEqual(["a POTION", "2 SLIME GEL"]);
+    expect(GameState.inventory.vitalTonic + GameState.inventory.swiftTonic + GameState.inventory.luckTonic).toBe(0);
+  });
 });

@@ -24,6 +24,13 @@ export interface Win {
   rematch: boolean;
   abyss: AbyssBout | null;
   elite: EliteKind | null;
+  /**
+   * A seal's keeper or a nest's bout (seals.ts KeeperBout), an elite by force:
+   * no tonic roll (drops.ts rollEliteTonic), its loot as before the tonics. A
+   * nest's twelve sure elites a day would pay 0.36 tonics, ~570G a day sold,
+   * past the nest's gold (nest.ts: a third of a day's hunt).
+   */
+  keeper?: boolean;
   /** what the battle was fought on (their charge taken as it began) */
   meal: MealDef | null;
   blessing: BlessingDef | null;
@@ -152,11 +159,12 @@ export function settleWin(win: Win, rand: () => number = Math.random): Payout {
   for (const [i, { enemy, weakFinish }] of kills.entries()) {
     // a boss's first kill always leaves a HI-POTION; an elite (the foe met
     // first: an elite fights alone) now and then a tonic (drops.ts
-    // ELITE_TONIC_CHANCE, drawn after the loot roll, and only for an elite);
-    // anything else, a rematch too, rolls FIELD_LOOT
+    // ELITE_TONIC_CHANCE, drawn after the loot roll, and only for an elite,
+    // never a keeper's: Win.keeper); anything else, a rematch too, rolls
+    // FIELD_LOOT
     const roll = rand();
     let edge = 0;
-    const tonic = win.elite && i === 0 ? rollEliteTonic(rand) : null;
+    const tonic = win.elite && !win.keeper && i === 0 ? rollEliteTonic(rand) : null;
     const rolled =
       enemy.boss && !win.rematch
         ? BOSS_LOOT

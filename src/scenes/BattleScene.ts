@@ -7112,6 +7112,7 @@ export class BattleScene extends Phaser.Scene {
         rematch: this.rematch,
         abyss: this.abyss,
         elite: this.elite,
+        keeper: this.keeperName !== null,
         meal: this.meal?.def ?? null,
         blessing: this.blessing?.def ?? null,
         weakFinish: lead.weakFinish,
