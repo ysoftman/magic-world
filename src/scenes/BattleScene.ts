@@ -948,9 +948,9 @@ export class BattleScene extends Phaser.Scene {
   private atbQueue: AtbEvent[] = [];
   private atbWake: (() => void) | null = null;
   // the hero's menu is up, from its READY until a pick (`picked`), and stays
-  // up through the actions meanwhile: taking presses through the
-  // companion's, put away (`menuAway`, hidden) through a foe's, whose
-  // presses are the PARRY's
+  // up, keys shown, through the actions meanwhile, taking presses but a
+  // blow's (timedInput: the PARRY's, a COUNTER's PERFECT); put away
+  // (`menuAway`, hidden) only by a freeze, whose READY is lost (reopenMenu)
   private menuOpen = false;
   private menuAway = false;
   // the last line said (say), shown in full on the box's top row above the
@@ -1043,11 +1043,11 @@ export class BattleScene extends Phaser.Scene {
     super("Battle");
   }
 
-  // The menu takes a press: up, not put away for a foe's action (whose press
-  // is only ever a PARRY's, timedInput), and nothing to be read holding the
-  // clock (a line of news takes the press). Through the companion's action it
-  // does: the pick waits for the stage (resolveAction). The playtest harness
-  // reads it too (wait_menu).
+  // The menu takes a press: up, not put away by a freeze, and nothing to be
+  // read holding the clock (a line of news takes the press). Through
+  // another's action it does: the pick waits for the stage (resolveAction),
+  // and a blow's press is taken first (onKey, timedInput). The playtest
+  // harness reads it too (wait_menu).
   private get waitingAction(): boolean {
     return this.menuOpen && !this.menuAway && this.clockHolds.size === 0;
   }
@@ -1248,9 +1248,9 @@ export class BattleScene extends Phaser.Scene {
     this.plates?.remove(f.slot);
   }
 
-  // The menu put away for a foe's action (othersTurn) back as it was, or left
-  // up through another's, its greys redone; or, the hero frozen meanwhile,
-  // the READY it was up for lost
+  // The menu, up through a foe's action (othersTurn) or a retarget
+  // (settleFoes), redrawn as it was, its greys redone; or, the hero frozen
+  // meanwhile (put away then, freezeHero), the READY it was up for lost
   private async reopenMenu(): Promise<void> {
     this.menuAway = false;
     if (!this.frozen) return this.unstowMenu();
@@ -1910,7 +1910,20 @@ export class BattleScene extends Phaser.Scene {
     // as a pick
     if (plainKey(e) && this.timedInput()) return;
     // the menu's only while it takes a press (waitingAction)
-    if (!this.waitingAction) return;
+    if (this.waitingAction) this.targetFocused(() => this.menuKey(e));
+  }
+
+  // `act` with the target in focus, as the menu's greys and refusals are its
+  // (onKey, onPointerDown): a pack's other foe acting has the focus (asFoe)
+  // and gets it back after. Not swapped when the target has it, so a pick of
+  // another target with the stage free moves the focus for good (retarget).
+  private targetFocused(act: () => void): void {
+    if (this.onTarget) act();
+    else this.withFoe(this.foes[this.target], act);
+  }
+
+  // a press on the menu or the list open over it (onKey)
+  private menuKey(e: KeyboardEvent): void {
     // the help over the menu (the menu's ends would show past its sides, so
     // the menu goes while it is up): any key shuts it and is not the menu's; "?"
     // (with or without SHIFT) opens it from the menu itself, not a list
@@ -2138,8 +2151,7 @@ export class BattleScene extends Phaser.Scene {
   private refuse(why: string, ...shake: (PixelText | undefined)[]): void {
     Sfx.error();
     this.endRefusal();
-    const line = this.inItems ? this.itemHintText : this.inSkills ? this.skillHintText : this.hintText;
-    const back = this.inItems ? itemKeysHint : this.inSkills ? skillKeysHint : helpHint;
+    const { line, back } = this.keysLine();
     line.setText(why).setColor(REFUSE_COLOR);
     this.refusal = { line, back, why, timer: this.time.delayedCall(REFUSE_MS, () => this.endRefusal()) };
     const homes = shake.filter((t): t is PixelText => !!t).map((t): [PixelText, number] => [t, t.x]);
@@ -2158,6 +2170,26 @@ export class BattleScene extends Phaser.Scene {
       },
     });
     this.refuseShake = { tween, homes };
+  }
+
+  // The line that shows the keys (refuse, cueKeys): the open list's key
+  // line, or the menu's hint line, and what it says of itself
+  private keysLine(): { line: PixelText; back: () => string } {
+    if (this.inItems) return { line: this.itemHintText, back: itemKeysHint };
+    if (this.inSkills) return { line: this.skillHintText, back: skillKeysHint };
+    return { line: this.hintText, back: helpHint };
+  }
+
+  // A blow's `cue` (ANY KEY:PARRY, ANY KEY:PERFECT) in place of the keys up,
+  // or with none the keys back: the menu's or the open list's own, or a
+  // blank line with no menu up. The keys stay up through a foe's blow but
+  // for its cue (enemyLunge); the cue on the list's line with one open, as
+  // the menu's line is under the SKILL list's last row (y 584).
+  private cueKeys(cue?: () => string): void {
+    this.endRefusal();
+    const up = this.menuOpen && !this.menuAway && !this.help.open;
+    const { line, back } = up ? this.keysLine() : { line: this.hintText, back: () => "" };
+    bindKeyHint(line, cue ?? back);
   }
 
   // Ends a refusal: its timer and shake (the shaken back in place), and its
@@ -2264,8 +2296,14 @@ export class BattleScene extends Phaser.Scene {
   // hit-tests the visible entries' bounds (like awaitAdvance) rather than
   // setInteractive() per item, so the keyboard flow stays untouched.
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    // as onKey: a blow's tap is only a PARRY's or a PERFECT's
+    // as onKey: a blow's tap is only a PARRY's or a PERFECT's, and the menu's
+    // with the target in focus
     if (this.timedInput() || !this.waitingAction) return;
+    this.targetFocused(() => this.menuTap(pointer));
+  }
+
+  // a tap on the menu, the list open over it, a pack's foe or the help (onPointerDown)
+  private menuTap(pointer: Phaser.Input.Pointer): void {
     if (this.help.open) {
       this.help.hide();
       this.renderMenu();
@@ -2876,26 +2914,23 @@ export class BattleScene extends Phaser.Scene {
 
   // The companion's or a foe's gauge full: its action on the stage, a pack's
   // foe in focus for it (asFoe), its gauge spent as it starts (heroAct). The
-  // hero's menu, if up, stays up through the companion's, taking a pick for
-  // the moment it is done (resolveAction); for a foe's it is put away, its
-  // list and cursor kept (stowMenu), and comes back as it was (reopenMenu): a
-  // press meanwhile is only a PARRY's (onKey). A hero frozen meanwhile loses
-  // the READY it had (loseTurn). Once a foe has fallen in it, the menu waits
-  // for the scheduler to settle that (settleFoes, which may end the fight).
+  // hero's menu, if up, stays up through it, keys shown, taking a pick for
+  // the moment it is done (resolveAction); a blow's press is the PARRY's
+  // (onKey, timedInput). When a foe's hit the hero, the menu put away for
+  // it hid the keys until it was done (user, 2026-11-27). After a foe's,
+  // the menu is redrawn (a SAP took MP), or, the hero frozen in it, the
+  // READY it was up for is lost (reopenMenu). Once a foe has fallen in it,
+  // the menu waits for the scheduler to settle that (settleFoes, which may
+  // end the fight).
   private async othersTurn(who: Exclude<AtbActor, "hero">): Promise<void> {
     const foe = who === "companion" ? undefined : this.foes[FOE_ACTORS.indexOf(who)];
     // out of the fight since its gauge filled: dropFoe takes its turn out of
     // the queue as it goes, and this is the guard if anything ever misses it
     if (foe && !standing(foe)) return;
     spendAtb(this.atb, who);
-    const away = !!foe && this.menuOpen;
-    if (away) {
-      this.menuAway = true;
-      this.stowMenu();
-    }
     if (!foe) await this.companionAttack();
     else await this.asFoe(foe, () => this.foeTurn());
-    if (!away || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
+    if (!foe || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
     // none standing (the last one fled, the felled won: settleFoes, victory)
     // or one felled: the scheduler's to settle before any menu comes back
     if (!this.foes.some(standing) || this.foes.some((f) => f.enemy.curHp <= 0 && !f.down)) return;
@@ -2922,8 +2957,8 @@ export class BattleScene extends Phaser.Scene {
     await this.tickWard();
   }
 
-  // The menu, or the list open over it, put away for a foe's action
-  // (othersTurn): which list and its cursor stay as they were
+  // The menu, or the list open over it, put away (a freeze, endAtb): which
+  // list and its cursor stay as they were
   private stowMenu(): void {
     this.endRefusal();
     this.hideMenu();
@@ -3080,14 +3115,14 @@ export class BattleScene extends Phaser.Scene {
     const hold = Math.max(0, Phaser.Math.Between(...PERFECT_RUN_MS) - dash);
     const endCue = this.strikeCue(hold + dash - PERFECT_GRACE_MS);
     this.time.delayedCall(hold, () => Sfx.attack());
-    bindKeyHint(this.hintText, () => keyHint("ANY KEY:PERFECT", "TAP:PERFECT", { table: "battle", pad: "Z:PERFECT" }));
+    this.cueKeys(() => keyHint("ANY KEY:PERFECT", "TAP:PERFECT", { table: "battle", pad: "Z:PERFECT" }));
     this.timedLate = 0;
     this.timedPress = null;
     // the blow lands at the contact, the hero still out at the foe
     const onContact = (): void => {
       const press = this.timedPress;
       this.timedPress = undefined;
-      this.hintText.setText("");
+      this.cueKeys();
       endCue();
       // an EVADE up: the blow meets air, timed or not
       if (this.dodged()) {
@@ -4597,6 +4632,12 @@ export class BattleScene extends Phaser.Scene {
   private async freezeHero(): Promise<void> {
     Sfx.freeze();
     this.frozen = true;
+    // a READY up is lost (reopenMenu, once the blow's action is done): the
+    // menu goes now, so nothing is picked off it meanwhile
+    if (this.menuOpen && !this.menuAway) {
+      this.menuAway = true;
+      this.stowMenu();
+    }
     this.updateStatus();
     this.setPlayerTint(FREEZE_TINT);
     // iced over, the hero stops breathing until thaw()
@@ -4910,14 +4951,13 @@ export class BattleScene extends Phaser.Scene {
     // a press from here on counts (mashing through the beat is early), but
     // the hint waits for the cue: see PARRY_HOLD_MS
     if (!this.thawing) this.timedPress = null;
-    this.hintText.setText("");
     await this.wait(Phaser.Math.Between(...PARRY_HOLD_MS));
-    if (!this.thawing) bindKeyHint(this.hintText, () => keyHint("ANY KEY:PARRY", "TAP:PARRY", { table: "battle", pad: "Z:PARRY" }));
+    if (!this.thawing) this.cueKeys(() => keyHint("ANY KEY:PARRY", "TAP:PARRY", { table: "battle", pad: "Z:PARRY" }));
     await this.tweenPromise(foe, { x: startX + PARRY_BACK_PX }, PARRY_BACK_MS);
     await this.tweenPromise(foe, { x: targetX }, this.anim(LUNGE_OUT_MS), trail);
     const press = this.timedPress;
     this.timedPress = undefined;
-    this.hintText.setText("");
+    this.cueKeys();
     this.tweens.add({ targets: foe, x: startX, duration: this.anim(LUNGE_BACK_MS) });
     const now = performance.now();
     const parried = press != null && now - press <= PARRY_WINDOW_MS;
