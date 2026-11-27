@@ -13,7 +13,7 @@ import {
   generateFloor,
   portalOnLeave,
 } from "../abyss";
-import { bakeCaveDecor, CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS } from "../art/caveDecor";
+import { CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS } from "../art/caveDecor";
 import { DUNGEON_THEME, Sfx } from "../audio";
 import { GAME_WIDTH } from "../config";
 import { encounterOut } from "../fx";
@@ -406,7 +406,6 @@ export class AbyssScene extends Phaser.Scene {
     this.add.image(up.x, up.y, STAIRS_UP_KEY).setDepth(3);
     this.add.image(down.x, down.y, STAIRS_DOWN_KEY).setDepth(3);
     // the floor's dressing (abyss.ts dressFloor), as the cave's (DungeonScene)
-    bakeCaveDecor.call(this);
     floor.decor.forEach((d, i) => {
       const c = cellCenter(d);
       this.add

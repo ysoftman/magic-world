@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { abyssOpen } from "../abyss";
-import { bakeCaveDecor, CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS, type CaveDecorKind } from "../art/caveDecor";
+import { CAVE_CRYSTAL_GLOW, CAVE_DECOR_DEPTH, CAVE_DECOR_KEYS, type CaveDecorKind } from "../art/caveDecor";
 import { CAVE_ZONE_SHORE } from "../art/tilesets";
 import { DUNGEON_THEME, Sfx } from "../audio";
 import { buildTransitionLayer } from "../autotile";
@@ -257,7 +257,6 @@ export class DungeonScene extends Phaser.Scene {
       fadeAreaTitle(this, title, "dungeon");
     }
 
-    bakeCaveDecor.call(this);
     CAVE_DECOR.forEach(([kind, tx, ty], i) => {
       this.add
         .image(tx * TILE + TILE / 2, ty * TILE + TILE / 2, CAVE_DECOR_KEYS[kind])

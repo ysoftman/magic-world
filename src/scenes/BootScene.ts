@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { bakeCaveDecor } from "../art/caveDecor";
 import { bakeHdBosses } from "../art/hdBosses";
 import { bakeHdMonsters } from "../art/hdMonsters";
 import { bakeHeroArt } from "../art/hero";
@@ -52,6 +53,7 @@ export class BootScene extends Phaser.Scene {
     bakeHdMonsters.call(this);
     bakeHdBosses.call(this);
     bakeProps.call(this);
+    bakeCaveDecor.call(this);
     bakeIcons.call(this);
     bakeLandmarks.call(this);
     makeBattleBgs(this);

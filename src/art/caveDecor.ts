@@ -6,8 +6,12 @@ import { ART_PX, makeTexture } from "../pixelart";
 // ART_PX like the town's flowers and stones (art/props.ts), whose "stones"
 // joins them as the loose rubble. Each sits low in its 64px texture, its foot
 // on row 27 as the stones' is, so it stands on the floor of the cell it is
-// put on and under the hero who walks over it. Baked on the first visit
-// (bakeCaveDecor) rather than at boot: only the two caves show them.
+// put on and under the hero who walks over it. Baked at boot with the
+// rest (bakeCaveDecor, BootScene), not in the cave's or the ABYSS's create on
+// the first visit: that create is a frame the hero waits on, and with the
+// bake in it a touch first entry's longest frame was 50ms on two runs of
+// four (2026-11-27, 33ms before; not seen again since the move, nor the boot
+// any longer for it).
 
 // the stump of a broken stalagmite and a knob of rock beside it, in the
 // cave's own boulder stone (art/tilesets.ts CAVE_ROCK_PALETTE), lit from the
@@ -148,9 +152,8 @@ export const CAVE_DECOR_KEYS: Record<CaveDecorKind, string> = {
 };
 
 // Called with the scene as `this`, as the other bakes are: the form
-// check:art reads to pair each grid with its palette. Once a game.
+// check:art reads to pair each grid with its palette.
 export function bakeCaveDecor(this: Phaser.Scene): void {
-  if (this.textures.exists("cave-stalagmite")) return;
   makeTexture(this, "cave-stalagmite", CAVE_STALAGMITE_TILE, CAVE_STALAGMITE_PALETTE, ART_PX);
   makeTexture(this, "cave-crystal", CAVE_CRYSTAL_TILE, CAVE_CRYSTAL_PALETTE, ART_PX);
   makeTexture(this, "cave-bones", CAVE_BONES_TILE, CAVE_BONES_PALETTE, ART_PX);
