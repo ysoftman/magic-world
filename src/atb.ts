@@ -1,7 +1,9 @@
 // ATB (Active Time Battle) clock: the hero, the companion and one to three
 // foes each fill a gauge 0→1 over time, and a full gauge acts. Pure logic, no
-// Phaser: BattleScene advances it every frame, draws atbShare, and spends a
-// gauge once its owner's action is done.
+// Phaser: BattleScene advances it every frame, its actions playing out or
+// not, draws atbShare, and spends a gauge as its owner's action starts, so it
+// fills again while that plays out (a fill time is the time between one
+// action's start and the next's, as sim-battle counts it).
 
 /** the foe gauges, pack slots 0, 1 and 2: a one-foe fight uses only "foe" */
 export const FOE_ACTORS = ["foe", "foe1", "foe2"] as const;
@@ -120,7 +122,7 @@ export function advanceAtb(clock: AtbClock, dtMs: number): AtbActor[] {
   return filled.map((f) => f.actor);
 }
 
-/** the actor has acted: its gauge back to 0 */
+/** the actor's action starts: its gauge back to 0 */
 export function spendAtb(clock: AtbClock, actor: AtbActor): void {
   clock.fill[actor] = 0;
 }

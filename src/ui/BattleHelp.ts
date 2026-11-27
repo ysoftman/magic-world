@@ -12,8 +12,7 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // (BattleScene tip) says a thing once and the field's "?" lists keys;
 // nothing said again what the full LIMIT gauge was. Opened from the menu ("?", or a tap on the hint line's HELP), closed by
 // any key or tap, so it costs a fight nothing unless asked for (the battle
-// clock stands still while it is up, as it does through an action and its
-// lines).
+// clock and the queued actions stand still while it is up).
 //
 // Sixteen rows of bodyStyle(22) (14px a glyph) at a 28px pitch (its 26px
 // line and 2 more: set solid, the rows read as one block, and the 4 of the

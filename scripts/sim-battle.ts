@@ -8,10 +8,15 @@
 // has to be mirrored here.
 //
 // Who acts when: the ATB clock (atb.ts), as BattleScene runs it. The hero,
-// the WOLF and the foe act as their gauges fill, and the clock stops while
-// one acts. A full hero gauge opens the menu and the clock runs on while the
-// player picks: --think MS (default 1000) is that pick, so the WOLF or the
-// foe may act before the hero's move lands; the hero picks once it is up.
+// the WOLF and the foe act as their gauges fill. In the game the clock runs
+// on while an action plays, its gauge spent as it starts, and one action
+// plays at a time (a gauge filling meanwhile waits for it); here an action
+// takes no clock time, which keeps each gauge's time between its actions and
+// so the exchange of blows, but not that wait (a pack's foes and the WOLF
+// may each act a beat later in the game). A full hero gauge opens the menu
+// and the clock runs on while the player picks: --think MS (default 1000) is
+// that pick, so the WOLF or the foe may act before the hero's move lands; the
+// hero picks once it is up.
 // Gauges filling together act hero, WOLF, foe. The hero's poison ticks at
 // each of its READYs; WARD, the foe's burn or poison and a wind-up count the
 // foe's actions; a SWIFT elite's AGAIN! follows its action at once. A hero
@@ -1163,9 +1168,10 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   }
 
   // BattleScene's ATB loop: the clock runs to the next gauge to fill or to
-  // the close of the hero's menu, whichever comes first, and stops while one
-  // acts. The fills come in advanceAtb's order (hero, companion, foe, foe1,
-  // foe2 on a tie). A pack's foes fill slower and start staggered (pack.ts).
+  // the close of the hero's menu, whichever comes first, an action taking no
+  // clock time (see the header). The fills come in advanceAtb's order (hero,
+  // companion, foe, foe1, foe2 on a tie). A pack's foes fill slower and start
+  // staggered (pack.ts).
   const clock = createAtb({
     companion: wolf,
     boss: foes.some((f) => !!(f.foe.boss || f.foe.giant)),
