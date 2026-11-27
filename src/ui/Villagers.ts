@@ -25,8 +25,9 @@ const LABEL_H = LABEL_SIZE * 4 * 1.3;
 const LABEL_DY = 48;
 const LABEL_MARGIN = 8;
 // the figure's opaque box on its 64px frame (32-cell art at 2px: columns
-// 6..26, rows 1..29 in every frame), centred on the sprite
-const BODY_W = 42;
+// 5..26, rows 1..29 in every frame, the side's mirror too), centred on the
+// sprite
+const BODY_W = 44;
 const BODY_H = 58;
 
 export interface Rect {
@@ -213,6 +214,18 @@ function pathFrom(dist: number[][], tx: number, ty: number): Array<[number, numb
   return path;
 }
 
+// which way a villager faces: its front, its back, or side on (the art looks
+// right; the sprite flips for the left)
+type Facing = "down" | "up" | "side";
+
+// the way a step (or a look) by (dx, dy) faces: side on when it goes more
+// across than up or down; none for no move at all
+function facing(dx: number, dy: number): { dir: Facing; left: boolean } | null {
+  if (dx === 0 && dy === 0) return null;
+  if (Math.abs(dx) >= Math.abs(dy)) return { dir: "side", left: dx < 0 };
+  return { dir: dy > 0 ? "down" : "up", left: false };
+}
+
 interface Walker {
   def: VillagerDef;
   sprite: Phaser.GameObjects.Sprite;
@@ -224,6 +237,8 @@ interface Walker {
   wait: number;
   frameTime: number;
   frame: number;
+  dir: Facing;
+  left: boolean;
   talking: boolean;
   fading: boolean;
   lastHint: number;
@@ -237,6 +252,8 @@ export class Villagers {
   private grid: boolean[][];
   private mapW: number;
   private walkers: Walker[] = [];
+  // the hero as update() last had it, for talk() to turn toward
+  private hero?: { x: number; y: number };
 
   constructor(
     scene: Phaser.Scene,
@@ -258,7 +275,7 @@ export class Villagers {
       const [sx, sy] = dark ? [def.home.tx, def.home.ty] : spots[Math.floor(Math.random() * spots.length)];
       const x = sx * TILE + TILE / 2;
       const y = sy * TILE + TILE / 2;
-      const sprite = scene.add.sprite(x, y, `villager-${def.key}-idle`).setDepth(10);
+      const sprite = scene.add.sprite(x, y, `villager-${def.key}-down-idle`).setDepth(10);
       const shadow = addGroundShadow(scene, sprite);
       const label = scene.add
         .pixelText(x, villagerLabelY(y), def.name, retroStyle(LABEL_SIZE, def.color))
@@ -280,6 +297,8 @@ export class Villagers {
         wait: WAIT_MIN + Math.random() * (WAIT_MAX - WAIT_MIN),
         frameTime: 0,
         frame: 0,
+        dir: "down",
+        left: false,
         talking: false,
         fading: false,
         lastHint: -1,
@@ -304,13 +323,16 @@ export class Villagers {
   }
 
   /**
-   * Stops the villager, turns it toward the hero and returns what it says. It
-   * stays put until the dialogue closes (see update's `dialogueActive`).
+   * Stops the villager, turns it toward the hero (side on, or its front or
+   * back when the hero stands more below or above) and returns what it says.
+   * It stays put until the dialogue closes (see update's `dialogueActive`).
    */
   talk(index: number, heroX: number): string[] {
     const w = this.walkers[index];
     w.talking = true;
-    w.sprite.setTexture(`villager-${w.def.key}-idle`).setFlipX(heroX < w.sprite.x);
+    const face = facing(heroX - w.sprite.x, (this.hero?.y ?? w.sprite.y) - w.sprite.y);
+    if (face) Object.assign(w, face);
+    this.show(w, "idle");
     const open = w.def.hints.map((h, i) => ({ h, i })).filter(({ h }) => !h.when || h.when(GameState.quest));
     // never the same hint twice in a row while there's another to give
     const pool = open.length > 1 ? open.filter(({ i }) => i !== w.lastHint) : open;
@@ -320,6 +342,7 @@ export class Villagers {
   }
 
   update(delta: number, hero: { x: number; y: number }, dialogueActive: boolean): void {
+    this.hero = hero;
     // the whole evening ramp, not just isNight(): by the time the overlay is
     // fully dark at 20:00 they've been heading home for half an hour
     const dark = nightFactor() > 0;
@@ -357,7 +380,7 @@ export class Villagers {
         this.goIn(w);
         return;
       }
-      w.sprite.setTexture(`villager-${w.def.key}-idle`);
+      this.show(w, "idle");
       w.wait -= delta;
       if (w.wait > 0) return;
       w.wait = WAIT_MIN + Math.random() * (WAIT_MAX - WAIT_MIN);
@@ -377,13 +400,19 @@ export class Villagers {
     } else {
       w.sprite.setPosition(w.sprite.x + (dx / dist) * move, w.sprite.y + (dy / dist) * move);
     }
-    if (dx !== 0) w.sprite.setFlipX(dx < 0);
+    const face = facing(dx, dy);
+    if (face) Object.assign(w, face);
     w.frameTime += delta;
     if (w.frameTime >= FRAME_MS) {
       w.frameTime = 0;
       w.frame = 1 - w.frame;
     }
-    w.sprite.setTexture(`villager-${w.def.key}-${w.frame}`);
+    this.show(w, w.frame);
+  }
+
+  // the frame for the way it faces: a step (0, 1) or standing
+  private show(w: Walker, frame: number | "idle"): void {
+    w.sprite.setTexture(`villager-${w.def.key}-${w.dir}-${frame}`).setFlipX(w.dir === "side" && w.left);
   }
 
   // a short walk to another cell of its own area; from outside the area (just
@@ -400,7 +429,7 @@ export class Villagers {
 
   private goIn(w: Walker): void {
     w.fading = true;
-    w.sprite.setTexture(`villager-${w.def.key}-idle`);
+    this.show(w, "idle");
     this.scene.tweens.add({
       targets: [w.sprite, w.shadow],
       alpha: 0,
@@ -419,6 +448,8 @@ export class Villagers {
     w.state = "out";
     w.path = [];
     w.wait = 0;
+    w.dir = "down";
+    this.show(w, "idle");
     w.sprite
       .setPosition(w.def.home.tx * TILE + TILE / 2, w.def.home.ty * TILE + TILE / 2)
       .setAlpha(0)
