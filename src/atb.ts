@@ -23,8 +23,9 @@ export const FOE_FILL_MS = 3000;
 // hurries it. 1 until the balance pass shows bosses need either.
 export const BOSS_FILL_MULT = 1;
 // Gauges at a fight's start. The hero acts after 1s, the companion after
-// 2.25s and the foe after 3s: the turn-based round's order, hero, companion,
-// foe, and the hero never waits long on a fight's first frame.
+// 2.25s and a lone foe after 3s: the turn-based round's order, hero,
+// companion, foe, and the hero never waits long on a fight's first frame. A
+// pack's foes start where pack.ts packGauges puts them instead.
 export const HERO_START = 0.5;
 export const COMPANION_START = 0.25;
 export const FOE_START = 0;
@@ -68,15 +69,26 @@ export function foeActor(slot: number): AtbActor {
  *   that range); the unused pack slots never fill.
  * - `foeMult`: every foe's fill time multiplier (default 1; a non-finite one
  *   or one not over 0 is taken as 1: a 0ms gauge would fill on every step).
- * - `stagger`: pack slot i starts at FOE_START - i * stagger (default 0; a
- *   non-finite or negative one is taken as 0: a gauge started at 1 or over
- *   is never seen to fill and never acts), so a pack's foes do not all
- *   strike at once.
+ * - `start`: pack slot 0's start share (default FOE_START; a non-finite one,
+ *   or one of 1 or more, is taken as FOE_START: a gauge started at 1 or over
+ *   is never seen to fill and never acts), so a pack's slower gauges still
+ *   strike early (pack.ts packGauges).
+ * - `stagger`: pack slot i starts at start - i * stagger (default 0; a
+ *   non-finite or negative one is taken as 0, for the same reason), so a
+ *   pack's foes do not all strike at once.
  */
-export function createAtb(opts: { companion: boolean; boss?: boolean; foes?: number; foeMult?: number; stagger?: number }): AtbClock {
+export function createAtb(opts: {
+  companion: boolean;
+  boss?: boolean;
+  foes?: number;
+  foeMult?: number;
+  start?: number;
+  stagger?: number;
+}): AtbClock {
   const asked = Math.floor(opts.foes ?? 1);
   const foes = asked >= 1 ? Math.min(asked, FOE_ACTORS.length) : 1;
   const foeMult = opts.foeMult !== undefined && Number.isFinite(opts.foeMult) && opts.foeMult > 0 ? opts.foeMult : 1;
+  const start = opts.start !== undefined && Number.isFinite(opts.start) && opts.start < 1 ? opts.start : FOE_START;
   const stagger = opts.stagger !== undefined && Number.isFinite(opts.stagger) ? Math.max(0, opts.stagger) : 0;
   const foeMs = FOE_FILL_MS * (opts.boss ? BOSS_FILL_MULT : 1) * foeMult;
   const clock: AtbClock = {
@@ -90,7 +102,7 @@ export function createAtb(opts: { companion: boolean; boss?: boolean; foes?: num
     },
   };
   for (let i = 0; i < foes; i++) {
-    clock.fill[FOE_ACTORS[i]] = FOE_START - i * stagger;
+    clock.fill[FOE_ACTORS[i]] = start - i * stagger;
     clock.ms[FOE_ACTORS[i]] = foeMs;
   }
   return clock;

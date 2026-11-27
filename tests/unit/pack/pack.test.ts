@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import { advanceAtb, createAtb, FOE_ACTORS, FOE_FILL_MS, FOE_START } from "../../../src/atb";
 import { ENEMIES } from "../../../src/monsters";
 import {
   FIELD_FOES,
   type FieldFoe,
   fieldFoe,
   PACK_FILL_MULT,
+  PACK_FIRST_MS,
+  PACK_GAP_MS,
   PACK_MAX,
   PACK_SIZE_WEIGHTS,
-  PACK_STAGGER,
   type PackRegion,
+  packGauges,
   packSize,
   rollPack,
 } from "../../../src/pack";
@@ -43,8 +46,47 @@ describe("knobs", () => {
   test("the weights the battle and the sim import start at the spec's values", () => {
     expect(PACK_SIZE_WEIGHTS).toEqual({ 2: 0.6, 3: 0.4 });
     expect(PACK_FILL_MULT).toEqual({ 2: 1.5, 3: 2 });
-    expect(PACK_STAGGER).toBe(0.25);
+    expect(PACK_GAP_MS).toEqual({ 2: 4000, 3: 4500 });
     expect(PACK_MAX).toBe(3);
+  });
+
+  test("a pack's leader first strikes when a lone foe does", () => {
+    expect(PACK_FIRST_MS).toBe(FOE_FILL_MS * (1 - FOE_START));
+  });
+});
+
+describe("packGauges", () => {
+  // the clock time (ms, in 10ms frames) each foe gauge of a fresh clock first fills at
+  const firstFills = (clock: ReturnType<typeof createAtb>, totalMs: number): Record<string, number> => {
+    const at: Record<string, number> = {};
+    for (let t = 10; t <= totalMs; t += 10) for (const actor of advanceAtb(clock, 10)) if (!(actor in at)) at[actor] = t;
+    return at;
+  };
+
+  test("a pack's leader first fills at PACK_FIRST_MS and each next one PACK_GAP_MS after", () => {
+    for (const n of [2, 3]) {
+      const clock = createAtb({ companion: false, foes: n, foeMult: PACK_FILL_MULT[n], ...packGauges(n) });
+      const at = firstFills(clock, PACK_FIRST_MS + n * PACK_GAP_MS[n]);
+      for (let i = 0; i < n; i++) expect(at[FOE_ACTORS[i]]).toBeCloseTo(PACK_FIRST_MS + i * PACK_GAP_MS[n], -1);
+    }
+  });
+
+  test("every slot starts under a full gauge, so every foe acts", () => {
+    for (const n of [2, 3]) {
+      const { start, stagger } = packGauges(n);
+      expect(start).toBeLessThan(1);
+      expect(stagger).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  test("its knobs stand in for the fill, the first and the gap, as sim:battle's do", () => {
+    const fillMs = FOE_FILL_MS * 3;
+    expect(packGauges(3, { fill: 3, firstMs: 1500, gapMs: 3000 })).toEqual({ start: 1 - 1500 / fillMs, stagger: 3000 / fillMs });
+  });
+
+  test("a lone foe starts at FOE_START with no stagger", () => {
+    expect(packGauges(1)).toEqual({ start: FOE_START, stagger: 0 });
+    expect(packGauges(0)).toEqual({ start: FOE_START, stagger: 0 });
   });
 });
 

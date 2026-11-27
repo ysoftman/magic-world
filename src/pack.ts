@@ -21,6 +21,7 @@
 // not from the table) and never an elite (BattleScene rolls none for them).
 // An OVERRUN is judged on the one met, before any of this (sceneCommon
 // meetFoe): the rest come out only when there is a fight to come out to.
+import { FOE_FILL_MS, FOE_START } from "./atb";
 import type { EliteKind } from "./elite";
 import { ENEMIES } from "./monsters";
 
@@ -43,13 +44,46 @@ export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.6, 3: 
 export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2 };
 
 /**
- * How far behind, in gauges, the i-th foe of a pack (from 0) starts its ATB
- * (atb.ts createAtb's `stagger`: FOE_START - i x this). An initial value, to
- * be checked with sim:battle. Without it a pack's first blows land on one
- * frame as one triple hit; a quarter gauge apart they come and read one by
- * one.
+ * When a pack's leader (slot 0) first strikes, in ms of the battle clock: as
+ * a lone foe does (atb.ts FOE_START and FOE_FILL_MS, 3s), however much slower
+ * its pack's gauges fill (PACK_FILL_MULT). Started at FOE_START as a lone
+ * foe's are, those slower gauges put a pair's first blows at 4.5s and 5.6s
+ * and a trio's at 6s, 7.5s and 9s: nothing struck the hero for the first 6s
+ * of a fight against three, then three blows in 3s (in the game, with the
+ * clock running through actions, the third's first came 10.7s in; QA,
+ * 2026-11-27).
  */
-export const PACK_STAGGER = 0.25;
+export const PACK_FIRST_MS = FOE_FILL_MS * (1 - FOE_START);
+
+/**
+ * By pack size, how long after the foe before it each other one of a pack
+ * first strikes (slot i at PACK_FIRST_MS + i x this): a pair at 3s and 7s, a
+ * trio at 3s, 7.5s and 12s, then a blow every 2.25s or 2s on average as
+ * before. Brought in sooner, the extra early blows cost the hero more than a
+ * pack's aim allows (PACK_SIZE_WEIGHTS: at most 1.3x the HP lost a foe of a
+ * lone fight's, or 1 point of max HP more), short as these fights are (2-3
+ * of the hero's rounds): a trio at 3s, 6.5s and 10s lost the forest's Lv8
+ * hero 1.39x and the snow's Lv14 one 1.55x, and the leader's 0.5 gauge start
+ * with a quarter gauge between (a pair at 2.25s and 3.4s) 1.77x and 2.02x
+ * (sim:battle, WOLF+GEAR, --think 1000). A trio's 4s gap held only 0.1
+ * point inside the aim at the snow's Lv14, and a pair's 4.5s put its second
+ * foe's first blow on the leader's second.
+ */
+export const PACK_GAP_MS: Readonly<Record<number, number>> = { 2: 4000, 3: 4500 };
+
+/**
+ * A pack of `n`'s gauges at the fight's start (atb.ts createAtb's `start`,
+ * slot 0's share, and `stagger`, each next slot's share below it): its first
+ * blows at PACK_FIRST_MS and PACK_GAP_MS apart, its gauges filling in
+ * FOE_FILL_MS x PACK_FILL_MULT[n]. `knobs` stand in for those (sim:battle's
+ * --pack-fill, --pack-first, --pack-gap). A lone foe's (n under 2) are
+ * FOE_START and none.
+ */
+export function packGauges(n: number, knobs: { fill?: number; firstMs?: number; gapMs?: number } = {}): { start: number; stagger: number } {
+  if (n < 2) return { start: FOE_START, stagger: 0 };
+  const fillMs = FOE_FILL_MS * (knobs.fill ?? PACK_FILL_MULT[n] ?? 1);
+  return { start: 1 - (knobs.firstMs ?? PACK_FIRST_MS) / fillMs, stagger: (knobs.gapMs ?? PACK_GAP_MS[n] ?? 0) / fillMs };
+}
 
 /** The most a pack is, the leader counted: the ATB clock's foe slots (atb.ts FOE_ACTORS). */
 export const PACK_MAX = 3;

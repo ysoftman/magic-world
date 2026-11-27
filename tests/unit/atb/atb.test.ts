@@ -20,7 +20,8 @@ import {
 
 // a frame step that divides every expected fill time below evenly
 const STEP_MS = 10;
-// a pack's start stagger and fill time multiplier: test inputs, not the game's tuning
+// a pack's start, start stagger and fill time multiplier: test inputs, not the game's tuning
+const START = 0.5;
 const STAGGER = 0.25;
 const FOE_MULT = 2;
 
@@ -67,6 +68,22 @@ describe("createAtb", () => {
     expect(clock.fill.foe1).toBe(FOE_START - STAGGER);
     expect(clock.fill.foe2).toBe(FOE_START - 2 * STAGGER);
     expect([clock.ms.foe, clock.ms.foe1, clock.ms.foe2]).toEqual([FOE_FILL_MS, FOE_FILL_MS, FOE_FILL_MS]);
+  });
+
+  test("a start puts slot 0 there and the stagger counts down from it", () => {
+    const clock = createAtb({ companion: false, foes: 3, start: START, stagger: STAGGER });
+    expect([clock.fill.foe, clock.fill.foe1, clock.fill.foe2]).toEqual([START, START - STAGGER, START - 2 * STAGGER]);
+    // the hero's and the companion's starts are not the pack's
+    expect(clock.fill.hero).toBe(HERO_START);
+  });
+
+  test("a start that is not finite, or 1 or more, counts as FOE_START: a gauge started full never acts", () => {
+    for (const start of [Number.NaN, Infinity, -Infinity, 1, 1.5]) {
+      const clock = createAtb({ companion: false, foes: 2, start, stagger: STAGGER });
+      expect([clock.fill.foe, clock.fill.foe1]).toEqual([FOE_START, FOE_START - STAGGER]);
+    }
+    // under 0 is a late first fill, and taken as given
+    expect(createAtb({ companion: false, start: -STAGGER }).fill.foe).toBe(-STAGGER);
   });
 
   test("a pack of two leaves the third slot empty and never filling", () => {
@@ -219,6 +236,18 @@ describe("advanceAtb", () => {
       { actor: "foe1", at: fillFrame(FOE_START - STAGGER, FOE_FILL_MS) },
       { actor: "foe2", at: fillFrame(FOE_START - 2 * STAGGER, FOE_FILL_MS) },
     ]);
+  });
+
+  test("a pack started part way up fills that much sooner, its slots still one after another", () => {
+    const clock = createAtb({ companion: false, foes: 3, foeMult: FOE_MULT, start: START, stagger: STAGGER });
+    const ms = FOE_FILL_MS * FOE_MULT;
+    const fills = run(clock, fillFrame(START - 2 * STAGGER, ms)).filter((f) => f.actor !== "hero");
+    expect(fills).toEqual([
+      { actor: "foe", at: fillFrame(START, ms) },
+      { actor: "foe1", at: fillFrame(START - STAGGER, ms) },
+      { actor: "foe2", at: fillFrame(START - 2 * STAGGER, ms) },
+    ]);
+    expect(fills[0].at).toBeLessThan(fillFrame(FOE_START, ms));
   });
 
   test("foeMult lengthens every foe's fill time", () => {

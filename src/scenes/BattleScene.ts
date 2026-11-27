@@ -85,7 +85,7 @@ import { BOMB_DAMAGE, ETHER_MP, HI_POTION_HP, ITEM_INFO, MPOTION_MP, POTION_HP }
 import { chargeLimit, LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitFull, limitTaken } from "../limit";
 import { ENEMIES, type EnemyDef, type EnemyMove, type EnemySpecial } from "../monsters";
 import { nestFightOn } from "../nest";
-import { PACK_FILL_MULT, PACK_MAX, PACK_STAGGER } from "../pack";
+import { PACK_FILL_MULT, PACK_MAX, packGauges } from "../pack";
 import { settleLevels, settleWin } from "../payout";
 import { perkOpened } from "../perks";
 import { ART_PX, bodyStyle, DIM_TEXT, gridOutline, retroStyle, showToast, texelsOf } from "../pixelart";
@@ -1541,15 +1541,16 @@ export class BattleScene extends Phaser.Scene {
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
     // the ATB clock (a boss's or giant's foe gauge at BOSS_FILL_MULT), a
     // companion's gauge only with one along, and a gauge a foe: a pack's
-    // slower each (PACK_FILL_MULT) and a beat apart (PACK_STAGGER), so its
-    // blows come one by one and fewer than its count in one foe's time
+    // slower each (PACK_FILL_MULT), started so its leader first strikes as a
+    // lone foe would and the rest some seconds apart after it (packGauges),
+    // so its blows come one by one and fewer than its count in one foe's time
     const n = this.foes.length;
     this.atb = createAtb({
       companion: !!this.companionSprite,
       boss: !!(this.enemy.boss || this.enemy.giant),
       foes: n,
       foeMult: PACK_FILL_MULT[n] ?? 1,
-      stagger: n > 1 ? PACK_STAGGER : 0,
+      ...packGauges(n),
     });
     this.gauges = new AtbGauges(this, !!this.companionSprite);
     // A pack's plates, over each foe's head, made after the fighters to draw
