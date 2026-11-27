@@ -407,6 +407,132 @@ const POOL_SHAPES: ReadonlyArray<[number, number]> = [
   [3, 2],
 ];
 
+// The touch screen's discs (ui/TouchControls.ts), screen px [x, y, r]: the
+// D-pad's four arrows, Z, ESC and the fields' eight-key menu column. And the
+// camera over the floor on touch, as sceneCommon's boundCameraToMap sets it
+// with the HUD up and its touch foot: the HUD's 88px strip above the map and
+// TOUCH_CAMERA_FOOT (two tiles) below it. Numbers, not imports, to keep this
+// module free of Phaser; move the discs or the foot and these go with them.
+const TOUCH_DISCS: ReadonlyArray<readonly [number, number, number]> = [
+  [150, 552, 44],
+  [86, 616, 44],
+  [214, 616, 44],
+  [150, 680, 44],
+  [1128, 584, 52],
+  [1000, 668, 40],
+  ...[131, 177, 223, 269, 315, 361, 407, 453].map((y) => [1246, y, 21] as const),
+];
+const VIEW_W = 1280;
+const VIEW_H = 720;
+const HUD_STRIP = 88;
+const TOUCH_FOOT = 2 * TILE;
+// how far round a thing the hero can stand and look at it: two cells, the
+// step onto a stair or a chest and the walk up to it
+const TOUCH_NEAR = 2;
+
+// A box in world px over cell `c`: its 64px art `inset` px in from each side
+// (the stairs' and the chest's opaque bounds), and the stair's tag over it
+// when it has one, `tagW` px wide (AbyssScene's downLabel: retroStyle(5) with
+// its stroke, bottom 8px into the row above and bobbing 8px over that).
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+function artBoxes(c: Cell, inset: number, tagW = 0): Box[] {
+  const { x, y } = cellCenter(c);
+  const art = { x0: x - TILE / 2 + inset, y0: y - TILE / 2 + inset, x1: x + TILE / 2 - inset, y1: y + TILE / 2 - inset };
+  if (tagW === 0) return [art];
+  const tagFoot = y - TILE + 8;
+  return [art, { x0: x - tagW / 2, y0: tagFoot - 32, x1: x + tagW / 2, y1: tagFoot }];
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+// the camera's scroll with the hero on cell `h`, the map's foot `foot` px
+// lower (the touch foot, or none)
+function scrollOn(h: Cell, foot: number): { sx: number; sy: number } {
+  const at = cellCenter(h);
+  return {
+    sx: clamp(at.x - VIEW_W / 2, 0, ABYSS_W * TILE - VIEW_W),
+    sy: clamp(at.y - VIEW_H / 2, -HUD_STRIP, ABYSS_H * TILE + foot - VIEW_H),
+  };
+}
+
+// Whether `boxes` stay off every touch disc with the camera on the hero at
+// each of `from` (cells the hero stands on). The stair down and the chest
+// stood under a disc as the hero came up to them on 40 and 24 floors of
+// 2000, and under one on arrival on 222 and 68: the D-pad's and Z's discs
+// over the step that takes the stair or opens the chest.
+function clearOfTouch(boxes: readonly Box[], from: readonly Cell[]): boolean {
+  return from.every((h) => {
+    const { sx, sy } = scrollOn(h, TOUCH_FOOT);
+    return boxes.every((b) =>
+      TOUCH_DISCS.every(([dx, dy, r]) => Math.hypot(clamp(dx, b.x0 - sx, b.x1 - sx) - dx, clamp(dy, b.y0 - sy, b.y1 - sy) - dy) >= r),
+    );
+  });
+}
+
+// Whether the stair down's tag (the last of `boxes`, artBoxes), seen from the
+// landing with either camera, is out of the HUD's band (the top 88px of the
+// screen): it lay there on arrival on 202 floors of 2000, the band hiding
+// the name of a stair the screen showed, and steering the stairs off the
+// discs alone put it there on 33 more. The art may be: a stair five rows up
+// the screen from the landing is a third of all floors, and its tag says
+// where it is.
+function clearOfHud(boxes: readonly Box[], spawn: Cell): boolean {
+  if (boxes.length < 2) return true;
+  const tag = boxes[boxes.length - 1];
+  return [0, TOUCH_FOOT].every((foot) => {
+    const { sx, sy } = scrollOn(spawn, foot);
+    return tag.x1 - sx <= 0 || tag.x0 - sx >= VIEW_W || tag.y1 - sy <= 0 || tag.y0 - sy >= HUD_STRIP;
+  });
+}
+
+// the cells within TOUCH_NEAR of `c` the hero can stand on, and `also`
+function standingRound(g: readonly (readonly number[])[], c: Cell, also: readonly Cell[]): Cell[] {
+  const cells: Cell[] = [...also];
+  for (let dy = -TOUCH_NEAR; dy <= TOUCH_NEAR; dy++) {
+    for (let dx = -TOUCH_NEAR; dx <= TOUCH_NEAR; dx++) {
+      if (walkable(g[c.ty + dy]?.[c.tx + dx] ?? T_ROCK)) cells.push({ tx: c.tx + dx, ty: c.ty + dy });
+    }
+  }
+  return cells;
+}
+
+// A cell of `list` as pick() takes one, the same single roll, but kept off
+// the touch discs and the HUD's band: the cell that roll lands on when its
+// art (and tag) stays in view from every cell round it and from the landing
+// (and from the landing, out of the band), else the one it lands on among
+// those that do, else (none does) the cell it lands on. Floors whose cell
+// was clear already come out as they were, and the floor's later rolls run
+// in the same order on every floor.
+function pickInView(
+  g: readonly (readonly number[])[],
+  list: readonly Cell[],
+  rand: () => number,
+  inset: number,
+  spawn: Cell,
+  tagW = 0,
+): Cell | undefined {
+  if (list.length === 0) return undefined;
+  const roll = rand();
+  const inView = (c: Cell): boolean => {
+    const boxes = artBoxes(c, inset, tagW);
+    return clearOfHud(boxes, spawn) && clearOfTouch(boxes, standingRound(g, c, [spawn]));
+  };
+  const first = list[Math.floor(roll * list.length)];
+  if (inView(first)) return first;
+  const clear = list.filter(inView);
+  return clear.length > 0 ? clear[Math.floor(roll * clear.length)] : first;
+}
+// the stairs' art 4px in from its cell's edge, the chest's 6px (as drawn)
+const STAIR_INSET = 4;
+const CHEST_INSET = 6;
+// the stair down's tag on a cave floor (a guardian's hall has no pick):
+// the next floor's name, 20px a glyph and its stroke (AbyssScene downLabel)
+const downTagW = (floor: number): number => `B${floor + 1}`.length * 20 + 4;
+
 function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloor | null {
   const g = grid.map((row) => [...row]);
   const open = cellsOf(g, T_PATH);
@@ -421,12 +547,17 @@ function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloo
 
   const dist = bfs(g, spawn, (t) => t === T_PATH);
   const far = Math.max(...dist.values());
-  const down = pick(
+  // out from under the touch discs where the floor allows (pickInView)
+  const down = pickInView(
+    g,
     open.filter((c) => {
       const d = dist.get(c.ty * ABYSS_W + c.tx) ?? -1;
       return d >= Math.max(STAIR_MIN_STEPS, far * STAIR_FAR) && cheb(c, up) > 1;
     }),
     rand,
+    STAIR_INSET,
+    spawn,
+    downTagW(floor),
   );
   if (!down) return null;
   const landmarks = [up, spawn, down];
@@ -479,7 +610,7 @@ function furnish(floor: number, grid: number[][], rand: () => number): AbyssFloo
 
   // a chest half the time, on plain floor off the stairs and outside every
   // zone's ring, and off the walk between the stairs where the floor allows
-  const chest = rand() < CHEST_CHANCE ? (pick(chestSpots(g, landmarks, spawn, down), rand) ?? null) : null;
+  const chest = rand() < CHEST_CHANCE ? (pickInView(g, chestSpots(g, landmarks, spawn, down), rand, CHEST_INSET, spawn) ?? null) : null;
   // the last roll, so the floors dug before cursed chests are the same floors
   const cursed = chest !== null && rand() < CURSED_CHANCE;
 
