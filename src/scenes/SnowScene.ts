@@ -59,6 +59,7 @@ import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
 import { BestiaryUI } from "../ui/BestiaryUI";
 import { CompanionSprite } from "../ui/CompanionSprite";
+import { addCritters } from "../ui/Critters";
 import { DialogueBox } from "../ui/DialogueBox";
 import { FishingUI } from "../ui/Fishing";
 import { addFootsteps } from "../ui/Footsteps";
@@ -111,7 +112,6 @@ export class SnowScene extends Phaser.Scene {
   private level: number[][] = [];
   private layer!: Phaser.Tilemaps.TilemapLayer;
   private objectLayer!: Phaser.Tilemaps.TilemapLayer;
-  private fireflies!: Phaser.GameObjects.Particles.ParticleEmitter;
   private roamerGroup!: Phaser.Physics.Arcade.Group;
   private roamers: Roamer<SnowKind>[] = [];
   private runner: FieldRunner | null = null;
@@ -204,23 +204,14 @@ export class SnowScene extends Phaser.Scene {
     addFootsteps(this, this.player, level, "snow");
     addGuideArrow(this, this.player, "snow", () => this.quitting || this.uiBlocking());
 
-    // gone by their alpha alone: shrunk 1 to 0.4 as well, their 2px cells
-    // drew 0.8-2px, a smudge
-    this.fireflies = this.add.particles(0, 0, "firefly", {
-      speed: { min: 12, max: 40 },
-      lifespan: { min: 2500, max: 4500 },
-      alpha: { start: 0.7, end: 0 },
-      frequency: 700,
-      emitting: false,
-    });
-    // fireflies are lights, not motes: ADD makes them actually glow once the
-    // night overlay darkens the ground under them
-    this.fireflies.setBlendMode(Phaser.BlendModes.ADD);
-    this.fireflies.startFollow(this.player, 0, 0);
-
     // snowfall swept by the odd gust: heavier on blizzard days, none on clear
-    // ones; caption names the day's weather under the area title
+    // ones; caption names the day's weather under the area title. No
+    // fireflies: they followed the hero over the snow every night, a summer
+    // meadow's light in a winter's; the night has the aurora and the
+    // shooting stars on a clear one (NightSky), the snowfall on the rest.
     addAmbient(this, "snow", { caption: true, since: back?.weather });
+    // a bird over the snow now and then by day (ui/Critters.ts)
+    addCritters(this, "snow");
 
     this.spawnMonsters();
     // now and then the field's jackpot out in the open, to be run down (ui/Runner.ts)
@@ -469,9 +460,7 @@ export class SnowScene extends Phaser.Scene {
     // the roamers with a temper (temper.ts) look out for a hero free to walk
     const hunted = !this.exitingSnow && !this.fieldKeys.leaving();
     wanderRoamers(this.roamers, delta, hunted ? { hero: this.player, level: this.level, haven: SNOW_ENTRY } : undefined);
-    const nightFade = this.night.update();
-    this.fireflies.emitting = nightFade > 0.05;
-    this.fireflies.setAlpha(nightFade);
+    this.night.update();
     this.minimap.update();
     this.checkEncounter(delta, moving);
   }

@@ -7,8 +7,8 @@ import { type PixelSheet, sheetInfo, spanOf, warmSheets } from "../fx";
 import { nightFactor } from "../gameState";
 import { T_GRASS, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { ART_PX } from "../pixelart";
-import { seasonToday } from "../season";
-import { isWet, weatherToday } from "../weather";
+import { seasonLook, seasonToday } from "../season";
+import { isWet, type Weather, weatherToday } from "../weather";
 import { AMBIENT_DEPTH, GLOW_DEPTH, seasonal } from "./Ambient";
 import type { Rect } from "./Villagers";
 
@@ -19,7 +19,7 @@ import type { Rect } from "./Villagers";
 // hero's own 2px cell, so a butterfly is drawn as finely as the hero it
 // passes.
 
-export type CritterRegion = "town" | "forest" | "abyss";
+export type CritterRegion = "town" | "forest" | "snow" | "abyss";
 
 // a sheet, and how long each of its frames shows: by default the effect's own
 // pace, its span over its frames
@@ -73,6 +73,22 @@ export const CRITTER_SHEETS = {
   // its body. The loose feather drifting back from it stays in: cropped off, it
   // vanished at the crop's edge. 15fps for the wingbeats, one row of 36.
   "critter-bird": { fx: bird, opts: { light: 0 }, frames: 36, focus: [-1, -2], crop: around(bird, [-35, -18, 15, 21]) },
+  // The same bird over snow (the snow field's, and the town's and the
+  // forest's in winter, which wear its skin): a bullfinch, its back slate and
+  // its breast rose. The bluebird's lit back and wing edge (0x9cc8f0) lay
+  // under 40 from the snow (0xaebfce) and went into it; this one's lightest
+  // body tone is a slate. The snow field had no life by day but its roamers.
+  "critter-bird-snow": {
+    fx: bird,
+    opts: {
+      palette: ["#0b0b10", "#1b1c24", "#2a2c36", "#3c3f4c", "#565a6a", "#7a7f90", "#c8ccd8"],
+      breast: ["#3e0c12", "#8c1e2a", "#c83c4c", "#f27482"],
+      light: 0,
+    },
+    frames: 36,
+    focus: [-1, -2],
+    crop: around(bird, [-35, -18, 15, 21]),
+  },
   // Its anchor is its feet, on the tile it sits on. The default greens: its
   // dark rim keeps the ring on every grass (5.2% of it lost at most, on the
   // forest's scrub). 36 frames (13.8fps) at the dust's whole width fit one
@@ -123,6 +139,10 @@ const FROG_FADE_MS = 1000;
 // a bird every BIRD_MS, as likely as the birdsong (Ambient's cue): a third as
 // often in winter, never by night or in the rain
 const BIRD_MS: [number, number] = [4000, 14000];
+// ...and on the snow field, which has no season: by its weather, a bird
+// every 18s or so on a clear day, half as often in falling snow, none in a
+// blizzard
+const SNOW_BIRDS: Partial<Record<Weather, number>> = { clear: 0.5, snow: 0.25 };
 const BIRD_SPEED: [number, number] = [200, 280];
 
 interface Drifter {
@@ -184,7 +204,7 @@ export function addCritters(
     labels = [],
   }: { level?: number[][]; avoid?: ReadonlyArray<{ x: number; y: number }>; labels?: readonly Rect[] } = {},
 ): void {
-  const lowland = region !== "abyss";
+  const lowland = region === "town" || region === "forest";
   const season = lowland ? seasonal() : undefined;
   const dry = (): number => (region !== "abyss" && isWet(weatherToday(region)) ? 0 : 1);
   // while this call runs: a sheet in already puts its kind out from the start
@@ -225,14 +245,16 @@ export function addCritters(
     if (blue) kinds["critter-butterfly-a"] = out("critter-butterfly-a", blue);
     if (count > blue) kinds["critter-butterfly-b"] = out("critter-butterfly-b", count - blue);
   }
-  if (season) {
+  const birdRate = season?.birds ?? (region === "snow" ? (SNOW_BIRDS[weatherToday("snow")] ?? 0) : 0);
+  if (birdRate > 0) {
+    const key: CritterKey = region === "snow" || seasonLook(region) === "winter" ? "critter-bird-snow" : "critter-bird";
     let birds = false;
-    kinds["critter-bird"] = () => {
+    kinds[key] = () => {
       birds = true;
     };
     const next = (): void => {
       scene.time.delayedCall(Phaser.Math.Between(...BIRD_MS), () => {
-        if (birds && Math.random() < season.birds * (1 - nightFactor()) * dry()) flyBy(scene);
+        if (birds && Math.random() < birdRate * (1 - nightFactor()) * dry()) flyBy(scene, key);
         next();
       });
     };
@@ -315,11 +337,11 @@ function wander(d: Drifter, view: Phaser.Geom.Rectangle, time: number, dt: numbe
 
 // One bird across the view, from just past one side to just past the other,
 // a little aslant, then gone.
-function flyBy(scene: Phaser.Scene): void {
+function flyBy(scene: Phaser.Scene, key: CritterKey): void {
   const view = scene.cameras.main.worldView;
   if (view.width === 0) return;
   const left = Math.random() < 0.5;
-  const sprite = critter(scene, "critter-bird", 0, 0, AMBIENT_DEPTH);
+  const sprite = critter(scene, key, 0, 0, AMBIENT_DEPTH);
   // drawn facing right; a negative scaleX turns it round its origin
   if (left) sprite.setScale(-ART_PX, ART_PX);
   const hw = sprite.displayWidth / 2;
