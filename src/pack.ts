@@ -39,11 +39,24 @@ export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.35, 3:
  * By pack size, what each foe's ATB fill time (ms) is multiplied by. A pack
  * of n at the lone pace would land n blows in one foe's time while the hero's
  * gauge stays as it was; at x1.5 a pair lands 1.33 of them, at x2 three 1.5,
- * at x2.5 four 1.6 and at x3 five 1.67, so the pressure grows with the pack
- * but slower than its count. A foe's blow every 2.25s on average at two, 2s
- * at three, 1.9s at four and 1.8s at five, once all have struck.
+ * at x2.8 four 1.43 and at x3.3 five 1.52, so the pressure grows with the
+ * pack but slower than its count. A foe's blow every 2.25s on average at two,
+ * 2s at three, 2.1s at four and 2s at five, once all have struck.
+ *
+ * Four and five are slower than the sim alone asks (x2.5 and x3 gave it 1.6
+ * and 1.67): in the game one action plays at a time, each ~1.1s (BattleScene
+ * WINDUP_MS and on), and the hero's pick waits out the foe on the stage,
+ * which four or five keep busy most of the time, so the hero acts less often
+ * than its gauge allows and the foes more for each of its actions. With no
+ * companion, a bot picking FIGHT 1s after each READY, foes that can't fall,
+ * four and five foes acted 1.78 and 1.74 times a hero's action over 100s at
+ * x2.5 and x3 (1.78 and 1.86 over 90s, critic); at x2.8 and x3.3, 1.59 and
+ * 1.57, and 1.39 both over two 40s windows from the start, a fight's length,
+ * where their staggered first blows still weigh (2026-11-27). With the WOLF
+ * they act less again (BattleScene readyAside). sim:battle counts no stage
+ * time, so it reads these as easier than they play.
  */
-export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2, 4: 2.5, 5: 3 };
+export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2, 4: 2.8, 5: 3.3 };
 
 /**
  * When a pack's leader (slot 0) first strikes, in ms of the battle clock: as
@@ -82,7 +95,9 @@ export const PACK_FIRST_MS = FOE_FILL_MS * (1 - FOE_START);
  * 4.5s: the snow's Lv14 hero, where a foe costs the most against a lone
  * fight's, loses x1.32 (+0.8 point) at both, every other cell x0.95 to x1.17
  * but the cave's, where a lone fight costs 0.3% of max HP at the most and a
- * pack's foe 0.1 point more (8000 fights a cell, 2026-11-27). Five at 3.5s
+ * pack's foe 0.1 point more (8000 fights a cell, 2026-11-27, at x2.5 and x3;
+ * at x2.8 and x3.3, PACK_FILL_MULT, x1.27 and x1.28 there, x1.12 and x1.15 at
+ * the forest's Lv8, 4000 fights a cell). Five at 3.5s
  * lost the forest's Lv8 hero x1.49 (+2.0) and the snow's x1.70 (+1.9), four
  * at 4s the snow's x1.44 (+1.2), and five slower still (x3.5) at 4s the
  * snow's x1.44 (+1.2) (4000 fights a cell). The five there cost the hero 18%
