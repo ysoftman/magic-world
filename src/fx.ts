@@ -14,6 +14,7 @@ import * as icicleFall from "pixelfx/fx/ice/icicle-fall";
 import * as snowflakeBurst from "pixelfx/fx/ice/snowflake-burst";
 import * as critHit from "pixelfx/fx/impacts/crit-hit";
 import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
+import * as parryClash from "pixelfx/fx/impacts/parry";
 import * as shieldBlock from "pixelfx/fx/impacts/shield-block";
 import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as clawSwipe from "pixelfx/fx/melee/claw-swipe";
@@ -200,6 +201,12 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
   // a blow landing: a lopsided cross flare round a white core, then a cone of
   // sparks that falls and bounces
   "fx-hit": { fx: hitSpark, opts: { height: FEET }, span: [0, 0.45], focus: [0, -FEET], directional: true },
+  // a PARRY (BattleScene enemyBlow, bossStrike): two edges flash in an X, a
+  // white four-point star rings out, a ring breaks into arcs and gold sparks
+  // spray up and rain down, in place of the hurt's sparks: a parried blow
+  // read as a hit (critic, 2026-11-27). Its clash 16 cells over its floor at
+  // the anchor, as fx-hit's; the sparks' rain after 0.6s left off.
+  "fx-parry": { fx: parryClash, opts: { height: FEET }, span: [0, 0.6], focus: [0, -FEET] },
   // a crit: a jagged white starburst, a ring breaking into arcs, a flare,
   // shards to the floor (they lie there past 0.6s, left off). The ring grows
   // to 40 cells (160px).
