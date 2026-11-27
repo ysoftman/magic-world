@@ -310,7 +310,7 @@ export const SHOP_POS = { ...LANDMARKS.SHOP_POS };
 // (a returning hero is set down there, off the trigger) and its signpost one
 // tile in, beside the road (TownScene.addMapExit). The CAVE is the one exit in
 // the middle of the map; its spur road ends at the mouth and a returning hero
-// steps out two tiles south.
+// steps out two and a half tiles south, clear of the CAVE tag under the mouth.
 export const CAVE_POS = { ...LANDMARKS.CAVE_POS };
 // hero record board, west of the ELDER on the main road's north side
 export const RANK_BOARD_POS = { ...LANDMARKS.RANK_BOARD_POS };
@@ -573,11 +573,11 @@ export const BLACKSMITH_POS = { ...LANDMARKS.BLACKSMITH_POS };
 
 // The ABYSS's gate (TownScene, once the ABYSS is open), on the grass two tiles
 // east of the cave's spur road and three rows down from the mouth: 231px from
-// the CAVE and from the GUARD, and 143px from where a hero coming up out of
-// the cave or the ABYSS is set down (two tiles south of the mouth), so a Z
-// there isn't taken for it. Its tag sits under the CAVE's (flipped below the
-// mouth, TownScene.labelY), not beside it: a row higher, the two would share
-// a line 30px apart and read as one, "CAVE ABYSS".
+// the CAVE and from the GUARD, and 132px from where a hero coming up out of
+// the cave or the ABYSS is set down (two and a half tiles south of the
+// mouth), so a Z there isn't taken for it. Its tag sits under the CAVE's
+// (flipped below the mouth, TownScene.labelY), not beside it: a row higher,
+// the two would share a line 30px apart and read as one, "CAVE ABYSS".
 export const ABYSS_GATE_POS = { ...LANDMARKS.ABYSS_GATE_POS };
 
 // Filled here rather than at the declaration because it needs every landmark

@@ -246,6 +246,11 @@ const stepIn = (pos: { x: number; y: number }): { x: number; y: number } => {
   const { dx, dy } = inwardOf(pos);
   return { x: pos.x + dx * TILE * 2, y: pos.y + dy * TILE * 2 };
 };
+// The CAVE's, half a tile further: its tag hangs under the mouth (labelY,
+// the cave being by the top of the map), and two tiles down the hero's head
+// came up into its letters (18px). Still 132px from the ABYSS gate's talk
+// spot (levels.ts ABYSS_GATE_POS).
+const caveStepOut = (): { x: number; y: number } => ({ x: CAVE_POS.x, y: CAVE_POS.y + TILE * 2.5 });
 
 // where a hero warped home (W in a field) is set down: on the tile row under
 // the house's door, in line with it (the HOME bubble and C reach from here),
@@ -557,7 +562,7 @@ export class TownScene extends Phaser.Scene {
     const spawn = fromWarp
       ? homeDoor()
       : fromDungeon
-        ? stepIn(CAVE_POS)
+        ? caveStepOut()
         : fromForest
           ? stepIn(FOREST_POS)
           : fromSnow
@@ -1125,13 +1130,19 @@ export class TownScene extends Phaser.Scene {
   }
 
   // signpost + name tag, the shape every interactive spot shares
-  private addSign(landmark: string, pos: { x: number; y: number }, label: string, color: string): void {
-    this.track(landmark, this.add.image(pos.x, pos.y, "sign").setDepth(9));
+  // `endsAtSign`: the tag runs left from the sign's right edge rather than
+  // centred over it (addMapExit)
+  private addSign(landmark: string, pos: { x: number; y: number }, label: string, color: string, endsAtSign = false): void {
+    const sign = this.track(landmark, this.add.image(pos.x, pos.y, "sign").setDepth(9));
     // outlined like the snow field's tags: winter's snow (season.ts) is as
     // pale as the field's, and the bare colours sank into it (contrast ~1.3)
     const tag = this.track(
       landmark,
-      this.add.pixelText(pos.x, this.labelY(pos.y, 48), label, retroStyle(5, color)).setStroke("#1a1028", 4).setOrigin(0.5).setDepth(11),
+      this.add
+        .pixelText(endsAtSign ? pos.x + sign.displayWidth / 2 : pos.x, this.labelY(pos.y, 48), label, retroStyle(5, color))
+        .setStroke("#1a1028", 4)
+        .setOrigin(endsAtSign ? 1 : 0.5, 0.5)
+        .setDepth(11),
     );
     this.fixedLabels.push(rectOf(tag));
   }
@@ -1139,10 +1150,14 @@ export class TownScene extends Phaser.Scene {
   // An exit on the map's edge, on the last tile of the road running off it:
   // a signpost a tile in, beside the road (north of an east-west road, west
   // of a north-south one), and a chevron on the edge tile once the hero is
-  // close. The arrow needs the hero, so it is added after the hero is.
+  // close. The arrow needs the hero, so it is added after the hero is. By a
+  // north-south road the tag ends at the sign's right edge, off the road:
+  // centred, the VOLCANO's (140px over a 64px sign) reached 38px over the
+  // road, onto the head of a hero set down there (stepIn).
   private addMapExit(landmark: string, pos: { x: number; y: number }, name: string): void {
     const { dx, dy } = inwardOf(pos);
-    this.addSign(landmark, { x: pos.x + dx * TILE - (dy ? TILE : 0), y: pos.y + dy * TILE - (dx ? TILE : 0) }, name, EXIT_LABEL_COLOR);
+    const sign = { x: pos.x + dx * TILE - (dy ? TILE : 0), y: pos.y + dy * TILE - (dx ? TILE : 0) };
+    this.addSign(landmark, sign, name, EXIT_LABEL_COLOR, dy !== 0);
   }
 
   // The last line follows rest(): only a night's sleep moves the clock. The
