@@ -11,11 +11,12 @@ permissions:
   id-token: write
 
 jobs:
-  deploy:
+  # Upload and deploy sit in separate jobs: deploy-pages looks the artifact up
+  # by name, and right after the upload that listing can still come back empty
+  # (actions/deploy-pages#451). A separate job also lets "Re-run failed jobs"
+  # deploy the same artifact instead of uploading a second one.
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -37,6 +38,24 @@ jobs:
         with:
           path: dist
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      # the listing has lagged up to ~46 s behind the upload
+      - name: Wait for the artifact listing
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+
+      - name: Deploy to GitHub Pages (retry)
+        id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
