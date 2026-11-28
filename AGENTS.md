@@ -301,6 +301,11 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 - Active 방식(사용자 결정): 메뉴·ITEM/SKILL 목록을 보는 동안에도 적·동료 게이지가 차고 행동한다. 시계는 행동 연출과 그 줄,
   READY 준비(독 틱·첫 안내), 기습의 일격, 전투 도움말, 전투가 끝난 뒤에만 멈춘다. BATTLE SPEED 는 연출만 빠르게 하고 게이지는
   그대로다(게이지까지 빨라지면 교환비가 적 쪽으로 기운다).
+- 선입력(사용자 요청, 2026-11-28: READY 를 기다렸다 고르는 박자가 턴처럼 읽혔다): 메뉴는 게이지가 차는 동안에도 밝고(못 쓰는
+  것만 `DIM_TEXT`, 얼었을 때만 전부 흐림), 차는 동안 고른 것은 예약(`reserve`, `choose`)되어 READY 에 `openReady` 가 다시
+  검사한 뒤 실행한다(못 하면 `refuse`). 예약은 금색 버튼·힌트 줄(`... QUEUED  ESC:CANCEL`)·HERO 막대(`setReserved`)로
+  보이고, ESC(터치는 그 줄 탭)로 취소, 목록을 열거나 얼면 지운다. 행동 하나가 나가면 비운다(자동 연타 없음). 훈련장 C/EXIT·
+  ARENA QUIT 은 게이지를 안 써서 READY 를 기다리지 않는다. 키를 받는지는 `takesPress`(PARRY·PERFECT 의 `timedInput` 이 먼저)다.
 - 줄 넘김: 일반 줄(`say` 의 둘째 인자 없음)은 `LINE_AUTO_MS`(BATTLE SPEED 로 나누되 `LINE_AUTO_MIN_MS` 이상) 뒤 저절로
   넘어간다: 줄마다 키를 기다리면 시계가 서서 흐름이 끊긴다. 소식 줄(`say(text, true)`, 위 "전투 줄(`say`)" 항목)과 결판 뒤의
   줄은 키를 기다린다: `endAtb` 가 `decided` 를 켜고 게이지 창을 숨기고 메뉴와 목록을 닫으며, 그 뒤 줄은 소식 줄로 다룬다.
@@ -319,7 +324,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   뒤에 두지 않는다**(실제 사례(QA): 해·달·분화구가 창에 가려졌다).
 - READY: 가득 차서 기다리는 줄의 막대 자리에 금색 `#fde047` `READY` 가 깜빡인다(어두운 끝 `BLINK_ALPHA` 도 4.5:1 이상, 동작
   줄이기면 멈춤. 막대 옆에는 자리가 없다). 영웅은 메뉴가 열린 동안, 동료·적은 대기열에서 기다리는 동안만이다.
-- 첫 안내: 처음 READY 에 `TIP: act when your bar fills. Foes do too!`(seenTips id `atb`, 세이브당 한 번, 훈련장 제외, 독 틱
+- 첫 안내: 처음 READY 에 `TIP: pick any time. Each acts as its bar fills.`(seenTips id `atb`, 세이브당 한 번, 훈련장 제외, 독 틱
   다음·다른 첫 안내보다 먼저), 바로 다음이 `target`("무리 전투" 절). 도움말은 `READY`·`PSN BRN`·`DEFEND` 행이다.
 - sim(`scripts/sim-battle.ts`)도 ATB 로 돈다(`--think MS`: 고르는 시간, `--turns`: ATB 전 턴제). 보스 다섯의 의도 레벨 승률이
   두 방식에서 같아(GLACIER GOLEM 만 조금 쉽지만 둔다, 결정) 턴제에서 잰 예전 sim 수치와 `BOSSES` 주석이 그대로 맞다. 고르는 시간

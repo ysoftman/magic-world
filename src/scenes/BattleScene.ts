@@ -748,6 +748,13 @@ interface MenuButton {
   spell?: Spell;
   enabled?: () => boolean;
 }
+// a pick queued for the hero's next READY (BattleScene reserve): the action,
+// and the spell or the move it is
+interface Reserve {
+  action: MenuAction;
+  spell?: Spell;
+  skill?: Skill;
+}
 
 // A key that is the battle's: not a browser shortcut (CMD+TAB would skip a
 // line unread), nor M, which only mutes (it advanced the line under it and
@@ -787,6 +794,16 @@ const TOUCH_ITEM_HINT = "TAP:SELECT  TAP AGAIN:USE  TAP OUTSIDE:BACK";
 // renderSkills, and put back by endRefusal.
 const HINT_COLOR = "#9f9fd0";
 const helpHint = (): string => keyHint("?:HELP", "HELP", { table: "battle", pad: "" });
+// A pick made while the hero's gauge fills is queued for its READY
+// (reserve): its button, the hint line and the HERO gauge's bar
+// (AtbGauges setReserved) in the READY's gold, the hint line naming it and
+// how to drop it. The longest name is DAGGER FLURRY's 13: "DAGGER FLURRY
+// QUEUED  ESC:CANCEL" is 32 glyphs, 516px with the outline (x 382..898),
+// the touch line's "TAP HERE:CANCEL" 37, 596px (x 342..938), its own tap
+// box round it (menuTap). Not "NEXT FIGHT": it read as the next battle.
+const RESERVE_COLOR = "#fde047";
+const reserveHint = (name: string): string =>
+  keyHint(`${name} QUEUED  ESC:CANCEL`, `${name} QUEUED  TAP HERE:CANCEL`, { table: "battle", pad: "" });
 const itemKeysHint = (): string => keyHint("HJKL:MOVE  Z:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" });
 const skillKeysHint = (): string => keyHint("HJKL:MOVE  Z/X:OK  ESC:BACK", TOUCH_ITEM_HINT, { table: "battle" });
 // A press that can do nothing now (refuse): its reason in REFUSE_COLOR (the
@@ -1328,6 +1345,13 @@ export class BattleScene extends Phaser.Scene {
   // (`menuAway`, hidden) only by a freeze, whose READY is lost (reopenMenu)
   private menuOpen = false;
   private menuAway = false;
+  // A pick made off the menu or a list while the gauge fills, acted on the
+  // moment it is full (openReady) instead of at a press after it: the READY
+  // was a beat of its own to wait for, and the fight still read as turns
+  // (user, 2026-11-28). One at a time: another pick replaces it, ESC (or a
+  // tap on its line) drops it, and it goes with the action it starts (no
+  // repeat) or with a READY a freeze takes (freezeHero, loseTurn).
+  private reserve: Reserve | null = null;
   // the news bubble up over each speaker (bubble), one at a time, and when
   // the last one said by it will have been read, the next one's to wait
   private bubbles = new Map<Phaser.GameObjects.Sprite, Phaser.GameObjects.Container>();
@@ -1434,6 +1458,15 @@ export class BattleScene extends Phaser.Scene {
   // (wait_menu).
   private get waitingAction(): boolean {
     return this.menuOpen && !this.menuAway && this.clockHolds.size === 0;
+  }
+
+  // The menu and its lists take a press: at a READY (waitingAction) to act
+  // on, and while the gauge fills, from the intro on, to queue for the next
+  // one (reserve). Not frozen (that READY is lost: freezeHero), nor once the
+  // fight is decided, whose lines take the keys (say). A blow's press is
+  // taken before it all the same (onKey, timedInput).
+  private get takesPress(): boolean {
+    return !this.decided && !this.menuAway && !this.frozen;
   }
 
   // the foe in focus is the hero's target: its window is the foe window
@@ -1599,6 +1632,9 @@ export class BattleScene extends Phaser.Scene {
       changed = true;
     }
     if (changed && this.menuOpen) await this.reopenMenu();
+    // ...and, the gauge filling, the menu or list up for a pick to queue,
+    // its greys the new target's
+    else if (changed && this.takesPress) this.unstowMenu();
     return false;
   }
 
@@ -1815,6 +1851,7 @@ export class BattleScene extends Phaser.Scene {
     this.clockHolds = new Set();
     this.menuOpen = false;
     this.menuAway = false;
+    this.reserve = null;
     this.bubbles = new Map();
     this.bubbleReadAt = new Map();
     this.boxLine = "";
@@ -2350,8 +2387,8 @@ export class BattleScene extends Phaser.Scene {
     // else: the menu, back up as the blow's action ends, took a late PARRY
     // as a pick
     if (plainKey(e) && this.timedInput()) return;
-    // the menu's only while it takes a press (waitingAction)
-    if (this.waitingAction) this.targetFocused(() => this.menuKey(e));
+    // the menu's while it takes a press, to act on or to queue (takesPress)
+    if (this.running && this.takesPress) this.targetFocused(() => this.menuKey(e));
   }
 
   // `act` with the target in focus, as the menu's greys and refusals are its
@@ -2441,30 +2478,35 @@ export class BattleScene extends Phaser.Scene {
         }
         this.inItems = false;
         this.hideItems();
-        this.resolveAction(slot.action);
+        this.choose(slot.action);
       }
       return;
     }
 
+    // ESC drops a queued pick before it is RUN (or the ARENA's QUIT, the
+    // yard's EXIT): a list open is shut first (above), and a list never
+    // stands beside a queued pick (openItems, openSkills), so each ESC
+    // undoes the last thing done
     if (e.code === "Escape") {
-      this.resolveAction("run");
+      if (this.reserve) this.cancelReserve();
+      else this.choose("run");
       return;
     }
     if (e.code === "KeyA") {
-      this.resolveAction("fight");
+      this.choose("fight");
       return;
     }
     if (e.code === "KeyD") {
-      this.resolveAction("defend");
+      this.choose("defend");
       return;
     }
     if (e.code === "KeyL") {
-      if (limitFull(this.limit)) this.resolveAction("limit");
+      if (limitFull(this.limit)) this.choose("limit");
       else this.refuseLimit();
       return;
     }
     if (e.code === "KeyC" && this.practice) {
-      this.resolveAction("foe");
+      this.choose("foe");
       return;
     }
     if (e.code === "KeyE") {
@@ -2472,9 +2514,7 @@ export class BattleScene extends Phaser.Scene {
         this.refuse("NO ITEMS", this.menuButton("item"));
         return;
       }
-      this.hideMenu();
-      this.renderItems();
-      this.inItems = true;
+      this.openItems();
       return;
     }
     if (e.code === "KeyX") {
@@ -2497,8 +2537,7 @@ export class BattleScene extends Phaser.Scene {
         this.refuse(this.spellRefusal(spell), this.menuButton("magic", spell));
         return;
       }
-      this.pendingSpell = spell;
-      this.resolveAction("magic");
+      this.choose("magic", spell);
       return;
     }
     if (e.code === "KeyS") {
@@ -2509,7 +2548,7 @@ export class BattleScene extends Phaser.Scene {
         this.refuse(this.stealRefusal(), this.menuButton("steal"));
         return;
       }
-      this.resolveAction("steal");
+      this.choose("steal");
     }
   }
 
@@ -2643,17 +2682,18 @@ export class BattleScene extends Phaser.Scene {
   private keysLine(): { line: PixelText; back: () => string } {
     if (this.inItems) return { line: this.itemHintText, back: itemKeysHint };
     if (this.inSkills) return { line: this.skillHintText, back: skillKeysHint };
-    return { line: this.hintText, back: helpHint };
+    return { line: this.hintText, back: () => this.hintWords() };
   }
 
   // A blow's `cue` (ANY KEY:PARRY, ANY KEY:PERFECT) in place of the keys,
-  // or with none the keys back: the open list's own, or the help's line
-  // (dim between READYs). The keys stay up through a blow but for its cue
+  // or with none the keys back: the open list's own, or the hint line's
+  // (renderHint). The keys stay up through a blow but for its cue
   // (enemyLunge, playerAttack); the cue on the list's line with one open,
+  // READY or not (a list opens while the gauge fills, for a pick to queue),
   // as the menu's line is under the SKILL list's last row (y 584).
   private cueKeys(cue?: () => string): void {
     this.endRefusal();
-    const list = this.menuOpen && !this.menuAway && !this.help.open && (this.inItems || this.inSkills);
+    const list = !this.menuAway && !this.help.open && (this.inItems || this.inSkills);
     const { line, back } = list ? this.keysLine() : { line: this.hintText, back: helpHint };
     if (cue) bindKeyHint(line, cue).setColor(HINT_COLOR);
     else if (list) bindKeyHint(line, back);
@@ -2663,7 +2703,8 @@ export class BattleScene extends Phaser.Scene {
 
   // Ends a refusal: its timer and shake (the shaken back in place), and its
   // line back to HINT_COLOR and, unless something else wrote it meanwhile,
-  // its own words. Run before anything else writes those lines or moves
+  // its own words (the hint line's in its own colour: a queued pick's gold,
+  // renderHint). Run before anything else writes those lines or moves
   // those objects (resolveAction, the renders, layoutMenu) and on SHUTDOWN.
   private endRefusal(): void {
     const r = this.refusal;
@@ -2671,8 +2712,9 @@ export class BattleScene extends Phaser.Scene {
     if (r) {
       r.timer.remove();
       if (r.line.active) {
-        r.line.setColor(HINT_COLOR);
-        if (r.line.text === r.why) bindKeyHint(r.line, r.back);
+        if (r.line.text !== r.why) r.line.setColor(HINT_COLOR);
+        else if (r.line === this.hintText) this.renderHint();
+        else bindKeyHint(r.line, r.back).setColor(HINT_COLOR);
       }
     }
     const s = this.refuseShake;
@@ -2690,9 +2732,126 @@ export class BattleScene extends Phaser.Scene {
   private resolveAction(action: MenuAction): void {
     this.menuOpen = false;
     this.picked = action;
+    this.dropReserve();
     this.renderMenu();
     this.atbQueue.unshift("act");
     this.atbWake?.();
+  }
+
+  // A pick off the menu or a list (a key, a tap), already found doable now
+  // (the refusals before it): acted on at a READY (resolveAction), else
+  // queued for the next one (reserve), replacing what was queued. The yard's
+  // C and EXIT and the ARENA's leaving spend no gauge (heroAct), so they are
+  // taken at once, READY or not: a READY to wait for only held up a way out.
+  // The ARENA's first ESC asks here, as heroAct's did, the menu left as it
+  // was. Queued all the same while a pick already waits for the stage
+  // (`picked` is that one's) or a READY's tips are up.
+  private choose(action: MenuAction, spell?: Spell, skill?: Skill): void {
+    if (skill) lastSkill = skill.name;
+    const pending = this.atbQueue.includes("act");
+    if (!pending && (action === "foe" || (action === "run" && (this.practice || this.arena)))) {
+      if (action === "run" && this.arena && !this.leaveArmed) {
+        this.leaveArmed = true;
+        this.dropReserve();
+        this.renderMenu();
+        this.say("Leave the ARENA? Prize so far is kept. ESC again.");
+        return;
+      }
+      this.resolveAction(action);
+      return;
+    }
+    if (this.waitingAction) {
+      if (spell) this.pendingSpell = spell;
+      if (skill) this.pendingSkill = skill;
+      this.resolveAction(action);
+      return;
+    }
+    Sfx.buy();
+    this.reserve = { action, spell, skill };
+    this.gauges.setReserved(true);
+    this.renderMenu();
+  }
+
+  // ESC, or a tap on its line, with a pick queued: dropped, the menu as it
+  // was before it
+  private cancelReserve(): void {
+    Sfx.move();
+    this.dropReserve();
+    this.renderMenu();
+  }
+
+  // the queued pick gone, the HERO gauge's bar back to its own colour; the
+  // menu redrawn by the caller
+  private dropReserve(): void {
+    if (!this.reserve) return;
+    this.reserve = null;
+    this.gauges.setReserved(false);
+  }
+
+  // The hero's READY (heroReady, readyAside): the menu up for a pick, or
+  // the queued one acted on at once if it still can be (the MP a SAP took,
+  // HEAL with the HP topped up, STEAL on a target already robbed or another
+  // target picked since). If not, it goes, refused with its reason as a
+  // press would be (refuse), the menu up at the READY.
+  private openReady(): void {
+    this.menuOpen = true;
+    this.menuAway = false;
+    const r = this.reserve;
+    // (a poison tick that felled the hero: defeat() is next, nothing acts)
+    if (!r || GameState.player.hp <= 0) {
+      this.unstowMenu();
+      return;
+    }
+    this.targetFocused(() => {
+      const refusal = this.reserveRefusal(r);
+      if (!refusal) {
+        this.choose(r.action, r.spell, r.skill);
+        return;
+      }
+      this.dropReserve();
+      this.renderMenu();
+      refusal();
+    });
+  }
+
+  // what refuses a queued pick at its READY, as its key would be refused
+  // (menuKey); null when it can go. Its button shakes: a list it was picked
+  // from is shut by then.
+  private reserveRefusal(r: Reserve): (() => void) | null {
+    const slot = ITEM_SLOTS.find((s) => s.action === r.action);
+    if (slot) return this.itemUsable(slot) ? null : () => this.refuse(this.itemRefusal(slot), this.menuButton("item"));
+    if (r.spell) {
+      const spell = r.spell;
+      return this.canCast(spell) ? null : () => this.refuse(this.spellRefusal(spell), this.menuButton("magic", spell));
+    }
+    if (r.skill) {
+      const skill = r.skill;
+      return this.canUseSkill(skill) ? null : () => this.refuse(this.skillRefusal(skill), this.menuButton("skills"));
+    }
+    if (r.action === "steal") return this.stealAvailable() ? null : () => this.refuse(this.stealRefusal(), this.menuButton("steal"));
+    if (r.action === "limit") return limitFull(this.limit) ? null : () => this.refuseLimit();
+    return null;
+  }
+
+  // the menu button a queued pick is shown on (renderMenu): its own, a
+  // spell's, or ITEM's or SKILL's for one off a list; -1 for LIMIT, whose
+  // button is its gauge (the hint line names it)
+  private reservedButton(): number {
+    const r = this.reserve;
+    if (!r) return -1;
+    const on = r.skill ? "skills" : ITEM_SLOTS.some((s) => s.action === r.action) ? "item" : r.action;
+    return this.menuButtons.findIndex((b) => b.action === on && (!r.spell || b.spell === r.spell));
+  }
+
+  // what the hint line calls a queued pick: the spell's, the move's or the
+  // item's name, LIMIT, or the button's words (RUN, QUIT, EXIT)
+  private reserveName(r: Reserve): string {
+    if (r.spell) return r.spell.name;
+    if (r.skill) return r.skill.name;
+    const slot = ITEM_SLOTS.find((s) => s.action === r.action);
+    if (slot) return slot.label;
+    const btn = this.menuButtons.find((b) => b.action === r.action);
+    return btn ? btn.label.replace(/^[^:]+:/, "") : r.action.toUpperCase();
   }
 
   // A key or tap that may be the PARRY (enemyLunge) or the PERFECT
@@ -2772,7 +2931,7 @@ export class BattleScene extends Phaser.Scene {
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
     // as onKey: a blow's tap is only a PARRY's or a PERFECT's, and the menu's
     // with the target in focus
-    if (this.timedInput() || !this.waitingAction) return;
+    if (this.timedInput() || !this.running || !this.takesPress) return;
     this.targetFocused(() => this.menuTap(pointer));
   }
 
@@ -2792,8 +2951,9 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     // the hint line's HELP, a finger's box round it (the word is 64 x 16);
-    // not a refusal's reason there, whose box would reach the menu's buttons
-    if (!this.inSkills && !this.inItems && this.hintText.text && this.refusal?.line !== this.hintText) {
+    // not a refusal's reason there, whose box would reach the menu's buttons,
+    // nor a queued pick's line (its own tap, below)
+    if (!this.inSkills && !this.inItems && !this.reserve && this.hintText.text && this.refusal?.line !== this.hintText) {
       const b = this.hintText.getBounds();
       if (Phaser.Geom.Rectangle.Contains(Phaser.Geom.Rectangle.Inflate(b, 24, 14), pointer.x, pointer.y)) {
         this.hideMenu();
@@ -2856,7 +3016,7 @@ export class BattleScene extends Phaser.Scene {
         }
         this.inItems = false;
         this.hideItems();
-        this.resolveAction(slot.action);
+        this.choose(slot.action);
         return;
       }
       if (foe) {
@@ -2873,7 +3033,7 @@ export class BattleScene extends Phaser.Scene {
     // the LIMIT gauge is its own button, the bar and its label: full, it
     // breaks; short of it, the tap is refused as L is
     if (LIMIT_TAP.contains(pointer.x, pointer.y)) {
-      if (limitFull(this.limit)) this.resolveAction("limit");
+      if (limitFull(this.limit)) this.choose("limit");
       else this.refuseLimit();
       return;
     }
@@ -2890,18 +3050,23 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       if (btn.action === "item") {
-        this.hideMenu();
-        this.renderItems();
-        this.inItems = true;
+        this.openItems();
         return;
       }
       if (btn.action === "skills") {
         this.openSkills();
         return;
       }
-      if (btn.spell) this.pendingSpell = btn.spell;
-      this.resolveAction(btn.action);
+      this.choose(btn.action, btn.spell);
       return;
+    }
+    // A queued pick's line, "FIGHT QUEUED  TAP HERE:CANCEL" (y 566..586),
+    // drops it: ESC's tap (a touch screen has none). Tried after the buttons,
+    // whose boxes it may share 8px of (the lower row's to y 566), and boxed
+    // tighter than HELP's 24 x 14: its 596px would reach the lower row's
+    // buttons over most of the menu's width.
+    if (this.reserve && Phaser.Geom.Rectangle.Inflate(this.hintText.getBounds(), 16, 8).contains(pointer.x, pointer.y)) {
+      this.cancelReserve();
     }
   }
 
@@ -2984,21 +3149,15 @@ export class BattleScene extends Phaser.Scene {
 
   // The menu's buttons and the help's line under them, up the whole fight
   // long: between READYs they went, and the keys with them (user,
-  // 2026-11-27). White what a READY can pick (`menuOpen`), all of it dim
-  // while the gauge fills or the hero is frozen (`menuAway`), when no press
-  // is the menu's (waitingAction). Put away only for a list or the help,
-  // which show keys of their own, and at the fight's end (stowMenu).
+  // 2026-11-27). Put away only for a list or the help, which show keys of
+  // their own, and at the fight's end (stowMenu).
   private renderMenu(): void {
     this.endRefusal();
-    const ready = this.menuOpen && !this.menuAway;
     for (let i = 0; i < this.menuButtons.length; i++) {
       this.menuTexts[i].setVisible(true);
-      // gray out whatever can't be picked right now (MP-starved spell,
-      // full-HP heal, spent steal), an ALL tag with its button
-      const lit = ready && (this.menuButtons[i].enabled?.() ?? true);
-      this.menuTexts[i].setColor(lit ? "#ffffff" : DIM_TEXT);
-      this.menuTags[i]?.setVisible(true).setColor(lit ? AOE_TAG_COLOR : DIM_TEXT);
+      this.menuTags[i]?.setVisible(true);
     }
+    this.paintMenu();
     // Every action has a button above, so the hint line is free for the one
     // thing that has none: the battle's help (ui/BattleHelp.ts), "?" or a tap
     // on the word. Not a menu button: a sixth on the lower row is 1044px of
@@ -3007,9 +3166,36 @@ export class BattleScene extends Phaser.Scene {
     this.renderHint();
   }
 
-  // the help's line, dim as the menu is between READYs (renderMenu)
+  // The buttons' colours: white what can be picked now, dim what can't (an
+  // MP-starved spell, a full-HP heal, a spent STEAL; the target's, as the
+  // refusals are), an ALL tag with its button, and a queued pick's button
+  // in gold. Picked while the gauge fills is queued (reserve), so the menu
+  // is lit then as at a READY: dim from the intro to each READY, it hid
+  // which buttons a pick could be queued on. All dim while the hero is
+  // frozen (takesPress); the READY itself is the gauge's blink (AtbGauges).
+  // Also redone when the HP or MP change (updatePlayerStats), the menu up.
+  private paintMenu(): void {
+    const live = this.takesPress;
+    const mark = this.reservedButton();
+    this.targetFocused(() => {
+      for (let i = 0; i < this.menuButtons.length; i++) {
+        const lit = live && (this.menuButtons[i].enabled?.() ?? true);
+        this.menuTexts[i].setColor(i === mark ? RESERVE_COLOR : lit ? "#ffffff" : DIM_TEXT);
+        this.menuTags[i]?.setColor(i === mark ? RESERVE_COLOR : lit ? AOE_TAG_COLOR : DIM_TEXT);
+      }
+    });
+  }
+
+  // The hint line under the menu: a queued pick's, in its gold, or the
+  // help's, dim with the menu while the hero is frozen (renderMenu)
   private renderHint(): void {
-    bindKeyHint(this.hintText, helpHint).setColor(this.menuOpen && !this.menuAway ? HINT_COLOR : DIM_TEXT);
+    if (this.reserve) bindKeyHint(this.hintText, () => this.hintWords()).setColor(RESERVE_COLOR);
+    else bindKeyHint(this.hintText, helpHint).setColor(this.takesPress ? HINT_COLOR : DIM_TEXT);
+  }
+
+  // what the hint line says of itself (renderHint, keysLine)
+  private hintWords(): string {
+    return this.reserve ? reserveHint(this.reserveName(this.reserve)) : helpHint();
   }
 
   private hideItems(): void {
@@ -3018,6 +3204,16 @@ export class BattleScene extends Phaser.Scene {
     this.itemInfoText.setVisible(false);
     this.itemHintText.setVisible(false);
     this.msgText.setVisible(true);
+  }
+
+  // E or ITEM: the list over the menu, a READY's or, the gauge filling, for
+  // a pick to queue. A pick already queued goes: the list is where the next
+  // one is made, and the menu (its gold button and line) is hidden under it.
+  private openItems(): void {
+    this.dropReserve();
+    this.hideMenu();
+    this.renderItems();
+    this.inItems = true;
   }
 
   // back from the item list to the menu, no turn spent
@@ -3140,7 +3336,9 @@ export class BattleScene extends Phaser.Scene {
     this.renderSkills();
   }
 
+  // X or SKILL: the list, a pick queued before it gone (as openItems)
   private openSkills(): void {
+    this.dropReserve();
     this.hintText.setText("");
     this.hideMenu();
     this.inSkills = true;
@@ -3192,8 +3390,9 @@ export class BattleScene extends Phaser.Scene {
     this.renderMenu();
   }
 
-  // Z or a second tap on the cursor's skill: cast it, or refuse it if it
-  // can't be (not the MP, a flier out of QUAKE's reach), the list staying up
+  // Z or a second tap on the cursor's skill: cast it (or queue it, the
+  // gauge filling: choose), or refuse it if it can't be (not the MP, a
+  // flier out of QUAKE's reach), the list staying up
   private pickSkill(): void {
     const skill = this.knownSkills()[this.skillIndex];
     if (!this.canUseSkill(skill)) {
@@ -3202,9 +3401,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.inSkills = false;
     this.hideSkills();
-    lastSkill = skill.name;
-    this.pendingSkill = skill;
-    this.resolveAction("skill");
+    this.choose("skill", undefined, skill);
   }
 
   // `letGo`: the clock's hold from create, let go as the scheduler first waits
@@ -3334,18 +3531,16 @@ export class BattleScene extends Phaser.Scene {
 
   // The hero's gauge full (READY): a thaw's no-PARRY over (it lasts to this
   // READY), the poison's tick, REGEN's heal and the first-time tips, then the
-  // menu up until a pick, the clock running on meanwhile (Active); or,
-  // frozen, the READY lost (loseTurn). DEFEND holds on through it to the next
-  // action (heroAct).
+  // menu up until a pick, the clock running on meanwhile (Active), or the
+  // pick queued before it acted on (openReady); or, frozen, the READY lost
+  // (loseTurn). DEFEND holds on through it to the next action (heroAct).
   private async heroReady(): Promise<void> {
     this.thawing = false;
     if (this.poisonTurns > 0) await this.poisonTick();
     this.regenTick();
     await this.readyTips();
     if (this.frozen) return this.loseTurn();
-    this.menuOpen = true;
-    this.menuAway = false;
-    this.renderMenu();
+    this.openReady();
   }
 
   // The hero's READY while a foe's or the companion's action has the stage
@@ -3380,12 +3575,13 @@ export class BattleScene extends Phaser.Scene {
     // poison caught during its tips goes on to heroReady, which heals it
     // (it healed here too, twice a READY: attr-review, 2026-11-28)
     this.regenTick();
-    this.menuOpen = true;
-    this.menuAway = false;
-    this.renderMenu();
+    this.openReady();
   }
 
-  // the first-time tips a READY says, in their order (heroReady, readyAside)
+  // The first-time tips a READY says, in their order (heroReady,
+  // readyAside). A pick queued waits them out, a beat each (say), and goes
+  // after: they tell of what the READY's menu shows (a full LIMIT, the foe's
+  // >MOVE or CHG), once a save.
   private async readyTips(): Promise<void> {
     // what the gauges mean, before anything else the first menu explains
     await this.tip("atb");
@@ -3404,12 +3600,16 @@ export class BattleScene extends Phaser.Scene {
   // gauge spent with nothing done, filling again through the thaw (no PARRY
   // until the next READY). It counts as the hero's action, as the lost turn
   // counted as one turn-based (and as sim-battle has it): DEFEND ends here as
-  // in heroAct.
+  // in heroAct, and so does a pick queued for it (freezeHero drops it as the
+  // ice takes the hero; here too, should one ever come in between).
   private async loseTurn(): Promise<void> {
     spendAtb(this.atb, "hero");
+    this.dropReserve();
     this.defending = false;
     this.updateStatus();
     await this.thaw();
+    // thawed, the menu lit again for a pick to queue (paintMenu)
+    if (this.running && this.takesPress) this.unstowMenu();
   }
 
   // The hero's pick off the menu, its gauge spent as it starts (filling again
@@ -3653,8 +3853,9 @@ export class BattleScene extends Phaser.Scene {
   // foe's tag's), and its own hint, ANY KEY:PERFECT, has been up over
   // every FIGHT since; 51 glyphs (touch 47), in the battle help's words,
   // the MP a PERFECT gives back with them. The ATB gauges, at the first READY
-  // (heroReady), before every other: 42 glyphs on either input, the foe's
-  // own gauge being why a menu left up gets hit; and right after it, at a
+  // (heroReady), before every other: 47 glyphs on either input, a pick
+  // queued before the READY (reserve) and the foe's own gauge, why a menu
+  // left up gets hit; and right after it, at a
   // pack's first READY, how to pick the target (`target`).
   private async tip(id: "atb" | "target" | "parry" | "limit" | "intent" | "react" | "charge" | "perfect"): Promise<void> {
     const seen = GameState.seenTips;
@@ -3686,7 +3887,9 @@ export class BattleScene extends Phaser.Scene {
         keyHint("TIP: any key as the frame shuts gold: PERFECT, +MP.", "TIP: tap as the frame shuts gold: PERFECT, +MP."),
         true,
       );
-    if (id === "atb") return this.say("TIP: act when your bar fills. Foes do too!", true);
+    // 47 glyphs: a pick may come before the READY (reserve), and the foe's
+    // own gauge is why a menu left up gets hit ("Each")
+    if (id === "atb") return this.say("TIP: pick any time. Each acts as its bar fills.", true);
     // 52 glyphs
     if (id === "react") return this.say("TIP: BRN+ice, CHL+bolt, PSN+fire: a status reacts!", true);
     if (id === "intent") return this.say(`TIP: the blinking >${this.foe.intentMove?.name} is the foe's next move.`, true);
@@ -5632,10 +5835,21 @@ export class BattleScene extends Phaser.Scene {
     Sfx.freeze();
     this.frozen = true;
     // a READY up is lost (reopenMenu, once the blow's action is done): the
-    // menu goes now, so nothing is picked off it meanwhile
+    // menu goes now, so nothing is picked off it meanwhile. A pick queued
+    // for that READY goes with it (to keep it for the READY after the thaw
+    // was to act two gauges on, on what the fight had been), and a list open
+    // for one while the gauge filled is shut, the menu dim (takesPress)
+    // until the thaw (loseTurn).
+    this.dropReserve();
     if (this.menuOpen && !this.menuAway) {
       this.menuAway = true;
       this.stowMenu();
+    } else if (!this.menuOpen) {
+      if (this.inItems) this.hideItems();
+      if (this.inSkills) this.hideSkills();
+      this.inItems = false;
+      this.inSkills = false;
+      if (!this.help.open) this.renderMenu();
     }
     this.updateStatus();
     this.setPlayerTint(FREEZE_TINT);
@@ -6850,6 +7064,9 @@ export class BattleScene extends Phaser.Scene {
     this.playerHpBar.setScale(barShare(GameState.player.hp, GameState.effMaxHp(), STAT_BAR_W), 1);
     this.playerMpBar.setScale(barShare(GameState.player.mp, GameState.player.maxMp, STAT_BAR_W), 1);
     this.syncLimit();
+    // the menu's greys follow (a SAP's MP, a HEAL's HP): lit while the gauge
+    // fills too, it is no longer redrawn only at a READY (paintMenu)
+    if (this.menuTexts[0]?.active && this.menuTexts[0].visible) this.paintMenu();
   }
 
   // the bar of the figures at (x, y): its dark track, and the fill returned

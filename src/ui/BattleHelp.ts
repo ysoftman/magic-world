@@ -44,7 +44,12 @@ const TEXT_X = (GAME_WIDTH - ROW_GLYPHS * 14) / 2;
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
 const rows = (): [string, string][] => [
-  ["READY", "Your bar full: act. The foe's fills as you pick."],
+  // a pick before it is queued (BattleScene reserve), gold till it goes; the
+  // touch line's cancel is on the hint line itself (TAP HERE:CANCEL). 59 / 58.
+  [
+    "READY",
+    keyHint("Your bar full: act. Pick early: it waits (gold); ESC drops.", "Your bar full: act. Pick early: it waits (gold) till then."),
+  ],
   ["TARGET", keyHint("T, SHIFT+T or a click: the gold-marked foe is hit.", "Tap a foe: the gold-marked one is the one you hit.")],
   ["ALL", `Hits every foe: the gold-marked in full, the rest ${pct(AOE_SPLASH)}.`],
   ["PARRY", keyHint(`Any key as a foe's blow lands: ${pct(PARRY_MULT)} damage.`, `Tap as a foe's blow lands: ${pct(PARRY_MULT)} damage.`)],

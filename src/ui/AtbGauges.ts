@@ -55,7 +55,8 @@ const LABELS: Record<GaugeRow, readonly [string, string]> = {
   foe: ["FOE", "#ff5555"],
 };
 // One fill for all three, light on the dark track (11:1): green, blue, red
-// and pink already mean HP, MP, the foe's HP and LIMIT a window away.
+// and pink already mean HP, MP, the foe's HP and LIMIT a window away. The
+// HERO bar's gold is a queued pick's (RESERVED_COLOR).
 const FILL_COLOR = 0xe2e8f0;
 // A full gauge waiting to act shows READY in the bar's place, in the full
 // LIMIT gauge's gold (BattleScene LIMIT_FULL_COLOR, 14.5:1 on the window), x
@@ -70,6 +71,12 @@ const FILL_COLOR = 0xe2e8f0;
 const READY_COLOR = "#fde047";
 const BLINK_ALPHA = 0.55;
 const BLINK_MS = 420;
+// A pick queued for the hero's READY (BattleScene reserve): the HERO bar
+// filled in READY's gold, the bar still showing how far it is (READY's
+// gold on BAR_TRACK, 10.4:1, near the plain fill's 11.1:1): the gold
+// says what goes when it is full, as the gold button and line under the
+// menu name it.
+const RESERVED_COLOR = 0xfde047;
 // the stat windows' depth (BattleScene STAT_DEPTH): over the effect sheets
 // (0) and the damage numbers (1), under the menu hint (30)
 const DEPTH = 10;
@@ -149,6 +156,11 @@ export class AtbGauges {
     row.share = snapped;
     row.isReady = ready;
     this.show(row);
+  }
+
+  /** the HERO bar in gold while a pick is queued for its READY, else its own fill */
+  setReserved(reserved: boolean): void {
+    this.rows.hero?.bar.setFillStyle(reserved ? RESERVED_COLOR : FILL_COLOR);
   }
 
   /** shows or hides the whole window, each row as its last set() left it */
