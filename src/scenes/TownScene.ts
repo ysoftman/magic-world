@@ -162,10 +162,11 @@ const EXIT_LABEL_GAP = 20;
 // A person's name tag shows only as the hero comes close: full within
 // NPC_TAG_NEAR, gone past NPC_TAG_FAR, by distance alone, so it never blinks.
 // A town tagged end to end was noise. The places keep theirs up — signs,
-// exits, HOME, and the SHOP and BLACKSMITH, which are where they stand.
+// exits, HOME, and the SHOP, BLACKSMITH, ARENA and GAMBLER, which are where
+// they stand.
 const NPC_TAG_NEAR = 2.5 * TILE;
 const NPC_TAG_FAR = 3.5 * TILE;
-const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
+const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH", "ARENA", "GAMBLER"]);
 // The HOME hint (buildHomeHint), by the door: a box in the dialogue box's
 // frame (DialogueBox's dialogueFrame: its foot at y 680 inside an 8px white
 // border, the same navy) with HOME on its speaker plate, and the lines in
