@@ -653,6 +653,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 
 - 완료되지 않은(진행 중) 작업이나 앞으로 작업할 내용은 루트의 `TODO.md`에 기록한다.
 - 작업을 완료하면 해당 항목을 `TODO.md`에서 삭제한다.
+- 사람 눈·귀나 실기기로만 확인할 수 있는 항목은 `TODO.md` 에 넣지 않는다(사용자 결정, 2026-11-28).
 
 ## 기타
 
@@ -842,7 +843,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   나머지 기술(learnLevel 높은 것부터)이고, soul-rise 는 HP 가 `SOUL_WARM_HP` 이하면 기술 앞, 아니면 뒤다. 처치를 뒤에 두면
   첫 턴 처치가 그 자리에서 구워져 멈췄다. 기술·보스 시트는 세션 내내 남는다.
 - 필드: `warmMoves`(sceneCommon)가 `MOVES_WARM_MS` 뒤 배운 기술 시트를 같은 순서로 넣는다.
-- 그 자리 굽기는 `pickSkill` 의 promise 체인에서 나서 rAF 간격으로만 잡힌다. 모바일 GPU 는 `TODO.md` 의 실기기 항목에서 잰다.
+- 그 자리 굽기는 `pickSkill` 의 promise 체인에서 나서 rAF 간격으로만 잡힌다.
 
 ## 필드 생물 (`src/ui/Critters.ts`)
 
@@ -942,4 +943,4 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   겹친다(노트북 스피커는 150Hz 아래를 거의 못 낸다).
 - 같은 이벤트는 16ms 안에 2번까지만 난다(`emitSfx`).
 - 재는 법: OfflineAudioContext 에 sfxBus → master 2.8 → 리미터 사본을 만들어 렌더하고, 소리 앞에 0.5초 무음을 둔다(없으면
-  Chrome 압축기가 첫 순간의 짧은 소리를 12~14dB 깎는다). 귀로 들어 볼 항목은 `TODO.md` 에 있다.
+  Chrome 압축기가 첫 순간의 짧은 소리를 12~14dB 깎는다).
