@@ -3,7 +3,7 @@ import { abyssOpen } from "../abyss";
 import { ARENA_RECOVER_PCT, type ArenaRun, arenaLineup, arenaOpen } from "../arena";
 import { OVERWORLD_THEME, Sfx } from "../audio";
 import { boardRankLines, nextBoardRank, takeBoardRank } from "../boardRank";
-import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD } from "../config";
+import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD, PIXEL } from "../config";
 import { canDeliver, deliver, deliveryFits, deliveryReward, materialName, rollDeliveryIfStale } from "../delivery";
 import { eventToday } from "../events";
 import {
@@ -70,7 +70,7 @@ import {
 import { allSpeciesCaught, CATCHABLE } from "../monsters";
 import { objectiveLine } from "../objective";
 import { PERKS, type PerkKey, perkDue } from "../perks";
-import { addGroundShadow, retroStyle, showToast, toastShowing } from "../pixelart";
+import { addGroundShadow, retroStyle, shadeTagsUnder, showToast, toastShowing } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { practiceEnemy, startPracticeRun } from "../practice";
 import {
@@ -111,11 +111,11 @@ import { BestiaryUI } from "../ui/BestiaryUI";
 import { BlacksmithUI } from "../ui/Blacksmith";
 import { CompanionSprite } from "../ui/CompanionSprite";
 import { addCritters } from "../ui/Critters";
-import { DialogueBox } from "../ui/DialogueBox";
+import { DialogueBox, dialogueFrame } from "../ui/DialogueBox";
 import { FarmUI } from "../ui/Farm";
 import { FishingUI } from "../ui/Fishing";
 import { addFootsteps } from "../ui/Footsteps";
-import { keyNames, usingPad } from "../ui/Gamepad";
+import { bindKeyHint, keyHint } from "../ui/Gamepad";
 import { addGuideArrow } from "../ui/GuideArrow";
 import { addHelpPopup } from "../ui/HelpPopup";
 import { HomeUI } from "../ui/HomeUI";
@@ -166,6 +166,35 @@ const EXIT_LABEL_GAP = 20;
 const NPC_TAG_NEAR = 2.5 * TILE;
 const NPC_TAG_FAR = 3.5 * TILE;
 const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
+// The HOME hint (buildHomeHint), by the door: a box in the dialogue box's
+// frame (DialogueBox's dialogueFrame: its foot at y 680 inside an 8px white
+// border, the same navy) with HOME on its speaker plate, and the lines in
+// retroStyle(6), 24px a glyph, 10px apart (retro has no leading of its own),
+// starting 24px in as the keyboard dialogue's text does. Its box is as tall
+// as its lines and 16px over and under them.
+// Keyboard: as wide as the dialogue box, x 196..1084 (border 188..1092,
+// right of the minimap's x 12..176). The widest line, "Z: REST, COOK, BUILD
+// C: NEW LOOK" (34 glyphs, 816px), runs x 220..1036, 48px inside its right
+// edge; a pad's "A: REST, COOK, BUILD" is 480px and "SLEEP UNTIL MORNING"
+// 456. Two lines (58px): box y 590..680, border 582..688, the plate's
+// retroStyle(4) HOME at x 212..292, y 562..582.
+// Touch keeps its d-pad, Z and ESC up beside it (the dialogue box hides the
+// d-pad and spans them), so the box is 528px wide, centred: x 376..904,
+// border 368..912, 110px right of the d-pad's > (x <= 258) and 48px left
+// of ESC (x >= 960); Z (x >= 1076) and the MENU column's band (x >= 1196,
+// y <= 476) are further off, and the minimap there ends at y 450. That fits
+// a line of 20 glyphs, 480px at x 400..880, 24px in either side, so the
+// keys take two lines, "Z: REST, COOK, BUILD" and "TAP HERE: NEW LOOK"
+// (432px), over the sleep line. Three lines (92px): box y 556..680, border
+// 548..688, the plate's retroStyle(6) HOME at x 392..504, y 520..548.
+const HOME_HINT_SIZE = 6;
+const HOME_HINT_LINE_GAP = 10;
+const HOME_HINT_PAD_X = 24;
+const HOME_HINT_PAD_Y = 16;
+const HOME_HINT_TOUCH_W = 528;
+// over the night shade (90), the area title (95) and the HUD (111), under
+// the panels it gives way to
+const HOME_HINT_DEPTH = 120;
 // The meadows' dressing, as tiles: flower patches and stones in the open
 // grass between the footpath, the groves and the slime meadows. Nothing
 // collides with them, a spot the map editor has turned into something other
@@ -259,7 +288,7 @@ const stepIn = (pos: { x: number; y: number }): { x: number; y: number } => {
 const caveStepOut = (): { x: number; y: number } => ({ x: CAVE_POS.x, y: CAVE_POS.y + TILE * 2.5 });
 
 // where a hero warped home (W in a field) is set down: on the tile row under
-// the house's door, in line with it (the HOME bubble and C reach from here),
+// the house's door, in line with it (the HOME hint and C reach from here),
 // read from HOUSE_POS each time so a map editor move carries over. Clear of
 // every talk spot by far (the nearest, the rank board, is over 130px off) and
 // walkable on the shipped map; create() falls back to the spawn if not.
@@ -331,11 +360,17 @@ export class TownScene extends Phaser.Scene {
   private night!: NightOverlay;
   private touch?: TouchControls;
   private homeLabel!: PixelText;
-  private homeBubble!: Phaser.GameObjects.Container;
-  private homeBubbleText!: PixelText;
-  // the bubble box's height (buildHomeBubble), for homeBubbleY
-  private homeBubbleH = 0;
-  private bubbleVisible = false;
+  // the HOME hint (buildHomeHint): its frame, plate and lines, the text its
+  // box was last sized to (layoutHomeHint), and whether it is up
+  private homeHint!: {
+    border: Phaser.GameObjects.Rectangle;
+    box: Phaser.GameObjects.Rectangle;
+    plate: Phaser.GameObjects.Rectangle;
+    plateText: PixelText;
+    text: PixelText;
+  };
+  private homeHintLaid = "";
+  private homeHintShown = false;
   private resting = false;
   private enteringDungeon = false;
   private enteringForest = false;
@@ -468,10 +503,7 @@ export class TownScene extends Phaser.Scene {
         .setDepth(11),
     );
     this.fixedLabels.push(rectOf(this.homeLabel));
-    this.homeBubble = this.track("HOUSE_POS", this.buildHomeBubble());
-    // the bubble replaces the HOME tag up close, so it counts as one too
-    this.fixedLabels.push(rectOf(this.homeBubble));
-    this.homeBubble.setVisible(false);
+    this.buildHomeHint();
 
     this.addNpc("NPC_POS", NPC_POS, "ELDER", 0xffffff, "#9f9fd0");
     this.addNpc("SHOP_POS", SHOP_POS, "SHOP", 0xffd166);
@@ -787,7 +819,7 @@ export class TownScene extends Phaser.Scene {
         if (this.keyG.ctrlKey) this.gCheatQueued = true;
       });
     }
-    // C at HOME: a new look (the bubble says so; on touch the bubble is tapped)
+    // C at HOME: a new look (the HOME hint says so; on touch the hint is tapped)
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.C).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
       if (!e.repeat) this.cQueued = true;
     });
@@ -835,7 +867,7 @@ export class TownScene extends Phaser.Scene {
       [
         ["HJKL", "MOVE"],
         ["Z", "TALK/OK"],
-        // only by the door (nearHouse), as the HOME bubble says
+        // only by the door (nearHouse), as the HOME hint says
         ["C", "LOOK@HOME"],
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
@@ -918,8 +950,8 @@ export class TownScene extends Phaser.Scene {
     // didn't deploy" — say so on screen instead, and say how to undo it.
     if (hasMapOverride()) {
       const note = this.add
-        // top right, under the HUD: the top left is where the HOME bubble
-        // opens and the bottom corners are the minimap and the key hints.
+        // top right, under the HUD: the bottom left is the minimap's and the
+        // bottom middle the HOME hint's (the dialogue box's place).
         // Below a two-line toast (y 100..152): level with the toast line, a
         // long one ran into it ("MARKET DAY! SHOP PRICES ..." over "MAP
         // EDITED"). Clear of the touch menu strip (x >= 1222), outlined like
@@ -931,8 +963,8 @@ export class TownScene extends Phaser.Scene {
         .setDepth(120);
       // A burst of achievements wraps to three lines or more (y 100..172 for
       // three, past this line's top at 160), with no bound on how many, so
-      // like the HOME bubble it steps aside while a toast is up (1.3s, news
-      // 1.3s to 4.4s by its length: pixelart.ts toastHold).
+      // it steps aside while a toast is up (1.3s, news 1.3s to 4.4s by its
+      // length: pixelart.ts toastHold).
       const stepAside = () => note.setVisible(!toastShowing(this));
       this.events.on(Phaser.Scenes.Events.UPDATE, stepAside);
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, stepAside));
@@ -1159,70 +1191,79 @@ export class TownScene extends Phaser.Scene {
     this.addSign(landmark, sign, name, EXIT_LABEL_COLOR, dy !== 0);
   }
 
-  // The last line follows rest(): only a night's sleep moves the clock. The
-  // first names the look change beside HOME rather than taking a fourth line,
-  // whose taller bubble would drop its tail onto the hero's head. At
-  // retroStyle(5) (20px a glyph) "Z: REST, COOK, BUILD" is the widest line
-  // either way (400px; "HOME  TAP: NEW LOOK" 380, "SLEEP UNTIL MORNING" 380,
-  // "SLEEP AFTER 20:00" 340), so the box sized once below fits every swap.
-  // With a pad in use the lines name its buttons ("A: REST, COOK, BUILD", as
-  // wide), and the first is HOME alone: no button sends C. updateHomeBubble
-  // rewrites them every frame by the door, so a switch shows at once.
-  private homeBubbleLines(): string {
+  // Two lines on a keyboard, three on touch (HOME_HINT_TOUCH_W). The last
+  // follows rest(): only a night's sleep moves the clock. With a pad in use
+  // the key line names its button ("A: REST, COOK, BUILD") and C drops out,
+  // as no button sends it; on touch C is a tap on the hint itself.
+  private homeHintLines(): string {
     return [
-      usingPad() ? "HOME" : `HOME  ${isTouchDevice() ? "TAP" : "C"}: NEW LOOK`,
-      `${keyNames("Z")}: REST, COOK, BUILD`,
+      keyHint("Z: REST, COOK, BUILD   C: NEW LOOK", "Z: REST, COOK, BUILD\nTAP HERE: NEW LOOK"),
       isNight() ? "SLEEP UNTIL MORNING" : "SLEEP AFTER 20:00",
     ].join("\n");
   }
 
-  private buildHomeBubble(): Phaser.GameObjects.Container {
-    const text = this.add
-      .pixelText(0, 0, this.homeBubbleLines(), retroStyle(5, "#f5f5f5"))
-      .setOrigin(0.5)
-      .setAlign("center")
-      .setLineSpacing(4);
-    this.homeBubbleText = text;
-    const pad = 20;
-    const w = text.width + pad * 2;
-    const h = text.height + pad * 2;
-    const border = this.add.rectangle(0, 0, w + 8, h + 8, 0xffffff).setOrigin(0.5);
-    const box = this.add.rectangle(0, 0, w, h, 0x0b0b2b).setOrigin(0.5);
-    // a tap on the bubble is touch's C (it only shows by the door), and
-    // like C is dropped once the town is leaving (FieldKeys.leaving)
-    box.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
-      if (this.bubbleVisible && !this.uiBlocking() && !this.fieldKeys.leaving()) this.openLookPicker();
-    });
-    const tail = this.add
-      .triangle(0, h / 2 + 4, -24, 0, 24, 0, 0, 28, 0x0b0b2b)
-      .setStrokeStyle(2, 0xffffff)
-      .setOrigin(0.5);
-    this.homeBubbleH = h;
-    // a new bubble starts hidden (create), and so does the flag that tells
-    // updateHomeBubble it's up: kept from the last town (Phaser reuses the
-    // scene), a restart by the door (a season's turn, back from the title)
-    // left the bubble hidden and the HOME tag up until the hero walked off
-    this.bubbleVisible = false;
-    // The camera never scrolls past the map's left edge, nor past its right
-    // or bottom edge but on touch, and then only by the strips there
-    // (boundCameraToMap), so clamping the bubble to the map keeps it fully
-    // on screen even for a house in a far corner. The top is homeBubbleY's.
-    const x = Phaser.Math.Clamp(HOUSE_POS.x + TILE, w / 2 + 8, MAP_W * TILE - w / 2 - 8);
-    return this.add.container(x, this.homeBubbleY(), [border, box, text, tail]).setDepth(12);
+  // What the door offers, in the dialogue box's place and frame at the foot
+  // of the screen while the hero stands by it (nearHouse), with HOME on the
+  // box's speaker plate. It was a bubble over the house, which had to dodge
+  // the HUD, the toast line and the hero's head as the camera followed the
+  // hero down; fixed to the screen it dodges none of them. It takes no keys,
+  // so the hero walks on with it up, and it goes while a talk (which opens in
+  // its place) or a panel is up, or the town is fading out (updateHomeHint).
+  private buildHomeHint(): void {
+    const fixed = <T extends Phaser.GameObjects.Rectangle | PixelText>(o: T, depth: number): T => {
+      o.setScrollFactor(0)
+        .setDepth(HOME_HINT_DEPTH + depth)
+        .setVisible(false);
+      return o;
+    };
+    const frame = dialogueFrame();
+    const border = fixed(this.add.rectangle(0, 0, 0, 0, 0xffffff).setOrigin(0), 0);
+    const box = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
+    const plate = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
+    const plateText = fixed(this.add.pixelText(0, 0, "HOME", retroStyle(frame.nameSize, "#ffd166")), 2);
+    const text = fixed(this.add.pixelText(0, 0, "", retroStyle(HOME_HINT_SIZE, "#f5f5f5")).setLineSpacing(HOME_HINT_LINE_GAP), 2);
+    // a tap on it is touch's C (nearHouse: the hint is only up there), and
+    // like C is dropped under a panel and once the town is leaving
+    // (FieldKeys.leaving). The frame's box, sized in layoutHomeHint.
+    border
+      .setInteractive({
+        hitArea: new Phaser.Geom.Rectangle(0, 0, 0, 0),
+        hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+        useHandCursor: true,
+      })
+      .on("pointerdown", () => {
+        if (this.homeHintShown && !this.uiBlocking() && !this.fieldKeys.leaving()) this.openLookPicker();
+      });
+    // a map tag the lines come over steps back, as under the toast
+    shadeTagsUnder(this, text);
+    shadeTagsUnder(this, plateText);
+    this.homeHint = { border, box, plate, plateText, text };
+    // Phaser reuses the scene: a restart by the door (a season's turn, back
+    // from the title) kept the last town's "up" and left this one hidden
+    this.homeHintShown = false;
+    bindKeyHint(text, () => this.homeHintLines());
+    this.layoutHomeHint();
   }
 
-  // The bubble's spot over the house, read from HOUSE_POS each time so a map
-  // editor move (moveLandmark) carries over. boundCameraToMap lets the camera
-  // rise STATUS_HUD_HEIGHT above the map (an empty strip behind the HUD), and
-  // the bubble's top stays at least that far into the map. That clears the
-  // HUD only with the camera at its highest, though: the bubble shows up to
-  // 144px below the door (nearHouse), the camera follows the hero down, and
-  // the bubble rose into the toast line and then under the HUD, its first
-  // line hidden. So with the HUD up, updateHomeBubble also keeps it under
-  // the HUD on screen.
-  private homeBubbleY(): number {
-    const h = this.homeBubbleH;
-    return Phaser.Math.Clamp(HOUSE_POS.y + TILE - h / 2 - 32, STATUS_HUD_HEIGHT + h / 2, MAP_H * TILE - h / 2 - 8);
+  // the box sized to its lines (two; three on touch with no pad in use), its
+  // foot on the dialogue box's, the plate on its top edge
+  private layoutHomeHint(): void {
+    const { border, box, plate, plateText, text } = this.homeHint;
+    const frame = dialogueFrame();
+    const b = frame.border;
+    const w = isTouchDevice() ? HOME_HINT_TOUCH_W : frame.right - frame.left;
+    const left = GAME_WIDTH / 2 - w / 2;
+    const h = text.height + 2 * HOME_HINT_PAD_Y;
+    const top = frame.bottom - h;
+    const textX = left + HOME_HINT_PAD_X;
+    box.setPosition(left, top).setSize(w, h);
+    border.setPosition(left - b, top - b).setSize(w + 2 * b, h + 2 * b);
+    (border.input?.hitArea as Phaser.Geom.Rectangle | undefined)?.setTo(0, 0, w + 2 * b, h + 2 * b);
+    text.setPosition(textX, top + HOME_HINT_PAD_Y);
+    const plateY = top - b - frame.nameSize * PIXEL - frame.namePadTop;
+    plate.setPosition(textX - frame.namePadX, plateY).setSize(plateText.width + 2 * frame.namePadX, plateText.height + frame.namePadTop);
+    plateText.setPosition(textX, plateY + frame.namePadTop);
+    this.homeHintLaid = text.text;
   }
 
   private openLookPicker(): void {
@@ -1241,38 +1282,21 @@ export class TownScene extends Phaser.Scene {
     return dx * dx + dy * dy <= 144 * 144;
   }
 
-  private updateHomeBubble(): void {
-    // its spot, or lower when the camera has followed the hero down, so the
-    // first line starts 4px under the HUD (the text is the box less its 20px
-    // padding). The padding and border may tuck under the HUD bar: holding
-    // the whole border clear of it put the box's bottom over the FARM sign's
-    // tag, up to 16px of it, at the south edge of nearHouse's radius
-    const spot = this.homeBubbleY();
-    const underHud = this.cameras.main.scrollY + STATUS_HUD_HEIGHT + 4 + (this.homeBubbleH - 40) / 2;
-    this.homeBubble.y = GameState.hudVisible ? Math.max(spot, underHud) : spot;
-    const near = this.nearHouse();
-    // dusk or dawn can pass while the hero stands by the door
-    if (near) this.homeBubbleText.setText(this.homeBubbleLines());
-    // A toast's line (y 100..124, a wrapped one to 152) crossed the bubble
-    // with the HUD hidden or the camera partway down, so the bubble steps
-    // aside while one is up (1.3s, news to 4.4s: pixelart.ts toastHold). The
-    // HOME tag stays down meanwhile: the hero is at the door, and it would
-    // only flash up in the bubble's place. C (nearHouse) still works; a tap
-    // waits for the bubble to come back.
-    const shown = near && !toastShowing(this);
-    this.homeLabel.setVisible(!near);
-    if (shown === this.bubbleVisible) return;
-    this.bubbleVisible = shown;
-    this.homeBubble.setVisible(shown);
+  private updateHomeHint(): void {
+    const shown = this.nearHouse() && !this.uiBlocking() && !this.fieldKeys.leaving();
+    const { text } = this.homeHint;
     if (shown) {
-      this.tweens.killTweensOf(this.homeBubble);
-      this.homeBubble.setAlpha(0);
-      this.tweens.add({
-        targets: this.homeBubble,
-        alpha: 1,
-        duration: 160,
-      });
+      // dusk or dawn can pass while the hero stands by the door (a pad's
+      // press rewrites the keys on its own: bindKeyHint)
+      if (text.text !== this.homeHintLines()) bindKeyHint(text, () => this.homeHintLines());
+      if (text.text !== this.homeHintLaid) this.layoutHomeHint();
     }
+    if (shown === this.homeHintShown) return;
+    this.homeHintShown = shown;
+    const parts = Object.values(this.homeHint);
+    this.tweens.killTweensOf(parts);
+    for (const part of parts) part.setVisible(shown).setAlpha(shown ? 0 : 1);
+    if (shown) this.tweens.add({ targets: parts, alpha: 1, duration: 160 });
   }
 
   private enterDungeon(): void {
@@ -1400,7 +1424,7 @@ export class TownScene extends Phaser.Scene {
     }
     this.updateStatus();
     this.updateDayNight();
-    this.updateHomeBubble();
+    this.updateHomeHint();
     this.updateForestGate();
     this.updateSnowGate();
     this.updateVolcanoGate();

@@ -193,6 +193,35 @@ const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motio
 // too, so that page packs as many rows as it shows.
 const joinPage = (page: readonly string[]): string => page.join(" ").replace(/^\n+/, "");
 
+/**
+ * The box's place in this device's layout: its inner left and right edges and
+ * foot, the white border round them, where its text starts, and its speaker
+ * plate (retroStyle size and padding). For a line shown in the box's place
+ * while no talk is up (TownScene's HOME hint), so the two keep together.
+ */
+export function dialogueFrame(): {
+  left: number;
+  right: number;
+  bottom: number;
+  border: number;
+  textX: number;
+  nameSize: number;
+  namePadX: number;
+  namePadTop: number;
+} {
+  const lay = isTouchDevice() ? TOUCH : KEYBOARD;
+  return {
+    left: GAME_WIDTH / 2 - lay.boxW / 2,
+    right: GAME_WIDTH / 2 + lay.boxW / 2,
+    bottom: lay.boxTop + lay.boxH,
+    border: BORDER,
+    textX: lay.textX,
+    nameSize: lay.nameSize,
+    namePadX: NAME_PAD_X,
+    namePadTop: NAME_PAD_TOP,
+  };
+}
+
 export class DialogueBox {
   private scene: Phaser.Scene;
   private lines: string[] = [];
