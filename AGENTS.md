@@ -143,13 +143,13 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 ### 필드 씬 공통(`sceneCommon`)
 
-- 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·CTRL+O·Q, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
+- 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
   TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고 update() 에서 `takeSystemKeys(hud)` → `takeMapKey` → quitting 가드 →
   `takeQuitKey` 순으로 부른다(마을은 T 를 Q 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·C·R·G·F2)만
   씬이 등록한다. 공통 키를 더하면 `FieldKey` 타입·생성자와 TouchControls 의 `MENU` 를 같이 고친다.
 - 키를 누른 채 씬이 바뀌면 새 씬은 반복 keydown 을 첫 DOWN 으로 받는다. 그래서 `FieldKeys` 는 반복을 버리고 씬이 등록하는 키도
   `!e.repeat` 일 때만 담는다(I 를 누른 채 마을에 들어서면 가방이 열렸다).
-- Q 는 `takeQuitKey` 가 대화창으로 묻고 `quit()` 은 `quitting = true` 뒤 `saveAndQuit(this)` 다. 새 필드 씬도 DialogueBox 와 이
+- 종료는 vim 의 `:q`(`:` 바로 다음 `q`, 맨 Q 는 패드 R3 의 합성 이벤트만)이고 `takeQuitKey` 가 대화창으로 묻고 `quit()` 은 `quitting = true` 뒤 `saveAndQuit(this)` 다. 새 필드 씬도 DialogueBox 와 이
   두 줄을 넣는다.
 - W(마을 HOME 문 앞으로 워프)는 `new FieldKeys(this, { warp: true })` 로만 등록하고(마을은 안 함) `takeQuitKey` 바로 뒤
   `takeWarpKey(막힘 || 나가는 중 플래그, () => this.warpHome())` 로 받는다. `warpHome()` 은 `askWarpHome`(ESC 는 NO), YES 면

@@ -291,7 +291,7 @@ export class SnowScene extends Phaser.Scene {
         ["M", "MUTE"],
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
-        ["Q", "QUIT"],
+        [":q", "QUIT"],
         ["?", "HELP"],
       ],
       // the golem, until it falls; then the chain's current step, as the

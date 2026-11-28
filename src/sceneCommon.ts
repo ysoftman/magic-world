@@ -1729,7 +1729,7 @@ export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "U" | "CTR
 /**
  * S (the HUD) and CTRL+S (save), M (mute), T (the minimap), the panels' I B
  * A U and CTRL+O (the settings; a bare O does nothing) — the journal is U
- * because the town's map editor has R and X — and Q (quit). The browser's
+ * because the town's map editor has R and X — and :q (quit). The browser's
  * own CTRL+S and CTRL+O are held off by holdCtrlChords, which a new CTRL
  * chord joins. A keydown only queues its key and update() takes it, each at
  * its own point in the frame, so a frame still handles them in the scene's
@@ -1776,7 +1776,15 @@ export class FieldKeys {
     on(K.U, "U");
     // the touch column's O and a pad's Start send it with Ctrl (sendKey)
     on(K.O, (e) => (e.ctrlKey ? "CTRL+O" : null));
-    on(K.Q, "Q");
+    // quit is vim's :q (a q right after a ":"); a bare Q only from a pad's R3 (sendKey's untrusted event)
+    on(K.Q, (e) => (e.isTrusted ? null : "Q"));
+    let colon = false;
+    const vimQuit = (e: KeyboardEvent): void => {
+      if (colon && e.key.toLowerCase() === "q" && !e.repeat) this.queued.add("Q");
+      if (e.key !== "Shift") colon = e.key === ":";
+    };
+    kb.on("keydown", vimQuit);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => kb.off("keydown", vimQuit));
     // W, the warp home: the fields only, the town is where it goes
     if (warp) on(K.W, "W");
   }

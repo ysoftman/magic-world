@@ -347,7 +347,7 @@ export class VolcanoScene extends Phaser.Scene {
         ["M", "MUTE"],
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
-        ["Q", "QUIT"],
+        [":q", "QUIT"],
         ["?", "HELP"],
       ],
       // the drake, until it falls; then the chain's current step, as the

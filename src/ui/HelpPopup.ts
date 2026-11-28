@@ -38,7 +38,7 @@ const TOUCH_KEYS: Record<string, [string, string] | null> = {
   HJKL: ["D-PAD", "MOVE"],
   C: ["HOME", "TAP: LOOK"],
   "CTRL+O": ["O", "SETUP/QUIT"],
-  Q: null,
+  ":q": null,
   S: null,
   M: null,
   F2: null,

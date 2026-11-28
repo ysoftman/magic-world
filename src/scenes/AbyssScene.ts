@@ -505,7 +505,7 @@ export class AbyssScene extends Phaser.Scene {
         ["M", "MUTE"],
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
-        ["Q", "QUIT"],
+        [":q", "QUIT"],
         ["?", "HELP"],
       ],
       // built per visit, so back from felling the guardian it says what's next
