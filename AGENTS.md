@@ -662,6 +662,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 빌드: `bun run build`. Phaser 는 `src/vendor.ts` 로 따로 청크가 되어 게임만 바꾼 배포에서 캐시가 남는다. dev 전용 코드는
   `process.env.NODE_ENV !== "production"` 으로 가른다. Bun 은 `import.meta.env` 를 바꿔 넣지 않는다(`import.meta.env.DEV` 를
   남긴 배포판이 마을 진입에서 죽었다).
+- 타이틀 오른쪽 위 빌드 표시(`TitleScene` 의 `STAMP_X`)는 버전 태그 줄 아래 빌드 시각 줄이다. 해시와 시각(UTC ISO `BUILT_AT`)은
+  `scripts/buildInfoPlugin.ts` 가 `src/buildInfo.ts` 를 바꿔 넣는다. 커밋 시각이 아니라 빌드 시각인 것은 CI 빌드가 곧 Pages 배포라
+  같은 커밋을 다시 배포해도 바뀌어서다. 화면은 보는 사람의 로컬 24시간제(`2026-11-28 12:40`)이고, dev 서버는 첫 번들 시각에
+  `DEV` 를 붙인다. 플러그인은 서버를 띄울 때 읽으니 고치면 dev 서버를 다시 띄운다. 글자는 키보드 retroStyle(2)·터치 3(snap 이
+  없어 짝수의 이점이 없다)이고, 해시가 길어져도 별을 뺀 구석(x 1000 오른쪽·y 44 위)을 넘지 않게 한다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/` 에 둔다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.

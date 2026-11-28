@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { Sfx, TITLE_THEME } from "../audio";
+import { BUILT_AT } from "../buildInfo";
 import { GAME_HEIGHT, GAME_WIDTH, VERSION_TAG } from "../config";
 import { warmBattleFx, warmEncounterOut } from "../fx";
 import {
@@ -104,6 +105,36 @@ const MENU_STROKE = 6;
 // taps land on a padded box, not just the glyphs
 const BUTTON_PAD = 12;
 
+// The build stamp, top right: the version tag over when the bundle was built,
+// so a new deploy shows at a glance (CI's build is the Pages deploy, so a
+// re-run of the same commit shows too, where the commit's time would not).
+// retroStyle(2) on a keyboard's screen: Press Start 2P at its own 8px grid, a
+// glyph pixel a game pixel, crisp at the snapped scales (8 CSS px at 1x, 6 at
+// 0.75). A phone's FIT scale (0.5..0.57) left that at 4 CSS px, too small to
+// read off, so touch takes 3 (6..7 CSS px; unsnapped, its pixels are uneven
+// at any size). The longest lines, "v0.1.0-3a09b68" and "DEV 2026-11-28
+// 12:40" (14 and 20 glyphs, a release's time 16), are 112 and 160px at 2
+// (x 1104..1264, y 12..20 and 24..32) and 168 and 240px at 3 (x 1024..1264,
+// y 12..24 and 30..42): each hash digit past 7 is a glyph further left. Both
+// stay inside the corner the backdrop keeps its stars out of, x > 1000 and
+// y < 44 (backdrops.ts). Nothing else is drawn up here but the toast, at most
+// 604px wide centred (x 338..942). DIM_TEXT, 4.86:1 on this sky; #666688 at
+// 3.4:1 was too faint to read the hash off.
+const STAMP_X = GAME_WIDTH - 16;
+const STAMP_Y = 12;
+
+// BUILT_AT in the viewer's own time, 24-hour, "2026-11-28 12:40", or "" with
+// none (a bundle the plugin didn't build; undefined from a dev server started
+// before the plugin baked one). The dev server's is its first bundle's, marked
+// DEV.
+function builtLabel(): string {
+  const t = new Date(BUILT_AT);
+  if (Number.isNaN(t.getTime())) return "";
+  const two = (n: number) => String(n).padStart(2, "0");
+  const when = `${t.getFullYear()}-${two(t.getMonth() + 1)}-${two(t.getDate())} ${two(t.getHours())}:${two(t.getMinutes())}`;
+  return process.env.NODE_ENV !== "production" ? `DEV ${when}` : when;
+}
+
 type Mode = "menu" | "confirmDelete" | "confirmNew" | "confirmPlus" | "confirmRestore" | "confirmPurge";
 
 // GameState.save() reports a full storage instead of throwing; this tells
@@ -151,14 +182,11 @@ export class TitleScene extends Phaser.Scene {
     this.add.pixelText(GAME_WIDTH / 2, 368, "A TALE OF MAGIC", retroStyle(8, "#c4b5fd")).setOrigin(0.5);
     this.add.pixelText(GAME_WIDTH / 2, 416, "AND ADVENTURE", retroStyle(8, "#c4b5fd")).setOrigin(0.5);
 
-    // Top right, not bottom right: with the commit hash, "v0.1.0-3a09b68" is
-    // 14 x 16 = 224px (x 1040..1264, y 12..28), and down at y 692..708 it ran
-    // into the menu's second row (x 211..1069, y 669..699) — every glyph more
-    // in the hash is 16px further left. Nothing else is drawn up here but the
-    // toast, at most 604px wide centred (x 338..942), and the backdrop keeps its
-    // stars out from behind it (backdrops.ts). DIM_TEXT, not #666688: 3.4:1 on
-    // this sky was too faint to read the hash off.
-    this.add.pixelText(GAME_WIDTH - 16, 12, VERSION_TAG, retroStyle(4, DIM_TEXT)).setOrigin(1, 0);
+    // Top right, not bottom right, where the tag ran into the menu's second
+    // row (x 211..1069, y 669..699); half a glyph between the lines (STAMP_X)
+    const stampSize = isTouchDevice() ? 3 : 2;
+    for (const [i, line] of [VERSION_TAG, builtLabel()].filter(Boolean).entries())
+      this.add.pixelText(STAMP_X, STAMP_Y + i * 6 * stampSize, line, retroStyle(stampSize, DIM_TEXT)).setOrigin(1, 0);
 
     // one card per slot; tapping a card picks that slot, tapping the picked
     // one again is ENTER (continue it, or start a new game in it)
