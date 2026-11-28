@@ -137,7 +137,22 @@
 // fight and a foe, the foe's share against the lone fight's, the clock's
 // seconds); --pack 1 alone is the run above.
 
-import { type AtbActor, advanceAtb, createAtb, dropAtb, FOE_ACTORS, foeActor, MAX_STEP_MS, spendAtb } from "../src/atb";
+import {
+  type AtbActor,
+  advanceAtb,
+  BOSS_FILL_MULT,
+  COMPANION_FILL_MS,
+  createAtb,
+  dropAtb,
+  FOE_ACTORS,
+  FOE_FILL_MS,
+  FOE_START,
+  foeActor,
+  HERO_FILL_MS,
+  heroFillMs,
+  MAX_STEP_MS,
+  spendAtb,
+} from "../src/atb";
 import type { AttrKey, Attrs } from "../src/attributes";
 import type { BossTell, Edge, Skill, SkillEffect, Spell } from "../src/battleRules";
 import type { EquipmentKey } from "../src/gameState";
@@ -301,6 +316,7 @@ if (args.includes("--help") || args.includes("-h")) {
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
                     [--think MS [--think-spread MS] | --turns] [--attrs spd=N,crit=N,regen=N] [--wear ACCESSORY]
+                    [--fill-scale X] [--hero-fill MS] [--companion-fill MS] [--foe-fill MS] [--boss-fill X]
                     [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y..]] [--pack-first MS]
                      [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]] [--aoe-splash S]
        bun run sim:battle --skill-table
@@ -308,6 +324,11 @@ if (args.includes("--help") || args.includes("-h")) {
   --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
   --think-spread  each pick --think plus or minus up to this many ms, evenly drawn (default 0: every pick --think)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
+  --fill-scale  every ATB fill time (hero, WOLF, foe) and a pack's first-blow gaps (pack.ts PACK_GAP_MS) x X: the clock X as long (default 1)
+  --hero-fill  the hero's fill time at SPD 0 in ms, in place of atb.ts HERO_FILL_MS (x --fill-scale if not given)
+  --companion-fill  the WOLF's fill time in ms, in place of COMPANION_FILL_MS (the same)
+  --foe-fill   a foe's fill time in ms, in place of FOE_FILL_MS (the same); a pack's first blow follows it as pack.ts PACK_FIRST_MS does
+  --boss-fill  a boss's or giant's fill time multiplier, in place of BOSS_FILL_MULT (default ${BOSS_FILL_MULT})
   --attrs      the hero's SPD, CRIT and REGEN set (attributes.ts; the rest the level's and gear's), spd=0,crit=10,regen=0 the hero before them
   --wear       an accessory worn in every column (EQUIPMENT key: amulet, swiftRing...; --talisman's TALISMAN otherwise)
   --boss       one boss instead of all five
@@ -387,6 +408,25 @@ if (!(THINK_SPREAD >= 0 && THINK_SPREAD <= THINK)) {
   process.exit(1);
 }
 const TURNS = args.includes("--turns");
+// --fill-scale X, --hero-fill MS, --companion-fill MS, --foe-fill MS and
+// --boss-fill X: the ATB fill times in place of atb.ts's, to search a retempo
+// before writing it in. A gauge's start share stays atb.ts's (HERO_START...),
+// so its first action comes at that share of the new time; a pack's leader
+// first full at --foe-fill x (1 - FOE_START) as pack.ts PACK_FIRST_MS says,
+// the rest PACK_GAP_MS x --fill-scale apart (the whole clock scaled).
+// Left out, every one is atb.ts's and the run is the one above. With no
+// stage time only the ratios count: --fill-scale 0.5 --think 500 replays the
+// default run fight for fight (a seeded Math.random, 2026-11-28), its clock's
+// seconds halved, so a faster clock is a slower pick here.
+const FILL_SCALE = Number(opt("fill-scale") ?? 1);
+const HERO_FILL = Number(opt("hero-fill") ?? HERO_FILL_MS * FILL_SCALE);
+const COMPANION_FILL = Number(opt("companion-fill") ?? COMPANION_FILL_MS * FILL_SCALE);
+const FOE_FILL = Number(opt("foe-fill") ?? FOE_FILL_MS * FILL_SCALE);
+const BOSS_FILL = Number(opt("boss-fill") ?? BOSS_FILL_MULT);
+if (![FILL_SCALE, HERO_FILL, COMPANION_FILL, FOE_FILL, BOSS_FILL].every((x) => Number.isFinite(x) && x > 0)) {
+  console.error("--fill-scale, --hero-fill, --companion-fill, --foe-fill and --boss-fill take over 0");
+  process.exit(1);
+}
 // --attrs spd=N,crit=N,regen=N: those attributes set, whatever the level and gear say
 const ATTRS_SET: Partial<Attrs> = Object.fromEntries(
   (opt("attrs") ?? "")
@@ -529,8 +569,12 @@ const perSize = (arg: string | undefined, base: Readonly<Record<number, number>>
   return Object.fromEntries(PACK_SIZES_OVER_1.map((n, i) => [n, values[Math.min(i, values.length - 1)]]));
 };
 const FILL_MULT = perSize(opt("pack-fill"), PACK_FILL_MULT);
-const FIRST_MS = Number(opt("pack-first") ?? PACK_FIRST_MS);
-const GAP_MS = perSize(opt("pack-gap"), PACK_GAP_MS);
+// PACK_FIRST_MS is FOE_FILL_MS x (1 - FOE_START): --foe-fill moves it the same
+const FIRST_MS = Number(opt("pack-first") ?? (FOE_FILL === FOE_FILL_MS ? PACK_FIRST_MS : FOE_FILL * (1 - FOE_START)));
+const GAP_MS = perSize(
+  opt("pack-gap"),
+  Object.fromEntries(PACK_SIZES_OVER_1.map((n) => [n, FILL_SCALE === 1 ? PACK_GAP_MS[n] : PACK_GAP_MS[n] * FILL_SCALE])),
+);
 const PACK_HP = Number(opt("pack-hp") ?? 1);
 const SIZE_WEIGHTS: Record<number, number> = opt("pack-weights")
   ? Object.fromEntries((opt("pack-weights") ?? "").split(",").map((w) => w.split(":").map(Number)))
@@ -1325,12 +1369,23 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
   // companion, foe, foe1 .. foe4 on a tie). A pack's foes fill slower, the
   // leader first full when a lone foe is and the rest seconds apart after it
   // (pack.ts packGauges).
+  // (--foe-fill and --boss-fill go in as foeMult over atb.ts's FOE_FILL_MS,
+  // boss left false; --hero-fill and --companion-fill are set on the clock)
+  const foeScale = FOE_FILL / FOE_FILL_MS;
+  const bossMult = foes.some((f) => !!(f.foe.boss || f.foe.giant)) ? BOSS_FILL : 1;
   const clock = createAtb({
     companion: wolf,
     spd: hero.attrs.spd,
-    boss: foes.some((f) => !!(f.foe.boss || f.foe.giant)),
-    ...(n > 1 ? { foes: n, foeMult: FILL_MULT[n], ...packGauges(n, { fill: FILL_MULT[n], firstMs: FIRST_MS, gapMs: GAP_MS[n] }) } : {}),
+    ...(n > 1
+      ? {
+          foes: n,
+          foeMult: foeScale * bossMult * FILL_MULT[n],
+          ...packGauges(n, { fill: foeScale * FILL_MULT[n], firstMs: FIRST_MS, gapMs: GAP_MS[n] }),
+        }
+      : { foeMult: foeScale * bossMult }),
   });
+  if (HERO_FILL !== HERO_FILL_MS) clock.ms.hero = heroFillMs(hero.attrs.spd) * (HERO_FILL / HERO_FILL_MS);
+  if (wolf && COMPANION_FILL !== COMPANION_FILL_MS) clock.ms.companion = COMPANION_FILL;
   const queue: AtbActor[] = [];
   // ms the hero's open menu has left (--think); null while its gauge fills
   let menu: number | null = null;
@@ -1651,8 +1706,13 @@ const kit = [
   MEAL && `meal ${MEAL}`,
   GREEDY && (SKILLS_ON ? "greedy, SKILLs" : "greedy, spells only"),
 ].filter(Boolean);
+// the fill times when any is set off atb.ts's
+const fillNote =
+  HERO_FILL !== HERO_FILL_MS || COMPANION_FILL !== COMPANION_FILL_MS || FOE_FILL !== FOE_FILL_MS || BOSS_FILL !== BOSS_FILL_MULT
+    ? `, fills hero ${HERO_FILL}ms WOLF ${COMPANION_FILL}ms foe ${FOE_FILL}ms boss x${BOSS_FILL}`
+    : "";
 console.log(
-  `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}${THINK_SPREAD > 0 ? `±${THINK_SPREAD}` : ""}ms to pick`}, ${N} fights a cell, day, HARD ${NG}, ` +
+  `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}${THINK_SPREAD > 0 ? `±${THINK_SPREAD}` : ""}ms to pick${fillNote}`}, ${N} fights a cell, day, HARD ${NG}, ` +
     `${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
     `${POTIONS} POTION(s), WOLF bond ${BOND ?? "min(5, floor(level/4))"}${kit.length > 0 ? ` | ${kit.join(", ")}` : ""}`,
 );
