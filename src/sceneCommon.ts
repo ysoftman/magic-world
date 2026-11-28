@@ -751,8 +751,8 @@ export function addTownExitLabel(scene: Phaser.Scene, x: number, y: number, titl
  * letters among its lines ("HUNT 5 SLIMES" over SLIMES), and a talk's name
  * plate sat right on them; neither needs a tag. They are every world-space
  * text the scene holds when it first updates, and every world-space
- * container with text in it (the town's HOME bubble) — notes made later,
- * like a chest's "+GOLD", aren't — put back to full when `up()` ends.
+ * container with text in it — notes made later, like a chest's "+GOLD",
+ * aren't — put back to full when `up()` ends.
  * Hidden again every frame: the TOWN sign's fade-in tween, still running
  * when a panel opened just after arriving, brought it back under the panel.
  * `shown` runs each frame they're up, after that, for a scene's own fades.
@@ -767,12 +767,12 @@ export function addTownExitLabel(scene: Phaser.Scene, x: number, y: number, titl
  * screen and the map scrolls under it, so where the camera stood a tag sat
  * in it: the town's line (y 100..124) ran over BLACKSMITH as "BLAOVERRUN
  * SLIME", and FISHING, half under the HUD, met "TODAY: CALM DAY ...". Every
- * field's line (y 176) is the same toast, so one place covers them all. The
- * town's HOME bubble, a container, steps aside on its own (TownScene).
+ * field's line (y 176) is the same toast, so one place covers them all.
  *
  * The other lines fixed on a field's screen for its first seconds do the
  * same while they show (pixelart's shadeTagsUnder): its title, the line of
- * what it still holds under it (areaLeft) and the weather caption. Walking
+ * what it still holds under it (areaLeft) and the weather caption, and the
+ * town's HOME hint while the hero stands at the door (TownScene). Walking
  * down from the cave's entry, the line's SHRINE lay on the SEAL tag at 1.8s,
  * and THE CAVE crossed it before (2026-11). A tag under two lines, or a line
  * and a touch button, takes the least of what each allows.

@@ -165,7 +165,7 @@ export function pumpToasts(scene: Phaser.Scene): void {
 }
 
 // whether a toast is up now (fading in, held or fading out), for what would
-// share its line: the town's HOME bubble steps aside for it
+// share its line: the town's MAP EDITED note steps aside for it
 export function toastShowing(scene: Phaser.Scene): boolean {
   const t = scene.children.getByName(TOAST_NAME) as PixelText | null;
   return !!t && toastStates.get(t)?.showing === true;

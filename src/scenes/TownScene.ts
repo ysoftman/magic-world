@@ -173,10 +173,12 @@ const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
 // starting 24px in as the keyboard dialogue's text does. Its box is as tall
 // as its lines and 16px over and under them.
 // Keyboard: as wide as the dialogue box, x 196..1084 (border 188..1092,
-// right of the minimap's x 12..176). The widest line, "R: REST   SLEEP
-// UNTIL MORNING" (29 glyphs, 696px), runs x 220..916, 168px inside its
-// right edge; "Z: COOK, BUILD   C: NEW LOOK" is 672px. The three groups on
-// one line, 38 glyphs (912px), would pass the box's 840px of text room.
+// right of the minimap's x 12..176). The widest line, "R: REST, OR SLEEP
+// AFTER 20:00" (29 glyphs, 696px), runs x 220..916, 168px inside its right
+// edge; "Z: COOK, BUILD   C: NEW LOOK" is 672px and the night's "R: SLEEP
+// UNTIL MORNING" 528. The three key groups on one line, 38 glyphs (912px),
+// would pass the box's 840px of text room. A pad's lone "A: COOK, BUILD"
+// takes one line (24px, box y 624..680).
 // Two lines (58px): box y 590..680, border 582..688, the plate's
 // retroStyle(4) HOME at x 212..292, y 562..582.
 // Touch keeps its d-pad, Z and ESC up beside it (the dialogue box hides the
@@ -184,10 +186,11 @@ const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
 // border 368..912, 110px right of the d-pad's > (x <= 258) and 48px left
 // of ESC (x >= 960); Z (x >= 1076) and the MENU column's band (x >= 1196,
 // y <= 476) are further off, and the minimap there ends at y 450. That fits
-// a line of 20 glyphs, 480px at x 400..880, 24px in either side, so the
-// keys take two lines, "Z: REST, COOK, BUILD" and "TAP HERE: NEW LOOK"
-// (432px), over the sleep line. Three lines (92px): box y 556..680, border
-// 548..688, the plate's retroStyle(6) HOME at x 392..504, y 520..548.
+// a line of 20 glyphs, 480px at x 400..880, 24px in either side: "Z: REST,
+// COOK, BUILD", the rest's note under it ("REST OR SLEEP 20:00+", at night
+// "REST: SLEEP TO 06:00", 480px each) and "TAP HERE: NEW LOOK" (432px).
+// Three lines (92px): box y 556..680, border 548..688, the plate's
+// retroStyle(6) HOME at x 392..504, y 520..548.
 const HOME_HINT_SIZE = 6;
 const HOME_HINT_LINE_GAP = 10;
 const HOME_HINT_PAD_X = 24;
@@ -1200,19 +1203,25 @@ export class TownScene extends Phaser.Scene {
     this.addSign(landmark, sign, name, EXIT_LABEL_COLOR, dy !== 0);
   }
 
-  // Two lines on a keyboard, REST (R) with what a rest does now beside it,
-  // then the panel's two and the look. Three on touch (HOME_HINT_TOUCH_W),
-  // which has no R and keeps REST in the panel (HomeUI's ROWS), and C is a
-  // tap on the hint itself. The sleep note follows rest(): only a night's
-  // sleep moves the clock. With a pad in use each key names its button and
-  // R and C drop out, as no button sends them.
+  // Two lines on a keyboard: R, then the panel's two and the look. R is one
+  // act that rest() makes a rest by day and a night's sleep after 20:00 (the
+  // only rest that moves the clock), so its line says it as one ("R: REST
+  // SLEEP AFTER 20:00", the two set apart as a key's groups are, read as two
+  // things), the comma keeping "after 20:00" off REST; at night R only
+  // sleeps. Three on touch (HOME_HINT_TOUCH_W), which has no R and keeps REST
+  // in the panel (HomeUI's ROWS): the same note sits under the panel's line,
+  // shorter, and C is a tap on the hint itself. With a pad in use each key
+  // names its button and R and C drop out, as no button sends them, R's line
+  // with them (a pad on a keyboard can't rest there).
   private homeHintLines(): string {
-    const sleep = isNight() ? "SLEEP UNTIL MORNING" : "SLEEP AFTER 20:00";
+    const night = isNight();
     return [
-      keyHint(`R: REST   ${sleep}`, "Z: REST, COOK, BUILD"),
+      keyHint(night ? "R: SLEEP UNTIL MORNING" : "R: REST, OR SLEEP AFTER 20:00", "Z: REST, COOK, BUILD"),
+      ...(isTouchDevice() && !usingPad() ? [night ? "REST: SLEEP TO 06:00" : "REST OR SLEEP 20:00+"] : []),
       keyHint("Z: COOK, BUILD   C: NEW LOOK", "TAP HERE: NEW LOOK"),
-      ...(isTouchDevice() && !usingPad() ? [sleep] : []),
-    ].join("\n");
+    ]
+      .filter((line) => line !== "")
+      .join("\n");
   }
 
   // What the door offers, in the dialogue box's place and frame at the foot
