@@ -260,10 +260,11 @@ interface ActiveRow {
   detail: PixelText;
 }
 
-// Quest journal shown with U: what's still open (with progress and where to
+// Quest journal shown with Q: what's still open (with progress and where to
 // go, or who to report to once it's met) beside what's already paid out.
 // Read-only over GameState. Same dim + panel modal as AchievementsUI, held in
-// one container so open/close is a single visibility flip; ESC or U closes.
+// one container so open/close is a single visibility flip; ESC closes, and Q
+// through FieldPanels (only FieldKeys tells a q from :q's).
 export class QuestLog {
   private scene: Phaser.Scene;
   private active = false;
@@ -296,12 +297,12 @@ export class QuestLog {
     for (let i = 0; i < DONE_ROWS; i++) {
       this.doneRows.push(text(DONE_X, ROW_Y + i * DONE_GAP, 5, "#7fbf7f"));
     }
-    // 13 x 32 = 416px, x=432..848. A replay's "HARD 99" is a tag after it on
-    // its baseline, retroStyle(4): 112px from x=864, to 976. As part of the
+    // 5 x 32 = 160px, x=560..720. A replay's "HARD 99" is a tag after it on
+    // its baseline, retroStyle(4): 112px from x=736, to 848. As part of a
     // title ("QUEST JOURNAL  HARD 9", 672px from x=304) it reached within
     // 12px of the omen's line left of it and ran under the PEDDLER's.
-    this.title = scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 44, "QUEST JOURNAL", retroStyle(8, "#ffd166")).setOrigin(0.5);
-    this.hard = scene.add.pixelText(GAME_WIDTH / 2 + 224, PANEL_TOP + 60, "", retroStyle(4, "#ff8a8a")).setOrigin(0, 1);
+    this.title = scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 44, "QUEST", retroStyle(8, "#ffd166")).setOrigin(0.5);
+    this.hard = scene.add.pixelText(GAME_WIDTH / 2 + 96, PANEL_TOP + 60, "", retroStyle(4, "#ff8a8a")).setOrigin(0, 1);
 
     // The perks taken (perks.ts), or that one is waiting, on a line between
     // the title (to PANEL_TOP+60) and the column headers (from +88): y 66..82
@@ -315,7 +316,7 @@ export class QuestLog {
     // over the field's name, and each field's shards as "C3 F3 S3 V3"
     // between the two counts) read as one small block each.
     // Right: the star shards found (shards.ts), "STARS 12/12" (176px, x
-    // 1020..1196, 24 inside the panel's edge and 44px right of a replay's
+    // 1020..1196, 24 inside the panel's edge and 156px right of a replay's
     // HARD tag), over the seals whose keepers are gone (seals.ts),
     // "SEALS 4/4".
     this.stars = scene.add
@@ -349,33 +350,31 @@ export class QuestLog {
         ...this.activeRows.flatMap((r) => [r.title, r.progress, r.detail]),
         ...this.doneRows,
         bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 30, "", retroStyle(4, HINT_COLOR)), () =>
-          keyHint("U/ESC: CLOSE"),
+          keyHint("Q/ESC: CLOSE"),
         ).setOrigin(0.5),
       ])
       .setScrollFactor(0)
       .setDepth(150)
       .setVisible(false);
 
-    // e.repeat is ignored so holding the U that opened the panel doesn't
-    // close it again once the OS key repeat kicks in
+    // e.repeat is ignored so a held ESC doesn't close it again once the OS
+    // key repeat kicks in
     const queueClose = (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
       if (!e.repeat) this.closeQueued = true;
     };
-    const kb = scene.input.keyboard!;
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC).on(Phaser.Input.Keyboard.Events.DOWN, queueClose);
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.U).on(Phaser.Input.Keyboard.Events.DOWN, queueClose);
+    scene.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ESC).on(Phaser.Input.Keyboard.Events.DOWN, queueClose);
   }
 
   open(): void {
     this.active = true;
-    // cleared here (not in the constructor) so the U keydown that opens the
-    // panel — same event also sets closeQueued — doesn't immediately close it
+    // cleared here (not in the constructor) so an ESC pressed while it was
+    // shut (closing a talk) doesn't close it as it opens
     this.closeQueued = false;
     this.refresh();
     showHudRow2Cover(this.hudCover);
     this.root.setVisible(true);
     // on touch the d-pad sits on the last IN PROGRESS rows and Z on the tenth
-    // COMPLETED one; this panel reads neither, only ESC/U
+    // COMPLETED one; this panel reads neither, only ESC/Q
     hideTouchButtons(this.scene, ["dpad", "z"]);
   }
 

@@ -340,7 +340,7 @@ export class VolcanoScene extends Phaser.Scene {
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
-        ["U", "JOURNAL"],
+        ["Q", "QUEST"],
         ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
@@ -384,7 +384,7 @@ export class VolcanoScene extends Phaser.Scene {
     this.panels.add(new InventoryUI(this), "I");
     this.panels.add(new BestiaryUI(this), "B");
     this.panels.add(new AchievementsUI(this), "A");
-    this.panels.add(new QuestLog(this), "U");
+    this.panels.add(new QuestLog(this), "Q");
     // the quit question (askQuitToTitle)
     this.dialogue = this.panels.add(new DialogueBox(this, []));
     // the field's shrine (shrine.ts): Z beside it offers gold for a blessing
@@ -424,7 +424,7 @@ export class VolcanoScene extends Phaser.Scene {
         bought: () => this.holdFights(),
       });
     }
-    // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
+    // touch has no :q: the settings' QUIT chip runs the same save-and-quit as YES
     this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
 
     // under a panel, the quit question or the help the map's tags go and toasts wait

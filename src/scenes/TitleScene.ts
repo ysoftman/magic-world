@@ -519,7 +519,7 @@ export class TitleScene extends Phaser.Scene {
     };
 
     this.input.keyboard!.on("keydown", (e: KeyboardEvent) => {
-      // holding Q through the world's save-and-quit would land repeat Q
+      // holding :q's q through the world's save-and-quit would land repeat q
       // events here and delete the save that was just written
       if (e.repeat) return;
       // the game is starting (its 400ms fade): U then Y here restored the

@@ -96,7 +96,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 - `키: 동작` 묶음을 공백 3칸으로 잇는다: `JK: MOVE   Z: COOK   ESC: CLOSE`. 방향키는 적지 않는다.
 - 이동 키는 걸린 vim 글자를 붙여 쓴다(격자 `HJKL`, 목록 `JK`, 좌우 `HL`). 동작 이름은 `MOVE`, 축마다 일이 다르면 그
-  일을 쓴다(`JK: SELECT   HL: ADJUST`). 슬래시는 같은 동작의 대체 키에만 쓴다(`U/ESC: CLOSE`).
+  일을 쓴다(`JK: SELECT   HL: ADJUST`). 슬래시는 같은 동작의 대체 키에만 쓴다(`Q/ESC: CLOSE`).
 - 터치 줄은 `D-PAD` 와 화면 버튼 글자로 쓰고, 그 높이에서 원판의 가로 범위를 피한다.
 - 예외: 전투는 `HJKL:MOVE  Z:OK  ESC:BACK`(콜론 뒤 공백 없음, 묶음 사이 2칸).
 - 전투에서 못 하는 행동은 `Sfx.error()` 만 부르지 않고 `BattleScene` 의 `refuse(이유, 버튼)` 로 이유(`NEED 4 MP`)를 띄운다.
@@ -143,23 +143,24 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 ### 필드 씬 공통(`sceneCommon`)
 
-- 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
+- 필드 공통 키(S·CTRL+S·M·T·I·B·A·Q·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
   TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고 update() 에서 `takeSystemKeys(hud)` → `takeMapKey` → quitting 가드 →
-  `takeQuitKey` 순으로 부른다(마을은 T 를 Q 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·C·R·G·F2)만
+  `takeQuitKey` 순으로 부른다(마을은 T 를 `:q` 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·C·R·G·F2)만
   씬이 등록한다. 공통 키를 더하면 `FieldKey` 타입·생성자와 TouchControls 의 `MENU` 를 같이 고친다.
 - 키를 누른 채 씬이 바뀌면 새 씬은 반복 keydown 을 첫 DOWN 으로 받는다. 그래서 `FieldKeys` 는 반복을 버리고 씬이 등록하는 키도
   `!e.repeat` 일 때만 담는다(I 를 누른 채 마을에 들어서면 가방이 열렸다).
-- 종료는 vim 의 `:q`(`:` 바로 다음 `q`, 맨 Q 는 패드 R3 의 합성 이벤트만)이고 `takeQuitKey` 가 대화창으로 묻고 `quit()` 은 `quitting = true` 뒤 `saveAndQuit(this)` 다. 새 필드 씬도 DialogueBox 와 이
-  두 줄을 넣는다.
+- 종료는 vim 의 `:q`(`:` 바로 다음 `q`)이고 맨 `q`(대소문자, 터치 MENU 의 Q 포함)는 퀘스트 패널이다. 둘은 `FieldKeys` 의
+  keydown 리스너 한 곳이 가른다(한 keydown 이 둘 다 담지 않게). `takeQuitKey` 가 대화창으로 묻고 `quit()` 은 `quitting = true` 뒤
+  `saveAndQuit(this)` 다. 새 필드 씬도 DialogueBox 와 이 두 줄을 넣는다.
 - W(마을 HOME 문 앞으로 워프)는 `new FieldKeys(this, { warp: true })` 로만 등록하고(마을은 안 함) `takeQuitKey` 바로 뒤
   `takeWarpKey(막힘 || 나가는 중 플래그, () => this.warpHome())` 로 받는다. `warpHome()` 은 `askWarpHome`(ESC 는 NO), YES 면
   `warpOut` 뒤 `scene.start("Town", { fromWarp: true })` 다(data 를 늘 새로 준다). 심연은 `portalOnLeave` 와 `run = null`. 새 필드
   씬은 이 세 곳과 도움말 줄 `["W", "WARP HOME"]` 을 넣는다.
-- 맵 위 패널은 `FieldPanels` 에 만드는 자리에서 `add` 한다(I·B·A·U·CTRL+O 는 키와 함께, 씬이 여는 대화창·상점 등은 키 없이).
+- 맵 위 패널은 `FieldPanels` 에 만드는 자리에서 `add` 한다(I·B·A·Q·CTRL+O 는 키와 함께, 씬이 여는 대화창·상점 등은 키 없이).
   `uiBlocking()` 은 `panels.blocking()`, 막힌 분기는 영웅을 세운 뒤 `panels.update()`, 열기는 `panels.takeOpenKey()`. add 순서가
   같은 키(ESC·Z·방향키)를 먼저 듣는 순서다(마을은 대화창이 먼저라 대화로 연 상점이 같은 프레임에 돈다). `add` 하지 않은 패널은
   uiBlocking 에서 빠진다.
-- 씬 전환은 카메라 fadeOut 하고 그 끝에서 씬을 바꾼다. 그동안 `FieldKeys.leaving()` 이 참이라 Q·패널 키를 버리고, 씬이 직접
+- 씬 전환은 카메라 fadeOut 하고 그 끝에서 씬을 바꾼다. 그동안 `FieldKeys.leaving()` 이 참이라 `:q`·패널 키를 버리고, 씬이 직접
   받는 입력(도움말, 보물 지도·설원 Z, 마을 Z·C·HOME 안내 탭)도 `leaving()` 을 본다(페이드 중 누른 I 가 가방을 연 채 전투로
   넘어갔다).
 - 나머지 공통 도우미: `FieldToasts`(create() 맨 앞, 씬이 직접 알리는 저장은 `quietSave()`), `HeroWalk`, `addRoamer` 와 update() 의

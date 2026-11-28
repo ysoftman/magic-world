@@ -21,7 +21,7 @@ const COL_W = 19;
 
 // On touch the list names the on-screen buttons instead of keys: the d-pad
 // for HJKL, O (the MENU column's button, which sends CTRL+O) for SETTINGS and
-// its QUIT chip (SettingsUI, standing in for Q), a tap on the HOME hint for
+// its QUIT chip (SettingsUI, standing in for :q), a tap on the HOME hint for
 // C (the hint's own "TAP HERE: NEW LOOK", at the foot of the screen by the
 // door), and nothing for the keys no button sends. The longest touch cell,
 // "O" + "SETUP/QUIT", is 17 glyphs, inside COL_W; the keyboard's "CTRL+O

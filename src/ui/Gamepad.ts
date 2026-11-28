@@ -38,8 +38,9 @@ const DEADZONE = 0.5;
 // What each button types. A/B are confirm/back everywhere; the panel keys
 // follow the touch column's letters (TouchControls' MENU), L3 its T (the
 // minimap), Start is the settings, Select the "?" help (FORWARD_SLASH, as
-// HelpPopup registers it). LT is S (the HUD), RT M (mute), R3 Q: the quit
-// question, answered with the d-pad and A, which saves on the way out. Start
+// HelpPopup registers it). LT is S (the HUD), RT M (mute), R3 Q (the
+// quests). RB stays U, the shop's mode switch beside LB's B. The quit is
+// vim's :q, which no button types (pads are not planned for, AGENTS.md). Start
 // sends O, which sendKey sends with Ctrl: the settings are CTRL+O. CTRL+S
 // stays on the keyboard: sendKey adds Ctrl to O alone, and the quit and the
 // autosaves already save.

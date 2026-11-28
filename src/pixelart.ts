@@ -69,7 +69,7 @@ const TOAST_FADE_MS = 200;
 // comes again), so it holds for its length: 400ms and 60ms a glyph, about
 // 17 a second as subtitles are timed, from 900ms up to 4s (an "ACHIEVEMENTS:
 // ..." batch wrapped to three lines). Held 900ms like the rest, "A DAILY OMEN
-// MARKS A FIELD: SEE THE JOURNAL!" (44 glyphs) was at full for 0.9s, 48
+// MARKS A FIELD: CHECK QUEST (Q)!" (44 glyphs) was at full for 0.9s, 48
 // glyphs a second, and the omens' tip was never seen again (2026-11): 3.04s
 // now, "PERK: MIGHT!" 1.12s.
 const TOAST_HOLD_MS = 900;

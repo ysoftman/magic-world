@@ -869,9 +869,9 @@ export class TownScene extends Phaser.Scene {
     if (new URLSearchParams(window.location.search).has("edit")) this.editorQueued = true;
     this.luckyWheel = this.panels.add(new LuckyWheel(this));
     this.panels.add(new AchievementsUI(this), "A");
-    this.questLog = this.panels.add(new QuestLog(this), "U");
+    this.questLog = this.panels.add(new QuestLog(this), "Q");
     this.lookPicker = this.panels.add(new LookPicker(this));
-    // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
+    // touch has no :q: the settings' QUIT chip runs the same save-and-quit as YES
     this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
 
     const help = addHelpPopup(
@@ -884,7 +884,7 @@ export class TownScene extends Phaser.Scene {
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
-        ["U", "JOURNAL"],
+        ["Q", "QUEST"],
         ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
@@ -1519,7 +1519,7 @@ export class TownScene extends Phaser.Scene {
 
     if (this.panels.takeOpenKey()) return;
 
-    // C, R and Z are dropped once the town is leaving, as Q is
+    // C, R and Z are dropped once the town is leaving, as :q is
     // (FieldKeys.leaving): in a fight's fade they opened the look picker or a
     // talk under the battle
     if (this.cQueued) {

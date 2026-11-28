@@ -92,10 +92,10 @@ const SPEEDS: Record<number, { key: "textSpeed" | "timeSpeed" | "battleSpeed"; v
 // title (x=512..768).
 const CHIP_PAD = 12;
 const CHIP_RIGHT = GAME_WIDTH / 2 + PANEL_W / 2 - 24;
-// Touch has no Q, so a field scene's SETTINGS carries a QUIT chip in the
+// Touch has no :q, so a field scene's SETTINGS carries a QUIT chip in the
 // top-left, mirroring CLOSE: the first tap turns it into "SURE?" (the chip is
 // sized for that, 5 x 20 + 24 = 124px, x=184..308), the second closes the
-// panel and hands over to the scene's own save-and-quit. Keyboards keep Q.
+// panel and hands over to the scene's own save-and-quit. Keyboards keep :q.
 const CHIP_LEFT = GAME_WIDTH / 2 - PANEL_W / 2 + 24;
 
 export class SettingsUI {

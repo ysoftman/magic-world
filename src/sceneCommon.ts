@@ -1724,12 +1724,12 @@ export function firstStrike(walk: HeroWalk, roamer: Roamer): Opening | null {
 }
 
 /** The keys every map scene reads alike, besides walking (FieldKeys). */
-export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "U" | "CTRL+O" | "Q" | "W";
+export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "Q" | "CTRL+O" | ":q" | "W";
 
 /**
  * S (the HUD) and CTRL+S (save), M (mute), T (the minimap), the panels' I B
- * A U and CTRL+O (the settings; a bare O does nothing) — the journal is U
- * because the town's map editor has R and X — and :q (quit). The browser's
+ * A Q (the quests) and CTRL+O (the settings; a bare O does nothing), and :q
+ * (quit), vim's, a q right after a ":". The browser's
  * own CTRL+S and CTRL+O are held off by holdCtrlChords, which a new CTRL
  * chord joins. A keydown only queues its key and update() takes it, each at
  * its own point in the frame, so a frame still handles them in the scene's
@@ -1773,18 +1773,18 @@ export class FieldKeys {
     on(K.I, "I");
     on(K.B, "B");
     on(K.A, "A");
-    on(K.U, "U");
     // the touch column's O and a pad's Start send it with Ctrl (sendKey)
     on(K.O, (e) => (e.ctrlKey ? "CTRL+O" : null));
-    // quit is vim's :q (a q right after a ":"); a bare Q only from a pad's R3 (sendKey's untrusted event)
-    on(K.Q, (e) => (e.isTrusted ? null : "Q"));
+    // a q is the quests, or vim's :q (quit) right after a ":": read here alone so
+    // one keydown never queues both. Q is added bare for the touch column's button
+    kb.addKey(K.Q);
     let colon = false;
-    const vimQuit = (e: KeyboardEvent): void => {
-      if (colon && e.key.toLowerCase() === "q" && !e.repeat) this.queued.add("Q");
+    const q = (e: KeyboardEvent): void => {
+      if (e.key.toLowerCase() === "q" && !e.repeat) this.queued.add(colon ? ":q" : "Q");
       if (e.key !== "Shift") colon = e.key === ":";
     };
-    kb.on("keydown", vimQuit);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => kb.off("keydown", vimQuit));
+    kb.on("keydown", q);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => kb.off("keydown", q));
     // W, the warp home: the fields only, the town is where it goes
     if (warp) on(K.W, "W");
   }
@@ -1798,7 +1798,7 @@ export class FieldKeys {
    * Whether the scene has begun to leave: every way off a map (a fight, an
    * exit or a stair, a new season) fades its camera out and changes scene
    * as the fade ends, and the town's rest fades out the same way before it
-   * fades back in. Q (takeQuitKey), the panel keys (FieldPanels) and the
+   * fades back in. :q (takeQuitKey), the panel keys (FieldPanels) and the
    * scenes' own (the help, a treasure map's or the ice hole's Z, the town's
    * talk and look picker) are dropped meanwhile, as under a panel: a bag or
    * a question opened in a fight's 300ms fade was still up as the battle
@@ -1839,12 +1839,12 @@ export class FieldKeys {
   }
 
   /**
-   * Q: the quit question (askQuitToTitle), never while `blocked()` — over an
+   * :q: the quit question (askQuitToTitle), never while `blocked()` — over an
    * open panel the question's ESC would close that panel too — nor once the
    * scene is leaving().
    */
   takeQuitKey(dialogue: DialogueBox, blocked: () => boolean, quit: () => void): void {
-    if (this.take("Q") && !blocked() && !this.leaving()) askQuitToTitle(dialogue, quit);
+    if (this.take(":q") && !blocked() && !this.leaving()) askQuitToTitle(dialogue, quit);
   }
 
   /**
@@ -1884,8 +1884,8 @@ export function holdCtrlChords(): void {
 }
 
 /** The keys that open a panel, in the order a frame reads them. */
-type PanelKey = Extract<FieldKey, "I" | "B" | "A" | "U" | "CTRL+O">;
-const PANEL_KEYS: readonly PanelKey[] = ["I", "B", "A", "U", "CTRL+O"];
+type PanelKey = Extract<FieldKey, "I" | "B" | "A" | "Q" | "CTRL+O">;
+const PANEL_KEYS: readonly PanelKey[] = ["I", "B", "A", "Q", "CTRL+O"];
 
 /** What FieldPanels asks of a panel: whether it is up, its frame, its teardown. */
 export interface FieldPanel {
@@ -1894,7 +1894,7 @@ export interface FieldPanel {
   destroy(): void;
 }
 
-/** A panel one of I B A U CTRL+O opens and closes. */
+/** A panel one of I B A Q CTRL+O opens and closes. */
 export interface KeyedPanel extends FieldPanel {
   open(): void;
   close(): void;
@@ -1902,7 +1902,7 @@ export interface KeyedPanel extends FieldPanel {
 
 /**
  * Every panel a map scene puts over its map: the bag (I), the bestiary (B),
- * the trophies (A), the journal (U) and the settings (CTRL+O), which their
+ * the trophies (A), the quests (Q) and the settings (CTRL+O), which their
  * keys open and close, and the scene's own, which it opens itself (its
  * dialogue box, the ice hole, the town's shop and the rest). Any of them up,
  * or the help, is the scene's uiBlocking() (blocking()): the scene stands its
@@ -2108,7 +2108,7 @@ export class FieldToasts {
 export const QUIT_SAVE_DELAY = 700;
 
 /**
- * Q on a field: its dialogue box asks, so a touch can tap YES or NO, and Y,
+ * :q on a field: its dialogue box asks, so a touch can tap YES or NO, and Y,
  * N and ESC (the last choice) still answer as the old centre prompt took
  * them. YES runs `quit`, the scene's own (saveAndQuit below); NO just closes
  * the box. The box counts as the scene's uiBlocking(), so the hero and the
@@ -2123,7 +2123,7 @@ export function askQuitToTitle(dialogue: DialogueBox, quit: () => void): void {
 
 /**
  * Save, let the SAVED toast show, then back to the title: YES above, or the
- * settings' QUIT chip on touch, which has no Q. Saved here rather than by the
+ * settings' QUIT chip on touch, which has no :q. Saved here rather than by the
  * scene's SHUTDOWN handler: that one runs after the toast subscription is
  * torn down, so the player never saw the confirmation. The SHUTDOWN save
  * then just repeats this one. The scene sets its `quitting` first, which

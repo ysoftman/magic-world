@@ -98,7 +98,7 @@ export const UNLOCK_TIPS: UnlockTip[] = [
   { id: "shards", place: "town", text: "STAR SHARDS HIDE IN EVERY FIELD!", when: () => fieldOpen("shards") },
   { id: "nests", place: "town", text: "NESTS OPEN AND ELITE FOES ROAM THE FIELDS!", when: () => fieldOpen("nest") },
   { id: "seals", place: "town", text: "SEALS WAKE AND A PEDDLER ROAMS THE FIELDS!", when: () => fieldOpen("seal") },
-  { id: "omens", place: "town", text: "A DAILY OMEN MARKS A FIELD: SEE THE JOURNAL!", when: () => fieldOpen("omen") },
+  { id: "omens", place: "town", text: "A DAILY OMEN MARKS A FIELD: CHECK QUEST (Q)!", when: () => fieldOpen("omen") },
   { id: "rain", place: "town", text: "RAINY DAY: FISH BITE FASTER, CROPS PAY MORE!", when: () => isWet(weatherToday("town")) },
   { id: "blizzard", place: "snow", text: "BLIZZARD: THE ICE HOLE BITES SLOWER!", when: () => weatherToday("snow") === "blizzard" },
 ];

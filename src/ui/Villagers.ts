@@ -93,7 +93,7 @@ export const VILLAGERS: VillagerDef[] = [
     area: { x0: 5, y0: 8, x1: 21, y1: 15 },
     home: { tx: 14, ty: 19 },
     hints: [
-      { lines: ["Lost track of a job?", "Press U to open your", "QUEST JOURNAL."] },
+      { lines: ["Lost track of a job?", "Press Q to open", "QUEST."] },
       { lines: ["The HUNTER pays well", "for side jobs. Ask him", "what he needs."] },
       // how a catch is made, until the hero has made one: nothing else says
       // so before the HUNTER's catch job (BattleScene: CANDY on a hurt foe)

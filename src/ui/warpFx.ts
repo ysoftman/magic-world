@@ -283,7 +283,7 @@ function begin(scene: Phaser.Scene, walker: WarpWalker): void {
 /**
  * Into a portal: the hero stops and turns to the camera, gathers violet light
  * and blinks out, the camera fading over its last sparks, then `next`, the
- * scene change. FieldKeys.leaving() from the start, so Q, the panel keys and
+ * scene change. FieldKeys.leaving() from the start, so :q, the panel keys and
  * a talk's Z are dropped throughout, as in walkOut's fade; the scene's own
  * flag, set before, keeps a fight or a second way out from starting over it.
  */
