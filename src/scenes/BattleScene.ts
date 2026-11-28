@@ -3690,7 +3690,14 @@ export class BattleScene extends Phaser.Scene {
   // sim's (2.00 against 1.60, 1.98 against 1.67 in the model, as at the 0.65s
   // actions before: 1.99 and 1.86), the hero's pick waiting out the foe on
   // the stage most of the time; in the game, 100s each, 1.78 and 1.74, which
-  // their slower gauges make up for (pack.ts PACK_FILL_MULT).
+  // their slower gauges make up for (pack.ts PACK_FILL_MULT). On the 2.4s
+  // clock (atb.ts) with the actions overlapped (~0.83s a turn on the stage
+  // with its rest) and a 0.3s pick, the model again (2026-11-28): a lone foe
+  // with or without the WOLF 1.00 against 1.00, three foes with it 1.33-1.45
+  // against 1.53, five with it 1.50 against 1.55, five with none 1.66
+  // against 1.54. Beside the WOLF the stage sets the pace, a round of three
+  // turns 2.6s where the gauges ask 2.45s, its packs' foes and WOLF waiting
+  // 1-1.7s in the queue.
   private async readyAside(): Promise<void> {
     this.thawing = false;
     await this.readyTips();
@@ -3761,8 +3768,8 @@ export class BattleScene extends Phaser.Scene {
     // DEFEND holds until here, the next action (or a READY lost frozen,
     // loseTurn; the ARENA's asking above is none), the wait on the menu at
     // the READY before it included. Ended at that READY it held only
-    // HERO_FILL_MS (2s) after the brace, and a boss's wound-up strike that
-    // came later went through it: sim-battle, before
+    // HERO_FILL_MS (2s then) after the brace, and a boss's wound-up strike
+    // that came later went through it: sim-battle, before
     // WARD, a Lv14 hero with the WOLF and its gear beat the GLACIER GOLEM in
     // 91% of fights turn-based; in ATB 17% with DEFEND ended at the READY,
     // 91% with it held to here. Held to the foe's next action instead, a

@@ -194,7 +194,10 @@ describe("advanceAtb", () => {
 
   test("a hero spent on time ties the foe again despite summed frame steps", () => {
     const clock = createAtb({ companion: false });
-    // the hero fills at 1000ms and, spent at once, again at 3000ms: with the foe
+    // fill times set so the hero fills at 1000ms and, spent at once, again at
+    // 3000ms: with the foe (whatever atb.ts's own are)
+    clock.ms.hero = 1000 / (1 - HERO_START);
+    clock.ms.foe = 3000 / (1 - FOE_START);
     const fills: { actor: AtbActor; at: number }[] = [];
     // a 60 fps frame: its float steps never sum to whole ms
     const frame = 1000 / 60;

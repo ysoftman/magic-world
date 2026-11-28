@@ -298,7 +298,8 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 - 시계: 차는 시간·시작값은 `atb.ts` 상수(`HERO_FILL_MS`·`FOE_FILL_MS`·`HERO_START` 등)이고 첫 교환이 턴제 순서로 오게 맞췄다.
   보스·거인은 `BOSS_FILL_MULT`, 무리는 "무리 전투" 절. 한 프레임에 `MAX_STEP_MS` 까지만 나아간다(탭 복귀 때 한꺼번에 차지
-  않게). 교환비는 (`HERO_FILL_MS` + 고르는 시간) : `FOE_FILL_MS` 다.
+  않게). 교환비는 (`HERO_FILL_MS` + 고르는 시간) : `FOE_FILL_MS` 다. 선입력 뒤 고르는 시간을 평균 0.3초로 잡아
+  `HERO_FILL_MS` 를 `FOE_FILL_MS` 보다 250ms 짧게 둔다(x0.8 시계, 2026-11-28).
 - Active 방식(사용자 결정): 메뉴·ITEM/SKILL 목록을 보는 동안에도 적·동료 게이지가 차고 행동한다. 시계는 인트로와 기습의
   일격(`holdClock`), 전투 도움말, 전투가 끝난 뒤에만 멈춘다(행동 연출·줄·첫 안내 말풍선 동안에는 돈다). BATTLE SPEED 는 연출만
   빠르게 하고 게이지는 그대로다(게이지까지 빨라지면 교환비가 적 쪽으로 기운다).
@@ -333,10 +334,12 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   줄이기면 멈춤. 막대 옆에는 자리가 없다). 영웅은 메뉴가 열린 동안, 동료·적은 대기열에서 기다리는 동안만이다.
 - 첫 안내: 처음 READY 에 `TIP: pick any time. Each acts as its bar fills.`(seenTips id `atb`, 세이브당 한 번, 훈련장 제외, 독 틱
   다음·다른 첫 안내보다 먼저), 바로 다음이 `target`("무리 전투" 절). 도움말은 `READY`·`PSN BRN`·`DEFEND` 행이다.
-- sim(`scripts/sim-battle.ts`)도 ATB 로 돈다(`--think MS`: 고르는 시간, `--turns`: ATB 전 턴제). 보스 다섯의 의도 레벨 승률이
-  두 방식에서 같아(GLACIER GOLEM 만 조금 쉽지만 둔다, 결정) 턴제에서 잰 예전 sim 수치와 `BOSSES` 주석이 그대로 맞다. 고르는 시간
-  0.5초마다 승률이 15~25점 고르게 떨어져 `BOSS_FILL_MULT` 는 1 이고, 플레이테스트 평균이 1.2초를 넘으면 첫 후보는
-  `HERO_FILL_MS` 1500 이다. 재현: `bun run sim:battle --think 1000` 과 `--turns`.
+- sim(`scripts/sim-battle.ts`)도 ATB 로 돈다(`--think MS`: 고르는 시간, 기본 300±300, `--turns`: ATB 전 턴제). x0.8 시계에서
+  GLACIER GOLEM·FLAME DRAKE 는 턴제보다 쉽다(기본 SOLO 77/53 대 63/45, 턴제는 SPD 를 쓰지 않는다). 그래서 턴제에서 잰 `BOSSES`
+  주석의 예전 수치는 참고만 하고, 기준 판정은 ATB 기본 실행으로 한다. sim 은 무대 시간을 세지 않아 비율만 본다(채움과 고르는 시간을 같은 배율로 줄이면 결과가 같다). 고르는 시간이 0.3초에서 0.6초로
+  늘면 WOLF+GEAR `--nobrace` 가 12~20점, 기본이 4~21점 떨어져 `BOSS_FILL_MULT` 는 1 이고, 플레이테스트 평균(예약 포함)이
+  0.3초에서 벗어나면 그만큼 `HERO_FILL_MS` 를 반대로 옮기는 것이 첫 후보다. 채움을 더 줄여도 무대(행동 하나 약 0.83초)가 주기를
+  정해 WOLF 전투는 빨라지지 않는다(x0.7 도 한 바퀴 2.6초, `atb.ts` 주석). 재현: `bun run sim:battle` 과 `--turns`.
 
 ## 무리 전투 (`src/pack.ts`, `src/ui/FoePlates.ts`)
 
@@ -352,9 +355,9 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 - ATB: 적 칸은 슬롯 순 `foe`(리더)·`foe1`·`foe2` 다. 무리면 채움 시간에 `PACK_FILL_MULT` 를 곱하고(압박이 마릿수보다 천천히
   늘게), 칸 i 는 `FOE_START - i x PACK_STAGGER` 에서 출발한다(첫 공격들이 겹치지 않게). `createAtb` 는 음수 stagger 를 0
   으로 자른다(1 이상에서 출발한 칸은 영영 차지 않는다). 빠진 적은 `dropFoe` → `dropAtb` 로 대기열과 판에서 뺀다.
-- 노브 기준(WOLF+GEAR, `--think 1000`, 네 지역의 입장·보스 레벨): 적 한 마리당 받은 피해가 1마리 전투의 1.3배 이하 또는
-  마리당 +1%p 이하. 2마리를 1.75배 이상 늦추면 무리가 1마리보다 쉽다. sim 은 연속 전투의 누적 부담을 못 본다. 재현(노브는
-  `--pack-*`): `bun run sim:battle --region forest --level 8 --gear sword,ironShield --pack 1,2,3,mix --n 8000`
+- 노브 기준(WOLF+GEAR, sim 기본 고르는 시간 300±300, 네 지역의 입장·보스 레벨): 적 한 마리당 받은 피해가 1마리 전투의 1.3배
+  이하 또는 마리당 +1%p 이하. 2마리를 1.75배 이상 늦추면 무리가 1마리보다 쉽다. sim 은 연속 전투의 누적 부담을 못 본다. 재현(노브는
+  `--pack-*`): `bun run sim:battle --region forest --level 8 --gear sword,ironShield --pack 1,2,3,4,5,mix --n 8000`
 - 배치는 `FOE_XS`(리더가 영웅 쪽)이고, `popNumber` 는 피해 숫자를 외곽선까지 화면 안으로 민다.
 - 판(무리일 때만): 적 머리 위 작은 창에 HP·ATB 막대, 목표의 판 위에 오르내리는 금색 ▼. 발밑은 시계가 도는 동안 열리는
   ITEM/SKILL 목록에 걸쳐서 머리 위다. **판·CHG 칩·표식 묶음은 y 208 아래(`STACK_TOP_MIN`), 판 왼끝은 x 808 이상

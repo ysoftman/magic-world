@@ -31,7 +31,8 @@ import { ENEMIES } from "./monsters";
  * or five one fight in five, the spike, so a field's hour is not every fight
  * its hardest. (2.4 when a pack was two or three, 60:40, 2026-11.) Every size
  * is held to the pack's aim (PACK_GAP_MS), so the mix is too: its foe costs
- * x0.98 to x1.27 a lone fight's in that table, the cave's +0.1 point.
+ * x0.90 to x1.13 a lone fight's in that table (the 2.4s clock, 2026-11-28),
+ * the cave's +0.1 point.
  */
 export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.35, 3: 0.45, 4: 0.13, 5: 0.07 };
 
@@ -40,8 +41,8 @@ export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.35, 3:
  * of n at the lone pace would land n blows in one foe's time while the hero's
  * gauge stays as it was; at x1.5 a pair lands 1.33 of them, at x2 three 1.5,
  * at x2.8 four 1.43 and at x3.3 five 1.52, so the pressure grows with the
- * pack but slower than its count. A foe's blow every 2.25s on average at two,
- * 2s at three, 2.1s at four and 2s at five, once all have struck.
+ * pack but slower than its count. A foe's blow every 1.8s on average at two,
+ * 1.6s at three, 1.68s at four and 1.58s at five, once all have struck.
  *
  * Four and five are slower than the sim alone asks (x2.5 and x3 gave it 1.6
  * and 1.67): in the game one action plays at a time, each ~1.1s (BattleScene
@@ -54,15 +55,19 @@ export const PACK_SIZE_WEIGHTS: Readonly<Record<number, number>> = { 2: 0.35, 3:
  * 1.57, and 1.39 both over two 40s windows from the start, a fight's length,
  * where their staggered first blows still weigh (2026-11-27). With the WOLF
  * they act less again (BattleScene readyAside). sim:battle counts no stage
- * time, so it reads these as easier than they play.
+ * time, so it reads these as easier than they play. (That on the 3s clock;
+ * on the 2.4s one, with the actions overlapped to ~0.83s on the stage, a
+ * model of the scheduler has five with no companion at 1.66 against the
+ * sim's 1.54 and beside the WOLF at 1.50, as before: 2026-11-28.)
  */
 export const PACK_FILL_MULT: Readonly<Record<number, number>> = { 2: 1.5, 3: 2, 4: 2.8, 5: 3.3 };
 
 /**
  * When a pack's leader (slot 0) first strikes, in ms of the battle clock: as
- * a lone foe does (atb.ts FOE_START and FOE_FILL_MS, 3s), however much slower
- * its pack's gauges fill (PACK_FILL_MULT). Started at FOE_START as a lone
- * foe's are, those slower gauges put a pair's first blows at 4.5s and 5.6s
+ * a lone foe does (atb.ts FOE_START and FOE_FILL_MS, 2.4s), however much
+ * slower its pack's gauges fill (PACK_FILL_MULT). Started at FOE_START as a
+ * lone foe's are, those slower gauges put (on the 3s clock then) a pair's
+ * first blows at 4.5s and 5.6s
  * and a trio's at 6s, 7.5s and 9s: nothing struck the hero for the first 6s
  * of a fight against three, then three blows in 3s (in the game, with the
  * clock running through actions, the third's first came 10.7s in; QA,
@@ -72,13 +77,14 @@ export const PACK_FIRST_MS = FOE_FILL_MS * (1 - FOE_START);
 
 /**
  * By pack size, how long after the foe before it each other one of a pack
- * first strikes (slot i at PACK_FIRST_MS + i x this): a pair at 3s and 7s, a
- * trio at 3s, 7.5s and 12s, four on to 16.5s and five to 21s, then a blow as
- * PACK_FILL_MULT says.
+ * first strikes (slot i at PACK_FIRST_MS + i x this): a pair at 2.4s and
+ * 5.6s, a trio at 2.4s, 6s and 9.6s, four on to 13.2s and five to 16.8s, then
+ * a blow as PACK_FILL_MULT says. Each is x0.8 of the gap first measured below
+ * on the 3s clock, with the rest of the clock (atb.ts).
  *
  * The pack's aim: won as surely as a lone fight, and a foe felled costs the
  * hero at most 1.3x the HP lost to a lone fight's foe, or 1 point of max HP
- * more. Measured with sim:battle, WOLF+GEAR, --think 1000, at each field's
+ * more. Measured with sim:battle, WOLF+GEAR, at each field's
  * entry and boss levels in the gear of the last boss at or under the level
  * (sim-battle BOSSES): the cave Lv4/6, the forest Lv8/12, the snow Lv14/18,
  * the volcano Lv18/24. Reproduce one (the knobs to search: --pack-fill and
@@ -102,8 +108,13 @@ export const PACK_FIRST_MS = FOE_FILL_MS * (1 - FOE_START);
  * at 4s the snow's x1.44 (+1.2), and five slower still (x3.5) at 4s the
  * snow's x1.44 (+1.2) (4000 fights a cell). The five there cost the hero 18%
  * of max HP with the WOLF and 43% alone, every fight won.
+ * All that on the 3s clock with a 1s pick. On the 2.4s one (atb.ts) with
+ * these gaps x0.8 and the sim's 0.3s pick, the worst are the forest's Lv12
+ * pair at x1.27 (+0.5 point) and the snow's Lv14 pair at x1.24, the rest
+ * x0.73 to x1.19 but the cave's, +0.2 point at the most, every fight won
+ * (8000 fights a cell, 2026-11-28).
  */
-export const PACK_GAP_MS: Readonly<Record<number, number>> = { 2: 4000, 3: 4500, 4: 4500, 5: 4500 };
+export const PACK_GAP_MS: Readonly<Record<number, number>> = { 2: 3200, 3: 3600, 4: 3600, 5: 3600 };
 
 /**
  * A pack of `n`'s gauges at the fight's start (atb.ts createAtb's `start`,

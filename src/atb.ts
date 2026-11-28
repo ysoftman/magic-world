@@ -11,21 +11,32 @@ export const FOE_ACTORS = ["foe", "foe1", "foe2", "foe3", "foe4"] as const;
 /** who has an ATB gauge */
 export type AtbActor = "hero" | "companion" | (typeof FOE_ACTORS)[number];
 
-// Fill times, 0→1 at the battle clock's pace. The hero's 2s plus about 1s
-// picking from the menu comes close to the foe's 3s, so the turn-based game's
-// one hero action per foe action roughly holds. The companion acted once a
-// round like the foe, so it fills like the foe. BATTLE SPEED does not touch
-// them: it hurries the animations, not the pace of play.
-export const HERO_FILL_MS = 2000;
+// Fill times, 0→1 at the battle clock's pace. The hero's 2.15s plus its pick
+// comes close to the foe's 2.4s, so the turn-based game's one hero action per
+// foe action roughly holds: a pick queued while the gauge fills goes the
+// moment it is full (BattleScene choose), so the pick is ~0.3s on average
+// (sim-battle's --think 300, spread 300). The companion acted once a round
+// like the foe, so it fills like the foe. BATTLE SPEED does not touch them:
+// it hurries the animations, not the pace of play.
+// They were 2s, 3s and 3s with a 1s pick in mind; queued picks took that to
+// ~0.3s and made every boss easier (at --think 300, --nobrace beside the
+// WOLF 70/69/51/55/34% -> 80/85/78/86/80%, KING to DRAKE). x0.8 with the hero
+// held at the foe's less 250ms keeps the old tables within a few points
+// (battleRules BOSS_TELLS note) and fills a fifth sooner. Faster runs into
+// the stage, one action at a time, ~0.83s each with its rest (BattleScene
+// ACTION_REST_MS): beside the WOLF a round is three of them, 2.6s where these
+// ask 2.45s, and x0.7 would still be 2.6s, its packs' foes waiting 1.7s in
+// the queue (a one-off model of runBattle, 2026-11-28).
+export const HERO_FILL_MS = 2150;
 /** the hero's fill time at SPD `spd` (attributes.ts): spd% faster than HERO_FILL_MS, never slower */
 export const heroFillMs = (spd = 0): number => HERO_FILL_MS / (1 + Math.max(0, Number.isFinite(spd) ? spd : 0) / 100);
-export const COMPANION_FILL_MS = 3000;
-export const FOE_FILL_MS = 3000;
+export const COMPANION_FILL_MS = 2400;
+export const FOE_FILL_MS = 2400;
 // a boss or giant foe's fill time multiplier: over 1 slows its gauge, under 1
 // hurries it. 1 until the balance pass shows bosses need either.
 export const BOSS_FILL_MULT = 1;
-// Gauges at a fight's start. The hero acts after 1s, the companion after
-// 2.25s and a lone foe after 3s: the turn-based round's order, hero,
+// Gauges at a fight's start. The hero acts after 1.08s, the companion after
+// 1.8s and a lone foe after 2.4s: the turn-based round's order, hero,
 // companion, foe, and the hero never waits long on a fight's first frame. A
 // pack's foes start where pack.ts packGauges puts them instead.
 export const HERO_START = 0.5;

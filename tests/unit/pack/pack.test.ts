@@ -46,7 +46,7 @@ describe("knobs", () => {
   test("the weights the battle and the sim import start at the spec's values", () => {
     expect(PACK_SIZE_WEIGHTS).toEqual({ 2: 0.35, 3: 0.45, 4: 0.13, 5: 0.07 });
     expect(PACK_FILL_MULT).toEqual({ 2: 1.5, 3: 2, 4: 2.8, 5: 3.3 });
-    expect(PACK_GAP_MS).toEqual({ 2: 4000, 3: 4500, 4: 4500, 5: 4500 });
+    expect(PACK_GAP_MS).toEqual({ 2: 3200, 3: 3600, 4: 3600, 5: 3600 });
     expect(PACK_MAX).toBe(5);
   });
 

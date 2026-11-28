@@ -14,9 +14,12 @@
 // takes no clock time, which keeps each gauge's time between its actions and
 // so the exchange of blows, but not that wait (a pack's foes and the WOLF
 // may each act a beat later in the game). A full hero gauge opens the menu
-// and the clock runs on while the player picks: --think MS (default 1000) is
-// that pick, so the WOLF or the foe may act before the hero's move lands; the
-// hero picks once it is up.
+// and the clock runs on while the player picks: --think MS is that pick, so
+// the WOLF or the foe may act before the hero's move lands; the hero picks
+// once it is up. Its default, 300 ms give or take 300 (--think-spread), is a
+// pick queued while the gauge fills (BattleScene choose: it goes the moment
+// the gauge is full) or made right after; it was 1000, before picks queued,
+// and atb.ts's fill times are set for 300 (its note).
 // Gauges filling together act hero, WOLF, foe. The hero's poison ticks at
 // each of its READYs; WARD, the foe's burn or poison and a wind-up count the
 // foe's actions; a SWIFT elite's AGAIN! follows its action at once. A hero
@@ -26,8 +29,9 @@
 // A DEFEND holds until the hero's next move. Ended at its next READY, it
 // lasted HERO_FILL_MS after the move, and a wind-up's strike landing later
 // went unbraced: before WARD (Lv18) the GLACIER GOLEM at Lv14 beside the WOLF
-// fell from 91% won to 16% at a 1s pick. Ended by the foe's next action, a
-// quick player could DEFEND and FIGHT again before the blow came, both.
+// fell from 91% won to 16% at a 1s pick (on the 3s clock). Ended by the foe's
+// next action, a quick player could DEFEND and FIGHT again before the blow
+// came, both.
 // --turns plays the turn-based order from before ATB instead
 // (poison tick, hero, WOLF, foe, WARD tick a round), to set the two side by
 // side; "rounds" in the tables are the hero's turns either way.
@@ -321,8 +325,8 @@ if (args.includes("--help") || args.includes("-h")) {
                      [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]] [--aoe-splash S]
        bun run sim:battle --skill-table
        bun run sim:battle --aoe-table [--aoe-splash S]
-  --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 1000)
-  --think-spread  each pick --think plus or minus up to this many ms, evenly drawn (default 0: every pick --think)
+  --think      ms the player takes to pick a move once the hero's ATB gauge is full; the clock runs on meanwhile (default 300)
+  --think-spread  each pick --think plus or minus up to this many ms, evenly drawn (default --think's, at most 300; 0: every pick --think)
   --turns      the turn-based order from before ATB (hero, WOLF, foe a round) instead of the ATB clock
   --fill-scale  every ATB fill time (hero, WOLF, foe) and a pack's first-blow gaps (pack.ts PACK_GAP_MS) x X: the clock X as long (default 1)
   --hero-fill  the hero's fill time at SPD 0 in ms, in place of atb.ts HERO_FILL_MS (x --fill-scale if not given)
@@ -391,18 +395,19 @@ const TALISMAN = args.includes("--talisman");
 const MEAL = opt("meal");
 const MEAL_ATK = MEAL === "atk" ? 0.1 : 0;
 const MEAL_DEF = MEAL === "def" ? 0.15 : 0;
-const THINK = Number(opt("think") ?? 1000);
+const THINK = Number(opt("think") ?? 300);
 // NaN would hold the hero's menu open for good
 if (!(THINK >= 0)) {
   console.error(`--think takes ms, 0 or more: ${opt("think")}`);
   process.exit(1);
 }
 // --think-spread MS: each pick takes THINK plus or minus up to MS, evenly
-// drawn. A fixed pick locks the hero's gauge to the foe's (2s + 1s against
-// 3s: one move before each blow, every time), so a change to either fill
-// time moves the phase and a table swings 20 points either way with it
+// drawn (left out, THINK's own, at most 300: 0-600 ms at the default). A
+// fixed pick locks the hero's gauge to the foe's (on the 3s clock 2s + 1s
+// against 3s: one move before each blow, every time), so a change to either
+// fill time moves the phase and a table swings 20 points either way with it
 // (attributes.ts: SPD); a spread pick, as a player's, averages that out.
-const THINK_SPREAD = Number(opt("think-spread") ?? 0);
+const THINK_SPREAD = Number(opt("think-spread") ?? Math.min(THINK, 300));
 if (!(THINK_SPREAD >= 0 && THINK_SPREAD <= THINK)) {
   console.error(`--think-spread takes ms, 0 up to --think: ${opt("think-spread")}`);
   process.exit(1);
@@ -415,9 +420,10 @@ const TURNS = args.includes("--turns");
 // first full at --foe-fill x (1 - FOE_START) as pack.ts PACK_FIRST_MS says,
 // the rest PACK_GAP_MS x --fill-scale apart (the whole clock scaled).
 // Left out, every one is atb.ts's and the run is the one above. With no
-// stage time only the ratios count: --fill-scale 0.5 --think 500 replays the
-// default run fight for fight (a seeded Math.random, 2026-11-28), its clock's
-// seconds halved, so a faster clock is a slower pick here.
+// stage time only the ratios count: --fill-scale 0.5 with --think and
+// --think-spread halved replays a run fight for fight (a seeded Math.random,
+// 2026-11-28), its clock's seconds halved, so a faster clock is a slower
+// pick here.
 const FILL_SCALE = Number(opt("fill-scale") ?? 1);
 const HERO_FILL = Number(opt("hero-fill") ?? HERO_FILL_MS * FILL_SCALE);
 const COMPANION_FILL = Number(opt("companion-fill") ?? COMPANION_FILL_MS * FILL_SCALE);

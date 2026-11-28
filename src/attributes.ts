@@ -27,7 +27,10 @@ import type { EquipmentKey } from "./gameState";
 // FLAME DRAKE's Lv24, WOLF+GEAR, the default hero: SPD ~0.5 of a win point
 // (+15: +10), CRIT next to none (bosses are won by living through the
 // strikes, not by damage), REGEN ~5 a point (its heal at every READY of a
-// fight of ~8 rounds).
+// fight of ~8 rounds). On the 2.4s clock with a 0.3s pick (atb.ts, the sim's
+// defaults since 2026-11-28) the gauge is more of the hero's round, so SPD
+// is worth more: +15 is +16 there (76 -> 92%) where it was +11 (75 -> 86%),
+// +30 +19; alone +10 and +27 (40 -> 50 -> 67%, before 43 -> 53 -> 61%).
 // - Levels (LEVEL_GAINS): SPD 15, CRIT 17, REGEN 2 at Lv30, a gain a level at most.
 //   The boss levels have SPD 3/4/5/8/11, CRIT 10/10/12/14/17, REGEN 0/0/0/1/1
 //   (KING Lv6 .. DRAKE Lv24). CRIT stays 10 to Lv9: ICE (Lv9) was on the
@@ -49,7 +52,13 @@ import type { EquipmentKey } from "./gameState";
 //   CHARM (CRIT +20) the damage ring, little against a boss (76/62/55/86/55%
 //   and 74/69/51/56/35%) but +20% a FIGHT anywhere and +40 with KEEN, up to
 //   the cap. The swords and armor carry none: the boss bands were set in
-//   them, and each sword's nature already sets it apart.
+//   them, and each sword's nature already sets it apart. On the 2.4s clock
+//   (2026-11-28, the same runs): bare 71/61/55/77/53% and 71/69/49/52/38%;
+//   AMULET 74/55/59/80/67% and 90/72/62/56/50%; SWIFT RING 81/76/53/95/66%
+//   and 78/74/70/65/53%, past the AMULET in seven cells of ten (not the
+//   KING beside the WOLF, nor MOSS or DRAKE alone); VITAL RING
+//   69/59/55/97/75% and 77/70/59/58/49%; LUCKY CHARM 77/62/54/80/56% and
+//   75/69/49/52/37%.
 // - Tonics: SPD +3 to +15, CRIT +2 to +10, REGEN +1 to +2, a ring's worth
 //   each, for the 9999G hero (shopItems.ts prices them). ATTR_CAP binds only
 //   KEEN's doubled CRIT (Lv30 17 + CHARM 20 + tonics 10 = 47, x2 cut to 50);
@@ -70,6 +79,7 @@ import type { EquipmentKey } from "./gameState";
 // - Field packs (pack.ts's cells, --pack 1..5,mix, WOLF+GEAR): a pack's foe
 //   costs x0.81 to x1.21 a lone fight's (x0.92 to x1.30 before), every fight
 //   won; the cave's x1.8 and over is a tenth of a point of max HP, as before.
+//   On the 2.4s clock (2026-11-28) x0.73 to x1.27, the cave's the same.
 
 export type AttrKey = "spd" | "crit" | "regen";
 export type Attrs = Record<AttrKey, number>;

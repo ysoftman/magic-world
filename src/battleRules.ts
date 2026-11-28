@@ -104,6 +104,16 @@ export const REGEN_PCT = 0.12;
 //   (alone 97/93%). The first three moved 0-4 points and were left (KING/
 //   TROLL/MOSS --nobrace 70/68/51%, default 98/99/79%, alone 70/62/53%);
 //   --greedy and --skills rounds are within 0.3 of before at all five.
+//   Then the ATB clock went x0.8 (atb.ts: the hero 2.15s, the foe and the
+//   WOLF 2.4s) with queued picks taking the sim's pick to 300 ms give or
+//   take 300, 8000 fights: --nobrace beside the WOLF 71/69/49/52/38%, the
+//   default 98/100/80/99/85% (alone 71/61/55/77/53%), the answering hero
+//   100% all five (alone 99/95/99/96/94%), against 69/70/50/57/35%,
+//   98/99/80/99/82% (70/60/53/84/53%) and 100% (99/95/98/97/93%) on the old
+//   clock at --think 1000 --think-spread 500. The GLACIER alone is the one
+//   cell off, and a phase-bound one: 77 -> 81% at a fixed 300 ms pick (84 ->
+//   91% at a fixed 1s on the old clock). --greedy and --skills rounds within
+//   0.1 of before.
 // - BOSS_STRIKE_MAX_HP_SHARE: the strike never takes more than this share of
 //   max HP before WARD, so from full HP it can't kill, whatever stacks
 // - HEAVY_SCALED_SHARE (heavyShare): HARD MODE and the ABYSS scale a foe's
