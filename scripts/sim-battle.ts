@@ -144,9 +144,9 @@
 import {
   type AtbActor,
   advanceAtb,
+  announceAtb,
   BOSS_FILL_MULT,
   COMPANION_FILL_MS,
-  COMPANION_JITTER,
   createAtb,
   dropAtb,
   FOE_ACTORS,
@@ -314,6 +314,17 @@ const ATB_ACTORS: AtbActor[] = ["hero", "companion", ...FOE_ACTORS];
 // the hero's menu this close to closing (ms) closes: float noise from summing
 // the clock's waits, as atb.ts's own fill tolerance
 const ATB_TIE_MS = 1e-6;
+// --jitter's default (below), not atb.ts's 0.5: the sim has no stage, so
+// nothing holds a gauge back behind another's action and its order drifts
+// as the game's can't. At the game's 0.5 it had a foe act twice between two
+// hero moves in 13-15% of a lone fight's rounds, where the game (a one-off
+// model of runBattle: ~0.83s turns, a fifth of the foe's turns announced,
+// announceAtb) has 6% alone and 3% beside the WOLF. At 0.15 the sim has 5%
+// both, the least off of 0, 0.1, 0.15, 0.2 and 0.25 (4/4, 5/5, 5/5, 6/6,
+// 7/7%, alone/beside the WOLF). Even so its announced blows land before the
+// hero can answer 4-5% of the time where the game's never do, so its boss
+// tables run a little harder than the game (2026-11-28).
+const SIM_JITTER = 0.15;
 
 // --- options -----------------------------------------------------------------
 
@@ -336,7 +347,7 @@ if (args.includes("--help") || args.includes("-h")) {
   --companion-fill  the WOLF's fill time in ms, in place of COMPANION_FILL_MS (the same)
   --foe-fill   a foe's fill time in ms, in place of FOE_FILL_MS (the same); a pack's first blow follows it as pack.ts PACK_FIRST_MS does
   --boss-fill  a boss's or giant's fill time multiplier, in place of BOSS_FILL_MULT (default ${BOSS_FILL_MULT})
-  --jitter     the foes' and the WOLF's per-action fill jitter J, each fill its mean x (1 +- up to J) (default ${FOE_JITTER} and ${COMPANION_JITTER}, atb.ts)
+  --jitter     the foes' and the WOLF's per-action fill jitter J, each fill its mean x (1 +- up to J) (default ${SIM_JITTER}: the game's ${FOE_JITTER} on a stage, see SIM_JITTER)
   --jitter-hero  the hero's (default ${HERO_JITTER})
   --attrs      the hero's SPD, CRIT and REGEN set (attributes.ts; the rest the level's and gear's), spd=0,crit=10,regen=0 the hero before them
   --wear       an accessory worn in every column (EQUIPMENT key: amulet, swiftRing...; --talisman's TALISMAN otherwise)
@@ -440,12 +451,11 @@ if (![FILL_SCALE, HERO_FILL, COMPANION_FILL, FOE_FILL, BOSS_FILL].every((x) => N
 }
 // --jitter J and --jitter-hero J: the per-action fill jitter (atb.ts
 // FOE_JITTER: as a gauge is spent its next fill takes its mean x (1 + u), u
-// even in -J..+J), the foes' and the WOLF's and the hero's, in place of
-// atb.ts's, to measure it. The sim has no stage, so nothing holds a gauge
-// back behind another's action: its order drifts as the game's can't, and
-// at no jitter its foe already acts twice between two hero moves at times.
-const JITTER = Number(opt("jitter") ?? FOE_JITTER);
-const JITTER_WOLF = Number(opt("jitter") ?? COMPANION_JITTER);
+// even in -J..+J), the foes' and the WOLF's and the hero's. An announced
+// blow's fill (a wind-up's strike, a >MOVE) is the base's, no jitter, as
+// BattleScene's bossTell and rollIntent make it (atb.ts announceAtb).
+const JITTER = Number(opt("jitter") ?? SIM_JITTER);
+const JITTER_WOLF = Number(opt("jitter") ?? SIM_JITTER);
 const JITTER_HERO = Number(opt("jitter-hero") ?? HERO_JITTER);
 if (![JITTER, JITTER_WOLF, JITTER_HERO].every((x) => x >= 0 && x < 1)) {
   console.error("--jitter and --jitter-hero take 0 up to under 1");
@@ -1438,10 +1448,17 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
     if (actor === "hero") {
       heroReady();
       menu = THINK + (THINK_SPREAD > 0 ? (Math.random() * 2 - 1) * THINK_SPREAD : 0);
-    } else if (actor) {
-      if (actor === "companion") companion(target());
-      else foeAct(foes.find((f) => f.actor === actor) ?? foes[0]);
+    } else if (actor === "companion") {
+      companion(target());
       spendAtb(clock, actor);
+    } else if (actor) {
+      const f = foes.find((x) => x.actor === actor) ?? foes[0];
+      foeAct(f);
+      spendAtb(clock, actor);
+      // BattleScene bossTell, rollIntent: an announced blow leaves the hero a
+      // turn to answer it (atb.ts announceAtb; no action takes clock time
+      // here, so its fill is the base's)
+      if (f.charging || f.intent) announceAtb(clock, actor);
     } else {
       let dt = menu ?? Infinity;
       for (const a of ATB_ACTORS) if (clock.fill[a] < 1) dt = Math.min(dt, (1 - clock.fill[a]) * clock.ms[a]);

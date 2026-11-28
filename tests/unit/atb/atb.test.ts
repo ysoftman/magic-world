@@ -3,6 +3,7 @@ import {
   type AtbActor,
   type AtbClock,
   advanceAtb,
+  announceAtb,
   atbShare,
   BOSS_FILL_MULT,
   COMPANION_FILL_MS,
@@ -472,5 +473,78 @@ describe("per-action jitter", () => {
     spendAtb(clock, "foe1", seq(0));
     expect(clock.ms.foe1).toBe(Infinity);
     expect(run(clock, FOE_FILL_MS * 10).some((f) => f.actor === "foe1")).toBe(false);
+  });
+});
+
+describe("announceAtb", () => {
+  const always = (r: number) => () => r;
+  // a jittered foe, spent with a draw of r and run msRun ms
+  const drawn = (r: number, msRun = 0): AtbClock => {
+    const clock = createAtb({ companion: false, jitter: { foe: 0.5 } });
+    clock.fill.foe = 1;
+    spendAtb(clock, "foe", always(r));
+    run(clock, msRun);
+    return clock;
+  };
+  // ms from now to the foe's next fill
+  const nextFill = (clock: AtbClock): number => run(clock, FOE_FILL_MS * 2).find((f) => f.actor === "foe")?.at ?? Infinity;
+
+  test("a short draw runs on to end at the base time from the spend, the bar not jumping", () => {
+    const clock = drawn(0, 300);
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS * 0.5, 9);
+    const before = clock.fill.foe;
+    expect(announceAtb(clock, "foe")).toBe(true);
+    expect(clock.fill.foe).toBe(before);
+    expect(300 + nextFill(clock)).toBeCloseTo(FOE_FILL_MS, -1);
+  });
+
+  test("a long draw is cut to the base time too: the jitter's mean stays the base", () => {
+    const clock = drawn(1, 300);
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS * 1.5, 9);
+    announceAtb(clock, "foe");
+    expect(300 + nextFill(clock)).toBeCloseTo(FOE_FILL_MS, -1);
+  });
+
+  test("once a fill: a second call does nothing, and the next spend clears it", () => {
+    const clock = drawn(0.2, 200);
+    announceAtb(clock, "foe");
+    const once = clock.ms.foe;
+    run(clock, 400);
+    announceAtb(clock, "foe");
+    expect(clock.ms.foe).toBe(once);
+    clock.fill.foe = 1;
+    spendAtb(clock, "foe", always(0));
+    expect(clock.announced.foe).toBe(false);
+    announceAtb(clock, "foe");
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS, 9);
+  });
+
+  test("a full gauge (queued to act) is left as it is, and says so", () => {
+    const clock = drawn(0);
+    clock.fill.foe = 1;
+    const ms = clock.ms.foe;
+    expect(announceAtb(clock, "foe")).toBe(false);
+    expect(clock.ms.foe).toBe(ms);
+    expect(clock.fill.foe).toBe(1);
+  });
+
+  test("a fill already past its base is left to run", () => {
+    const clock = drawn(1);
+    // as if 2.7s of a 3.6s fill had run in a long action
+    clock.fill.foe = 0.75;
+    const ms = clock.ms.foe;
+    announceAtb(clock, "foe");
+    expect(clock.ms.foe).toBe(ms);
+  });
+
+  test("a first fill, a pack's staggered one and a dropped foe are left as they are", () => {
+    const clock = createAtb({ companion: false, foes: 3, start: START, stagger: STAGGER });
+    for (const a of ["foe", "foe2"] as const) {
+      announceAtb(clock, a);
+      expect(clock.ms[a]).toBe(clock.base[a]);
+    }
+    dropAtb(clock, "foe1");
+    announceAtb(clock, "foe1");
+    expect(clock.ms.foe1).toBe(Infinity);
   });
 });

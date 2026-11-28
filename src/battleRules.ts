@@ -114,6 +114,12 @@ export const REGEN_PCT = 0.12;
 //   cell off, and a phase-bound one: 77 -> 81% at a fixed 300 ms pick (84 ->
 //   91% at a fixed 1s on the old clock). --greedy and --skills rounds within
 //   0.1 of before.
+//   Then the foes' gauges jittered (atb.ts FOE_JITTER, an announced blow
+//   kept to its base: announceAtb) and the sim took its own 0.15 for the
+//   game's 0.5 (sim-battle SIM_JITTER): --nobrace beside the WOLF
+//   70/68/48/51/37%, the default 97/99/79/99/84% (alone 71/60/54/79/53%),
+//   the answering hero 100% (alone 99/95/99/96/94%), within 2 points of the
+//   table just above; --greedy and --skills rounds within 0.1.
 // - BOSS_STRIKE_MAX_HP_SHARE: the strike never takes more than this share of
 //   max HP before WARD, so from full HP it can't kill, whatever stacks
 // - HEAVY_SCALED_SHARE (heavyShare): HARD MODE and the ABYSS scale a foe's

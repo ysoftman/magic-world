@@ -57,14 +57,19 @@ export const FOE_START = 0;
 // foe twice in 8% of rounds, the hero twice in 5%) and 0.82 beside the WOLF,
 // its WOLF, hero, foe order last round's in half the rounds, not all. The
 // hero's jitter does it with less (0.2 with the foes' 0.35: 0.93 and 0.88),
-// but see HERO_JITTER. sim-battle has no stage, so its order drifts with no
-// jitter at all: a foe acts twice between two hero moves in 4% of its
-// rounds, and 15% at 0.5, where the game has 8% alone and 4% beside the
-// WOLF. Its boss rows at 0.5 (the bands' cells, 8000 fights) so read harder
-// than the game plays: beside the WOLF the default 98/99/80/99/85% ->
-// 91/91/78/95/79% and --nobrace 72/70/49/53/37% -> 67/62/49/52/41%, alone
-// the default 72/60/54/78/53% -> 65/54/45/64/49%, the answering hero 100%
-// -> 99-100% (alone 99/94/99/96/95% -> 96/90/96/85/87%), KING to DRAKE.
+// but see HERO_JITTER. An announced blow is kept off the jitter
+// (announceAtb): at 0.5 a foe's wind-up and its strike came with no hero
+// move between in 7% of announced blows alone and 3% beside the WOLF, the
+// strike unanswerable (a breath can't be parried either); kept to its base,
+// none, the strict round still 0.90 alone and 0.83 beside the WOLF (a fifth
+// of the foe's turns announced). sim-battle has no stage, so its order
+// drifts with no jitter at all and it runs at its own 0.15 (its SIM_JITTER
+// note). Its boss rows, the
+// bands' cells (8000 fights), at 0.15 match those with no jitter within 2
+// points: beside the WOLF --nobrace 70/68/48/51/37%, the default
+// 97/99/79/99/84% (alone 71/60/54/79/53%), the answering hero 100% (alone
+// 99/95/99/96/94%), KING to DRAKE; run at 0.5 the default alone is
+// 68/61/50/75/52%, harder than the game plays (2026-11-28).
 export const FOE_JITTER = 0.5;
 export const COMPANION_JITTER = 0.5;
 // The hero's bar is the one the player reads and queues a pick against: it
@@ -86,8 +91,9 @@ const ACTORS: readonly AtbActor[] = ["hero", "companion", ...FOE_ACTORS];
 /**
  * every actor's gauge, the ms this fill takes (`ms`), its mean (`base`;
  * Infinity in both: never fills, an absent companion, an unused pack slot or
- * a dropped foe) and its per-action jitter (`jitter`, J above). A gauge runs
- * 0..1, below 0 for a pack foe's staggered start; read it for drawing via
+ * a dropped foe), its per-action jitter (`jitter`, J above) and whether this
+ * fill's action is announced (`announced`, announceAtb). A gauge runs 0..1,
+ * below 0 for a pack foe's staggered start; read it for drawing via
  * atbShare.
  */
 export interface AtbClock {
@@ -95,6 +101,7 @@ export interface AtbClock {
   ms: Record<AtbActor, number>;
   base: Record<AtbActor, number>;
   jitter: Record<AtbActor, number>;
+  announced: Record<AtbActor, boolean>;
 }
 
 // a jitter as taken: a finite one cut to 0..MAX_JITTER, anything else `fallback`
@@ -181,7 +188,16 @@ export function createAtb(opts: {
     foe3: foeJitter,
     foe4: foeJitter,
   };
-  return { fill, ms, base: { ...ms }, jitter };
+  const announced: Record<AtbActor, boolean> = {
+    hero: false,
+    companion: false,
+    foe: false,
+    foe1: false,
+    foe2: false,
+    foe3: false,
+    foe4: false,
+  };
+  return { fill, ms, base: { ...ms }, jitter, announced };
 }
 
 /**
@@ -217,8 +233,37 @@ export function advanceAtb(clock: AtbClock, dtMs: number): AtbActor[] {
  */
 export function spendAtb(clock: AtbClock, actor: AtbActor, rand: () => number = Math.random): void {
   clock.fill[actor] = 0;
+  clock.announced[actor] = false;
   const j = clock.jitter[actor];
   clock.ms[actor] = j > 0 ? clock.base[actor] * (1 + j * (2 * rand() - 1)) : clock.base[actor];
+}
+
+/**
+ * The actor's next action is announced (a wind-up's CHG, a `>MOVE`, a boss's
+ * blast at its mark): this fill takes its base time from the spend, as if
+ * its jitter had drawn u = 0. Never shorter, so the hero gets its turn to
+ * answer before the blow; never longer either, so the jitter's mean stays
+ * the base (raised only, max(drawn, base), the bosses' announced blows came
+ * later on average and every boss got easier, unanswered ones most: sim
+ * --nobrace beside the WOLF at 0.5, DRAKE 37 -> 50%). The share filled stays,
+ * so the bar never jumps: the rest runs faster or slower to end at the base
+ * (the share taken as filled at this fill's pace since the spend; once a
+ * fill, so a second call does nothing). One already past its base is left
+ * to run. False, and nothing done, for a gauge already full: it waits to act
+ * (queued).
+ */
+export function announceAtb(clock: AtbClock, actor: AtbActor): boolean {
+  const fill = clock.fill[actor];
+  if (fill >= 1) return false;
+  if (clock.announced[actor]) return true;
+  clock.announced[actor] = true;
+  const base = clock.base[actor];
+  const ms = clock.ms[actor];
+  if (!Number.isFinite(base) || ms === base) return true;
+  const done = Math.max(0, fill);
+  const left = base - done * ms;
+  if (left > 0) clock.ms[actor] = left / (1 - done);
+  return true;
 }
 
 /**

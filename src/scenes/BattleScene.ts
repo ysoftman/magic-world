@@ -1,7 +1,18 @@
 import Phaser from "phaser";
 import type { AbyssBout } from "../abyss";
 import { ARENA_BOSSES, ARENA_CLEAR_BONUS, ARENA_GOLD_SHARE, ARENA_RECOVER_PCT, type ArenaRun } from "../arena";
-import { type AtbActor, type AtbClock, advanceAtb, atbShare, createAtb, dropAtb, FOE_ACTORS, foeActor, spendAtb } from "../atb";
+import {
+  type AtbActor,
+  type AtbClock,
+  advanceAtb,
+  announceAtb,
+  atbShare,
+  createAtb,
+  dropAtb,
+  FOE_ACTORS,
+  foeActor,
+  spendAtb,
+} from "../atb";
 import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
@@ -5621,6 +5632,8 @@ export class BattleScene extends Phaser.Scene {
       : nextMove(this.enemy, state, { used: this.foe.movesUsed, curHp: this.enemy.curHp, hp: this.enemy.hp });
     this.foe.intent = this.foe.intentMove !== null;
     if (this.foe.intentMove?.at) this.foe.movesUsed += 1;
+    // an announced move leaves the hero a turn to answer it (atb.ts announceAtb)
+    if (this.foe.intent) announceAtb(this.atb, foeActor(this.foe.slot));
     this.updateEnemyStatus();
   }
 
@@ -6073,6 +6086,8 @@ export class BattleScene extends Phaser.Scene {
   private async bossTell(tell: BossTell): Promise<void> {
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
     this.foe.charging = true;
+    // ...and so does the strike it winds up (atb.ts announceAtb)
+    announceAtb(this.atb, foeActor(this.foe.slot));
     this.updateEnemyStatus();
     this.chargeTag();
     Sfx.charge();
