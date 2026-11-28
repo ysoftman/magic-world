@@ -1637,6 +1637,8 @@ export class BattleScene extends Phaser.Scene {
   // the foe it is striking until that is done (nextAtbEvent takes it over):
   // moved at once, the bite in flight landed on the new one.
   private retarget(slot: number, focus = true): void {
+    // a refusal was the old target's (a STEAL spent on it, a flier)
+    this.endRefusal();
     this.target = slot;
     if (focus) this.foe = this.foes[slot];
     this.showTarget();
@@ -2768,7 +2770,8 @@ export class BattleScene extends Phaser.Scene {
     Sfx.error();
     this.endRefusal();
     const { line, back } = this.keysLine();
-    line.setText(why).setColor(REFUSE_COLOR);
+    // not over a blow's cue, the timed press first: shown at its contact (cueKeys)
+    if (this.timedPress === undefined) line.setText(why).setColor(REFUSE_COLOR);
     this.refusal = { line, back, why, timer: this.time.delayedCall(REFUSE_MS, () => this.endRefusal()) };
     const homes = shake
       .flatMap((t) => (t ? [t, this.tagOf(t)] : []))
@@ -2804,12 +2807,15 @@ export class BattleScene extends Phaser.Scene {
   // (renderHint). The keys stay up through a blow but for its cue
   // (enemyLunge, playerAttack); the cue on the list's line with one open,
   // READY or not (a list opens while the gauge fills, for a pick to queue),
-  // as the menu's line is under the SKILL list's last row (y 584).
+  // as the menu's line is under the SKILL list's last row (y 584). A
+  // refusal gives way to the cue, its timer running, and what is left of
+  // its REFUSE_MS comes back after the blow (refuse waits out a blow on its
+  // way): wiped by the cue it was up 50-100ms (QA).
   private cueKeys(cue?: () => string): void {
-    this.endRefusal();
     const list = !this.menuAway && !this.help.open && (this.inItems || this.inSkills);
     const { line, back } = list ? this.keysLine() : { line: this.hintText, back: helpHint };
     if (cue) bindKeyHint(line, cue).setColor(HINT_COLOR);
+    else if (this.refusal?.line === line) line.setText(this.refusal.why).setColor(REFUSE_COLOR);
     else if (list) bindKeyHint(line, back);
     else if (this.decided) this.hintText.setText("");
     else this.renderHint();
@@ -2819,7 +2825,8 @@ export class BattleScene extends Phaser.Scene {
   // line back to HINT_COLOR and, unless something else wrote it meanwhile,
   // its own words (the hint line's in its own colour: a queued pick's gold,
   // renderHint). Run before anything else writes those lines or moves
-  // those objects (resolveAction, the renders, layoutMenu) and on SHUTDOWN.
+  // those objects (resolveAction, the renders, layoutMenu; not a redraw as it
+  // was, unstowMenu), at a new target and on SHUTDOWN.
   private endRefusal(): void {
     const r = this.refusal;
     this.refusal = null;
@@ -3994,12 +4001,22 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // ...and back after it as it was, its greys redone (MP a SAP took); not
-  // over the help, whose closing brings the menu back (onKey)
+  // over the help, whose closing brings the menu back (onKey). A refusal up
+  // stays through it to its REFUSE_MS: a foe's action ending, a READY or a
+  // thaw redrew it away in 0-80ms, the reason never read (QA). Its shake ends.
   private unstowMenu(): void {
     if (this.help.open) return;
+    const kept = this.refusal;
+    this.refusal = null;
     if (this.inSkills) this.renderSkills();
     else if (this.inItems) this.renderItems();
     else this.renderMenu();
+    if (kept?.line !== this.keysLine().line) {
+      kept?.timer.remove();
+      return;
+    }
+    kept.line.setText(kept.why).setColor(REFUSE_COLOR);
+    this.refusal = kept;
   }
 
   // What stops the ATB clock (tickAtb) until the returned call lets go (once,
