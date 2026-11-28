@@ -155,7 +155,8 @@ function buttonName(key: string, table: Record<number, string>, split: boolean):
 // "Z/ESC" as the pad's "A/B" in `table`'s scene; "" when no button sends any
 export function padButtons(keys: string, table: PadTable = "field", split = false): string {
   const out: string[] = [];
-  for (const key of keys.split("/")) {
+  const parts = keys === "/" ? [keys] : keys.startsWith("//") ? ["/", ...keys.slice(2).split("/")] : keys.split("/");
+  for (const key of parts) {
     const name = buttonName(key, TABLES[table], split);
     if (name && !out.includes(name)) out.push(name);
   }

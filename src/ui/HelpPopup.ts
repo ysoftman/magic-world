@@ -55,7 +55,7 @@ export function closeHelp(scene: Phaser.Scene): void {
   popups.get(scene)?.setVisible(false);
 }
 
-// "?" toggles a key-list panel. Modal: the scene lists it in uiBlocking()
+// "/" toggles a key-list panel. Modal: the scene lists it in uiBlocking()
 // (helpOpen), so nothing walks, talks or opens under it, and `blocked` (the
 // scene's other panels and prompts) keeps it from opening over one of them —
 // it sits below the panels' depth and would only show through them. `goal`,
@@ -98,7 +98,7 @@ export function addHelpPopup(
         .setLineSpacing(-3),
       goalText,
       bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 30, "", retroStyle(4, "#8ecbff")), () =>
-        keyHint("?/ESC: CLOSE"),
+        keyHint("//ESC: CLOSE", "?/ESC: CLOSE"),
       ).setOrigin(0.5),
     ])
     .setScrollFactor(0)
