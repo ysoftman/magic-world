@@ -143,9 +143,9 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 ### 필드 씬 공통(`sceneCommon`)
 
-- 필드 공통 키(S·CTRL+S·M·T·I·B·A·Q·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
+- 필드 공통 키(S·CTRL+S·M·CTRL+M·I·B·A·Q·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
   TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고 update() 에서 `takeSystemKeys(hud)` → `takeMapKey` → quitting 가드 →
-  `takeQuitKey` 순으로 부른다(마을은 T 를 `:q` 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·N·R·G·F2)만
+  `takeQuitKey` 순으로 부른다(마을은 M 을 `:q` 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·N·R·G·F2)만
   씬이 등록한다. 공통 키를 더하면 `FieldKey` 타입·생성자와 TouchControls 의 `MENU` 를 같이 고친다.
 - 키를 누른 채 씬이 바뀌면 새 씬은 반복 keydown 을 첫 DOWN 으로 받는다. 그래서 `FieldKeys` 는 반복을 버리고 씬이 등록하는 키도
   `!e.repeat` 일 때만 담는다(I 를 누른 채 마을에 들어서면 가방이 열렸다).

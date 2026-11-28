@@ -529,7 +529,7 @@ export class TitleScene extends Phaser.Scene {
       if (settings.isActive() || picker.isActive() || nameEntry.isActive()) return;
       const key = e.key.toLowerCase();
       // as in the field and in battle; before the Y/N check so it doesn't back out
-      if (key === "m") {
+      if (key === "m" && e.ctrlKey) {
         showToast(this, Sfx.toggleMuted() ? "SOUND: OFF" : "SOUND: ON");
         return;
       }

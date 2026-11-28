@@ -21,13 +21,13 @@ const KEY_CODES: Record<string, number> = {
   KeyB: 66,
   KeyA: 65,
   KeyO: 79,
-  KeyT: 84,
+  KeyM: 77,
   KeyW: 87,
   Slash: 191,
 };
 
 // Panel hotkeys for the right-edge column, labeled with the same key letters
-// the "?" help popup lists, so that popup doubles as the legend. T toggles the
+// the "?" help popup lists, so that popup doubles as the legend. M toggles the
 // minimap, which Minimap.ts lifts above the d-pad on touch. O is the settings'
 // CTRL+O (sendKey adds the Ctrl): a touch screen has no Ctrl to name, and
 // "CTRL+O" would not fit a disc.
@@ -36,7 +36,7 @@ const MENU: Array<[label: string, code: string]> = [
   ["Q", "KeyQ"],
   ["B", "KeyB"],
   ["A", "KeyA"],
-  ["T", "KeyT"],
+  ["M", "KeyM"],
   ["O", "KeyO"],
   ["W", "KeyW"],
   ["?", "Slash"],

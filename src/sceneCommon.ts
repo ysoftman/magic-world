@@ -1724,16 +1724,16 @@ export function firstStrike(walk: HeroWalk, roamer: Roamer): Opening | null {
 }
 
 /** The keys every map scene reads alike, besides walking (FieldKeys). */
-export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "Q" | "CTRL+O" | ":q" | "W";
+export type FieldKey = "S" | "CTRL+S" | "M" | "CTRL+M" | "I" | "B" | "A" | "Q" | "CTRL+O" | ":q" | "W";
 
 /**
- * S (the HUD) and CTRL+S (save), M (mute), T (the minimap), the panels' I B
+ * S (the HUD) and CTRL+S (save), M (the minimap) and CTRL+M (mute), the panels' I B
  * A Q (the quests) and CTRL+O (the settings; a bare O does nothing), and :q
  * (quit), vim's, a q right after a ":". The browser's
  * own CTRL+S and CTRL+O are held off by holdCtrlChords, which a new CTRL
  * chord joins. A keydown only queues its key and update() takes it, each at
  * its own point in the frame, so a frame still handles them in the scene's
- * own order (the town reads T after its quit guard, the fields before it).
+ * own order (the town reads M after its quit guard, the fields before it).
  *
  * Built in create(): every entry (back from a fight, quit and continue, a new
  * season) runs the same scene instance again, and a key queued while the last
@@ -1744,7 +1744,7 @@ export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "Q" | "CTR
  * keydown of a press only, so a repeat here is a key held through the scene
  * switch, and would act on the new scene's first frame: an I held through a
  * field's exit or a fight's end opened the town's bag on arrival, and an S
- * or an M held so flipped the HUD or the sound straight back. Built before
+ * or an M held so flipped the HUD or the map straight back. Built before
  * the scene's TouchControls, so touch gets a button for each of these its
  * MENU has. `toastY` is the scene's toast line (the town's sits under the
  * HUD, the fields' lower). `warp` registers W, the warp home (takeWarpKey):
@@ -1768,8 +1768,7 @@ export class FieldKeys {
       });
     };
     on(K.S, (e) => (e.ctrlKey ? "CTRL+S" : "S"));
-    on(K.M, "M");
-    on(K.T, "T");
+    on(K.M, (e) => (e.ctrlKey ? "CTRL+M" : "M"));
     on(K.I, "I");
     on(K.B, "B");
     on(K.A, "A");
@@ -1827,15 +1826,15 @@ export class FieldKeys {
       GameState.saveSettings();
     }
     if (this.take("CTRL+S")) GameState.save();
-    if (this.take("M")) {
+    if (this.take("CTRL+M")) {
       const muted = Sfx.toggleMuted();
       showToast(this.scene, muted ? "SOUND: OFF" : "SOUND: ON", this.toastY);
     }
   }
 
-  /** T: the minimap, unless `blocked()` — a panel, a talk or the help is up. */
+  /** M: the minimap, unless `blocked()` — a panel, a talk or the help is up. */
   takeMapKey(minimap: Minimap, blocked: () => boolean): void {
-    if (this.take("T") && !blocked()) minimap.toggle();
+    if (this.take("M") && !blocked()) minimap.toggle();
   }
 
   /**
@@ -1859,7 +1858,11 @@ export class FieldKeys {
 }
 
 // the CTRL chords FieldKeys and the title take, by keyCode as Phaser reads keys
-const CTRL_CHORDS: readonly number[] = [Phaser.Input.Keyboard.KeyCodes.S, Phaser.Input.Keyboard.KeyCodes.O];
+const CTRL_CHORDS: readonly number[] = [
+  Phaser.Input.Keyboard.KeyCodes.S,
+  Phaser.Input.Keyboard.KeyCodes.O,
+  Phaser.Input.Keyboard.KeyCodes.M,
+];
 let chordsHeld = false;
 
 /**

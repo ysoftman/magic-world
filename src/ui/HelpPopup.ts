@@ -38,7 +38,7 @@ const TOUCH_KEYS: Record<string, [string, string] | null> = {
   "CTRL+O": ["O", "SETUP/QUIT"],
   ":q": null,
   S: null,
-  M: null,
+  "CTRL+M": null,
   F2: null,
   "CTRL+S": null,
   "/": ["?", "HELP"],

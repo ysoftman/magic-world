@@ -815,8 +815,8 @@ interface Reserve {
 }
 
 // A key that is the battle's: not a browser shortcut (CMD+TAB would skip a
-// line unread), nor M, which only mutes (it advanced the line under it and
-// was taken as the PARRY's press)
+// line unread), nor M (the field's map; CTRL+M mutes): it advanced the line
+// under it and was taken as the PARRY's press
 const plainKey = (e: KeyboardEvent): boolean => !(e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) && e.code !== "KeyM";
 
 interface ItemSlot {
@@ -2485,7 +2485,8 @@ export class BattleScene extends Phaser.Scene {
     });
 
     this.input.keyboard!.on("keydown", this.onKey, this);
-    this.input.keyboard!.on("keydown-M", () => {
+    this.input.keyboard!.on("keydown-M", (e: KeyboardEvent) => {
+      if (!e.ctrlKey) return;
       const muted = Sfx.toggleMuted();
       showToast(this, muted ? "SOUND: OFF" : "SOUND: ON");
     });
