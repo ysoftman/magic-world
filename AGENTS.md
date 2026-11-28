@@ -370,9 +370,10 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   `--pack-*`): `bun run sim:battle --region forest --level 8 --gear sword,ironShield --pack 1,2,3,4,5,mix --n 8000`
 - 배치는 `FOE_XS`(리더가 영웅 쪽)이고, `popNumber` 는 피해 숫자를 외곽선까지 화면 안으로 민다.
 - 판(무리일 때만): 적 머리 위 작은 창에 HP·ATB 막대, 목표의 판 위에 오르내리는 금색 ▼. 발밑은 시계가 도는 동안 열리는
-  ITEM/SKILL 목록에 걸쳐서 머리 위다. **판·CHG 칩·표식 묶음은 y 208 아래(`STACK_TOP_MIN`), 판 왼끝은 x 808 이상
-  (`PLATE_LEFT_MIN`, 기습의 `OFF GUARD!` 가 x 800 까지)이다**: 넘치면 `foePlateLayout` 이 옮긴다. 깊이 0 이라 상태 팝·피해
-  숫자 아래다.
+  ITEM/SKILL 목록에 걸쳐서 머리 위다. **판·CHG 칩·표식 묶음은 y 208 아래(`STACK_TOP_MIN`), 판 왼끝은 x 680 이상
+  (`PLATE_LEFT_MIN`, `PARRY!` 가 x 676 까지. 기습의 `OFF GUARD!` 동안은 판을 숨긴다)이다**: 넘치면 `foePlateLayout` 이 옮긴다.
+  깊이 0 이라 상태 팝·피해 숫자 아래다. 피해 숫자·상태 팝은 말풍선(맨 위 띠 y 208 에 고정)과 판 아래에서 뜨고(`popupTop`·
+  `keepUnder`), 떠 있는 숫자와 겹치면 그 아래로 간다(`underNumbers`, 바닥 `POPUP_FOOT_MAX`).
 - CHG 칩: 무리의 적이 기를 모으면(`bossTell`) 그 적의 판 위에 주황 `CHG` 칩을 띄우고 강타 뒤 끈다(`chargeTag` →
   `FoePlates.tag`). 칩 자리는 늘 비워 둬서 판이 움직이지 않는다. 목표 아닌 적의 강타도 미리 보이게 하려는 것이고, 같은
   까닭으로 `charge` 첫 안내도 어느 적이 기를 모아도 뜬다.

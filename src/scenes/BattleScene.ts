@@ -441,6 +441,9 @@ const POPUP_STACK_GAP = 4;
 // windows' bottom (200), and the least it rises from where it starts
 const POPUP_TOP = 216;
 const POPUP_MIN_RISE = 48;
+// the lowest a status pop moved under a number goes (flashStatus): its foot
+// over the backdrop's floor, where the lists and the menu rows start (y 474)
+const POPUP_FOOT_MAX = 472;
 // REGEN's number (regenTick): from the hero's middle + this, its feet, up
 // POPUP_MIN_RISE to its waist (popNumber starts a rise that short where it
 // is given), at size 8 and a smaller pop than a heal's 10 and POPUP_POP
@@ -533,14 +536,16 @@ const TAIL_HURRY_MIN_MS = 50;
 const TAIL_WAIT_MAX_MS = 600;
 // A line of news in a fight (bubble): its rows' width in glyphs (a 54-glyph
 // tip in two), how long it stays (a reading: 3.6s for 54 glyphs) before it
-// fades out, and its top's highest, under the stat windows and the ATB
-// gauges (to y 200). Up while the fight goes on: when each held the clock
-// for a press, a fight's first READY stopped it twice (the gauges' tip and
-// a pack's target), and a boss's every wind-up once (user, 2026-11-27).
+// fades out, its white rim's width, and its top (the rim's), under the stat
+// windows and the ATB gauges (to y 202), whoever says it (popBubble). Up
+// while the fight goes on: when each held the clock for a press, a fight's
+// first READY stopped it twice (the gauges' tip and a pack's target), and a
+// boss's every wind-up once (user, 2026-11-27).
 const BUBBLE_GLYPHS = 30;
 const BUBBLE_READ_MS = 1200;
 const BUBBLE_GLYPH_MS = 45;
 const BUBBLE_FADE_MS = 600;
+const BUBBLE_RIM = 4;
 const BUBBLE_TOP = 208;
 const FREEZE_TINT = 0x67e8f9;
 // a poison tick's purple, filled on the foe and multiplied on the hero, which
@@ -1214,11 +1219,14 @@ class Foe {
 }
 
 // A damage or heal number or a hero's status label held where it popped
-// (holdPopup): its text, the top it rises to, and its pop-and-hold
+// (holdPopup), or any other status pop rising from the start (flashStatus):
+// its text, the top it rises to, its pop-and-hold (none for the latter), and
+// its rise and fade once the hold is over (risePopup)
 interface HeldPopup {
   t: PixelText;
   endY: number;
-  chain: Phaser.Tweens.TweenChain;
+  chain?: Phaser.Tweens.TweenChain;
+  rise?: Phaser.Tweens.Tween;
 }
 
 // A fighter's leftover still playing (BattleScene tail): the scene time it is
@@ -1423,7 +1431,6 @@ export class BattleScene extends Phaser.Scene {
   // FIGHT's blow on the stage was a PERFECT (playerAttack): a crit's freeze
   // and a gold cut (lunge, strikeIn)
   private perfectHit = false;
-  // the damage and heal numbers still held where they popped (popNumber)
   // the foes felled by the action on the stage (struck) and its word (downWord)
   private downs = 0;
   private downText?: PixelText;
@@ -1431,7 +1438,11 @@ export class BattleScene extends Phaser.Scene {
   private dimmer!: Phaser.GameObjects.Rectangle;
   // the hero's flinch under a blow playing (heroFlinch), and where it stood
   private flinch?: { y: number; tween: Phaser.Tweens.TweenChain };
+  // the damage and heal numbers still held where they popped (popNumber),
+  // and those rising and fading out after (risePopup) with the status pops
+  // off the hero's stack (flashStatus)
   private heldNumbers = new Set<HeldPopup>();
+  private risingNumbers = new Set<HeldPopup>();
   // a multi-hit move's running numbers, a foe's each (tallyDamage), while it
   // is cast (castSkill); null between
   private tallies: Map<Foe, { held: HeldPopup; total: number; crit: boolean }> | null = null;
@@ -1970,6 +1981,7 @@ export class BattleScene extends Phaser.Scene {
     // at its own pace, whatever was cut off
     this.timeScale(1);
     this.heldNumbers = new Set();
+    this.risingNumbers = new Set();
     this.decided = false;
     this.typing = undefined;
 
@@ -6385,15 +6397,72 @@ export class BattleScene extends Phaser.Scene {
   // (holdPopup): a blow's number there, 40px right of the hero's middle, is
   // pushed up over it and the two rise in step. Rising on its own from the
   // number's row, it caught up with the number it pushed and the two read
-  // "PSN10" (critic, 2026-11-27).
+  // "PSN10" (critic, 2026-11-27). Under a news bubble it keeps under it
+  // (keepUnder), as a number does, and so does one that would rise into a
+  // pack's plate from under it (EVADE, PSN, AGAIN! from a foe's middle). One
+  // popped over a plate's top rises away as it did (PERFECT!, PARRY!, MISS:
+  // kept under the plate of the foe beside the target, PERFECT! lay on the
+  // hero dashing in).
   private flashStatus(label: string, color: string, x = this.playerSprite.x, y = this.playerSprite.y - 80, size = 10): void {
     const t = this.add.pixelText(x, y, label, retroStyle(size, color)).setOrigin(0.5).setStroke("#000000", 2);
-    const endY = Math.max(t.y - 60, POPUP_TOP + t.height / 2);
+    const half = t.width / 2;
+    const top = this.popupTop(x - half, x + half, y);
+    const [startY, endY] = this.keepUnder(top, t.height, 1, y, y, Math.max(y - 60, POPUP_TOP + t.height / 2));
+    t.setY(startY);
     if (x === this.playerSprite.x && y === this.playerSprite.y - 80) {
       this.holdPopup(t, endY, 1);
       return;
     }
-    this.tweens.add({ targets: t, y: endY, alpha: 0, duration: this.anim(900, STATUS_POP_MIN_MS), onComplete: () => t.destroy() });
+    const roof = this.popupTop(x - half, x + half, Number.NEGATIVE_INFINITY);
+    const [from, to] = this.underNumbers(x - half, x + half, startY, endY, t.height, roof);
+    t.setY(from);
+    // one of the risen popups: a number popped on it later shoves it up or
+    // out as it does a number (clearPopupRoom), where a pack's DEF+ lay under
+    // the crit popped on the foe beside it (2026-11-28)
+    const n: HeldPopup = { t, endY: to };
+    this.risingNumbers.add(n);
+    n.rise = this.tweens.add({
+      targets: t,
+      y: to,
+      alpha: 0,
+      duration: this.anim(900, STATUS_POP_MIN_MS),
+      onComplete: () => {
+        n.rise = undefined;
+        this.dropPopup(n);
+      },
+    });
+  }
+
+  // A status pop's start and end y (flashStatus), `start` and `end` as given
+  // but kept off the popups up over x `left`..`right` (the hero's stack
+  // pushes the number up instead, holdPopup): on one it goes under it and
+  // fades there, not past POPUP_FOOT_MAX, else over it, its top not over
+  // `roof` (a bubble's foot: a plate's bars it may cross, not a number's
+  // glyphs); and it rises no further than the foot of one over it. COUNTER!
+  // at the hero's chest took a corner of a heavy blow's crit as it rose, the
+  // more so with the crit popped under a tip's bubble, and a pack's EVADE or
+  // DEF+ the crit under a plate beside it (2026-11-28). `h`: its height.
+  private underNumbers(left: number, right: number, start: number, end: number, h: number, roof: number): [number, number] {
+    // each one's box now, its top as high as it will rise (to its endY)
+    const numbers = [...this.heldNumbers, ...this.risingNumbers]
+      .map((n) => {
+        const b = n.t.getBounds();
+        return { b, top: Math.min(b.top, n.endY - b.height / 2) };
+      })
+      .filter(({ b }) => b.left < right && b.right > left)
+      .sort((a, b) => a.b.top - b.b.top);
+    const meets = (top: number, bottom: number, y: number): boolean => bottom > y - h / 2 && top < y + h / 2;
+    let y = start;
+    for (const { b } of numbers) if (meets(b.top, b.bottom, y)) y = b.bottom + POPUP_STACK_GAP + h / 2;
+    if (y !== start && y + h / 2 <= POPUP_FOOT_MAX) return [y, y];
+    if (y !== start) {
+      y = start;
+      for (const { b, top } of [...numbers].reverse()) if (meets(top, b.bottom, y)) y = top - POPUP_STACK_GAP - h / 2;
+      if (y - h / 2 >= roof) return [y, y];
+    }
+    let stop = end;
+    for (const { b } of numbers) if (b.bottom <= start - h / 2) stop = Math.max(stop, Math.min(start, b.bottom + POPUP_STACK_GAP + h / 2));
+    return [start, stop];
   }
 
   // lays the active player tags out right-to-left so a lone one sits flush
@@ -7348,20 +7417,54 @@ export class BattleScene extends Phaser.Scene {
   // a held number shown again (tallyDamage): `text` in `color`, popped out
   // from `pop` and held anew
   private rePop(held: HeldPopup, text: string, color: string, pop: number): void {
-    held.chain.stop();
+    held.chain?.stop();
     held.t.setText(text).setColor(color).setScale(1);
     this.clearPopupRoom(held.t, pop, held);
     held.chain = this.holdChain(held, pop);
   }
 
-  // Shoves up (risePopup) every held number but `self` that `t` at `pop`
-  // times its size would lie over: one popped later goes on top of the stack
+  // Shoves up (risePopup) every number but `self` that `t` at `pop` times its
+  // size would lie over, held or rising: one popped later goes on top of the
+  // stack. A rising one was left where it was, and the next one popped where
+  // it had risen from lay across it (a pack's 18 on the 6 before it, QA
+  // 2026-11-28). One a shove before it in the list dropped (risePopup's
+  // cascade) is passed by: its text is gone.
   private clearPopupRoom(t: PixelText, pop: number, self?: HeldPopup): void {
     const box = t.getBounds();
     Phaser.Geom.Rectangle.Inflate(box, (box.width * (pop - 1)) / 2, (box.height * (pop - 1)) / 2);
-    for (const n of this.heldNumbers)
-      if (n !== self && Phaser.Geom.Rectangle.Overlaps(box, n.t.getBounds()))
-        this.risePopup(n, n.t.getBounds().bottom - box.top + POPUP_STACK_GAP);
+    for (const n of [...this.heldNumbers, ...this.risingNumbers]) {
+      if (n === self || !(this.heldNumbers.has(n) || this.risingNumbers.has(n))) continue;
+      if (Phaser.Geom.Rectangle.Overlaps(box, n.t.getBounds())) this.risePopup(n, n.t.getBounds().bottom - box.top + POPUP_STACK_GAP);
+    }
+  }
+
+  // The highest a popup over x `left`..`right` may reach (keepUnder): under
+  // the stat windows (POPUP_TOP), or POPUP_STACK_GAP under the lowest news
+  // bubble (popBubble) and pack plate (FoePlates.bottomOver) over any of
+  // those x; only the plates whose top is over `from`, the popup's start, if
+  // given (flashStatus: a pop over a plate rises away from it), and over
+  // those x `inset` in from each end (popNumber: a number's settled width, a
+  // plate's edge crossed in its 80ms pop rather than a crit on a pack's WASP
+  // put under the SPIDER's plate beside it, below the WASP).
+  private popupTop(left: number, right: number, from?: number, inset = 0): number {
+    let top = POPUP_TOP;
+    for (const c of this.bubbles.values())
+      if (c.x - c.width / 2 < right && c.x + c.width / 2 > left) top = Math.max(top, c.y + BUBBLE_RIM + POPUP_STACK_GAP);
+    const plate = this.plates?.bottomOver(left + inset, right - inset, from);
+    if (plate != null) top = Math.max(top, plate + POPUP_STACK_GAP);
+    return top;
+  }
+
+  // A popup's start and end y (popNumber, flashStatus) kept from `top`
+  // (popupTop): one whose rise, from `start` to `end`, would reach over it
+  // pops whole just under it (at `pop` times its height `h`), or at `from` if
+  // that is lower, and rises only the room that leaves: none for
+  // POPUP_MIN_RISE, which under a plate started it on the foe's middle and
+  // under the hero's bubble on its face. Under the hero's bubble a tip's
+  // second row lay under the first blow's number and DEFEND (QA, 2026-11-28).
+  private keepUnder(top: number, h: number, pop: number, from: number, start: number, end: number): [number, number] {
+    if (end - h / 2 >= top) return [start, end];
+    return [Math.max(from, top + (h * pop) / 2), top + h / 2];
   }
 
   private flashHeal(x: number, y: number, amount: number): void {
@@ -7377,7 +7480,9 @@ export class BattleScene extends Phaser.Scene {
   // ground's start over its head, as the hero's do. Outlined as text on the
   // art is (AGENTS.md), since it can cross the fighter. Popped out larger and
   // held still before it rises (POPUP_POP and on), kept on the screen at its
-  // largest. `pop`: how much larger it starts.
+  // largest. `pop`: how much larger it starts. Under a news bubble or a pack's
+  // plate it keeps under it (keepUnder): a pack foe's number is on its body,
+  // the plate and the target's mark over it whole.
   private popNumber(x: number, y: number, text: string, size: number, color: string, rise: number, pop = POPUP_POP): HeldPopup {
     const t = this.add
       .pixelText(x + 40, 0, text, retroStyle(size, color))
@@ -7390,8 +7495,10 @@ export class BattleScene extends Phaser.Scene {
     const half = (t.getBounds().width * pop) / 2;
     t.setX(Phaser.Math.Clamp(t.x, half, GAME_WIDTH - half));
     const endY = Math.max(y - rise, POPUP_TOP + t.height / 2);
-    t.setY(Math.max(y - 80, endY + POPUP_MIN_RISE));
-    return this.holdPopup(t, endY, pop);
+    const top = this.popupTop(t.x - half, t.x + half, undefined, half - half / pop);
+    const [startY, stopY] = this.keepUnder(top, t.height, pop, y - 80, Math.max(y - 80, endY + POPUP_MIN_RISE), endY);
+    t.setY(startY);
+    return this.holdPopup(t, stopY, pop);
   }
 
   // A popped number or label `t` held where it is (popNumber, flashStatus),
@@ -7404,7 +7511,7 @@ export class BattleScene extends Phaser.Scene {
   private holdPopup(t: PixelText, endY: number, pop: number): HeldPopup {
     this.clearPopupRoom(t, pop);
     t.setScale(pop);
-    const held: HeldPopup = { t, endY, chain: undefined as unknown as Phaser.Tweens.TweenChain };
+    const held: HeldPopup = { t, endY };
     held.chain = this.holdChain(held, pop);
     this.heldNumbers.add(held);
     return held;
@@ -7425,26 +7532,56 @@ export class BattleScene extends Phaser.Scene {
 
   // A held number (popNumber) rising and fading out, gone at the end; its
   // hold over, or cut short by one popping over it (`push`: how far up it is
-  // shoved first, in POPUP_PUSH_MS, and out at once if that is past its top)
+  // shoved first, and out at once if that is past its top). One already
+  // rising is shoved the same way and fades on from there.
   private risePopup(n: HeldPopup, push?: number): void {
-    if (!this.heldNumbers.delete(n)) return;
-    const fade = { y: n.endY, alpha: 0, duration: this.anim(POPUP_FADE_MS, POPUP_FADE_MIN_MS), ease: "Sine.easeIn" };
-    if (push === undefined) {
-      this.tweens.add({ targets: n.t, ...fade, onComplete: () => n.t.destroy() });
-      return;
+    const held = this.heldNumbers.delete(n);
+    if (!held && !this.risingNumbers.has(n)) return;
+    if (push !== undefined) {
+      n.chain?.stop();
+      // shoved at once: eased up over 80ms, the two lay on each other 4-5
+      // frames as the new one popped
+      // past its top (the stat windows' edge, a bubble's or a plate's), it
+      // goes at once: faded there, the ones shoved up together met on that
+      // row (critic, 2026-11-27)
+      const to = n.t.y - push;
+      if (to < n.endY) {
+        this.dropPopup(n);
+        return;
+      }
+      n.t.setScale(1).setY(to);
+      // and so on up the stack: shoved onto a crit still rising over it,
+      // the two lay on each other to the end (touch, a pack, 2026-11-28)
+      this.clearPopupRoom(n.t, 1, n);
     }
-    n.chain.stop();
-    // shoved at once: eased up over 80ms, the two lay on each other 4-5
-    // frames as the new one popped
-    // past its top (the stat windows' edge), it goes at once: faded there,
-    // the ones shoved up together met on that row (critic, 2026-11-27)
-    const to = n.t.y - push;
-    if (to < n.endY) {
-      n.t.destroy();
-      return;
-    }
-    n.t.setScale(1).setY(to);
-    this.tweens.add({ targets: n.t, ...fade, onComplete: () => n.t.destroy() });
+    this.fadePopup(n);
+  }
+
+  // `n` rising from where it is to its top and fading out from its alpha now,
+  // gone at the end (risePopup); one already rising starts again from there
+  // (shoved, or its top lowered under a bubble that came up, popBubble)
+  private fadePopup(n: HeldPopup): void {
+    n.rise?.stop();
+    this.risingNumbers.add(n);
+    n.rise = this.tweens.add({
+      targets: n.t,
+      y: n.endY,
+      alpha: 0,
+      duration: this.anim(POPUP_FADE_MS, POPUP_FADE_MIN_MS) * n.t.alpha,
+      ease: "Sine.easeIn",
+      onComplete: () => {
+        n.rise = undefined;
+        this.dropPopup(n);
+      },
+    });
+  }
+
+  private dropPopup(n: HeldPopup): void {
+    this.heldNumbers.delete(n);
+    this.risingNumbers.delete(n);
+    n.chain?.stop();
+    n.rise?.stop();
+    n.t.destroy();
   }
 
   // the foe in focus's HP, in its window when it is the target (a pack's
@@ -8160,14 +8297,20 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // The bubble up (bubble), in place of the last over `by`, fading out after
-  // `read`. Kept on the screen, its white rim 20px in, and under the stat
-  // windows (BUBBLE_TOP): a boss's or a flier's head is higher, and its
-  // bubble then lies over the top of it. In the message box's size (touch
-  // 33), white on the windows' navy, a white rim as the town's HOME bubble
-  // has. At depth 0, after the bodies and the plates: what pops up after it
-  // (a damage number, PARRY!, a status, a hit's sheet) is over it, as a
-  // tip's bubble over the hero hid the PARRY! of the blow it told of (QA).
-  // A pack's foe's covers the plates over its head.
+  // `read`. Kept on the screen, its white rim 20px in, its top at the stat
+  // windows' (BUBBLE_TOP) whoever says it: over the hero it is up from y 208
+  // to 284 (touch 310), its tail to 296 (322), the head 40px under it (14).
+  // There the hero's numbers and pops (a blow's damage, DEFEND, PARRY! to its
+  // right) pop under it and rise no further (popupTop, keepUnder): with its
+  // bottom over the head, where they pop, the first blow's number and DEFEND
+  // lay across a tip's second row, the blow 2.4s into its 3.3s (QA,
+  // 2026-11-28). A boss's or a flier's head is higher, and its bubble then
+  // lies over the top of it. In the message box's size (touch 33), white on
+  // the windows' navy, a white rim as the town's HOME bubble has. At depth 0,
+  // after the bodies and the plates: what is drawn after it (a hit's sheet,
+  // LIMIT BREAK!) is over it, as a tip's bubble over the hero hid the PARRY!
+  // of the blow it told of (QA). A pack's foe's covers the plates over its
+  // head.
   private popBubble(text: string, by: Phaser.GameObjects.Sprite, read: number): void {
     const old = this.bubbles.get(by);
     if (old) {
@@ -8182,13 +8325,12 @@ export class BattleScene extends Phaser.Scene {
     // a whole 4px either side of the middle, so the clamp's ends are even
     const w = Math.ceil(t.width / (2 * ART_PX)) * 2 * ART_PX + 24;
     const h = even(t.height) + 16;
-    // the tail's tip (16px under the box) 8px into the frame's top
     const x = even(Phaser.Math.Clamp(by.x, w / 2 + 24, GAME_WIDTH - w / 2 - 24));
-    const y = even(Math.max(by.getBounds().top + 8 - 16, BUBBLE_TOP + 4 + h));
+    const y = BUBBLE_TOP + BUBBLE_RIM + h;
     const tail = even(Phaser.Math.Clamp(by.x - x, -w / 2 + 20, w / 2 - 20));
     t.setPosition(-w / 2 + 12, -h + 8);
     const g = this.add.graphics();
-    g.fillStyle(0xffffff).fillRect(-w / 2 - 4, -h - 4, w + 8, h + 8);
+    g.fillStyle(0xffffff).fillRect(-w / 2 - BUBBLE_RIM, -h - BUBBLE_RIM, w + BUBBLE_RIM * 2, h + BUBBLE_RIM * 2);
     g.fillStyle(0x0b0b2b).fillRect(-w / 2, -h, w, h);
     // the tail in 4px steps down from the box's rim, which it opens
     for (let r = 0; r < 4; r++) {
@@ -8196,8 +8338,33 @@ export class BattleScene extends Phaser.Scene {
       g.fillStyle(0xffffff).fillRect(tail - half - 4, 4 * r, 2 * half + 8, 4);
       if (half > 0) g.fillStyle(0x0b0b2b).fillRect(tail - half, 4 * r, 2 * half, 4);
     }
-    const c = this.add.container(x, y, [g, t]);
+    // its size the rim's, for what keeps under it (popupTop): its middle x
+    // and its foot, y + BUBBLE_RIM
+    const c = this.add.container(x, y, [g, t]).setSize(w + BUBBLE_RIM * 2, h + BUBBLE_RIM * 2);
     this.bubbles.set(by, c);
+    // The popups up as it comes keep under it too: one under its foot rises
+    // no further than it, one over it still held moves down under it (held
+    // anew there, its hold's tween going back up otherwise), and one over it
+    // rising, its hold over, goes. Left where they were, a blow's number
+    // rising from just before a READY lay across its tip's first row (touch,
+    // a pack, 2026-11-28).
+    for (const n of [...this.heldNumbers, ...this.risingNumbers]) {
+      if (!(this.heldNumbers.has(n) || this.risingNumbers.has(n))) continue;
+      const b = n.t.getBounds();
+      const top = this.popupTop(b.left, b.right);
+      const settled = b.height / (n.t.scaleY || 1);
+      if (b.top >= top) {
+        const low = Math.min(top + settled / 2, n.t.y);
+        if (n.endY >= low) continue;
+        n.endY = low;
+        if (this.risingNumbers.has(n)) this.fadePopup(n);
+      } else if (this.heldNumbers.has(n)) {
+        n.t.setY(top + b.height / 2);
+        n.endY = top + settled / 2;
+        n.chain?.stop();
+        n.chain = this.holdChain(n, n.t.scaleY);
+      } else this.dropPopup(n);
+    }
     this.tweens.add({
       targets: c,
       alpha: 0,

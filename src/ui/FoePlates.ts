@@ -114,7 +114,8 @@ const SCREEN_MARGIN = 16;
 // (AGAIN!, PSN, a spell's name), the effect sheets, and at depth 1 and over
 // the damage numbers, the PERFECT reticle (5), the stat windows (10) and
 // the menu hint (30). A pop over a plate's 20px would otherwise lose a band
-// of its glyphs. Nothing on the menu rows, the lists or the message box is
+// of its glyphs (the damage numbers and a pop set over a plate keep under it
+// now: bottomOver). Nothing on the menu rows, the lists or the message box is
 // near, all of them under the foes' feet.
 const DEPTH = 0;
 // the OS's reduced-motion setting, as BattleScene and fx.ts read it
@@ -289,6 +290,27 @@ export class FoePlates {
     if (slot === this.targetSlot) return;
     this.targetSlot = slot;
     this.placeMark();
+  }
+
+  /**
+   * The lowest edge (the outline band's) of the plates shown over any of x
+   * `left`..`right` whose top (the band's) is over y `below`, null over none.
+   * The tag's chip and the mark are over the plate and no wider, so nothing of
+   * the stack is under this. A damage number there keeps under it (BattleScene
+   * popupTop): popped over the head 40px right of the foe's middle, it lay
+   * across the plate's bars and right beside the target's mark, which read as
+   * a minus ("-18" for 18, QA 2026-11-28).
+   */
+  bottomOver(left: number, right: number, below = Number.POSITIVE_INFINITY): number | null {
+    if (!this.visible) return null;
+    const half = PLATE_W / 2 + OUTLINE;
+    let bottom: number | null = null;
+    for (const { layout } of this.plates.values()) {
+      if (layout.x + half <= left || layout.x - half >= right || layout.plateTop - OUTLINE >= below) continue;
+      const edge = layout.plateTop + PLATE_H + OUTLINE;
+      bottom = bottom === null ? edge : Math.max(bottom, edge);
+    }
+    return bottom;
   }
 
   /**
