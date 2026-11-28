@@ -78,12 +78,17 @@ export const TEMPERS: Record<string, Temper> = {
   // their like elsewhere (a hero walking away from each met 10.7 fights a
   // minute at 3 and 3.5 tiles), and the imps keep the north-east pocket, not
   // the foot of the way down from the entry, where every straight walk to
-  // the crater met one (levels.ts VOLCANO_ZONES). The salamanders as little
-  // as the imps: the only ways to the south pockets (the shrine, two chests,
-  // a star shard) pass their boxes a tile and a half off. At 3 a walk there
-  // that kept a tile off them and made for open ground when seen was seen
-  // 6.7 times a trip and got there 11 times in 24; at 2.5, 3.6 and 18.
-  fireImp: t("bold", 2.5, 250, 200, 1200),
+  // the crater met one (levels.ts VOLCANO_ZONES). The only ways to the south
+  // pockets (the shrine, two chests, a star shard) pass the salamanders'
+  // boxes a tile and a half off: at 3 a walk there that kept a tile off them
+  // and made for open ground when seen was seen 6.7 times a trip and got
+  // there 11 times in 24, at 2.5 3.6 times and 18. The seal's second plate
+  // (seals.ts, its riddle pins it to the east wall) is reached only under the
+  // imps' box, as near: at 2.5 such a walk was caught by an imp 10 times in
+  // 20 on the seal's round of its plates, at 2 seven in 28 (at 1.5 no fewer,
+  // and an imp would hardly see anyone). A walk straight at one still meets
+  // it every time, and the north-east chest is still theirs.
+  fireImp: t("bold", 2, 250, 200, 1200),
   salamander: t("bold", 2.5, 500, 140, 3000),
 };
 
