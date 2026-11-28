@@ -51,6 +51,7 @@ import { TECH_SHEET_KEYS } from "./techFx";
 import { TEMPER_CALM_MS, TEMPER_HAVEN, TEMPER_LEASH, TEMPER_LOSE, type Temper, temperOf } from "./temper";
 import type { CompanionSprite } from "./ui/CompanionSprite";
 import type { DialogueBox } from "./ui/DialogueBox";
+import { keyNames } from "./ui/Gamepad";
 import { helpOpen } from "./ui/HelpPopup";
 import { placeHeroGear } from "./ui/HeroGear";
 import type { Minimap } from "./ui/Minimap";
@@ -1723,14 +1724,16 @@ export function firstStrike(walk: HeroWalk, roamer: Roamer): Opening | null {
 }
 
 /** The keys every map scene reads alike, besides walking (FieldKeys). */
-export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "U" | "O" | "Q" | "W";
+export type FieldKey = "S" | "CTRL+S" | "M" | "T" | "I" | "B" | "A" | "U" | "CTRL+O" | "Q" | "W";
 
 /**
  * S (the HUD) and CTRL+S (save), M (mute), T (the minimap), the panels' I B
- * A U O — the journal is U because the town's map editor has R and X — and Q
- * (quit). A keydown only queues its key and update() takes it, each at its
- * own point in the frame, so a frame still handles them in the scene's own
- * order (the town reads T after its quit guard, the fields before it).
+ * A U and CTRL+O (the settings; a bare O does nothing) — the journal is U
+ * because the town's map editor has R and X — and Q (quit). The browser's
+ * own CTRL+S and CTRL+O are held off by holdCtrlChords, which a new CTRL
+ * chord joins. A keydown only queues its key and update() takes it, each at
+ * its own point in the frame, so a frame still handles them in the scene's
+ * own order (the town reads T after its quit guard, the fields before it).
  *
  * Built in create(): every entry (back from a fight, quit and continue, a new
  * season) runs the same scene instance again, and a key queued while the last
@@ -1755,11 +1758,13 @@ export class FieldKeys {
   constructor(scene: Phaser.Scene, { toastY = FIELD_TOAST_Y, warp = false }: { toastY?: number; warp?: boolean } = {}) {
     this.scene = scene;
     this.toastY = toastY;
+    holdCtrlChords();
     const kb = scene.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
-    const on = (code: number, key: FieldKey | ((e: KeyboardEvent) => FieldKey)): void => {
+    const on = (code: number, key: FieldKey | ((e: KeyboardEvent) => FieldKey | null)): void => {
       kb.addKey(code).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
-        if (!e.repeat) this.queued.add(typeof key === "function" ? key(e) : key);
+        const taken = typeof key === "function" ? key(e) : key;
+        if (taken && !e.repeat) this.queued.add(taken);
       });
     };
     on(K.S, (e) => (e.ctrlKey ? "CTRL+S" : "S"));
@@ -1769,7 +1774,8 @@ export class FieldKeys {
     on(K.B, "B");
     on(K.A, "A");
     on(K.U, "U");
-    on(K.O, "O");
+    // the touch column's O and a pad's Start send it with Ctrl (sendKey)
+    on(K.O, (e) => (e.ctrlKey ? "CTRL+O" : null));
     on(K.Q, "Q");
     // W, the warp home: the fields only, the town is where it goes
     if (warp) on(K.W, "W");
@@ -1844,9 +1850,34 @@ export class FieldKeys {
   }
 }
 
+// the CTRL chords FieldKeys and the title take, by keyCode as Phaser reads keys
+const CTRL_CHORDS: readonly number[] = [Phaser.Input.Keyboard.KeyCodes.S, Phaser.Input.Keyboard.KeyCodes.O];
+let chordsHeld = false;
+
+/**
+ * Keeps the browser off CTRL+S and CTRL+O, the game's save and settings: on
+ * Windows and Linux they open its "save page" and "open file" dialogs.
+ * Phaser holds back a captured key's default only while no modifier is down
+ * (KeyboardManager), so the chords are held here, on window after Phaser's
+ * own listener: one ahead of it would hide the key from the game, Phaser
+ * dropping an event already defaultPrevented. On window it sees every
+ * scene's keydowns (a fight's, a fade's) and a held chord's repeats, which
+ * never reach a Key's DOWN. Ctrl alone, not Cmd: a macOS browser has no
+ * CTRL+O or CTRL+S of its own, and its Cmd+O stays its own. Called by the
+ * title and FieldKeys, scenes being up only once Phaser's listener is in;
+ * the first call adds the listener.
+ */
+export function holdCtrlChords(): void {
+  if (chordsHeld) return;
+  chordsHeld = true;
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && CTRL_CHORDS.includes(e.keyCode)) e.preventDefault();
+  });
+}
+
 /** The keys that open a panel, in the order a frame reads them. */
-type PanelKey = Extract<FieldKey, "I" | "B" | "A" | "U" | "O">;
-const PANEL_KEYS: readonly PanelKey[] = ["I", "B", "A", "U", "O"];
+type PanelKey = Extract<FieldKey, "I" | "B" | "A" | "U" | "CTRL+O">;
+const PANEL_KEYS: readonly PanelKey[] = ["I", "B", "A", "U", "CTRL+O"];
 
 /** What FieldPanels asks of a panel: whether it is up, its frame, its teardown. */
 export interface FieldPanel {
@@ -1855,7 +1886,7 @@ export interface FieldPanel {
   destroy(): void;
 }
 
-/** A panel one of I B A U O opens and closes. */
+/** A panel one of I B A U CTRL+O opens and closes. */
 export interface KeyedPanel extends FieldPanel {
   open(): void;
   close(): void;
@@ -1863,11 +1894,11 @@ export interface KeyedPanel extends FieldPanel {
 
 /**
  * Every panel a map scene puts over its map: the bag (I), the bestiary (B),
- * the trophies (A), the journal (U) and the settings (O), which their keys
- * open and close, and the scene's own, which it opens itself (its dialogue
- * box, the ice hole, the town's shop and the rest). Any of them up, or the
- * help, is the scene's uiBlocking() (blocking()): the scene stands its hero
- * still and runs them (update()) instead.
+ * the trophies (A), the journal (U) and the settings (CTRL+O), which their
+ * keys open and close, and the scene's own, which it opens itself (its
+ * dialogue box, the ice hole, the town's shop and the rest). Any of them up,
+ * or the help, is the scene's uiBlocking() (blocking()): the scene stands its
+ * hero still and runs them (update()) instead.
  *
  * Each is add()ed as the scene builds it, so they are built in the scene's
  * own order as before — a panel registers its key listeners and draws as it
@@ -2125,15 +2156,17 @@ const OVERRUN_CHAIN_MS = 3000;
 // The first overrun a save ever sees (GameState.seenTips "overrun", as the
 // battle's first-time lines) says what it was and where it is turned off:
 // before, the status line alone came up and the name was only on a settings
-// row. News (a "!"); 50 glyphs, x 140..1140 at retroStyle(5), clear of the
-// touch MENU column (x>=1222) on a field's line. It waits for an empty toast
-// row (OVERRUN_TIP_POLL_MS), so it comes after the status line and its news:
-// put in the line behind them, a sweep's status lines (one every 0.35s,
-// each its own topic) pushed it off the front of the three that wait, and
-// a five-slime sweep showed x2, x4 and x5 but never the tip. Marked seen
+// row. News (a "!"), naming the settings as the input in use opens them; at
+// retroStyle(5) touch's "O" is 50 glyphs, x 140..1140, clear of the touch
+// MENU column (x>=1222) on a field's line, and a keyboard's "CTRL+O" 55
+// (x 90..1190) and a pad's "START" 54 have no column. It waits for an empty
+// toast row (OVERRUN_TIP_POLL_MS), so it comes after the status line and its
+// news: put in the line behind them, a sweep's status lines (one every
+// 0.35s, each its own topic) pushed it off the front of the three that wait,
+// and a five-slime sweep showed x2, x4 and x5 but never the tip. Marked seen
 // only once shown, so a fight or an exit before then leaves it for the next.
 // The first status line is up 1.3s, so the tip follows it by about 0.5s.
-const OVERRUN_TIP = "OVERRUN! WEAK FOES FALL AT A TOUCH. TURN OFF IN O.";
+const overrunTip = (): string => `OVERRUN! WEAK FOES FALL AT A TOUCH. TURN OFF IN ${isTouchDevice() ? "O" : keyNames("CTRL+O")}.`;
 const OVERRUN_TIP_POLL_MS = 200;
 // the scenes with the tip waiting to go up
 const overrunTipWaits = new WeakSet<Phaser.Scene>();
@@ -2162,7 +2195,7 @@ function tellOverrunOnce(scene: Phaser.Scene, toasts: FieldToasts): void {
       if (!seen || seen.includes("overrun")) return;
       seen.push("overrun");
       toasts.quietSave();
-      toasts.toast(OVERRUN_TIP);
+      toasts.toast(overrunTip());
     },
   });
 }

@@ -28,7 +28,9 @@ const KEY_CODES: Record<string, number> = {
 
 // Panel hotkeys for the right-edge column, labeled with the same key letters
 // the "?" help popup lists, so that popup doubles as the legend. T toggles the
-// minimap, which Minimap.ts lifts above the d-pad on touch.
+// minimap, which Minimap.ts lifts above the d-pad on touch. O is the settings'
+// CTRL+O (sendKey adds the Ctrl): a touch screen has no Ctrl to name, and
+// "CTRL+O" would not fit a disc.
 const MENU: Array<[label: string, code: string]> = [
   ["I", "KeyI"],
   ["U", "KeyU"],
@@ -154,6 +156,12 @@ export function tagUnderTouchButton(scene: Phaser.Scene, x: number, y: number, w
   return false;
 }
 
+// The keys sent with Ctrl held: the settings are CTRL+O (FieldKeys, the
+// title, SettingsUI), and neither touch nor a pad has a Ctrl, so the MENU
+// column's O and the pad's Start (Gamepad.ts) send the whole chord.
+const CTRL_CODES: ReadonlySet<string> = new Set(["KeyO"]);
+export const sendsCtrl = (code: string): boolean => CTRL_CODES.has(code);
+
 // Replays one key into the window; the gamepad (Gamepad.ts) sends its
 // buttons through here too, so a letter outside KEY_CODES (a battle's E/F/H)
 // gets its keyCode from the letter. `key` is set along with `code`: the
@@ -161,7 +169,7 @@ export function tagUnderTouchButton(scene: Phaser.Scene, x: number, y: number, w
 export function sendKey(type: "keydown" | "keyup", code: string): void {
   const letter = code.startsWith("Key") ? code[3] : null;
   const key = letter ? letter.toLowerCase() : code === "Slash" ? "/" : code;
-  const ev = new KeyboardEvent(type, { code, key, bubbles: true });
+  const ev = new KeyboardEvent(type, { code, key, bubbles: true, ctrlKey: sendsCtrl(code) });
   const keyCode = KEY_CODES[code] ?? (letter ? letter.charCodeAt(0) : undefined);
   Object.defineProperty(ev, "keyCode", { get: () => keyCode });
   Object.defineProperty(ev, "which", { get: () => keyCode });

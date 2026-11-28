@@ -828,7 +828,7 @@ export class TownScene extends Phaser.Scene {
     this.questLog = this.panels.add(new QuestLog(this), "U");
     this.lookPicker = this.panels.add(new LookPicker(this));
     // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
-    this.panels.add(new SettingsUI(this, () => this.quit()), "O");
+    this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
 
     const help = addHelpPopup(
       this,
@@ -841,7 +841,7 @@ export class TownScene extends Phaser.Scene {
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
         ["U", "JOURNAL"],
-        ["O", "SETTINGS"],
+        ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
         ["M", "MUTE"],

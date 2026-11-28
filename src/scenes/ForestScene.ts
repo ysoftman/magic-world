@@ -273,7 +273,7 @@ export class ForestScene extends Phaser.Scene {
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
         ["U", "JOURNAL"],
-        ["O", "SETTINGS"],
+        ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
         ["M", "MUTE"],
@@ -364,7 +364,7 @@ export class ForestScene extends Phaser.Scene {
       });
     }
     // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
-    this.panels.add(new SettingsUI(this, () => this.quit()), "O");
+    this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
 
     // under a panel, the quit question or the help the map's tags go, toasts wait
     whilePanelUp(this, () => this.uiBlocking());

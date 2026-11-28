@@ -144,15 +144,17 @@ export class SettingsUI {
       this.rows.push(cell(LABEL_X, "#f5f5f5"));
       this.values.push(cell(VALUE_X, VALUE_COLOR));
     });
-    // The keyboard line (55 x 16 = 880px, x 200..1080, 40px inside the
+    // The keyboard line (53 x 16 = 848px, x 216..1064, 56px inside the
     // panel's sides) runs under the touch d-pad's up arrow; the touch line is
     // 39 x 16 = 624px (x 328..952), clear of it and of Z. It names taps, not
-    // the d-pad: the title opens SETTINGS too and has no TouchControls. A
-    // pad's line is 57 (912px, x 184..1096); on a touch screen it leaves out
-    // START (O) for 51 (x 232..1048), between the up arrow and Z.
+    // the d-pad: the title opens SETTINGS too and has no TouchControls. CTRL+O
+    // closes it as well but is left out: "ESC/CTRL+O: CLOSE" made the line 60,
+    // 960px, the panel's whole width. A pad's line is 57 (912px, x 184..1096);
+    // on a touch screen it leaves out START (CTRL+O) for 51 (x 232..1048),
+    // between the up arrow and Z.
     this.hint = bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 36, "", retroStyle(4, "#8ecbff")), () =>
-      keyHint("JK: SELECT   HL: ADJUST   Z: APPLY/CLOSE   ESC/O: CLOSE", "TAP: TOGGLE/APPLY   TAP LEFT/RIGHT: -/+", {
-        pad: `JK: SELECT   HL: ADJUST   Z: APPLY/CLOSE   ${isTouchDevice() ? "ESC" : "ESC/O"}: CLOSE`,
+      keyHint("JK: SELECT   HL: ADJUST   Z: APPLY/CLOSE   ESC: CLOSE", "TAP: TOGGLE/APPLY   TAP LEFT/RIGHT: -/+", {
+        pad: `JK: SELECT   HL: ADJUST   Z: APPLY/CLOSE   ${isTouchDevice() ? "ESC" : "ESC/CTRL+O"}: CLOSE`,
       }),
     )
       .setOrigin(0.5)
@@ -171,7 +173,7 @@ export class SettingsUI {
       .setVisible(false)
       .setSize(chipW, chipH)
       .setInteractive({ useHandCursor: true });
-    // same queued close as ESC/O, so update() closes it on the next frame
+    // same queued close as ESC/CTRL+O, so update() closes it on the next frame
     this.closeChip.on("pointerdown", () => {
       if (this.active) this.closeQueued = true;
     });
@@ -268,7 +270,10 @@ export class SettingsUI {
       else this.closeQueued = true;
     });
     esc.on(Phaser.Input.Keyboard.Events.DOWN, queueClose);
-    o.on(Phaser.Input.Keyboard.Events.DOWN, queueClose);
+    // CTRL+O, the key that opens it; a bare O does nothing
+    o.on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
+      if (e.ctrlKey) queueClose();
+    });
   }
 
   open(): void {

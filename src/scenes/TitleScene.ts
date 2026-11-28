@@ -14,6 +14,7 @@ import {
 } from "../gameState";
 import { DIM_TEXT, gridOutline, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { holdCtrlChords } from "../sceneCommon";
 import { warmBatchShaders } from "../shaderWarm";
 import { warmBattleWeather } from "../ui/BattleWeather";
 import { CRITTER_SHEETS } from "../ui/Critters";
@@ -70,32 +71,33 @@ const CARD_FILL_ALPHA = 0.96;
 const CARD_PICKED_FILL_ALPHA = 1;
 const cardX = (slot: number): number => GAME_WIDTH / 2 + (slot - (SAVE_SLOTS + 1) / 2) * (CARD_W + CARD_GAP);
 
-// Menu row of tappable buttons, retroStyle(6) = 24px a char. With a save:
-// "C: CONTINUE" 264 + "N: NEW GAME" 264 + "D: DELETE" 216 + "O: SETTINGS"
-// 264 = 1008px, +6px stroke each = 1032px, plus 3 x 48px gaps = 1176px,
-// x=52..1228. The old single hint line ran 1248px, 16px off each screen edge.
+// Menu row of tappable buttons, retroStyle(6) = 24px a char, +6px stroke
+// each, 48px apart. A single row, at MENU_Y, holds no save's or a damaged
+// slot's menu: "N: NEW GAME" 270 + "CTRL+O: SETTINGS" 390 = 708px, with
+// "U: RESTORE" or "X: DAMAGED" (246) 1002px (x 139..1141), a damaged slot's
+// N + "D: DELETE" (222) + O 978px (x 151..1129). The old single hint line
+// ran 1248px, 16px off each screen edge.
 const MENU_Y = 660;
-// Once HARD MODE is open, five buttons (~1500px) no longer fit one row, so the
-// menu splits in two. y=636: "C: CONTINUE" + "P: HARD MODE" = 270 + 294 + 48
-// = 612px, x=334..946; y=684: "N: NEW GAME" + "D: DELETE" + "O: SETTINGS" =
-// 270 + 222 + 270 + 96 = 858px, x=211..1069. Glyphs run 624..648 (16px under
-// the prompt's 608) and 672..699 (21px off the bottom); the padded hit boxes
-// meet at 660 without overlapping. Row two is also why the version tag is up
-// in the top-right corner (see create()).
-// U: RESTORE (240 + 6 stroke = 246px) joins row one when the slot has a
-// backup: "C: CONTINUE" + "P: HARD MODE" + "U: RESTORE" = 270 + 294 + 246 +
-// 2 x 48 = 906px (x 187..1093); without HARD MODE it is C + U = 564px. A
-// damaged slot's single row N + D + U + O is 1152px (x 64..1216), an empty
-// slot's N + U + O 882px — both inside the 1176px four-button row.
-// X: DAMAGED (246px, as U) comes up when the slot has damaged copies kept
-// aside, and goes in row one: C + P + U + X = 1200px (x 40..1240); a save
-// with neither P nor U splits into C + X 564px over N + D + O. An empty
-// slot's N + U + X + O is 1176px on one row; a damaged slot's splits into
-// N + D + U 834px over X + O 564px (x 358..922).
-// With a pad the buttons name its buttons (Gamepad.ts's TITLE): "START:
-// SETTINGS" and the shoulders' two letters make a save's four-button row
-// 1296px, past the screen, so a single row wider than the screen less
-// MENU_GAP each side splits in two like the rest (setButtons).
+// A save's menu is two rows: C + N + D + O would be 1296px, past the screen
+// less MENU_GAP each side (1184). y=636: "C: CONTINUE" (270), with "P: HARD
+// MODE" (294) once HARD MODE is open, 612px (x 334..946); y=684: "N: NEW
+// GAME" + "D: DELETE" + "CTRL+O: SETTINGS" = 270 + 222 + 390 + 96 = 978px,
+// x=151..1129. Glyphs run 624..648 (16px under the prompt's 608) and 672..699
+// (21px off the bottom); the padded hit boxes meet at 660 without
+// overlapping. Row two is also why the version tag is up in the top-right
+// corner (see create()).
+// U: RESTORE joins row one when the slot has a backup: C + P + U = 270 + 294
+// + 246 + 2 x 48 = 906px (x 187..1093); without HARD MODE it is C + U =
+// 564px. A damaged slot's N + D + U + O is 1272px and an empty slot's N + U +
+// X + O 1296px, so setButtons splits each in two: N + D 540px over U + O
+// 684px, N + U 564px over X + O 684px (x 298..982).
+// X: DAMAGED comes up when the slot has damaged copies kept aside, and goes in
+// row one: C + P + U + X = 1200px (x 40..1240); a damaged slot's splits into
+// N + D + U 834px over X + O 684px.
+// With a pad the buttons name its buttons (Gamepad.ts's TITLE): row two is
+// "X: NEW GAME" + "LB: DELETE" + "START: SETTINGS" = 978px as well, and a
+// single row wider than the screen less MENU_GAP each side splits in two like
+// the rest (setButtons).
 const MENU_ROWS_Y = [636, 684];
 const MENU_GAP = 48;
 const MENU_STROKE = 6;
@@ -208,6 +210,8 @@ export class TitleScene extends Phaser.Scene {
     const nameEntry = new NameEntry(this);
     this.nameEntry = nameEntry;
 
+    // the browser's own CTRL+O (open a file) and CTRL+S kept off the game's
+    holdCtrlChords();
     if (!saveFailHooked) {
       saveFailHooked = true;
       const game = this.game;
@@ -329,7 +333,7 @@ export class TitleScene extends Phaser.Scene {
         if (damaged) return `SLOT ${GameState.saveSlot} IS DAMAGED`;
         return hasSave ? (press ? `${press} TO CONTINUE` : "TAP TO CONTINUE") : press || "TAP TO START";
       }).setColor(damaged ? "#ff5555" : "#ffffff");
-      const settingsButton: Button = ["O: SETTINGS", () => settings.open()];
+      const settingsButton: Button = ["CTRL+O: SETTINGS", () => settings.open()];
       const restore: Button[] = GameState.hasBackup() ? [["U: RESTORE", askRestore]] : [];
       const plus: Button[] = canPlus() ? [["P: HARD MODE", askPlus]] : [];
       const purge: Button[] = damagedCopyKeys().length > 0 ? [["X: DAMAGED", askPurge]] : [];
@@ -338,13 +342,11 @@ export class TitleScene extends Phaser.Scene {
       } else if (damaged) {
         const slotRow: Button[] = [["N: NEW GAME", newGame], ["D: DELETE", askDelete], ...restore];
         setButtons(purge.length > 0 ? [slotRow, [...purge, settingsButton]] : [[...slotRow, settingsButton]]);
-      } else if (plus.length + restore.length + purge.length > 0) {
+      } else {
         setButtons([
           [["C: CONTINUE", () => start(true)], ...plus, ...restore, ...purge],
           [["N: NEW GAME", newGame], ["D: DELETE", askDelete], settingsButton],
         ]);
-      } else {
-        setButtons([[["C: CONTINUE", () => start(true)], ["N: NEW GAME", newGame], ["D: DELETE", askDelete], settingsButton]]);
       }
     };
 
@@ -529,7 +531,8 @@ export class TitleScene extends Phaser.Scene {
         askPlus();
       } else if (key === "x" && damagedCopyKeys().length > 0) {
         askPurge();
-      } else if (key === "o") {
+      } else if (key === "o" && e.ctrlKey) {
+        // the settings are CTRL+O, as in the field; a bare O does nothing
         settings.open();
       }
     });
@@ -546,7 +549,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   // SettingsUI closes via a queued flag processed in update(); without this
-  // override the panel would open on O and never close again.
+  // override the panel would open on CTRL+O and never close again.
   update(): void {
     this.settingsUI?.update();
     this.nameEntry?.update();

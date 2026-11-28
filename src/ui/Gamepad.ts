@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { PixelText } from "../pixelText";
-import { isTouchDevice, sendKey } from "./TouchControls";
+import { isTouchDevice, sendKey, sendsCtrl } from "./TouchControls";
 
 // A gamepad as a second keyboard. The browser's Gamepad API is state, not
 // events, so a loop outside Phaser (requestAnimationFrame, one read of
@@ -39,9 +39,10 @@ const DEADZONE = 0.5;
 // follow the touch column's letters (TouchControls' MENU), L3 its T (the
 // minimap), Start is the settings, Select the "?" help (FORWARD_SLASH, as
 // HelpPopup registers it). LT is S (the HUD), RT M (mute), R3 Q: the quit
-// question, answered with the d-pad and A, which saves on the way out.
-// CTRL+S stays on the keyboard: sendKey carries no modifiers, and the quit
-// and the autosaves already save.
+// question, answered with the d-pad and A, which saves on the way out. Start
+// sends O, which sendKey sends with Ctrl: the settings are CTRL+O. CTRL+S
+// stays on the keyboard: sendKey adds Ctrl to O alone, and the quit and the
+// autosaves already save.
 const FIELD: Record<number, string> = {
   [BTN.a]: "KeyZ",
   [BTN.b]: "Escape",
@@ -81,12 +82,12 @@ const BATTLE: Record<number, string> = {
   [BTN.start]: "KeyD",
 };
 // The title (TitleScene's keydown): A still continues or starts, the d-pad
-// picks the slot, RB is U (RESTORE), RT M and Start O as in the field. X is
-// N (NEW GAME), LB D (DELETE), LT P (HARD MODE), and Y types Y, the only key
-// that answers their Y/N: every other button backs out. A press alone never
-// loses a save, and the three that replace one keep it as the slot's backup
-// (U brings it back). X (deleting damaged copies, which keeps nothing) stays
-// on the keyboard. C is left out: A already continues.
+// picks the slot, RB is U (RESTORE), RT M and Start CTRL+O as in the field.
+// X is N (NEW GAME), LB D (DELETE), LT P (HARD MODE), and Y types Y, the only
+// key that answers their Y/N: every other button backs out. A press alone
+// never loses a save, and the three that replace one keep it as the slot's
+// backup (U brings it back). X (deleting damaged copies, which keeps nothing)
+// stays on the keyboard. C is left out: A already continues.
 const TITLE: Record<number, string> = {
   ...FIELD,
   [BTN.x]: "KeyN",
@@ -140,7 +141,10 @@ export function onInputChange(fn: () => void): () => void {
 function buttonName(key: string, table: Record<number, string>, split: boolean): string | null {
   if (key === "HJKL") return "D-PAD";
   if (key === "JK" || key === "HL") return !split ? "D-PAD" : key === "JK" ? "^v" : "<>";
-  const code = key === "ESC" ? "Escape" : key === "?" ? "Slash" : /^[A-Z]$/.test(key) ? `Key${key}` : null;
+  // a CTRL chord a button sends whole (sendKey's CTRL+O) is that button's
+  const chord = /^CTRL\+([A-Z])$/.exec(key);
+  const letter = chord && sendsCtrl(`Key${chord[1]}`) ? chord[1] : key;
+  const code = letter === "ESC" ? "Escape" : letter === "?" ? "Slash" : /^[A-Z]$/.test(letter) ? `Key${letter}` : null;
   const button = Object.keys(table)
     .map(Number)
     .find((b) => table[b] === code);

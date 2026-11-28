@@ -285,7 +285,7 @@ export class SnowScene extends Phaser.Scene {
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
         ["U", "JOURNAL"],
-        ["O", "SETTINGS"],
+        ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
         ["M", "MUTE"],
@@ -375,7 +375,7 @@ export class SnowScene extends Phaser.Scene {
         })
       : null;
     // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
-    this.panels.add(new SettingsUI(this, () => this.quit()), "O");
+    this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
     this.panels.add(this.fishing);
 
     // under a panel, the fishing hole's, the quit question or the help the

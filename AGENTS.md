@@ -143,7 +143,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 ### 필드 씬 공통(`sceneCommon`)
 
-- 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·O·Q, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
+- 필드 공통 키(S·CTRL+S·M·T·I·B·A·U·CTRL+O·Q, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
   TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고 update() 에서 `takeSystemKeys(hud)` → `takeMapKey` → quitting 가드 →
   `takeQuitKey` 순으로 부른다(마을은 T 를 Q 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·C·G·F2)만
   씬이 등록한다. 공통 키를 더하면 `FieldKey` 타입·생성자와 TouchControls 의 `MENU` 를 같이 고친다.
@@ -155,7 +155,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   `takeWarpKey(막힘 || 나가는 중 플래그, () => this.warpHome())` 로 받는다. `warpHome()` 은 `askWarpHome`(ESC 는 NO), YES 면
   `warpOut` 뒤 `scene.start("Town", { fromWarp: true })` 다(data 를 늘 새로 준다). 심연은 `portalOnLeave` 와 `run = null`. 새 필드
   씬은 이 세 곳과 도움말 줄 `["W", "WARP HOME"]` 을 넣는다.
-- 맵 위 패널은 `FieldPanels` 에 만드는 자리에서 `add` 한다(I·B·A·U·O 는 키와 함께, 씬이 여는 대화창·상점 등은 키 없이).
+- 맵 위 패널은 `FieldPanels` 에 만드는 자리에서 `add` 한다(I·B·A·U·CTRL+O 는 키와 함께, 씬이 여는 대화창·상점 등은 키 없이).
   `uiBlocking()` 은 `panels.blocking()`, 막힌 분기는 영웅을 세운 뒤 `panels.update()`, 열기는 `panels.takeOpenKey()`. add 순서가
   같은 키(ESC·Z·방향키)를 먼저 듣는 순서다(마을은 대화창이 먼저라 대화로 연 상점이 같은 프레임에 돈다). `add` 하지 않은 패널은
   uiBlocking 에서 빠진다.

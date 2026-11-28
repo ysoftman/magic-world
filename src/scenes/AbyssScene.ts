@@ -499,7 +499,7 @@ export class AbyssScene extends Phaser.Scene {
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],
         ["U", "JOURNAL"],
-        ["O", "SETTINGS"],
+        ["CTRL+O", "SETTINGS"],
         ["T", "MAP"],
         ["S", "HUD"],
         ["M", "MUTE"],
@@ -552,7 +552,7 @@ export class AbyssScene extends Phaser.Scene {
     // the stair up's question (askLeave) and the quit question (askQuitToTitle)
     this.dialogue = this.panels.add(new DialogueBox(this, []));
     // touch has no Q: the settings' QUIT chip runs the same save-and-quit as YES
-    this.panels.add(new SettingsUI(this, () => this.quit()), "O");
+    this.panels.add(new SettingsUI(this, () => this.quit()), "CTRL+O");
 
     // under a panel, the stair's question or the help the map's tags (TOWN,
     // the stair down's) go and toasts wait
