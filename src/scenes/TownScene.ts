@@ -162,11 +162,9 @@ const EXIT_LABEL_GAP = 20;
 // A person's name tag shows only as the hero comes close: full within
 // NPC_TAG_NEAR, gone past NPC_TAG_FAR, by distance alone, so it never blinks.
 // A town tagged end to end was noise. The places keep theirs up — signs,
-// exits, HOME, and the SHOP, BLACKSMITH, ARENA and GAMBLER, which are where
-// they stand.
+// exits, HOME, and every keeper with a building (WORKPLACES), which names it.
 const NPC_TAG_NEAR = 2.5 * TILE;
 const NPC_TAG_FAR = 3.5 * TILE;
-const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH", "ARENA", "GAMBLER"]);
 // The HOME hint (buildHomeHint), by the door: a box in the dialogue box's
 // frame (DialogueBox's dialogueFrame: its foot at y 680 inside an 8px white
 // border, the same navy) with HOME on its speaker plate, and the lines in
@@ -1075,7 +1073,7 @@ export class TownScene extends Phaser.Scene {
         .setDepth(11),
     );
     this.fixedLabels.push(rectOf(tag));
-    if (!ALWAYS_TAGGED.has(label)) this.npcTags.push({ tag: tag.setAlpha(0), sprite });
+    if (!(landmark in WORKPLACES)) this.npcTags.push({ tag: tag.setAlpha(0), sprite });
   }
 
   // Where a person's tag goes: over their head; for a keeper with a workplace
