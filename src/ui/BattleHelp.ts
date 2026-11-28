@@ -10,7 +10,7 @@ import { bindKeyHint, keyHint } from "./Gamepad";
 // CHG and >MOVE, the ATB window's READY: its bars have no name of their
 // own, their rows say whose, HERO, ALLY, FOE). A first-time line
 // (BattleScene tip) says a thing once and the field's "?" lists keys;
-// nothing said again what the full LIMIT gauge was. Opened from the menu ("?", or a tap on the hint line's HELP), closed by
+// nothing said again what the full LIMIT gauge was. Opened from the menu ("/" or "?", or a tap on the hint line's HELP), closed by
 // any key or tap, so it costs a fight nothing unless asked for (the battle
 // clock and the queued actions stand still while it is up).
 //

@@ -1209,7 +1209,7 @@ export class TownScene extends Phaser.Scene {
   // sleeps. Three on touch (HOME_HINT_TOUCH_W), which has no R and keeps REST
   // in the panel (HomeUI's ROWS): the same note sits under the panel's line,
   // shorter, and N is a tap on the hint itself. With a pad in use each key
-  // names its button and R and C drop out, as no button sends them, R's line
+  // names its button and R and N drop out, as no button sends them, R's line
   // with them (a pad on a keyboard can't rest there).
   private homeHintLines(): string {
     const night = isNight();
@@ -1517,7 +1517,7 @@ export class TownScene extends Phaser.Scene {
 
     if (this.panels.takeOpenKey()) return;
 
-    // C, R and Z are dropped once the town is leaving, as :q is
+    // N, R and Z are dropped once the town is leaving, as :q is
     // (FieldKeys.leaving): in a fight's fade they opened the look picker or a
     // talk under the battle
     if (this.nQueued) {

@@ -43,7 +43,7 @@ const MENU: Array<[label: string, code: string]> = [
 ];
 // x: 1222..1270, clear of Z (x <= 1180). y: the column ends at 474, above
 // the dialogue box (480), and starts under the HUD (88) and the y=100 toasts.
-// Seven buttons (the Town's full set, I Q B A T O ?) are r=24 at a 50px pitch,
+// Seven buttons (the Town's full set, I Q B A M O ?) are r=24 at a 50px pitch,
 // 2px apart, from 150. The fields have W as well, eight (the most of any
 // scene): r=21 at 46px, 4px apart, centres 131..453, discs y 110..474. The
 // map-edited note (y 160..180) ends at x=1210, left of the column, so the two
