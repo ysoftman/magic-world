@@ -42,6 +42,36 @@ export const BOSS_FILL_MULT = 1;
 export const HERO_START = 0.5;
 export const COMPANION_START = 0.25;
 export const FOE_START = 0;
+// Per-action jitter: as an actor's action starts (spendAtb) its next fill
+// takes its base time x (1 + u), u drawn evenly from -J to +J, so its mean,
+// what the exchange of blows rides on, stays the base. The first fill is the
+// base's, so a fight's opening order and a pack's staggered first blows
+// (pack.ts packGauges) stay as set. Why: with the hero's 2.15s + pick about
+// the foe's 2.4s and one stage, each foe blow fell in right behind the
+// hero's and the two locked, hero, foe, hero, foe (WOLF, hero, foe beside
+// the WOLF), every round (atb-qa, 2026-11-28). The stage takes up a small
+// jitter, a foe due early waiting behind the hero's action, so it takes
+// this much. A one-off model of runBattle (~0.83s turns, a 0-0.6s pick)
+// had the strict round (every other fighter once between two hero moves) at
+// 1.00 alone and 0.99-1.00 beside the WOLF up to 0.25; at 0.5, 0.87 alone (a
+// foe twice in 8% of rounds, the hero twice in 5%) and 0.82 beside the WOLF,
+// its WOLF, hero, foe order last round's in half the rounds, not all. The
+// hero's jitter does it with less (0.2 with the foes' 0.35: 0.93 and 0.88),
+// but see HERO_JITTER. sim-battle has no stage, so its order drifts with no
+// jitter at all: a foe acts twice between two hero moves in 4% of its
+// rounds, and 15% at 0.5, where the game has 8% alone and 4% beside the
+// WOLF. Its boss rows at 0.5 (the bands' cells, 8000 fights) so read harder
+// than the game plays: beside the WOLF the default 98/99/80/99/85% ->
+// 91/91/78/95/79% and --nobrace 72/70/49/53/37% -> 67/62/49/52/41%, alone
+// the default 72/60/54/78/53% -> 65/54/45/64/49%, the answering hero 100%
+// -> 99-100% (alone 99/94/99/96/95% -> 96/90/96/85/87%), KING to DRAKE.
+export const FOE_JITTER = 0.5;
+export const COMPANION_JITTER = 0.5;
+// The hero's bar is the one the player reads and queues a pick against: it
+// fills at its own steady pace.
+export const HERO_JITTER = 0;
+// the most a jitter is taken as: at 1 a fill could take no time at all
+const MAX_JITTER = 0.9;
 // one advance never moves more than this: a tab back from the background
 // hands its first frame seconds of delta, and uncapped every gauge would
 // fill at once
@@ -54,14 +84,22 @@ const FILL_EPSILON_MS = 1e-6;
 const ACTORS: readonly AtbActor[] = ["hero", "companion", ...FOE_ACTORS];
 
 /**
- * every actor's gauge and the ms it takes to fill (Infinity: never fills, an
- * absent companion, an unused pack slot or a dropped foe). A gauge runs 0..1,
- * below 0 for a pack foe's staggered start; read it for drawing via atbShare.
+ * every actor's gauge, the ms this fill takes (`ms`), its mean (`base`;
+ * Infinity in both: never fills, an absent companion, an unused pack slot or
+ * a dropped foe) and its per-action jitter (`jitter`, J above). A gauge runs
+ * 0..1, below 0 for a pack foe's staggered start; read it for drawing via
+ * atbShare.
  */
 export interface AtbClock {
   fill: Record<AtbActor, number>;
   ms: Record<AtbActor, number>;
+  base: Record<AtbActor, number>;
+  jitter: Record<AtbActor, number>;
 }
+
+// a jitter as taken: a finite one cut to 0..MAX_JITTER, anything else `fallback`
+const jitterOf = (j: number | undefined, fallback: number): number =>
+  j !== undefined && Number.isFinite(j) ? Math.min(MAX_JITTER, Math.max(0, j)) : fallback;
 
 /**
  * The gauge of pack slot `slot`: 0 "foe" (the leader), 1 "foe1" .. 4 "foe4".
@@ -91,6 +129,9 @@ export function foeActor(slot: number): AtbActor {
  *   pack's foes do not all strike at once.
  * - `spd`: the hero's SPD (attributes.ts, default 0), its gauge filling in
  *   heroFillMs(spd); its start share stays HERO_START.
+ * - `jitter`: each side's per-action jitter, the hero's, the companion's and
+ *   every foe's (default HERO_JITTER, COMPANION_JITTER, FOE_JITTER; cut to
+ *   0..0.9, a non-finite one taken as the default).
  */
 export function createAtb(opts: {
   companion: boolean;
@@ -100,6 +141,7 @@ export function createAtb(opts: {
   foeMult?: number;
   start?: number;
   stagger?: number;
+  jitter?: { hero?: number; companion?: number; foe?: number };
 }): AtbClock {
   const asked = Math.floor(opts.foes ?? 1);
   const foes = asked >= 1 ? Math.min(asked, FOE_ACTORS.length) : 1;
@@ -107,23 +149,39 @@ export function createAtb(opts: {
   const start = opts.start !== undefined && Number.isFinite(opts.start) && opts.start < 1 ? opts.start : FOE_START;
   const stagger = opts.stagger !== undefined && Number.isFinite(opts.stagger) ? Math.max(0, opts.stagger) : 0;
   const foeMs = FOE_FILL_MS * (opts.boss ? BOSS_FILL_MULT : 1) * foeMult;
-  const clock: AtbClock = {
-    fill: { hero: HERO_START, companion: opts.companion ? COMPANION_START : 0, foe: 0, foe1: 0, foe2: 0, foe3: 0, foe4: 0 },
-    ms: {
-      hero: heroFillMs(opts.spd),
-      companion: opts.companion ? COMPANION_FILL_MS : Infinity,
-      foe: Infinity,
-      foe1: Infinity,
-      foe2: Infinity,
-      foe3: Infinity,
-      foe4: Infinity,
-    },
+  const fill: Record<AtbActor, number> = {
+    hero: HERO_START,
+    companion: opts.companion ? COMPANION_START : 0,
+    foe: 0,
+    foe1: 0,
+    foe2: 0,
+    foe3: 0,
+    foe4: 0,
+  };
+  const ms: Record<AtbActor, number> = {
+    hero: heroFillMs(opts.spd),
+    companion: opts.companion ? COMPANION_FILL_MS : Infinity,
+    foe: Infinity,
+    foe1: Infinity,
+    foe2: Infinity,
+    foe3: Infinity,
+    foe4: Infinity,
   };
   for (let i = 0; i < foes; i++) {
-    clock.fill[FOE_ACTORS[i]] = start - i * stagger;
-    clock.ms[FOE_ACTORS[i]] = foeMs;
+    fill[FOE_ACTORS[i]] = start - i * stagger;
+    ms[FOE_ACTORS[i]] = foeMs;
   }
-  return clock;
+  const foeJitter = jitterOf(opts.jitter?.foe, FOE_JITTER);
+  const jitter: Record<AtbActor, number> = {
+    hero: jitterOf(opts.jitter?.hero, HERO_JITTER),
+    companion: jitterOf(opts.jitter?.companion, COMPANION_JITTER),
+    foe: foeJitter,
+    foe1: foeJitter,
+    foe2: foeJitter,
+    foe3: foeJitter,
+    foe4: foeJitter,
+  };
+  return { fill, ms, base: { ...ms }, jitter };
 }
 
 /**
@@ -152,9 +210,15 @@ export function advanceAtb(clock: AtbClock, dtMs: number): AtbActor[] {
   return filled.map((f) => f.actor);
 }
 
-/** the actor's action starts: its gauge back to 0 */
-export function spendAtb(clock: AtbClock, actor: AtbActor): void {
+/**
+ * The actor's action starts: its gauge back to 0, and its next fill time
+ * drawn, its base x (1 + u) for u even in its -jitter..+jitter (`rand`, 0..1,
+ * Math.random by default).
+ */
+export function spendAtb(clock: AtbClock, actor: AtbActor, rand: () => number = Math.random): void {
   clock.fill[actor] = 0;
+  const j = clock.jitter[actor];
+  clock.ms[actor] = j > 0 ? clock.base[actor] * (1 + j * (2 * rand() - 1)) : clock.base[actor];
 }
 
 /**
@@ -165,6 +229,7 @@ export function spendAtb(clock: AtbClock, actor: AtbActor): void {
 export function dropAtb(clock: AtbClock, actor: AtbActor): void {
   clock.fill[actor] = 0;
   clock.ms[actor] = Infinity;
+  clock.base[actor] = Infinity;
 }
 
 /** the actor's gauge for drawing, clamped to 0..1 (a staggered start sits below 0) */

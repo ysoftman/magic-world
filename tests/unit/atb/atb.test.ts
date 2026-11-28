@@ -6,14 +6,17 @@ import {
   atbShare,
   BOSS_FILL_MULT,
   COMPANION_FILL_MS,
+  COMPANION_JITTER,
   COMPANION_START,
   createAtb,
   dropAtb,
   FOE_ACTORS,
   FOE_FILL_MS,
+  FOE_JITTER,
   FOE_START,
   foeActor,
   HERO_FILL_MS,
+  HERO_JITTER,
   HERO_START,
   heroFillMs,
   MAX_STEP_MS,
@@ -196,8 +199,8 @@ describe("advanceAtb", () => {
     const clock = createAtb({ companion: false });
     // fill times set so the hero fills at 1000ms and, spent at once, again at
     // 3000ms: with the foe (whatever atb.ts's own are)
-    clock.ms.hero = 1000 / (1 - HERO_START);
-    clock.ms.foe = 3000 / (1 - FOE_START);
+    clock.base.hero = clock.ms.hero = 1000 / (1 - HERO_START);
+    clock.base.foe = clock.ms.foe = 3000 / (1 - FOE_START);
     const fills: { actor: AtbActor; at: number }[] = [];
     // a 60 fps frame: its float steps never sum to whole ms
     const frame = 1000 / 60;
@@ -385,5 +388,89 @@ describe("atbShare", () => {
     const clock = createAtb({ companion: false });
     clock.fill.foe = 1 + STAGGER;
     expect(atbShare(clock, "foe")).toBe(1);
+  });
+});
+
+describe("per-action jitter", () => {
+  // a rand that hands out these, in turn
+  const seq = (...values: number[]): (() => number) => {
+    let i = 0;
+    return () => values[i++ % values.length];
+  };
+
+  test("a spend draws the next fill as base x (1 + J x (2r - 1))", () => {
+    const clock = createAtb({ companion: true, jitter: { foe: 0.5, companion: 0.4 } });
+    spendAtb(clock, "foe", seq(0));
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS * 0.5, 9);
+    spendAtb(clock, "foe", seq(1));
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS * 1.5, 9);
+    spendAtb(clock, "foe", seq(0.5));
+    expect(clock.ms.foe).toBeCloseTo(FOE_FILL_MS, 9);
+    spendAtb(clock, "companion", seq(0.75));
+    expect(clock.ms.companion).toBeCloseTo(COMPANION_FILL_MS * 1.2, 9);
+    expect(clock.base.foe).toBe(FOE_FILL_MS);
+    expect(clock.fill.foe).toBe(0);
+  });
+
+  test("the defaults: the foes and the companion jitter, the hero never", () => {
+    const clock = createAtb({ companion: true, foes: 3 });
+    expect(clock.jitter.hero).toBe(HERO_JITTER);
+    expect(clock.jitter.companion).toBe(COMPANION_JITTER);
+    for (const a of FOE_ACTORS) expect(clock.jitter[a]).toBe(FOE_JITTER);
+    expect(HERO_JITTER).toBe(0);
+    spendAtb(clock, "hero", seq(0));
+    expect(clock.ms.hero).toBe(HERO_FILL_MS);
+    spendAtb(clock, "foe1", seq(0));
+    expect(clock.ms.foe1).toBeCloseTo(clock.base.foe1 * (1 - FOE_JITTER), 9);
+  });
+
+  test("the first fill is the base's: start shares and a pack's stagger stay as set", () => {
+    const clock = createAtb({ companion: true, foes: 3, start: START, stagger: STAGGER, foeMult: FOE_MULT });
+    expect(clock.ms).toEqual(clock.base);
+    const fills = run(clock, fillFrame(START - 2 * STAGGER, FOE_FILL_MS * FOE_MULT)).filter((f) => f.actor.startsWith("foe"));
+    expect(fills).toEqual([
+      { actor: "foe", at: fillFrame(START, FOE_FILL_MS * FOE_MULT) },
+      { actor: "foe1", at: fillFrame(START - STAGGER, FOE_FILL_MS * FOE_MULT) },
+      { actor: "foe2", at: fillFrame(START - 2 * STAGGER, FOE_FILL_MS * FOE_MULT) },
+    ]);
+  });
+
+  test("a gauge fills in the time its spend drew", () => {
+    const clock = createAtb({ companion: false, jitter: { foe: 0.5 } });
+    clock.fill.foe = 1;
+    spendAtb(clock, "foe", seq(0.1));
+    const drawn = FOE_FILL_MS * (1 + 0.5 * (2 * 0.1 - 1));
+    const foe = run(clock, FOE_FILL_MS * 2).find((f) => f.actor === "foe");
+    expect(foe?.at).toBe(fillFrame(0, drawn));
+  });
+
+  test("evenly drawn, the mean fill is the base's", () => {
+    const clock = createAtb({ companion: false, jitter: { foe: 0.5 } });
+    const n = 1000;
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+      spendAtb(clock, "foe", seq((k + 0.5) / n));
+      sum += clock.ms.foe;
+    }
+    expect(sum / n).toBeCloseTo(FOE_FILL_MS, 6);
+  });
+
+  test("a jitter is cut to 0..0.9, a non-finite one taken as the default", () => {
+    expect(createAtb({ companion: true, jitter: { foe: 2, companion: -1, hero: 0.3 } }).jitter).toMatchObject({
+      foe: 0.9,
+      companion: 0,
+      hero: 0.3,
+    });
+    const nan = createAtb({ companion: true, jitter: { foe: Number.NaN, companion: Number.POSITIVE_INFINITY } });
+    expect(nan.jitter.foe).toBe(FOE_JITTER);
+    expect(nan.jitter.companion).toBe(COMPANION_JITTER);
+  });
+
+  test("a dropped foe stays dropped, whatever a spend draws", () => {
+    const clock = createAtb({ companion: false, foes: 2 });
+    dropAtb(clock, "foe1");
+    spendAtb(clock, "foe1", seq(0));
+    expect(clock.ms.foe1).toBe(Infinity);
+    expect(run(clock, FOE_FILL_MS * 10).some((f) => f.actor === "foe1")).toBe(false);
   });
 });

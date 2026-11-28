@@ -146,13 +146,16 @@ import {
   advanceAtb,
   BOSS_FILL_MULT,
   COMPANION_FILL_MS,
+  COMPANION_JITTER,
   createAtb,
   dropAtb,
   FOE_ACTORS,
   FOE_FILL_MS,
+  FOE_JITTER,
   FOE_START,
   foeActor,
   HERO_FILL_MS,
+  HERO_JITTER,
   heroFillMs,
   MAX_STEP_MS,
   spendAtb,
@@ -320,7 +323,7 @@ if (args.includes("--help") || args.includes("-h")) {
                     [--foe KEY [--gear W,A]] [--elite fierce|sturdy|swift] [--limit N] [--perks a,b] [--parry P] [--perfect P]
                     [--skills | --greedy] [--refine N] [--forged] [--ng N] [--abyss FLOOR] [--hipotions N] [--talisman] [--meal atk|def]
                     [--think MS [--think-spread MS] | --turns] [--attrs spd=N,crit=N,regen=N] [--wear ACCESSORY]
-                    [--fill-scale X] [--hero-fill MS] [--companion-fill MS] [--foe-fill MS] [--boss-fill X]
+                    [--fill-scale X] [--hero-fill MS] [--companion-fill MS] [--foe-fill MS] [--boss-fill X] [--jitter J] [--jitter-hero J]
                     [--pack N|1,2,3,mix [--foe KEY | --pack-foes a,b,c | --region R] [--pack-fill X[,Y..]] [--pack-first MS]
                      [--pack-gap MS[,MS..]] [--pack-hp H] [--pack-weights 2:W,3:W..]] [--aoe-splash S]
        bun run sim:battle --skill-table
@@ -333,6 +336,8 @@ if (args.includes("--help") || args.includes("-h")) {
   --companion-fill  the WOLF's fill time in ms, in place of COMPANION_FILL_MS (the same)
   --foe-fill   a foe's fill time in ms, in place of FOE_FILL_MS (the same); a pack's first blow follows it as pack.ts PACK_FIRST_MS does
   --boss-fill  a boss's or giant's fill time multiplier, in place of BOSS_FILL_MULT (default ${BOSS_FILL_MULT})
+  --jitter     the foes' and the WOLF's per-action fill jitter J, each fill its mean x (1 +- up to J) (default ${FOE_JITTER} and ${COMPANION_JITTER}, atb.ts)
+  --jitter-hero  the hero's (default ${HERO_JITTER})
   --attrs      the hero's SPD, CRIT and REGEN set (attributes.ts; the rest the level's and gear's), spd=0,crit=10,regen=0 the hero before them
   --wear       an accessory worn in every column (EQUIPMENT key: amulet, swiftRing...; --talisman's TALISMAN otherwise)
   --boss       one boss instead of all five
@@ -431,6 +436,19 @@ const FOE_FILL = Number(opt("foe-fill") ?? FOE_FILL_MS * FILL_SCALE);
 const BOSS_FILL = Number(opt("boss-fill") ?? BOSS_FILL_MULT);
 if (![FILL_SCALE, HERO_FILL, COMPANION_FILL, FOE_FILL, BOSS_FILL].every((x) => Number.isFinite(x) && x > 0)) {
   console.error("--fill-scale, --hero-fill, --companion-fill, --foe-fill and --boss-fill take over 0");
+  process.exit(1);
+}
+// --jitter J and --jitter-hero J: the per-action fill jitter (atb.ts
+// FOE_JITTER: as a gauge is spent its next fill takes its mean x (1 + u), u
+// even in -J..+J), the foes' and the WOLF's and the hero's, in place of
+// atb.ts's, to measure it. The sim has no stage, so nothing holds a gauge
+// back behind another's action: its order drifts as the game's can't, and
+// at no jitter its foe already acts twice between two hero moves at times.
+const JITTER = Number(opt("jitter") ?? FOE_JITTER);
+const JITTER_WOLF = Number(opt("jitter") ?? COMPANION_JITTER);
+const JITTER_HERO = Number(opt("jitter-hero") ?? HERO_JITTER);
+if (![JITTER, JITTER_WOLF, JITTER_HERO].every((x) => x >= 0 && x < 1)) {
+  console.error("--jitter and --jitter-hero take 0 up to under 1");
   process.exit(1);
 }
 // --attrs spd=N,crit=N,regen=N: those attributes set, whatever the level and gear say
@@ -1389,9 +1407,10 @@ function fight(hero: Hero, keys: FoeKey[], wolf: boolean, bond: number): Outcome
           ...packGauges(n, { fill: foeScale * FILL_MULT[n], firstMs: FIRST_MS, gapMs: GAP_MS[n] }),
         }
       : { foeMult: foeScale * bossMult }),
+    jitter: { hero: JITTER_HERO, companion: JITTER_WOLF, foe: JITTER },
   });
-  if (HERO_FILL !== HERO_FILL_MS) clock.ms.hero = heroFillMs(hero.attrs.spd) * (HERO_FILL / HERO_FILL_MS);
-  if (wolf && COMPANION_FILL !== COMPANION_FILL_MS) clock.ms.companion = COMPANION_FILL;
+  if (HERO_FILL !== HERO_FILL_MS) clock.base.hero = clock.ms.hero = heroFillMs(hero.attrs.spd) * (HERO_FILL / HERO_FILL_MS);
+  if (wolf && COMPANION_FILL !== COMPANION_FILL_MS) clock.base.companion = clock.ms.companion = COMPANION_FILL;
   const queue: AtbActor[] = [];
   // ms the hero's open menu has left (--think); null while its gauge fills
   let menu: number | null = null;
@@ -1712,11 +1731,10 @@ const kit = [
   MEAL && `meal ${MEAL}`,
   GREEDY && (SKILLS_ON ? "greedy, SKILLs" : "greedy, spells only"),
 ].filter(Boolean);
-// the fill times when any is set off atb.ts's
-const fillNote =
-  HERO_FILL !== HERO_FILL_MS || COMPANION_FILL !== COMPANION_FILL_MS || FOE_FILL !== FOE_FILL_MS || BOSS_FILL !== BOSS_FILL_MULT
-    ? `, fills hero ${HERO_FILL}ms WOLF ${COMPANION_FILL}ms foe ${FOE_FILL}ms boss x${BOSS_FILL}`
-    : "";
+// the fill times when any is set off atb.ts's, and the jitter
+const fillsOff =
+  HERO_FILL !== HERO_FILL_MS || COMPANION_FILL !== COMPANION_FILL_MS || FOE_FILL !== FOE_FILL_MS || BOSS_FILL !== BOSS_FILL_MULT;
+const fillNote = `${fillsOff ? `, fills hero ${HERO_FILL}ms WOLF ${COMPANION_FILL}ms foe ${FOE_FILL}ms boss x${BOSS_FILL}` : ""}, jitter foe ${JITTER} WOLF ${JITTER_WOLF}${JITTER_HERO > 0 ? ` hero ${JITTER_HERO}` : ""}`;
 console.log(
   `BATTLE SIM  ${TURNS ? "turn-based" : `ATB, ${THINK}${THINK_SPREAD > 0 ? `±${THINK_SPREAD}` : ""}ms to pick${fillNote}`}, ${N} fights a cell, day, HARD ${NG}, ` +
     `${MEAL ? "" : "no meal, "}not rested, ${TALISMAN ? "" : "no accessory, "}no bestiary bonus, ` +
