@@ -878,9 +878,8 @@ export class TownScene extends Phaser.Scene {
       this,
       [
         ["HJKL", "MOVE"],
+        // global keys only: one that works in one spot (the door's look key) is named by that spot's hint
         ["Z", "TALK/OK"],
-        // only by the door (nearHouse), as the HOME hint says
-        ["C", "LOOK@HOME"],
         ["I", "ITEMS"],
         ["B", "BESTIARY"],
         ["A", "ACHIEVE"],

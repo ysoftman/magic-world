@@ -21,22 +21,20 @@ const COL_W = 19;
 
 // On touch the list names the on-screen buttons instead of keys: the d-pad
 // for HJKL, O (the MENU column's button, which sends CTRL+O) for SETTINGS and
-// its QUIT chip (SettingsUI, standing in for :q), a tap on the HOME hint for
-// C (the hint's own "TAP HERE: NEW LOOK", at the foot of the screen by the
-// door), and nothing for the keys no button sends. The longest touch cell,
+// its QUIT chip (SettingsUI, standing in for :q), and nothing for the keys no
+// button sends. The longest touch cell,
 // "O" + "SETUP/QUIT", is 17 glyphs, inside COL_W; the keyboard's "CTRL+O
 // SETTINGS" is 15.
 // The columns are padEnd()ed, so the body needs a monospace font. Widest rows
 // (bodyStyle(33), 21px a glyph; the panel's sides less 20px leave 860px): the
-// Town's keyboard list, 16 keys in 8 rows, is 19 + "F2     MAP EDIT" = 34
-// glyphs (714px); its touch list, 11 in 6 rows, 19 + "O      SETUP/QUIT" =
+// Town's keyboard list, 15 keys in 8 rows, is 19 + "F2     MAP EDIT" = 34
+// glyphs (714px); its touch list, 10 in 5 rows, 19 + "O      SETUP/QUIT" =
 // 36 (756px, x 262..1018). The fields' keyboard lists, 14 keys in 7 rows,
 // are 19 + "W      WARP HOME" = 35 (735px). With a pad the keys are its
-// buttons (Gamepad.ts), and those no button sends (C, F2, CTRL+S) drop out:
+// buttons (Gamepad.ts), and those no button sends (F2, CTRL+S) drop out:
 // the Town's 13 in 7 rows, at most 19 + "START  SETTINGS" = 34.
 const TOUCH_KEYS: Record<string, [string, string] | null> = {
   HJKL: ["D-PAD", "MOVE"],
-  C: ["HOME", "TAP: LOOK"],
   "CTRL+O": ["O", "SETUP/QUIT"],
   ":q": null,
   S: null,
