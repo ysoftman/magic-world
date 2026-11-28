@@ -115,7 +115,7 @@ import { DialogueBox, dialogueFrame } from "../ui/DialogueBox";
 import { FarmUI } from "../ui/Farm";
 import { FishingUI } from "../ui/Fishing";
 import { addFootsteps } from "../ui/Footsteps";
-import { bindKeyHint, keyHint } from "../ui/Gamepad";
+import { bindKeyHint, keyHint, usingPad } from "../ui/Gamepad";
 import { addGuideArrow } from "../ui/GuideArrow";
 import { addHelpPopup } from "../ui/HelpPopup";
 import { HomeUI } from "../ui/HomeUI";
@@ -173,10 +173,11 @@ const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
 // starting 24px in as the keyboard dialogue's text does. Its box is as tall
 // as its lines and 16px over and under them.
 // Keyboard: as wide as the dialogue box, x 196..1084 (border 188..1092,
-// right of the minimap's x 12..176). The widest line, "Z: REST, COOK, BUILD
-// C: NEW LOOK" (34 glyphs, 816px), runs x 220..1036, 48px inside its right
-// edge; a pad's "A: REST, COOK, BUILD" is 480px and "SLEEP UNTIL MORNING"
-// 456. Two lines (58px): box y 590..680, border 582..688, the plate's
+// right of the minimap's x 12..176). The widest line, "R: REST   SLEEP
+// UNTIL MORNING" (29 glyphs, 696px), runs x 220..916, 168px inside its
+// right edge; "Z: COOK, BUILD   C: NEW LOOK" is 672px. The three groups on
+// one line, 38 glyphs (912px), would pass the box's 840px of text room.
+// Two lines (58px): box y 590..680, border 582..688, the plate's
 // retroStyle(4) HOME at x 212..292, y 562..582.
 // Touch keeps its d-pad, Z and ESC up beside it (the dialogue box hides the
 // d-pad and spans them), so the box is 528px wide, centred: x 376..904,
@@ -384,6 +385,7 @@ export class TownScene extends Phaser.Scene {
   private zQueued = false;
   private gCheatQueued = false;
   private cQueued = false;
+  private rQueued = false;
   private quitting = false;
   // the season the town was built in, and the fade out to building it again
   // once the clock moves it into another look (turnSeason)
@@ -419,7 +421,7 @@ export class TownScene extends Phaser.Scene {
     // Every entry (back from a fight, quit and continue, a new season) runs this same
     // instance again, fields and all: a key queued while the last run faded
     // out would otherwise act on this run's first frame (FieldKeys: the rest).
-    this.editorQueued = this.zQueued = this.gCheatQueued = this.cQueued = false;
+    this.editorQueued = this.zQueued = this.gCheatQueued = this.cQueued = this.rQueued = false;
     Sfx.playBgm(OVERWORLD_THEME);
     // the title bakes the save's look before it starts the town; this covers
     // any other way in (a no-op when that look is already baked)
@@ -823,6 +825,13 @@ export class TownScene extends Phaser.Scene {
     kb.addKey(Phaser.Input.Keyboard.KeyCodes.C).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
       if (!e.repeat) this.cQueued = true;
     });
+    // R at HOME: rest (the HOME hint says so), the HOME panel's REST row's
+    // way in, which the panel keeps on touch alone (HomeUI's ROWS). The map
+    // editor's R (back to the shipped map) acts only while the editor is
+    // open, and then uiBlocking() drops this one: a press never does both.
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.R).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
+      if (!e.repeat) this.rQueued = true;
+    });
     // dev tool: paint tiles and drag landmarks around, then export the result.
     // On a Mac this needs "F1, F2 as standard function keys" (or fn+F2); the
     // ?edit URL below opens the editor without any key at all.
@@ -1191,14 +1200,18 @@ export class TownScene extends Phaser.Scene {
     this.addSign(landmark, sign, name, EXIT_LABEL_COLOR, dy !== 0);
   }
 
-  // Two lines on a keyboard, three on touch (HOME_HINT_TOUCH_W). The last
-  // follows rest(): only a night's sleep moves the clock. With a pad in use
-  // the key line names its button ("A: REST, COOK, BUILD") and C drops out,
-  // as no button sends it; on touch C is a tap on the hint itself.
+  // Two lines on a keyboard, REST (R) with what a rest does now beside it,
+  // then the panel's two and the look. Three on touch (HOME_HINT_TOUCH_W),
+  // which has no R and keeps REST in the panel (HomeUI's ROWS), and C is a
+  // tap on the hint itself. The sleep note follows rest(): only a night's
+  // sleep moves the clock. With a pad in use each key names its button and
+  // R and C drop out, as no button sends them.
   private homeHintLines(): string {
+    const sleep = isNight() ? "SLEEP UNTIL MORNING" : "SLEEP AFTER 20:00";
     return [
-      keyHint("Z: REST, COOK, BUILD   C: NEW LOOK", "Z: REST, COOK, BUILD\nTAP HERE: NEW LOOK"),
-      isNight() ? "SLEEP UNTIL MORNING" : "SLEEP AFTER 20:00",
+      keyHint(`R: REST   ${sleep}`, "Z: REST, COOK, BUILD"),
+      keyHint("Z: COOK, BUILD   C: NEW LOOK", "TAP HERE: NEW LOOK"),
+      ...(isTouchDevice() && !usingPad() ? [sleep] : []),
     ].join("\n");
   }
 
@@ -1467,8 +1480,9 @@ export class TownScene extends Phaser.Scene {
     this.fieldKeys.takeMapKey(this.minimap, () => this.uiBlocking());
 
     if (this.uiBlocking()) {
-      // (C too: one pressed inside the look picker reopened it as it shut)
-      this.zQueued = this.cQueued = false;
+      // (C too: one pressed inside the look picker reopened it as it shut;
+      // and R, the map editor's own key while it is open)
+      this.zQueued = this.cQueued = this.rQueued = false;
       this.walk.halt();
       this.panels.update();
       wanderRoamers(this.roamers, delta);
@@ -1496,13 +1510,20 @@ export class TownScene extends Phaser.Scene {
 
     if (this.panels.takeOpenKey()) return;
 
-    // C and Z are dropped once the town is leaving, as Q is
+    // C, R and Z are dropped once the town is leaving, as Q is
     // (FieldKeys.leaving): in a fight's fade they opened the look picker or a
     // talk under the battle
     if (this.cQueued) {
       this.cQueued = false;
       if (this.nearHouse() && !this.fieldKeys.leaving()) {
         this.openLookPicker();
+        return;
+      }
+    }
+    if (this.rQueued) {
+      this.rQueued = false;
+      if (this.nearHouse() && !this.fieldKeys.leaving()) {
+        this.rest();
         return;
       }
     }

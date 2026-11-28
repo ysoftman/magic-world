@@ -12,21 +12,22 @@ import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 
-// HOME's panel: REST, COOK (the kitchen, ui/Kitchen.ts) and BUILD (home.ts's
-// extensions). A panel rather than a dialogue question: three choices end
-// at x=1024 on touch, into the ESC button, and the BUILD row needs its costs
-// laid out anyway. Top to bottom, Press Start 2P at retroStyle(n) = n*4 px a
-// glyph, in a 960 x 460 panel whose lines all keep 20px inside x 160..1120:
-// the title (y+40) and the gold (right); what's built (y+78, the longest
-// "BUILT: HEARTH, HERB GARDEN, FEATHER BEDS", 40 x 20 = 800px); three rows
-// from y+124 at a 42px pitch, the name and its status from x=430 (the
-// longest, "FEATHER BEDS 8000G", 18 x 24 = 432px, to 862); the picked row's
-// line centered at y+262 (the longest, "FEATHER BEDS: REST HERE: WARD UP
-// NEXT FIGHT", 43 x 20 = 860px) and up to three lines under it from y+298 at
-// a 28px pitch ("MAGMA CORE  99/2" 320px, the pantry 832px at size 4); the
-// message at y+392 ("BUILD FEATHER BEDS FOR 8000G? Z/ESC", 35 x 24 = 840px)
-// and the key hint at y+430. On touch pinned over the HUD (statusHud.ts),
-// ending at y=468, above the d-pad.
+// HOME's panel: COOK (the kitchen, ui/Kitchen.ts) and BUILD (home.ts's
+// extensions), and on touch REST first (ROWS). A panel rather than a
+// dialogue question: three choices end at x=1024 on touch, into the ESC
+// button, and the BUILD row needs its costs laid out anyway. Top to bottom,
+// Press Start 2P at retroStyle(n) = n*4 px a glyph, in a 960 x 460 panel
+// whose lines all keep 20px inside x 160..1120: the title (y+40) and the
+// gold (right); what's built (y+78, the longest "BUILT: HEARTH, HERB GARDEN,
+// FEATHER BEDS", 40 x 20 = 800px); up to three rows from y+124 at a 42px
+// pitch (a keyboard's two leave the third empty), the name and its status
+// from x=430 (the longest, "FEATHER BEDS 8000G", 18 x 24 = 432px, to 862);
+// the picked row's line centered at y+262 (the longest, "FEATHER BEDS: REST
+// HERE: WARD UP NEXT FIGHT", 43 x 20 = 860px) and up to three lines under it
+// from y+298 at a 28px pitch ("MAGMA CORE  99/2" 320px, the pantry 832px at
+// size 4); the message at y+392 ("BUILD FEATHER BEDS FOR 8000G? Z/ESC", 35 x
+// 24 = 840px) and the key hint at y+430. On touch pinned over the HUD
+// (statusHud.ts), ending at y=468, above the d-pad.
 const PANEL_W = 960;
 const PANEL_H = 460;
 const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : GAME_HEIGHT / 2 - PANEL_H / 2;
@@ -37,8 +38,10 @@ const ROW_GAP = 42;
 const INFO_Y = PANEL_TOP + 262;
 const LINE_Y = PANEL_TOP + 298;
 const LINE_GAP = 28;
-const ROWS = ["REST", "COOK", "BUILD"] as const;
-type Row = (typeof ROWS)[number];
+type Row = "REST" | "COOK" | "BUILD";
+// On a keyboard REST is R at the door (TownScene), so the panel holds COOK
+// and BUILD; touch has no R, and keeps REST as its first row
+const ROWS: readonly Row[] = isTouchDevice() ? ["REST", "COOK", "BUILD"] : ["COOK", "BUILD"];
 
 const nextStage = (): HouseStage | undefined => HOUSE_STAGES[GameState.houseLevel];
 const needsOf = (s: HouseStage): Array<[MaterialKey, number]> => Object.entries(s.needs) as Array<[MaterialKey, number]>;
