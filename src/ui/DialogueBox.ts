@@ -417,7 +417,7 @@ export class DialogueBox {
     this.border.setVisible(true);
     this.box.setVisible(true);
     this.text.setVisible(true);
-    this.nameText.setVisible(name ? true : false);
+    this.nameText.setVisible(Boolean(name));
     this.nameText.setText(name ?? "");
     this.namePlate.setSize(this.nameText.width + 2 * NAME_PAD_X, this.nameText.height + NAME_PAD_TOP).setVisible(this.nameText.visible);
     hideTouchButtons(this.scene, ["dpad"]);
