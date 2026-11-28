@@ -145,7 +145,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 - 필드 공통 키(S·CTRL+S·M·T·I·B·A·Q·CTRL+O·`:q`, 필드의 W)는 `FieldKeys` 가 등록하고 큐에 담는다. 새 필드 씬은 create() 에서
   TouchControls 보다 먼저 `new FieldKeys(this)` 를 만들고 update() 에서 `takeSystemKeys(hud)` → `takeMapKey` → quitting 가드 →
-  `takeQuitKey` 순으로 부른다(마을은 T 를 `:q` 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·C·R·G·F2)만
+  `takeQuitKey` 순으로 부른다(마을은 T 를 `:q` 다음에). `*Queued` 플래그를 씬에 만들지 않고 씬 전용 키(설원 Z, 마을 Z·SPACE·N·R·G·F2)만
   씬이 등록한다. 공통 키를 더하면 `FieldKey` 타입·생성자와 TouchControls 의 `MENU` 를 같이 고친다.
 - 키를 누른 채 씬이 바뀌면 새 씬은 반복 keydown 을 첫 DOWN 으로 받는다. 그래서 `FieldKeys` 는 반복을 버리고 씬이 등록하는 키도
   `!e.repeat` 일 때만 담는다(I 를 누른 채 마을에 들어서면 가방이 열렸다).
@@ -161,7 +161,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   같은 키(ESC·Z·방향키)를 먼저 듣는 순서다(마을은 대화창이 먼저라 대화로 연 상점이 같은 프레임에 돈다). `add` 하지 않은 패널은
   uiBlocking 에서 빠진다.
 - 씬 전환은 카메라 fadeOut 하고 그 끝에서 씬을 바꾼다. 그동안 `FieldKeys.leaving()` 이 참이라 `:q`·패널 키를 버리고, 씬이 직접
-  받는 입력(도움말, 보물 지도·설원 Z, 마을 Z·C·HOME 안내 탭)도 `leaving()` 을 본다(페이드 중 누른 I 가 가방을 연 채 전투로
+  받는 입력(도움말, 보물 지도·설원 Z, 마을 Z·N·HOME 안내 탭)도 `leaving()` 을 본다(페이드 중 누른 I 가 가방을 연 채 전투로
   넘어갔다).
 - 나머지 공통 도우미: `FieldToasts`(create() 맨 앞, 씬이 직접 알리는 저장은 `quietSave()`), `HeroWalk`, `addRoamer` 와 update() 의
   모든 분기(막힘·quitting 포함)의 `wanderRoamers`, `walkOut`, create() 끝의 `saveOnShutdown(this, [...])`. 조우 굴림은 조건이

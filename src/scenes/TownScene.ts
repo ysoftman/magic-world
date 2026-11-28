@@ -175,7 +175,7 @@ const ALWAYS_TAGGED = new Set(["SHOP", "BLACKSMITH"]);
 // Keyboard: as wide as the dialogue box, x 196..1084 (border 188..1092,
 // right of the minimap's x 12..176). The widest line, "R: REST, OR SLEEP
 // AFTER 20:00" (29 glyphs, 696px), runs x 220..916, 168px inside its right
-// edge; "Z: COOK, BUILD   C: NEW LOOK" is 672px and the night's "R: SLEEP
+// edge; "Z: COOK, BUILD   N: NEW LOOK" is 672px and the night's "R: SLEEP
 // UNTIL MORNING" 528. The three key groups on one line, 38 glyphs (912px),
 // would pass the box's 840px of text room. A pad's lone "A: COOK, BUILD"
 // takes one line (24px, box y 624..680).
@@ -292,7 +292,7 @@ const stepIn = (pos: { x: number; y: number }): { x: number; y: number } => {
 const caveStepOut = (): { x: number; y: number } => ({ x: CAVE_POS.x, y: CAVE_POS.y + TILE * 2.5 });
 
 // where a hero warped home (W in a field) is set down: on the tile row under
-// the house's door, in line with it (the HOME hint and C reach from here),
+// the house's door, in line with it (the HOME hint and N reach from here),
 // read from HOUSE_POS each time so a map editor move carries over. Clear of
 // every talk spot by far (the nearest, the rank board, is over 130px off) and
 // walkable on the shipped map; create() falls back to the spawn if not.
@@ -387,7 +387,7 @@ export class TownScene extends Phaser.Scene {
   private volcanoOverlapActive = false;
   private zQueued = false;
   private gCheatQueued = false;
-  private cQueued = false;
+  private nQueued = false;
   private rQueued = false;
   private quitting = false;
   // the season the town was built in, and the fade out to building it again
@@ -424,7 +424,7 @@ export class TownScene extends Phaser.Scene {
     // Every entry (back from a fight, quit and continue, a new season) runs this same
     // instance again, fields and all: a key queued while the last run faded
     // out would otherwise act on this run's first frame (FieldKeys: the rest).
-    this.editorQueued = this.zQueued = this.gCheatQueued = this.cQueued = this.rQueued = false;
+    this.editorQueued = this.zQueued = this.gCheatQueued = this.nQueued = this.rQueued = false;
     Sfx.playBgm(OVERWORLD_THEME);
     // the title bakes the save's look before it starts the town; this covers
     // any other way in (a no-op when that look is already baked)
@@ -824,9 +824,9 @@ export class TownScene extends Phaser.Scene {
         if (this.keyG.ctrlKey) this.gCheatQueued = true;
       });
     }
-    // C at HOME: a new look (the HOME hint says so; on touch the hint is tapped)
-    kb.addKey(Phaser.Input.Keyboard.KeyCodes.C).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
-      if (!e.repeat) this.cQueued = true;
+    // N at HOME: a new look (the HOME hint says so; on touch the hint is tapped)
+    kb.addKey(Phaser.Input.Keyboard.KeyCodes.N).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
+      if (!e.repeat) this.nQueued = true;
     });
     // R at HOME: rest (the HOME hint says so), the HOME panel's REST row's
     // way in, which the panel keeps on touch alone (HomeUI's ROWS). The map
@@ -1209,7 +1209,7 @@ export class TownScene extends Phaser.Scene {
   // things), the comma keeping "after 20:00" off REST; at night R only
   // sleeps. Three on touch (HOME_HINT_TOUCH_W), which has no R and keeps REST
   // in the panel (HomeUI's ROWS): the same note sits under the panel's line,
-  // shorter, and C is a tap on the hint itself. With a pad in use each key
+  // shorter, and N is a tap on the hint itself. With a pad in use each key
   // names its button and R and C drop out, as no button sends them, R's line
   // with them (a pad on a keyboard can't rest there).
   private homeHintLines(): string {
@@ -1217,7 +1217,7 @@ export class TownScene extends Phaser.Scene {
     return [
       keyHint(night ? "R: SLEEP UNTIL MORNING" : "R: REST, OR SLEEP AFTER 20:00", "Z: REST, COOK, BUILD"),
       ...(isTouchDevice() && !usingPad() ? [night ? "REST: SLEEP TO 06:00" : "REST OR SLEEP 20:00+"] : []),
-      keyHint("Z: COOK, BUILD   C: NEW LOOK", "TAP HERE: NEW LOOK"),
+      keyHint("Z: COOK, BUILD   N: NEW LOOK", "TAP HERE: NEW LOOK"),
     ]
       .filter((line) => line !== "")
       .join("\n");
@@ -1243,7 +1243,7 @@ export class TownScene extends Phaser.Scene {
     const plate = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
     const plateText = fixed(this.add.pixelText(0, 0, "HOME", retroStyle(frame.nameSize, "#ffd166")), 2);
     const text = fixed(this.add.pixelText(0, 0, "", retroStyle(HOME_HINT_SIZE, "#f5f5f5")).setLineSpacing(HOME_HINT_LINE_GAP), 2);
-    // a tap on it is touch's C (nearHouse: the hint is only up there), and
+    // a tap on it is touch's N (nearHouse: the hint is only up there), and
     // like C is dropped under a panel and once the town is leaving
     // (FieldKeys.leaving). The frame's box, sized in layoutHomeHint.
     border
@@ -1488,9 +1488,9 @@ export class TownScene extends Phaser.Scene {
     this.fieldKeys.takeMapKey(this.minimap, () => this.uiBlocking());
 
     if (this.uiBlocking()) {
-      // (C too: one pressed inside the look picker reopened it as it shut;
+      // (N too: one pressed inside the look picker reopened it as it shut;
       // and R, the map editor's own key while it is open)
-      this.zQueued = this.cQueued = this.rQueued = false;
+      this.zQueued = this.nQueued = this.rQueued = false;
       this.walk.halt();
       this.panels.update();
       wanderRoamers(this.roamers, delta);
@@ -1521,8 +1521,8 @@ export class TownScene extends Phaser.Scene {
     // C, R and Z are dropped once the town is leaving, as :q is
     // (FieldKeys.leaving): in a fight's fade they opened the look picker or a
     // talk under the battle
-    if (this.cQueued) {
-      this.cQueued = false;
+    if (this.nQueued) {
+      this.nQueued = false;
       if (this.nearHouse() && !this.fieldKeys.leaving()) {
         this.openLookPicker();
         return;
