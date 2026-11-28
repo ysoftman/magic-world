@@ -145,7 +145,7 @@ function buttonName(key: string, table: Record<number, string>, split: boolean):
   // a CTRL chord a button sends whole (sendKey's CTRL+O) is that button's
   const chord = /^CTRL\+([A-Z])$/.exec(key);
   const letter = chord && sendsCtrl(`Key${chord[1]}`) ? chord[1] : key;
-  const code = letter === "ESC" ? "Escape" : letter === "?" ? "Slash" : /^[A-Z]$/.test(letter) ? `Key${letter}` : null;
+  const code = letter === "ESC" ? "Escape" : letter === "/" ? "Slash" : /^[A-Z]$/.test(letter) ? `Key${letter}` : null;
   const button = Object.keys(table)
     .map(Number)
     .find((b) => table[b] === code);

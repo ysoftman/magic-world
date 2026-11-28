@@ -380,7 +380,7 @@ export class DungeonScene extends Phaser.Scene {
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
         [":q", "QUIT"],
-        ["?", "HELP"],
+        ["/", "HELP"],
       ],
       // the king, until he falls; then the stair down, once the FLAME DRAKE
       // has opened it (abyss.ts), and where: it lies off the entrance's

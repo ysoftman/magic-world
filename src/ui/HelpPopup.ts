@@ -41,6 +41,7 @@ const TOUCH_KEYS: Record<string, [string, string] | null> = {
   M: null,
   F2: null,
   "CTRL+S": null,
+  "/": ["?", "HELP"],
 };
 
 // the popup each scene added, so the scene's uiBlocking() can ask about it

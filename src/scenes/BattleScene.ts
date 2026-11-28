@@ -851,7 +851,7 @@ const TOUCH_ITEM_HINT = "TAP:SELECT  TAP AGAIN:USE  TAP OUTSIDE:BACK";
 // message box, all in HINT_COLOR: written by renderMenu, renderItems and
 // renderSkills, and put back by endRefusal.
 const HINT_COLOR = "#9f9fd0";
-const helpHint = (): string => keyHint("?:HELP", "HELP", { table: "battle", pad: "" });
+const helpHint = (): string => keyHint("/:HELP", "HELP", { table: "battle", pad: "" });
 // A pick made while the hero's gauge fills is queued for its READY
 // (reserve): its button, the hint line and the HERO gauge's bar
 // (AtbGauges setReserved) in the READY's gold, the hint line naming it and

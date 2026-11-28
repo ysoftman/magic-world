@@ -506,7 +506,7 @@ export class AbyssScene extends Phaser.Scene {
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
         [":q", "QUIT"],
-        ["?", "HELP"],
+        ["/", "HELP"],
       ],
       // built per visit, so back from felling the guardian it says what's next
       floor.guardian && !r.guardianDown ? "DEFEAT THE GUARDIAN!" : "FIND THE STAIRS DOWN!",
