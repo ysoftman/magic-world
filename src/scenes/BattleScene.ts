@@ -17,6 +17,20 @@ import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
 import { battleSource, battleTexture } from "../battleHd";
 import {
+  EXHALE_MS,
+  EXHALE_WAIT_MS,
+  easePose,
+  exhaled,
+  foeTell,
+  heroStance,
+  IDLE_EASE_MS,
+  type IdlePose,
+  idleReach,
+  petCrouch,
+  REST_POSE,
+  samePose,
+} from "../battleIdle";
+import {
   AOE_TAG,
   BOSS_TELL_CHANCE,
   BOSS_TELL_COOLDOWN,
@@ -1216,6 +1230,26 @@ interface Tail {
   done: Promise<void>;
 }
 
+// A fighter as its idle motion sees it (BattleScene poseIdle): its body, its
+// size as made and its place at rest, the hero's weapon, and the pose it
+// wants now (battleIdle.ts), null to hold it as it is
+interface IdleFighter {
+  sprite: Phaser.GameObjects.Sprite;
+  base: number;
+  home: number;
+  tool?: Phaser.GameObjects.Sprite;
+  want: IdlePose | null;
+}
+
+// ...and what it keeps between frames: when its last action ended (a breath
+// out due, battleIdle EXHALE_WAIT_MS), when that breath began, and when the
+// hero's READY began (its re-grips' clock)
+interface IdleBook {
+  exhaleDue?: number;
+  exhaleFrom?: number;
+  readyAt?: number;
+}
+
 // still in the fight: not felled, caught or fled
 const standing = (f: Foe): boolean => f.enemy.curHp > 0 && !f.gone;
 
@@ -1376,6 +1410,13 @@ export class BattleScene extends Phaser.Scene {
   // a cast's thrust forward (castPose), stopped where it is by the walk home
   // after it (poseRest)
   private thrust: Phaser.Tweens.Tween[] = [];
+  // The idle motion (poseIdle, battleIdle.ts): each fighter's book, and the
+  // fighter whose action has the stage (runBattle). That one holds its pose
+  // for its action's tweens to take it from: a foe's tell held still through
+  // its still beat to the draw-back, never let go backward (the PARRY's cue)
+  // before it.
+  private idleBooks = new Map<Phaser.GameObjects.Sprite, IdleBook>();
+  private staged?: Phaser.GameObjects.Sprite;
   // the blow on the stage ended the fight (finishBlow): FIGHT's freeze is
   // the kill's (lunge)
   private finisher = false;
@@ -1918,6 +1959,8 @@ export class BattleScene extends Phaser.Scene {
     this.stageUntil = 0;
     this.tails = new Map();
     this.thrust = [];
+    this.idleBooks = new Map();
+    this.staged = undefined;
     this.flinch = undefined;
     this.downs = 0;
     this.downText = undefined;
@@ -3544,9 +3587,16 @@ export class BattleScene extends Phaser.Scene {
       const played = ev !== "hero" || this.poisonTurns > 0 || this.frozen;
       if (played) await this.clearTail(this.actorSprite(ev), this.anim(TAIL_HURRY_MS, TAIL_HURRY_MIN_MS));
       if (!this.running) return;
+      // the actor holds its idle pose for its action's own tweens to take it
+      // from, and breathes out once home after it (poseIdle); a READY is no
+      // action of the hero's
+      const actor = ev === "hero" ? undefined : this.actorSprite(ev);
+      this.staged = actor;
       if (ev === "act") await this.heroAct(this.picked);
       else if (ev === "hero") await this.heroReady();
       else await this.othersTurn(ev);
+      this.staged = undefined;
+      if (actor) this.breatheOut(actor);
       // the foe ran (enemyMove "flee"), the hero ran or left: end() is under way
       if (!this.running) return;
       // a COUNTER that felled the foe needs the hero standing
@@ -4750,7 +4800,9 @@ export class BattleScene extends Phaser.Scene {
     const weaponTrail = this.ghostTrail(this.weaponOverlay, 0.5);
     const startX = HERO_X;
     if (hasWeapon) {
-      this.weaponOverlay.setAngle(0);
+      // raised from where it is: down at rest (its walk home's tween done
+      // above), or lifted a little at the READY (poseIdle). Set to 0 first,
+      // as it was, the READY's lift dropped for a frame before the raise.
       this.tweens.add({
         targets: this.weaponOverlay,
         angle: WEAPON_UP,
@@ -4839,7 +4891,7 @@ export class BattleScene extends Phaser.Scene {
     const hero = this.playerSprite;
     const hasWeapon = !!GameState.equipped.weapon;
     if (hasWeapon) {
-      this.weaponOverlay.setAngle(0);
+      // from where it is, as strikeIn's: the READY's lift (poseIdle) too
       this.tweens.add({
         targets: this.weaponOverlay,
         angle: WEAPON_UP,
@@ -6625,6 +6677,8 @@ export class BattleScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     if (this.practice) this.refillHero();
+    // before the gear and the shadows, which follow the bodies it moves
+    this.poseIdle(delta);
     this.syncGear();
     this.syncShadow(this.heroStance);
     for (const f of this.foes) this.syncShadow(f.stance);
@@ -6746,6 +6800,155 @@ export class BattleScene extends Phaser.Scene {
       repeat: -1,
       ease: "Sine.easeInOut",
     });
+  }
+
+  // The idle motion (battleIdle.ts), every frame after the tweens have moved
+  // the fighters for it: each one eased toward the pose its gauge and state
+  // ask for (idleFighters), from wherever it stands, while no tween but its
+  // breathing is on it (nor on the hero's weapon). An action's tween (a
+  // wind-up, a dash, a flinch, a knock-back, a throb) takes the fighter from
+  // the pose, Phaser reading its start values off it, and once that tween is
+  // done the pose takes it up again from where the tween left it: the two
+  // never write one frame, and the tails (tail, clearTail) never wait on it,
+  // having no tween of it to wait for. Every dash still aims at the places
+  // at rest (homeX, HERO_X). Not under the OS's reduced motion, as the
+  // breathing isn't. Scene time and the tweens' pace (a kill's slow beat,
+  // finishBlow), not BATTLE SPEED's anim(): it is the gauges' pace it shows,
+  // and they keep theirs at any speed.
+  private poseIdle(delta: number): void {
+    if (reducedMotion() || !this.atb) return;
+    const fighters = this.idleFighters();
+    const moving = this.tweened(fighters.flatMap((f) => (f.tool ? [f.sprite, f.tool] : [f.sprite])));
+    const now = this.time.now;
+    const k = 1 - Math.exp(-(delta * this.tweens.timeScale) / IDLE_EASE_MS);
+    for (const f of fighters) {
+      const { sprite, tool } = f;
+      const book = this.idleBook(sprite);
+      if (moving.has(sprite) || (tool && moving.has(tool)) || !sprite.active || !sprite.visible) {
+        // a breath out under way is lost to whatever took the fighter
+        book.exhaleFrom = undefined;
+        continue;
+      }
+      if (!f.want) continue;
+      // the breath out after its action, if it came home free soon enough
+      if (book.exhaleDue !== undefined) {
+        if (now - book.exhaleDue <= EXHALE_WAIT_MS) book.exhaleFrom = now;
+        book.exhaleDue = undefined;
+      }
+      // (no weapon in hand, nothing to lift)
+      let want = tool ? f.want : { ...f.want, tool: 0 };
+      if (book.exhaleFrom !== undefined) {
+        const p = (now - book.exhaleFrom) / EXHALE_MS;
+        if (p >= 1) book.exhaleFrom = undefined;
+        else want = exhaled(want, p);
+      }
+      const at: IdlePose = {
+        dx: sprite.x - f.home,
+        angle: sprite.angle,
+        sx: sprite.scaleX / f.base,
+        sy: sprite.scaleY / f.base,
+        tool: tool?.angle ?? 0,
+      };
+      if (!idleReach(at)) continue;
+      const to = samePose(at, want) ? want : easePose(at, want, k);
+      if (to.dx !== at.dx) sprite.setX(f.home + to.dx);
+      if (to.angle !== at.angle) sprite.setAngle(to.angle);
+      if (to.sx !== at.sx || to.sy !== at.sy) sprite.setScale(f.base * to.sx, f.base * to.sy);
+      if (tool && to.tool !== at.tool) tool.setAngle(to.tool);
+    }
+  }
+
+  // Each fighter's idle pose now (poseIdle): null holds it as it is. All of
+  // them held while the help is up and before the clock first runs (the
+  // intro, the opening blow: the clock and the stage stand still), and let
+  // go to rest once the fight is decided.
+  // - The hero steps in, the blade lifted, at its READY (re-gripping while
+  //   it waits) and gets set as its gauge fills (heroStance), let go as its
+  //   own action starts (nothing to cue), held frozen (ice keeps it as it
+  //   was) and fallen.
+  // - The companion dips its head as its gauge fills (petCrouch), held
+  //   through its action, whose dash is x only: it pounces head down,
+  //   straightening home.
+  // - Each standing foe tells as its own gauge fills (foeTell), held through
+  //   its action (staged) for its draw-back to take the lean from: let go
+  //   then, the lean would come back upright, a step back before the PARRY's
+  //   cue. A stuck or reeling foe loses its next action: upright, no tell.
+  private idleFighters(): IdleFighter[] {
+    const now = this.time.now;
+    const hold = this.help.open || this.clockHolds.size > 0 || !this.running;
+    const pick = (want: () => IdlePose | null): IdlePose | null => (hold ? null : this.decided ? REST_POSE : want());
+    const out: IdleFighter[] = [];
+    const hero = this.playerSprite;
+    const book = this.idleBook(hero);
+    const ready = this.menuOpen || this.atbQueue.includes("act");
+    book.readyAt = ready ? (book.readyAt ?? now) : undefined;
+    out.push({
+      sprite: hero,
+      base: HERO_SCALE,
+      home: HERO_X,
+      tool: GameState.equipped.weapon ? this.weaponOverlay : undefined,
+      want: pick(() =>
+        this.frozen || GameState.player.hp <= 0
+          ? null
+          : this.staged === hero
+            ? REST_POSE
+            : heroStance(atbShare(this.atb, "hero"), ready, !!this.reserve, now - (book.readyAt ?? now)),
+      ),
+    });
+    const pet = this.companionSprite;
+    if (pet)
+      out.push({
+        sprite: pet,
+        base: COMPANION_SCALE,
+        home: COMPANION_X,
+        want: pick(() =>
+          this.staged === pet ? null : petCrouch(atbShare(this.atb, "companion"), this.atbQueue.includes("companion"), now),
+        ),
+      });
+    for (const f of this.foes) {
+      if (!standing(f) || f.down) continue;
+      const actor = foeActor(f.slot);
+      out.push({
+        sprite: f.sprite,
+        base: this.enemyBaseScale,
+        home: this.homeX(f.sprite),
+        want: pick(() =>
+          f.stuck || f.staggered
+            ? REST_POSE
+            : this.staged === f.sprite
+              ? null
+              : foeTell(atbShare(this.atb, actor), this.atbQueue.includes(actor), now),
+        ),
+      });
+    }
+    return out;
+  }
+
+  // the sprites among `targets` some tween but the breathing (idleBob) is on
+  // now, paused or waiting out its delay too: an action's (poseIdle)
+  private tweened(targets: Phaser.GameObjects.Sprite[]): Set<Phaser.GameObjects.Sprite> {
+    const breathing = new Set<Phaser.Tweens.BaseTween | undefined>([this.heroIdle, this.companionIdle, ...this.foes.map((f) => f.idle)]);
+    const out = new Set<Phaser.GameObjects.Sprite>();
+    for (const tw of this.tweens.getTweens()) {
+      if (breathing.has(tw) || tw.isDestroyed() || tw.isPendingRemove() || tw.isFinished()) continue;
+      for (const t of targets) if (tw.hasTarget(t)) out.add(t);
+    }
+    return out;
+  }
+
+  // an action of `sprite`'s has just ended (runBattle): it breathes out once
+  // home and free (poseIdle, battleIdle EXHALE_*)
+  private breatheOut(sprite: Phaser.GameObjects.Sprite): void {
+    this.idleBook(sprite).exhaleDue = this.time.now;
+  }
+
+  private idleBook(sprite: Phaser.GameObjects.Sprite): IdleBook {
+    let book = this.idleBooks.get(sprite);
+    if (!book) {
+      book = {};
+      this.idleBooks.set(sprite, book);
+    }
+    return book;
   }
 
   // A win: the hero hops twice, the companion a beat behind. On y, so each
