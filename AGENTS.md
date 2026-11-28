@@ -743,6 +743,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   있다). 새 몬스터·장비는 HD 격자도 같이 그린다(없으면 `battleTexture` 가 4px 사본을 준다).
 - 코드 도형도 2px 격자를 따른다: 테두리는 `gridOutline`(같은 사각형에 `setStrokeStyle` 을 다시 걸지 않는다), 바닥 그림자는
   `stepEllipse`. Phaser 를 올리면 `RectangleWebGLRenderer` 의 테두리 모서리를 다시 본다. 도감 아이콘은 0.5배(1px 칸)다.
+  아이템 아이콘·HUD 날씨 아이콘도 0.5배, 숲 빛줄기·날씨의 하늘 패스(pixelfx 가 4px 칸마다 계산)와 움직이는 스프라이트의 홀수 px
+  위치 위상은 2px 칸이 아닌 채 둔다(결정, 도감 아이콘을 2px 로 하려면 64px 라 줄 배치를 다시 짜야 함).
 - 아이템·요리를 새로 넣으면 `src/art/icons.ts` 에 `icon-<키>` 격자·팔레트와 `bakeIcons` 한 줄을 넣는다(빠지면 missing
   텍스처). 장비 아이콘은 `EQUIP_*_PALETTE` 로 칠한다.
 
