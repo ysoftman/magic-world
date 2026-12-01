@@ -348,7 +348,7 @@ export class VolcanoScene extends Phaser.Scene {
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
         [":q", "QUIT"],
-        ["/", "HELP"],
+        ["?", "HELP"],
       ],
       // the drake, until it falls; then the chain's current step, as the
       // cave's popup does (objectiveLine). Read when the popup opens

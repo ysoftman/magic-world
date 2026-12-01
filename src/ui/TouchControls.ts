@@ -166,10 +166,12 @@ export const sendsCtrl = (code: string): boolean => CTRL_CODES.has(code);
 // buttons through here too, so a letter outside KEY_CODES (a battle's E/F/H)
 // gets its keyCode from the letter. `key` is set along with `code`: the
 // title screen and the look picker read e.key, which a bare code leaves "".
+// Slash is sent as "?" (SHIFT+/), the help's key: a bare / opens nothing.
 export function sendKey(type: "keydown" | "keyup", code: string): void {
   const letter = code.startsWith("Key") ? code[3] : null;
-  const key = letter ? letter.toLowerCase() : code === "Slash" ? "/" : code;
-  const ev = new KeyboardEvent(type, { code, key, bubbles: true, ctrlKey: sendsCtrl(code) });
+  const help = code === "Slash";
+  const key = letter ? letter.toLowerCase() : help ? "?" : code;
+  const ev = new KeyboardEvent(type, { code, key, bubbles: true, ctrlKey: sendsCtrl(code), shiftKey: help });
   const keyCode = KEY_CODES[code] ?? (letter ? letter.charCodeAt(0) : undefined);
   Object.defineProperty(ev, "keyCode", { get: () => keyCode });
   Object.defineProperty(ev, "which", { get: () => keyCode });

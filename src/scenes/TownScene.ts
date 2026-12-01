@@ -891,7 +891,7 @@ export class TownScene extends Phaser.Scene {
         ["F2", "MAP EDIT"],
         ["CTRL+S", "SAVE"],
         [":q", "QUIT"],
-        ["/", "HELP"],
+        ["?", "HELP"],
       ],
       // the chain's current step, read when the popup opens: the ELDER pays
       // out and the HUNTER hires without the scene restarting

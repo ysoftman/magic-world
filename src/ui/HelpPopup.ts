@@ -41,7 +41,6 @@ const TOUCH_KEYS: Record<string, [string, string] | null> = {
   "CTRL+M": null,
   F2: null,
   "CTRL+S": null,
-  "/": ["?", "HELP"],
 };
 
 // the popup each scene added, so the scene's uiBlocking() can ask about it
@@ -55,7 +54,7 @@ export function closeHelp(scene: Phaser.Scene): void {
   popups.get(scene)?.setVisible(false);
 }
 
-// "/" toggles a key-list panel. Modal: the scene lists it in uiBlocking()
+// "?" (SHIFT+/; a bare / is nothing) toggles a key-list panel. Modal: the scene lists it in uiBlocking()
 // (helpOpen), so nothing walks, talks or opens under it, and `blocked` (the
 // scene's other panels and prompts) keeps it from opening over one of them —
 // it sits below the panels' depth and would only show through them. `goal`,
@@ -98,7 +97,7 @@ export function addHelpPopup(
         .setLineSpacing(-3),
       goalText,
       bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 30, "", retroStyle(4, "#8ecbff")), () =>
-        keyHint("//ESC: CLOSE", "?/ESC: CLOSE"),
+        keyHint("?/ESC: CLOSE"),
       ).setOrigin(0.5),
     ])
     .setScrollFactor(0)
@@ -106,10 +105,13 @@ export function addHelpPopup(
     .setVisible(false);
   popups.set(scene, popup);
 
+  // the key is registered (TouchControls shows its "?" button for a scene
+  // that has it), but only its "?" opens: e.key, which the touch button and
+  // the pad's Select send as well (sendKey)
   scene.input
     .keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.FORWARD_SLASH)
     .on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.key !== "?") return;
       if (popup.visible) popup.setVisible(false);
       else if (!blocked()) {
         goalText.setText(typeof goal === "function" ? goal() : goal);

@@ -38,7 +38,7 @@ const DEADZONE = 0.5;
 // What each button types. A/B are confirm/back everywhere; the panel keys
 // follow the touch column's letters (TouchControls' MENU), L3 its T (the
 // minimap), Start is the settings, Select the "?" help (FORWARD_SLASH, as
-// HelpPopup registers it). LT is S (the HUD), RT M (mute), R3 Q (the
+// HelpPopup registers it, which sendKey sends with SHIFT). LT is S (the HUD), RT M (mute), R3 Q (the
 // quests). RB stays U, the shop's mode switch beside LB's B. The quit is
 // vim's :q, which no button types (pads are not planned for, AGENTS.md). Start
 // sends O, which sendKey sends with Ctrl: the settings are CTRL+O. CTRL+S
@@ -145,7 +145,7 @@ function buttonName(key: string, table: Record<number, string>, split: boolean):
   // a CTRL chord a button sends whole (sendKey's CTRL+O) is that button's
   const chord = /^CTRL\+([A-Z])$/.exec(key);
   const letter = chord && sendsCtrl(`Key${chord[1]}`) ? chord[1] : key;
-  const code = letter === "ESC" ? "Escape" : letter === "/" ? "Slash" : /^[A-Z]$/.test(letter) ? `Key${letter}` : null;
+  const code = letter === "ESC" ? "Escape" : letter === "?" ? "Slash" : /^[A-Z]$/.test(letter) ? `Key${letter}` : null;
   const button = Object.keys(table)
     .map(Number)
     .find((b) => table[b] === code);
@@ -155,8 +155,7 @@ function buttonName(key: string, table: Record<number, string>, split: boolean):
 // "Z/ESC" as the pad's "A/B" in `table`'s scene; "" when no button sends any
 export function padButtons(keys: string, table: PadTable = "field", split = false): string {
   const out: string[] = [];
-  const parts = keys === "/" ? [keys] : keys.startsWith("//") ? ["/", ...keys.slice(2).split("/")] : keys.split("/");
-  for (const key of parts) {
+  for (const key of keys.split("/")) {
     const name = buttonName(key, TABLES[table], split);
     if (name && !out.includes(name)) out.push(name);
   }

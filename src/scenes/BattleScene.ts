@@ -851,7 +851,10 @@ const TOUCH_ITEM_HINT = "TAP:SELECT  TAP AGAIN:USE  TAP OUTSIDE:BACK";
 // message box, all in HINT_COLOR: written by renderMenu, renderItems and
 // renderSkills, and put back by endRefusal.
 const HINT_COLOR = "#9f9fd0";
-const helpHint = (): string => keyHint("/:HELP", "HELP", { table: "battle", pad: "" });
+const helpHint = (): string => keyHint("?:HELP", "HELP", { table: "battle", pad: "" });
+// a modifier held on its own: SHIFT is the first half of the "?" that shuts
+// the help, so it would shut it for the "?" to open it again (menuKey)
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(["Shift", "Control", "Alt", "Meta"]);
 // A pick made while the hero's gauge fills is queued for its READY
 // (reserve): its button, the hint line and the HERO gauge's bar
 // (AtbGauges setReserved) in the READY's gold, the hint line naming it and
@@ -2520,14 +2523,16 @@ export class BattleScene extends Phaser.Scene {
   // a press on the menu or the list open over it (onKey)
   private menuKey(e: KeyboardEvent): void {
     // the help over the menu (the menu's ends would show past its sides, so
-    // the menu goes while it is up): any key shuts it and is not the menu's; "?"
-    // (with or without SHIFT) opens it from the menu itself, not a list
+    // the menu goes while it is up): any key but a lone modifier shuts it and
+    // is not the menu's; "?" (SHIFT+/, a bare / is nothing) opens it from the
+    // menu itself, not a list
     if (this.help.open) {
+      if (MODIFIER_KEYS.has(e.key)) return;
       this.help.hide();
       this.renderMenu();
       return;
     }
-    if (e.code === "Slash" && !this.inSkills && !this.inItems) {
+    if (e.key === "?" && !this.inSkills && !this.inItems) {
       this.hideMenu();
       this.help.show();
       return;
