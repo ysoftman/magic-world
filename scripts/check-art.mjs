@@ -570,13 +570,27 @@ const keyPattern = (key) =>
       .map((part) => part.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&"))
       .join(".+")}$`,
   );
+// A foe's pose (foePoses.ts) is "<key>@hd-<pose>", checked against <key>'s
+// art as "<key>@hd" is, and the battle reads its body from "<key>@body-<pose>"
+// at ART_PX, so that must be baked too, at half its cells, in its palette.
 const artBakes = artPx.map(([key, , palette]) => ({ match: keyPattern(key), key, palette }));
 for (const [key, , palette] of hdPx) {
-  if (!key.endsWith("@hd")) {
-    fail(`${key} is drawn at 1px but is not named "<key>@hd" -- the battle would never pick it up`);
+  const hd = key.match(/@hd(?:-([a-z0-9]+))?$/);
+  if (!hd) {
+    fail(`${key} is drawn at 1px but is not named "<key>@hd" or "<key>@hd-<pose>" -- the battle would never pick it up`);
     continue;
   }
-  const base = key.slice(0, -"@hd".length);
+  const base = key.slice(0, hd.index);
+  if (hd[1]) {
+    const bodyKey = `${base}@body-${hd[1]}`;
+    const body = artPx.find(([k]) => k === bodyKey);
+    if (!body) fail(`${key} has no ${bodyKey} at ART_PX -- the battle reads the pose's body from it (foePoses.ts)`);
+    else {
+      if (body[2] !== palette) fail(`${key} is drawn with ${palette}, but ${bodyKey} with ${body[2]} -- use one palette`);
+      if (hdSize.has(key) && artSize.has(bodyKey) && hdSize.get(key) !== artSize.get(bodyKey) * 2)
+        fail(`${key} is ${hdSize.get(key)} cells, but ${bodyKey} is ${artSize.get(bodyKey)}: it must be twice that`);
+    }
+  }
   const arts = artBakes.filter((a) => a.match.test(base));
   if (!arts.length) {
     console.log(`note  ${key}: no makeTexture(this, ...) at ART_PX draws ${base}, so its size and palette go unchecked`);
