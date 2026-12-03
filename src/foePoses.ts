@@ -22,23 +22,54 @@
 export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
 
 /**
- * The poses each species (its EnemyDef texture) is drawn in. A new one is
- * a row here and its two textures a pose (above); a pose left out of a row,
- * or not baked, is never asked for and the foe keeps its plain picture then.
+ * A posed species (its EnemyDef texture): the poses it is drawn in and,
+ * `blow`, where a blow's lunge (BattleScene enemyLunge) brings its attack
+ * pose on (blowPoses). A new one is a row in POSED_FOES and its two textures
+ * a pose (above); a pose left out of `poses`, or not baked, is never asked
+ * for and the foe keeps its plain picture then.
  * - idle2: the breathing's other half (BattleScene's idleBob), drawn
  *   settled (lower and wider): the plain picture as the body rises, this as
  *   it sinks back. None under the OS's reduced motion, which stops the
  *   breathing.
  * - charge: wound up for a CHG strike (bossTell) until it lunges
- *   (bossStrike), and drawing itself up for a blast (foeRear).
- * - attack: a blow's dash to the contact and its freeze (enemyLunge), a
- *   blast's throw (foeRear); the walk home is in the plain picture.
+ *   (bossStrike), and drawing itself up for a blast (foeRear); a "contact"
+ *   blow's draw-back and dash too.
+ * - attack: a blow's (enemyLunge, at its `blow`) up to the end of its freeze
+ *   on contact, a blast's throw (foeRear); the walk home is in the plain
+ *   picture.
  * - hurt: a moment as its HP drops (FOE_HURT_MS), whatever dealt it.
  * - rage: its enrage's one heartbeat (statusFx "rage", baked off this pose).
  */
-export const POSED_FOES: Readonly<Record<string, readonly FoePose[]>> = {
-  king: ["idle2", "charge", "attack", "hurt", "rage"],
+export interface PosedFoe {
+  readonly poses: readonly FoePose[];
+  /**
+   * - "dash" (the default): attack from the dash on, the body thrown at the
+   *   hero the blow itself (the KING SLIME's pounce, its stretch);
+   * - "contact": attack from the contact, the draw-back and the dash in
+   *   charge: a weapon raised overhead as it rears and runs in, brought down
+   *   as it lands (the TROLL KING's club: down from the dash on, it would
+   *   slide in already swung).
+   */
+  readonly blow?: "dash" | "contact";
+}
+
+export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
+  king: { poses: ["idle2", "charge", "attack", "hurt", "rage"] },
+  troll: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
 };
+
+/**
+ * The poses a blow's lunge (BattleScene enemyLunge) holds `kind` in: from
+ * its cue (the PARRY's: the draw-back; null, whatever it wears already, its
+ * plain picture or a CHG's wind-up), through its dash, and from its contact
+ * to the end of its freeze. Swapped at the cue, the hint and its sound, a
+ * raised club tells no sooner than they do.
+ */
+export function blowPoses(kind: string): { cue: FoePose | null; dash: FoePose; contact: FoePose } {
+  return POSED_FOES[kind]?.blow === "contact"
+    ? { cue: "charge", dash: "charge", contact: "attack" }
+    : { cue: null, dash: "attack", contact: "attack" };
+}
 
 const HD_POSE = "@hd-";
 const BODY_POSE = "@body-";

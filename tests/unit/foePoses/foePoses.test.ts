@@ -1,5 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { type FoePose, flashTakes, POSED_FOES, type PoseState, poseBody, poseNow, poseSourceOf, poseTexture } from "../../../src/foePoses";
+import {
+  blowPoses,
+  type FoePose,
+  flashTakes,
+  POSED_FOES,
+  type PoseState,
+  poseBody,
+  poseNow,
+  poseSourceOf,
+  poseTexture,
+} from "../../../src/foePoses";
 
 const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
 const every = (): boolean => true;
@@ -25,10 +35,33 @@ describe("pose keys", () => {
   });
 
   test("every posed species is listed with known poses, once each", () => {
-    for (const poses of Object.values(POSED_FOES)) {
+    for (const { poses } of Object.values(POSED_FOES)) {
       expect(new Set(poses).size).toBe(poses.length);
       for (const p of poses) expect(ALL).toContain(p);
     }
+  });
+
+  test("a blow brought down on contact is drawn raised and brought down", () => {
+    for (const { poses, blow } of Object.values(POSED_FOES))
+      if (blow === "contact") {
+        expect(poses).toContain("charge");
+        expect(poses).toContain("attack");
+      }
+  });
+});
+
+describe("blowPoses", () => {
+  test("the KING SLIME pounces: what it wears kept to the dash, the attack pose from it", () => {
+    expect(blowPoses("king")).toEqual({ cue: null, dash: "attack", contact: "attack" });
+  });
+
+  test("the TROLL KING's club raised from the cue through the dash, brought down on contact", () => {
+    expect(POSED_FOES.troll?.blow).toBe("contact");
+    expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack" });
+  });
+
+  test("a species with no poses as the default (holdPose does nothing for it)", () => {
+    expect(blowPoses("slime")).toEqual(blowPoses("king"));
   });
 });
 

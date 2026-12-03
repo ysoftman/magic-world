@@ -109,7 +109,7 @@ import {
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { type MealDef, takeMealCharge } from "../cooking";
 import { actsAgain, ELITES, type EliteKind, rollElite } from "../elite";
-import { type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
+import { blowPoses, type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
 import { bakeBattleFx, flash, loopFx, playFx, shake, warmFx } from "../fx";
 import { GameState, isNight, onSaved } from "../gameState";
 import { RESTED_WARD_TURNS } from "../home";
@@ -6652,6 +6652,11 @@ export class BattleScene extends Phaser.Scene {
     // a throb still running (a HOWL's, a rage's) ends here, at the foe's size
     this.settleEnemyScale();
     const stand = this.holdBreath();
+    // its blow's poses (foePoses.ts blowPoses): a club raised from the cue
+    // (TROLL KING), or the pose it wears kept (KING SLIME: its plain one, or
+    // a CHG's wind-up held by bossStrike)
+    const blow = blowPoses(f.enemy.texture);
+    let letGo = blow.cue ? this.holdPose(f, blow.cue) : () => {};
     await this.tweenPromise(
       foe,
       { x: startX + PARRY_BACK_PX, ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
@@ -6660,9 +6665,9 @@ export class BattleScene extends Phaser.Scene {
     // at the hero's place and size at rest, where it is by the contact
     const targetX = HERO_X + (hero.width * HERO_SCALE + foe.width * scale) / 2 - FOE_REACH;
     if (!this.enemy.flying) this.dust(foe.x + DUST_KICK_PX, this.foe.groundY, foe);
-    // its blow's pose (foePoses.ts) from the dash to the end of the freeze on
-    // contact, after the draw-back that cues the PARRY: the cue keeps its look
-    const letGo = this.holdPose(f, "attack");
+    // then its dash's (KING SLIME: its pounce, the attack pose from here to
+    // the end of the freeze on contact)
+    if (blow.dash !== blow.cue) letGo = this.holdPose(f, blow.dash);
     await this.tweenPromise(
       foe,
       { x: targetX, ...this.posed(FOE_LEAN_FWD, STRETCH, stand), ease: this.dashEase(targetX - foe.x, FOE_DASH_MS) },
@@ -6698,6 +6703,8 @@ export class BattleScene extends Phaser.Scene {
       });
       this.tail(foe, reel, out + 2 * sway + back);
     } else {
+      // brought down on contact (TROLL KING: the attack pose for the freeze)
+      if (blow.contact !== blow.dash) letGo = this.holdPose(f, blow.contact);
       const home = this.tweens.add({
         targets: foe,
         x: startX,
@@ -6975,7 +6982,7 @@ export class BattleScene extends Phaser.Scene {
     const base = f.enemy.texture;
     if (f.plain !== `${base}@hd`) return null;
     const poses = new Map<FoePose, string>();
-    for (const pose of POSED_FOES[base] ?? []) {
+    for (const pose of POSED_FOES[base]?.poses ?? []) {
       const key = poseTexture(base, pose);
       if (!this.textures.exists(key) || !this.textures.exists(poseBody(base, pose))) continue;
       footingOf(this, poseBody(base, pose));
