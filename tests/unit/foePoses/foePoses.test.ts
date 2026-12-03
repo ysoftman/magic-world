@@ -56,6 +56,7 @@ describe("blowPoses", () => {
   });
 
   test("the TROLL KING's club raised from the cue through the dash, brought down on contact", () => {
+    expect(POSED_FOES.troll?.poses).toEqual(ALL);
     expect(POSED_FOES.troll?.blow).toBe("contact");
     expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack" });
   });
