@@ -1,5 +1,7 @@
 import type Phaser from "phaser";
 import { ART_PX, makeTexture } from "../pixelart";
+import { KING_BATTLE_BODIES } from "./king";
+import { TROLL_BATTLE_BODIES } from "./troll";
 
 // The monsters, every one a grid drawn at ART_PX, under the texture keys
 // src/monsters.ts gives the enemies. A grid can carry several of them:
@@ -32,6 +34,9 @@ import { ART_PX, makeTexture } from "../pixelart";
 // they draw at 1x in the field, as big as they were, on its 2px cells. The
 // battle draws every monster from its own grid twice as dense (art/hdMonsters.ts,
 // art/hdBosses.ts, under "<key>@hd") at 2x, on 2px cells as well.
+//
+// KING SLIME and the TROLL KING went to files of their own, palette, grids
+// and bake (art/king.ts, art/troll.ts), so they can be redrawn apart.
 
 // The slimes on a 32-cell grid at ART_PX: a dome whose tip leans right over a
 // lobe at each side of its foot, lit from the top left (B C D E F, the shade
@@ -178,190 +183,6 @@ const SLIME_UP_32 = [
   "...ooCCCECCCCCCCCCCCCCCCCCCoo...",
   "....ooooCCCCCCCCCCCCCCCoooo.....",
   "........ooooooooooooooo.........",
-];
-
-// KING SLIME on its own 48-cell grid: the second sheet's blue slime (a c d F
-// H l n, the shade to the light) with oval eyes and a small smile, under a
-// gold crown (u y B) of a tall middle point and two side points with ball
-// tips, a blue velvet cap bulging between them and a sapphire set in the
-// band; KING_SLIME_UP_48 is its back, the face and the gem gone. The battle's
-// body (KING_SLIME_BODY_48) is the first sheet's slime recoloured into the
-// same blues (o b c d e f g h i) under that sheet's crown of three points over
-// three gems (u y Y, j J, a glint w). Its outline o clears the cave floor it
-// roams.
-export const KING_SLIME_PALETTE = {
-  o: 0x000217,
-  b: 0x001a88,
-  c: 0x0846c4,
-  d: 0x0155f5,
-  e: 0x1079fd,
-  f: 0x248efe,
-  g: 0x48a8fe,
-  h: 0x8bc8fd,
-  i: 0xebf7fe,
-  u: 0xb45309,
-  y: 0xfacc15,
-  Y: 0xfde68a,
-  j: 0x38bdf8,
-  J: 0x1d4ed8,
-  w: 0xffffff,
-  a: 0x001a88,
-  F: 0x1079fd,
-  H: 0x248efe,
-  A: 0x48a8fe,
-  l: 0x8bc8fd,
-  n: 0xebf7fe,
-  B: 0xf6c33a,
-};
-const KING_SLIME_BODY_48 = [
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "......................ooo.......................",
-  "......................oYo.......................",
-  "...............ooo...oYyuo...ooooo..............",
-  "...............oYo...oYyuo...oYoeeo.............",
-  "..............oYyuo.oYyyyuo.oYyuoeeo............",
-  "..............oYyyuoYyyyyyuoYyyuodeo............",
-  "..............oYyyyyyyyyyyyyyyyuoddeo...........",
-  ".............ooooooooooooooooooooodeo...........",
-  ".............oYYYYYYYYYYYYYYYYYYyodbo...........",
-  ".............oyywjyyyywjyyyywjyyuodbo...........",
-  ".............oyyjJyyyyjJyyyyjJyyuocbo...........",
-  ".............ouuuuuuuuuuuuuuuuuuuodbo...........",
-  "...........oooooooooooooooooooooooddo...........",
-  "...........oeegiiiiigggggggggggfdddo............",
-  "..........oeegiiiiiiigggggggggggfddo............",
-  ".........odgghiiiiiigggggggggggggffeoo..........",
-  "........oddggiiiiiigggggggggggggggffdo..........",
-  "........offggiiiiiigggggggggggggggffffo.........",
-  ".......ofgggggiiiigggggggggggggggggffdo.........",
-  ".......oggggggggigggggggggggggggggggffbo........",
-  "......ogggggggggggggggggggggggggggggffbo........",
-  "......odggggggggggggggggggggggggggggffco........",
-  "......odgggoogggggggggooggggggggggggfeeco.......",
-  "......oeggoooogggggggooooggggggggggffeeco.......",
-  ".....oeeggoooogggggggooooggggggggggffffco.......",
-  ".....oeeggoooogggggggoooogggggggggfffffco.......",
-  "......oeggoooogggggggooooggggggggfffeeecooo.....",
-  ".....oeegggoogggggggggooggggggggfffeeeecebbo....",
-  "...ooceegggggggggggggggggggggggffffeffddeebbo...",
-  "...occdefgggggggggggggggggggggfffffffffefgdco...",
-  "..ocefeeffgggggfffggggggggggffffffffffffgggdbo..",
-  "..oceggffffgggggfggggggggggfffffffffffffgggfco..",
-  "..ocfgggfffffggggggggggggffffffffffffffggggfco..",
-  "..oceghhgfffffffggggggfffffffffgggggffggggddco..",
-  "...oogggggffffffffffffffffffffgiihggggggdddoo...",
-  ".....ogdffffffffffffffffffffggiiiiggggeedoo.....",
-  "......oooooooddfffffffffffeefggggggggoooo.......",
-  ".............oooooooooooooooooooooooo...........",
-];
-const KING_SLIME_48 = [
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "........................ooo.....................",
-  ".......................oBByo....................",
-  ".......................oByuo....................",
-  "........................oyo.....................",
-  ".......................oByuo....................",
-  "..............ooo......oByuo......ooo...........",
-  ".............oBByo.ooooByyyuoooo.oBByo..........",
-  ".............oByuooHHFoByyyuoHHFooByuo..........",
-  "..............oyoHHFcoByyyyyuoHHFcoyo...........",
-  ".............oByuoHFcoByyyyyuoHFcoByuo..........",
-  ".............oByuoFcoByyyyyyyuoFcoByuo..........",
-  ".............oByyuocoByyyyyyyuocoByyuo..........",
-  "............ooooooooooooooooooooooooooo.........",
-  "............oBBBBBBBBBBBoooBBBBBBBBBBBo.........",
-  "............oyyyyyyyyyyoncaoyyyyyyyyyyo.........",
-  "............oyyyyyyyyyyocaaoyyyyyyyyyyo.........",
-  "...........oouuuuuuuuuuuooouuuuuuuuuuuo.........",
-  "..........odoooooooooooooooooooooooooooo........",
-  ".........odddFFFFFFFFFFFFFFFFFFFHHFFFFFo........",
-  "........oddddFFFHHHHFFFFFFFFFFHHHHHHFFFco.......",
-  ".......oddddFFHHHHHHHHHHHHHHHHHAnnnAHFFFFo......",
-  "......oddddFFFHHHHHHHHHHHHHHHAAlnnnnHHHFFFo.....",
-  ".....oddddFFFHHHHHHHHHHHHHHHHAAlnnnnlHHFFFo.....",
-  ".....oddddFHHHHHHHHHHHHHHHHHHHHlnnnnnAHHFFFo....",
-  "....oddddFFHHHHHHHHHHHHHHHHHHHHAlnnnlAHHFFdo....",
-  "....oddddFHHHHHHHHHHHHHHHHHHHHHHAlnnAAHHFFddo...",
-  "...oddddFFHHHHHaaFHHHHHHHHHHaaHHHAAAAHHHFFddo...",
-  "...oddddFFFHHHalaaHHHHHHHHHalaaHHHAAHHHHFFFdo...",
-  "..odddddFHHHHHaaaaHHHHHHHHHaaaaHHHHHHHHHFFFddo..",
-  "..oddddFFHHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFFddo..",
-  "..odddddFFHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFFddo..",
-  "..oddddFFFHHHHaaaaHHHHHHHHHaaaaHHHHHHHHFFFdddo..",
-  "..oddddddFFHHHHaaHHHHHHHHHHHaaHHHHHHHHFFFddddo..",
-  "..oddddddFFHHHHHHHHHHcHHcHHHHHHHHHHHHFFFFddddo..",
-  "...oddddddFFHHHHHHHHHHccHHHHHHHHHHHFHFFFddddo...",
-  "...oddddddFFFHHHHHHHHHHHHHHHHHHHHHFFFFFFddFco...",
-  "....oddddddFFFFFHHHHHHHHHHHHHHHHFFFFFFFFFFFFo...",
-  "....oFFFddddFFFFFFFHHHHHHHHHHHFFFFFFFddFFFFo....",
-  ".....oFFFddddddFFFFFFFFFFFFFFFFFFFdddFFFFFo.....",
-  "......oFdddddddddddFFFFFFFFFFddddFFdFFFFFo......",
-  ".......ooddFFFFdddddddddddddddddFFFddcFoo.......",
-  ".........oooFFFFdddddddddddddddccFFoooo.........",
-  "............oooooddddddddddddddoooo.............",
-  ".................oooooooooooooo.................",
-];
-const KING_SLIME_UP_48 = [
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "........................ooo.....................",
-  ".......................oBByo....................",
-  ".......................oByuo....................",
-  "........................oyo.....................",
-  ".......................oByuo....................",
-  "..............ooo......oByuo......ooo...........",
-  ".............oBByo.ooooByyyuoooo.oBByo..........",
-  ".............oByuooHHFoByyyuoHHFooByuo..........",
-  "..............oyoHHFcoByyyyyuoHHFcoyo...........",
-  ".............oByuoHFcoByyyyyuoHFcoByuo..........",
-  ".............oByuoFcoByyyyyyyuoFcoByuo..........",
-  ".............oByyuocoByyyyyyyuocoByyuo..........",
-  "............ooooooooooooooooooooooooooo.........",
-  "............oBBBBBBBBBBBBBBBBBBBBBBBBBo.........",
-  "............oyyyyyyyyyyyyyyyyyyyyyyyyyo.........",
-  "............oyyyyyyyyyyyyyyyyyyyyyyyyyo.........",
-  "...........oouuuuuuuuuuuuuuuuuuuuuuuuuo.........",
-  "..........odoooooooooooooooooooooooooooo........",
-  ".........odddFFFFFFFFFFFFFFFFFFFHHFFFFFo........",
-  "........oddddFFFHHHHFFFFFFFFFFHHHHHHFFFco.......",
-  ".......oddddFFHHHHHHHHHHHHHHHHHAnnnAHFFFFo......",
-  "......oddddFFFHHHHHHHHHHHHHHHAAlnnnnHHHFFFo.....",
-  ".....oddddFFFHHHHHHHHHHHHHHHHAAlnnnnlHHFFFo.....",
-  ".....oddddFHHHHHHHHHHHHHHHHHHHHlnnnnnAHHFFFo....",
-  "....oddddFFHHHHHHHHHHHHHHHHHHHHAlnnnlAHHFFdo....",
-  "....oddddFHHHHHHHHHHHHHHHHHHHHHHAlnnAAHHFFddo...",
-  "...oddddFFHHHHHHHFHHHHHHHHHHHHHHHAAAAHHHFFddo...",
-  "...oddddFFFHHHHHHHHHHHHHHHHHHHHHHHAAHHHHFFFdo...",
-  "..odddddFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFddo..",
-  "..oddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddo..",
-  "..odddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddo..",
-  "..oddddFFFHHHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFdddo..",
-  "..oddddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHHFFFddddo..",
-  "..oddddddFFHHHHHHHHHHHHHHHHHHHHHHHHHHFFFFddddo..",
-  "...oddddddFFHHHHHHHHHHHHHHHHHHHHHHHFHFFFddddo...",
-  "...oddddddFFFHHHHHHHHHHHHHHHHHHHHHFFFFFFddFco...",
-  "....oddddddFFFFFHHHHHHHHHHHHHHHHFFFFFFFFFFFFo...",
-  "....oFFFddddFFFFFFFHHHHHHHHHHHFFFFFFFddFFFFo....",
-  ".....oFFFddddddFFFFFFFFFFFFFFFFFFFdddFFFFFo.....",
-  "......oFdddddddddddFFFFFFFFFFddddFFdFFFFFo......",
-  ".......ooddFFFFdddddddddddddddddFFFddcFoo.......",
-  ".........oooFFFFdddddddddddddddccFFoooo.........",
-  "............oooooddddddddddddddoooo.............",
-  ".................oooooooooooooo.................",
 ];
 
 // The goblin on a 32-cell grid, the second sheet's, half turned to the left:
@@ -528,132 +349,6 @@ const GOBLIN_DOWN_32 = [
   "................................",
   "................................",
   "................................",
-];
-
-// TROLL KING on a 48-cell grid, the second sheet's troll half turned to the
-// left: a hulking green body (c e g i j, the shade to the light) with a brown
-// mane and loincloth (b d f h), red eyes (r) under heavy brows, a grin with
-// tusks (w) and a club in its right hand, and on its head a gold crown (Y y u,
-// two red gems) the sheet does not draw: it is a KING, as the KING SLIME is.
-// TROLL_UP_48 is its back. The battle draws it doubled (art/hdBosses.ts);
-// the crown's top is y 288 there, under the enemy window (to 200).
-export const TROLL_PALETTE = {
-  o: 0x080606,
-  a: 0x090808,
-  b: 0x3d2c2b,
-  c: 0x484a27,
-  d: 0x684139,
-  e: 0x59612b,
-  f: 0x785a3b,
-  g: 0x68772a,
-  h: 0xaa714a,
-  i: 0x899d30,
-  j: 0xa8b93d,
-  r: 0xe5383b,
-  w: 0xefe9d4,
-  Y: 0xfde68a,
-  y: 0xfacc15,
-  u: 0xb45309,
-};
-const TROLL_48 = [
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "...................oo...oo...oo.................",
-  "...................oYo.oYyo.oyo.................",
-  "...................oYYooYyyooyo.................",
-  "...................oYYYyyyyyyuo.................",
-  "...................oYYYYYYYYYYo.................",
-  "...................oyyryyyyryuoooo..............",
-  "...................ouuuuuuuuuuobbbo.............",
-  "..................ooooooooooooobddo.............",
-  "..................ogiijjjjjjjgeecbbo............",
-  ".................obijjjjjjjjjjigcbbo............",
-  "...............ooaijjjjjjjjjjjjigeebo...........",
-  "...............obaijjjjjjjjjjjiigeeeo...........",
-  "...............oeeijjjjjjjjjjjiieeeebooo........",
-  "...............obiijjjjjjjjjjjiieeeeijieo.......",
-  "................ogibjjjjjjjbjjiieeejjjiffo......",
-  "...............obeaibbjjjjbbibiieeijggfdddo.....",
-  "..............obbbairojjjoorbdigeeieeffddbo.....",
-  "..............odababbiiiibabdiigeeeeeffdbo......",
-  "..............ofaebdgjggjiabhiiigefgeeeabo......",
-  ".............obfciiiojjjijjjojiigffgeecao.......",
-  ".....oo......obfcijiowoooowojjiieddeeeeebo......",
-  "....oaaoo....offcbiiiiiiiiijjjigeaeeeieffao.....",
-  "...obhhfbo..ofgigbeiiigaeagjjigebbegjjiffdo.....",
-  "..obfhhfdo.obgiiicceggeiijijiiebbbeijjhhhfeo....",
-  "..odfhfddbobiiiigccbegiijjigeebbbbeiihhhhggo....",
-  "..odddddbaaaijjhfdbbbbceeeeebbbbbbceefhiiiio....",
-  "..odddddbbaggihhfdbbobbbaaabbbcbbbbbefgjjjiio...",
-  "..obbdddbbbgiigedbaoobbcbbccccedbbbbabejjjiio...",
-  "...obbbdbbbbieeecbo..obcccceeggddbbbbaeijjigo...",
-  "...obbbbbbbbbcecbo...obbcccccccdbbbabaijjjigo...",
-  "....obbbbbbbbddco...obbbbbcggbbbbbbbaeijjjigo...",
-  ".....oabbbbggdddo..obbbbbbdgffddbbbbacijjjibo...",
-  "......oagihgdbdbo.obddbbbbddffddbbbbabcfiigo....",
-  "......oadgfdbbbao.oedddbbddffddbbddbbbbdfgeo....",
-  ".......obddddbao.ooggdddbbbbbbbbbceiibbbddao....",
-  ".......oaddddbo..obeeecbbbaobbbbbcijigbbaao.....",
-  "........ooobbbo..oacccbbbbo.oooabcijigcbao......",
-  "...........oooo..oabcbbbbo.....obccggecbo.......",
-  "................obbddbbbbo......obceeeedo.......",
-  "................oabddbbboo......obddeeddo.......",
-  ".................ooooooo........ooddcfdbo.......",
-  "..................................oooooo........",
-];
-const TROLL_UP_48 = [
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  "................................................",
-  ".................oo...oo...oo...................",
-  ".................oYo.oYyo.oyo...................",
-  ".................oYYooYyyooyo...................",
-  ".................oYYYyyyyyyuo...................",
-  ".................oYYYYYYYYYYo...................",
-  ".................oyyyyyyyyyuo...................",
-  ".................ouuuuuuuuuuo...................",
-  "...............ooooooooooooooo..................",
-  "...............oadffhhhhffffoo..................",
-  "..............oagffhiijjihfffao.................",
-  ".............oeiigiiijjjjjiigeao................",
-  "............oaiiggiijjjjjjiiieao................",
-  "............ogiiigiijjjjjjiiigfdo...............",
-  "............oiiijiiijjjjjjiiiiffdo..............",
-  "...........ofiijjihijjjjjjjiiiiiifo.............",
-  "..........oafijjjjhhjjjjjjjiijjjiio.............",
-  "..........oddfjjjjhhijjjjjjijjjjiifo............",
-  ".........oadfijjiihhijjjjiiijjjjjifo............",
-  ".........oafiiiiiihhijjjigiijjjjiffo............",
-  "..........ogiiiiiihhhhhiffijjjjjifao............",
-  "..........oaiiiiiighhfffffijjjjiifdo............",
-  "...........ofiijjigfeeffgijiiiiiiffo............",
-  "...........oafiiieefeeegiiiiiiijihfo............",
-  "...........oaffeeecceiijjiigggiihhufo...........",
-  "...........offfdcccgiiiiiiigeefuhhhfo...........",
-  "..........ociiffaaceggggggigccfuhjiio...........",
-  "..........ofiiigcacceegggeeeccahjjiiao..........",
-  "..........ofhiigaaaddffeedddaaagjjiigo..........",
-  ".........oaffffcaabdddfufdddbaaegiiggo..........",
-  ".........odffffaaccddddffddddbaagiggeo..........",
-  ".........offffcaacccdfffffggeeaddgfefo..........",
-  ".........oafcccaaeccefggggiigeaddfffo...........",
-  "..........occccoaeeecfffggiiieaddfffo...........",
-  "...........oooooceggcccaagiiigcaaaao............",
-  "................ocgeecaoacgiggcaaoo.............",
-  "................occccco.oacceccao...............",
-  "...............occcccco..occcccao...............",
-  "..............oaaccccao.oabdfccao...............",
-  "...............oooooooo.ooabfcaao...............",
-  "..........................oooooo................",
 ];
 
 // The wolf on a 32-cell grid, the second sheet's shaggy wolf side-on and
@@ -1963,12 +1658,12 @@ const MOSS_GOLEM_UP_48 = [
 // The monsters the battle draws from another drawing than their field art:
 // "<key>@hd" is the first sheet's, so the battle reads the body (its footing,
 // the status repaints) from that drawing's own grid, "<key>@body" (battleHd.ts
-// battleSource). Every one is baked below.
+// battleSource). Every one is baked below but those of art/king.ts and
+// art/troll.ts, which keep their own lists.
 export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "slime",
   "goldSlime",
   "magmaSlime",
-  "king",
   "goblin",
   "cursedGoblin",
   "wolf",
@@ -1976,6 +1671,8 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "mossGolem",
   "iceGolem",
   "flameDrake",
+  ...KING_BATTLE_BODIES,
+  ...TROLL_BATTLE_BODIES,
 ]);
 
 // Called with the scene as `this`, as drawHero is: the form check:art reads
@@ -1987,17 +1684,12 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "goldSlime", SLIME_32, GOLD_SLIME_PALETTE, ART_PX);
   makeTexture(this, "goldSlime-up", SLIME_UP_32, GOLD_SLIME_PALETTE, ART_PX);
   makeTexture(this, "goldSlime@body", SLIME_BODY_32, GOLD_SLIME_PALETTE, ART_PX);
-  makeTexture(this, "king", KING_SLIME_48, KING_SLIME_PALETTE, ART_PX);
-  makeTexture(this, "king-up", KING_SLIME_UP_48, KING_SLIME_PALETTE, ART_PX);
-  makeTexture(this, "king@body", KING_SLIME_BODY_48, KING_SLIME_PALETTE, ART_PX);
   makeTexture(this, "goblin", GOBLIN_32, GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "goblin-down", GOBLIN_DOWN_32, GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "goblin@body", GOBLIN_BODY_32, GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "cursedGoblin", GOBLIN_32, CURSED_GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "cursedGoblin-down", GOBLIN_DOWN_32, CURSED_GOBLIN_PALETTE, ART_PX);
   makeTexture(this, "cursedGoblin@body", GOBLIN_BODY_32, CURSED_GOBLIN_PALETTE, ART_PX);
-  makeTexture(this, "troll", TROLL_48, TROLL_PALETTE, ART_PX);
-  makeTexture(this, "troll-up", TROLL_UP_48, TROLL_PALETTE, ART_PX);
   makeTexture(this, "mossGolem", MOSS_GOLEM_48, MOSS_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "mossGolem-up", MOSS_GOLEM_UP_48, MOSS_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "mossGolem@body", MOSS_GOLEM_BODY_48, MOSS_GOLEM_PALETTE, ART_PX);

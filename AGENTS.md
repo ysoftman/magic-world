@@ -704,10 +704,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 `src/art/*.ts` 의 그리드를 손대면 **커밋 전에 `bun run check:art`** 를 돌린다. throw 없이 그림만 틀리는 버그(행 길이 어긋남,
 팔레트에 없는 문자, 중복 variation)를 실제로 잡았다.
 
-- 격자·팔레트와 굽는 `bake*` 함수는 영역별 파일(`tiles.ts`·`tilesets.ts`·`hero.ts`·`npcs.ts`·`monsters.ts`·`props.ts`·
-  `icons.ts`·`landmarks.ts`·`forged.ts`, 전투용 `hd*.ts`)에 함께 있고 BootScene 은 부르기만 한다. 새 굽기는 `bake*` 안에
-  `makeTexture(this, "키", 격자, 팔레트)` 로 쓴다(check:art 는 `this` 호출만 읽는다). 계산된 팔레트·격자는 `scene` 인자로
-  구워 검사에서 뺀다.
+- 격자·팔레트와 굽는 `bake*` 함수는 영역별 파일(`tiles.ts`·`tilesets.ts`·`hero.ts`·`npcs.ts`·`monsters.ts`·`king.ts`·
+  `troll.ts`·`props.ts`·`icons.ts`·`landmarks.ts`·`forged.ts`, 전투용 `hd*.ts`)에 함께 있고 BootScene 은 부르기만 한다. 새
+  굽기는 `bake*` 안에 `makeTexture(this, "키", 격자, 팔레트)` 로 쓴다(check:art 는 `this` 호출만 읽는다). 계산된
+  팔레트·격자는 `scene` 인자로 구워 검사에서 뺀다.
+- 보스·주인공처럼 시트에서 다시 뽑아 자주 바뀌는 캐릭터는 자기 파일(`src/art/king.ts`·`troll.ts` 처럼 팔레트·필드·전투
+  격자·굽기 함수를 한 파일)에 둔다. 여러 팀원이 동시에 고칠 수 있게(결정, 2026-12-04).
 - 지형 바닥·물·용암·전환 격자는 `scripts/gen-terrain.ts` 가 만든다. `tiles.ts` 를 직접 고치지 말고 스크립트를 고쳐
   `bun run gen:terrain`(`--check` 로 확인)을 돌린다.
 

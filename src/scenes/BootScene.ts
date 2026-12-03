@@ -4,19 +4,22 @@ import { bakeHdBosses } from "../art/hdBosses";
 import { bakeHdMonsters } from "../art/hdMonsters";
 import { bakeHeroArt } from "../art/hero";
 import { bakeIcons } from "../art/icons";
+import { bakeKing } from "../art/king";
 import { bakeLandmarks } from "../art/landmarks";
 import { bakeMonsters } from "../art/monsters";
 import { bakeNpcs } from "../art/npcs";
 import { bakeProps } from "../art/props";
 import { bakeTilesets } from "../art/tilesets";
+import { bakeTroll } from "../art/troll";
 import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakePixelFonts } from "../pixelText";
 import { bakeCraftedGear } from "../ui/Blacksmith";
 
 // The art is in src/art/, a file an area: tiles.ts (the terrain) and
-// tilesets.ts (the tilesets and their skins), hero.ts, npcs.ts, monsters.ts,
-// props.ts, icons.ts and landmarks.ts, each with its grids and palettes beside
+// tilesets.ts (the tilesets and their skins), hero.ts, npcs.ts, monsters.ts
+// (king.ts and troll.ts the KING SLIME and TROLL KING apart), props.ts, icons.ts and
+// landmarks.ts, each with its grids and palettes beside
 // the code that bakes them. The names the scenes import from here are
 // re-exported, so those imports keep their path.
 export { bakeHero, HERO_LOOKS } from "../art/hero";
@@ -53,6 +56,8 @@ export class BootScene extends Phaser.Scene {
     bakeMonsters.call(this);
     bakeHdMonsters.call(this);
     bakeHdBosses.call(this);
+    bakeKing.call(this);
+    bakeTroll.call(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);
