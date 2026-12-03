@@ -12,20 +12,19 @@ import { TROLL_BATTLE_BODIES } from "./troll";
 // Most come from two sprite sheets (2026-11), cut at their dot size, their
 // palettes cut to a dozen or so colours and cleaned by hand (a one-cell
 // outline, the noise and the blur gone). The second sheet drew each monster
-// several ways, so the field art under <key> is its: the slimes, the KING
-// SLIME, the goblins, the TROLL KING, the WOLF, the BAT, the NIGHT WISP, the
-// golems, the imps, the SALAMANDER and the FLAME DRAKE, facing left (the
-// field mirrors <key> walking right) or the camera, with "<key>-down" (its
-// front) and "<key>-up" (its back) where the sheet has one or where only the
-// face had to come off (sceneCommon's roamers turn to them). The battle keeps
-// the first sheet's drawing of the seven it had (art/hdMonsters.ts,
-// art/hdBosses.ts), and reads that drawing's body (its footing, the status
-// repaints) from its own grid baked as "<key>@body" (the *_BODY_ grids); the
-// rest it draws from these grids doubled. A palette carries both drawings'
-// chars (the second sheet's in capitals where the two met), so a variant
-// recolours both. The outlines are near black, clear of every field floor a
-// monster stands on by RGB distance 40 and more (AGENTS.md's ring measure:
-// none of it lost).
+// several ways, so the field art under <key> is its: the slimes, the
+// goblins, the WOLF, the BAT, the NIGHT WISP, the golems, the imps, the
+// SALAMANDER and the FLAME DRAKE, facing left (the field mirrors <key>
+// walking right) or the camera, with "<key>-down" (its front) and "<key>-up"
+// (its back) where the sheet has one or where only the face had to come off
+// (sceneCommon's roamers turn to them). The battle keeps the first sheet's
+// drawing of the six it had (art/hdMonsters.ts, art/hdBosses.ts), and reads
+// that drawing's body (its footing, the status repaints) from its own grid
+// baked as "<key>@body" (the *_BODY_ grids); the rest it draws from these
+// grids doubled. A palette carries both drawings' chars (the second sheet's
+// in capitals where the two met), so a variant recolours both. The outlines
+// are near black, clear of every field floor a monster stands on by RGB
+// distance 40 and more (AGENTS.md's ring measure: none of it lost).
 //
 // The bosses and the giant (KING SLIME, TROLL KING, MOSS GOLEM, GLACIER
 // GOLEM, FLAME DRAKE) are 48-cell grids, a 96px texture; the rest are 32
@@ -35,8 +34,9 @@ import { TROLL_BATTLE_BODIES } from "./troll";
 // battle draws every monster from its own grid twice as dense (art/hdMonsters.ts,
 // art/hdBosses.ts, under "<key>@hd") at 2x, on 2px cells as well.
 //
-// KING SLIME and the TROLL KING went to files of their own, palette, grids
-// and bake (art/king.ts, art/troll.ts), so they can be redrawn apart.
+// KING SLIME and the TROLL KING are neither sheet's: each is drawn from a
+// sheet of its own (2026-12), told in the head of its file (art/king.ts,
+// art/troll.ts), which keeps its palette, grids and bake apart.
 
 // The slimes on a 32-cell grid at ART_PX: a dome whose tip leans right over a
 // lobe at each side of its foot, lit from the top left (B C D E F, the shade
