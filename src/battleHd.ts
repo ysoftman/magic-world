@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { BATTLE_BODIES } from "./art/monsters";
+import { poseSourceOf } from "./foePoses";
 import { ART_PX, scale2x, texelsOf } from "./pixelart";
 
 // The battle draws its fighters at 2x, so a cell of their 32-cell art (48 for
@@ -169,10 +170,11 @@ export function battleTexture(scene: Phaser.Scene, key: string): string {
 /**
  * The art a battle texture stands for: "<key>@hd"'s <key>, or "<key>@body"
  * where its field art is another drawing (BATTLE_BODIES, art/monsters.ts);
- * any other key as it is.
+ * a foe's pose "<key>@hd-<pose>" its own grid, "<key>@body-<pose>"
+ * (foePoses.ts); any other key as it is.
  */
 export function battleSource(key: string): string {
-  if (!key.endsWith(HD)) return key;
+  if (!key.endsWith(HD)) return poseSourceOf(key) ?? key;
   const base = key.slice(0, -HD.length);
   return BATTLE_BODIES.has(base) ? `${base}${BODY}` : base;
 }

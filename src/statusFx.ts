@@ -471,17 +471,19 @@ interface FramePixels {
   th: number;
 }
 
-// The texture a battler's body is read from: its art as baked, not the
-// battle's copy with the outline smoothed (battleHd.ts). The body is read a
-// cell at a time, and a smoothed copy has texels of an outline colour in the
-// empty cells at its inner corners, which would read as cells of the body.
-const bodyKey = (sprite: Phaser.GameObjects.Sprite): string => battleSource(sprite.texture.key);
+// The texture a battler drawn with `key` has its body read from: its art as
+// baked, not the battle's copy with the outline smoothed (battleHd.ts). The
+// body is read a cell at a time, and a smoothed copy has texels of an
+// outline colour in the empty cells at its inner corners, which would read
+// as cells of the body.
+const bodyKey = (key: string): string => battleSource(key);
 
-// The texture the battle draws a battler with where that is not its art: its
+// `key` where the battle draws a battler with what is not its art: its
 // "@hd" (battleHd.ts), the art's size at a texel a cell, twice the art's
-// cells (or the outline-smoothed copy, its half cells). Its texels are the
-// colours of each art cell's 2x2 (HD_RES) quarters.
-const hdKey = (sprite: Phaser.GameObjects.Sprite): string | null => (sprite.texture.key !== bodyKey(sprite) ? sprite.texture.key : null);
+// cells (or the outline-smoothed copy, its half cells), a foe's pose's
+// likewise (foePoses.ts). Its texels are the colours of each art cell's 2x2
+// (HD_RES) quarters.
+const hdKey = (key: string): string | null => (key !== bodyKey(key) ? key : null);
 
 // texels to an art cell in a battler's "@hd" texture, and to an effect pixel
 // in a sheet baked from it (PixelSheet.res)
@@ -790,6 +792,9 @@ interface Layered {
 // what a bake of a status on a battler goes under and reads (StatusFx.plan)
 interface Plan {
   key: string;
+  // the battler's texture it is baked off: the sprite's own now, or the one
+  // a warm is told it will wear (a foe's pose, foePoses.ts)
+  source: string;
   // its textures: the key, or a layered sheet's back and front
   layers: string[];
   recolor: ((c: Rgb) => Rgb) | null;
@@ -822,6 +827,8 @@ export class StatusFx {
   private readonly frames = new Map<string, FramePixels | null>();
   // the cells each hovering battler is over the ground (hover())
   private readonly lifts = new Map<Phaser.GameObjects.Sprite, number>();
+  // how many sheets each battler has up now, a loop's through its fade (on())
+  private readonly up = new Map<Phaser.GameObjects.Sprite, number>();
 
   constructor(private readonly scene: Phaser.Scene) {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -832,12 +839,29 @@ export class StatusFx {
       this.feet.clear();
       this.res.clear();
       this.lifts.clear();
+      this.up.clear();
     });
   }
 
   /** `target` hovers `cells` art cells over the ground: where its death's debris lands (StatusSheet fells). */
   hover(target: Phaser.GameObjects.Sprite, cells: number): void {
     this.lifts.set(target, cells);
+  }
+
+  /**
+   * Whether a sheet is up on `target` now (play()'s, or a loop() until its
+   * fade is done). Each was baked off the texture the battler wore as it
+   * started and repaints that body over it, so a battler whose texture
+   * changes (a foe's pose, foePoses.ts) keeps it while this holds.
+   */
+  on(target: Phaser.GameObjects.Sprite): boolean {
+    return (this.up.get(target) ?? 0) > 0;
+  }
+
+  private raise(target: Phaser.GameObjects.Sprite, by: 1 | -1): void {
+    const n = (this.up.get(target) ?? 0) + by;
+    if (n > 0) this.up.set(target, n);
+    else this.up.delete(target);
   }
 
   /**
@@ -860,12 +884,16 @@ export class StatusFx {
       if (body) target.setAlpha(body(from + u * (to - from), sheet.opts ?? {}));
     };
     at(0);
+    this.raise(target, 1);
     this.scene.tweens.addCounter({
       from: 0,
       to: 1,
       duration: Math.max(1, ms),
       onUpdate: (tw) => at(tw.getValue() ?? 0),
-      onComplete: () => on.destroy(),
+      onComplete: () => {
+        on.destroy();
+        this.raise(target, -1);
+      },
     });
   }
 
@@ -880,6 +908,7 @@ export class StatusFx {
     const on = this.sprites(target, kind);
     if (!on) return () => {};
     const still = reducedMotion();
+    this.raise(target, 1);
     const turn = this.scene.tweens.addCounter({
       from: 0,
       to: 1,
@@ -898,6 +927,7 @@ export class StatusFx {
         onComplete: () => {
           turn.remove();
           on.destroy();
+          this.raise(target, -1);
         },
       });
     };
@@ -910,11 +940,19 @@ export class StatusFx {
    * 19-66ms on top of the shock's own 9-20. `tint` and `mode`: what the
    * battler will show by then, for a "tinted" body (an enraged boss's
    * ENRAGE_TINT, multiplied; a foe's poison tick fills it purple); left out,
-   * the tint it shows now. Should it be needed before it is in, play() and
-   * loop() bake what is left there and then.
+   * the tint it shows now. `key`: the texture it will wear then (a foe's
+   * pose, foePoses.ts: an enraged boss roars in its "rage" one), its own now
+   * left out. Should it be needed before it is in, play() and loop() bake
+   * what is left there and then.
    */
-  warm(target: Phaser.GameObjects.Sprite, kind: StatusKind, tint?: number, mode = Phaser.TintModes.MULTIPLY): void {
-    const plan = this.plan(target, kind, tint, mode);
+  warm(
+    target: Phaser.GameObjects.Sprite,
+    kind: StatusKind,
+    tint?: number,
+    mode = Phaser.TintModes.MULTIPLY,
+    key = target.texture.key,
+  ): void {
+    const plan = this.plan(target, kind, tint, mode, key);
     if (this.feet.has(plan.key)) return;
     const bake = this.bakeOf(target, kind, plan);
     if (!bake) return;
@@ -930,17 +968,25 @@ export class StatusFx {
   }
 
   // What a bake of `kind` on `target` reads, so its key: the battler's frame
-  // (its "@hd" texture's, which a body is baked from at HD_RES), its
-  // mirroring, the tint a "tinted" body shows (`tint` in `mode`, else the
-  // sprite's now) and, for a sheet with a soft glow, whether it is soft.
-  private plan(target: Phaser.GameObjects.Sprite, kind: StatusKind, tint?: number, mode = Phaser.TintModes.MULTIPLY): Plan {
+  // (its "@hd" texture's, which a body is baked from at HD_RES; `source`'s,
+  // the sprite's own texture unless a warm is told another), its mirroring,
+  // the tint a "tinted" body shows (`tint` in `mode`, else the sprite's now)
+  // and, for a sheet with a soft glow, whether it is soft.
+  private plan(
+    target: Phaser.GameObjects.Sprite,
+    kind: StatusKind,
+    tint?: number,
+    mode = Phaser.TintModes.MULTIPLY,
+    source = target.texture.key,
+  ): Plan {
     const sheet = STATUS_SHEETS[kind];
     const tinted = sheet.body !== "tinted" ? null : tint === undefined ? tintOf(target.tintTopLeft, target.tintMode) : tintOf(tint, mode);
     const soft = sheet.soft !== undefined && (!GameState.flashes || reducedMotion());
     const lift = sheet.fells ? (this.lifts.get(target) ?? 0) : 0;
-    const key = `status-${kind}:${target.texture.key}:${target.frame.name}${target.flipX ? ":flip" : ""}${tinted ? `:${tinted.id}` : ""}${soft ? ":soft" : ""}${lift ? `:lift${lift}` : ""}`;
+    const key = `status-${kind}:${source}:${target.frame.name}${target.flipX ? ":flip" : ""}${tinted ? `:${tinted.id}` : ""}${soft ? ":soft" : ""}${lift ? `:lift${lift}` : ""}`;
     return {
       key,
+      source,
       layers: sheet.layered ? [`${key}:back`, `${key}:front`] : [key],
       recolor: sheet.body === "grey" ? greyOf : (tinted?.apply ?? null),
       soft,
@@ -966,9 +1012,9 @@ export class StatusFx {
     plan: Plan,
   ): { sheets: Record<string, PixelSheet>; feet: number; res: number } | null {
     const sheet = STATUS_SHEETS[kind];
-    const pixels = this.read(target, bodyKey(target));
+    const pixels = this.read(target, bodyKey(plan.source));
     if (!pixels) return null;
-    const hd = hdKey(target);
+    const hd = hdKey(plan.source);
     const quarters = hd && this.read(target, hd);
     const body = actorOf(
       target,
@@ -982,7 +1028,7 @@ export class StatusFx {
     const opts = {
       ...sheet.opts,
       actor: body.actor,
-      ...(sheet.ownSeed ? { seed: seedOf(bodyKey(target)) } : {}),
+      ...(sheet.ownSeed ? { seed: seedOf(bodyKey(plan.source)) } : {}),
       ...(plan.soft ? { light: sheet.soft } : {}),
     };
     const sheets: Record<string, PixelSheet> = {};

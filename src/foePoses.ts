@@ -1,0 +1,91 @@
+// A foe's poses in battle: other drawings of the same body that its sprite
+// is swapped onto as the fight goes, where every foe was one picture moved
+// only by tweens (x, lean, scale and the breathing's y). Pure, no Phaser:
+// BattleScene keeps each foe's pose state on its Foe, asks poseNow() which
+// pose it wears this frame and puts the texture on the sprite.
+//
+// The drawings, a pose each (art/*, under these keys):
+// - "<key>@hd-<pose>": the battle texture, as "<key>@hd" is (battleHd.ts):
+//   the size of the art (96x96 for a boss's 48 cells), a texel a cell, its
+//   lowest opaque row and its body's middle across where "<key>@hd" has
+//   them. So setTexture() alone swaps it: the sprite keeps its size, origin,
+//   feet, scale, angle and tint, and no tween of it (a lunge, a throb, the
+//   breathing, battleIdle's lean) is touched.
+// - "<key>@body-<pose>": the pose's own 48-cell grid at ART_PX, what reads
+//   the body (footingOf, statusFx.ts's repaints) reads for it (battleHd.ts
+//   battleSource). Every posed species has one per pose, whether or not its
+//   plain "<key>@hd" needs a "<key>@body" (BATTLE_BODIES): a pose is always
+//   another drawing than the field art.
+// A pose is worn only where both are baked: without them the foe is drawn
+// as it always was, so the art and the battle can land apart.
+
+export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
+
+/**
+ * The poses each species (its EnemyDef texture) is drawn in. A new one is
+ * a row here and its two textures a pose (above); a pose left out of a row,
+ * or not baked, is never asked for and the foe keeps its plain picture then.
+ * - idle2: the breathing's other half (BattleScene's idleBob), drawn
+ *   settled (lower and wider): the plain picture as the body rises, this as
+ *   it sinks back. None under the OS's reduced motion, which stops the
+ *   breathing.
+ * - charge: wound up for a CHG strike (bossTell) until it lunges
+ *   (bossStrike), and drawing itself up for a blast (foeRear).
+ * - attack: a blow's dash to the contact and its freeze (enemyLunge), a
+ *   blast's throw (foeRear); the walk home is in the plain picture.
+ * - hurt: a moment as its HP drops (FOE_HURT_MS), whatever dealt it.
+ * - rage: its enrage's one heartbeat (statusFx "rage", baked off this pose).
+ */
+export const POSED_FOES: Readonly<Record<string, readonly FoePose[]>> = {
+  king: ["idle2", "charge", "attack", "hurt", "rage"],
+};
+
+const HD_POSE = "@hd-";
+const BODY_POSE = "@body-";
+
+/** The battle texture of `base`'s `pose`. */
+export const poseTexture = (base: string, pose: FoePose): string => `${base}${HD_POSE}${pose}`;
+
+/** ...and the grid its body is read from. */
+export const poseBody = (base: string, pose: FoePose): string => `${base}${BODY_POSE}${pose}`;
+
+/** The body grid of a pose's battle texture ("<base>@hd-<pose>"), or null for any other key. */
+export function poseSourceOf(key: string): string | null {
+  const at = key.lastIndexOf(HD_POSE);
+  if (at <= 0) return null;
+  return `${key.slice(0, at)}${BODY_POSE}${key.slice(at + HD_POSE.length)}`;
+}
+
+// A moment's pose (BattleScene's flash) cut short by another only if that
+// one ranks as high: a hit landing in the enrage's heartbeat (a COUNTER, a
+// DOT) would take its roar away
+const FLASH_RANK: Readonly<Partial<Record<FoePose, number>>> = { hurt: 1, rage: 2 };
+
+/** Whether a moment's `next` pose takes over from `now`'s, still on. */
+export const flashTakes = (next: FoePose, now: FoePose | null): boolean =>
+  now === null || (FLASH_RANK[next] ?? 0) >= (FLASH_RANK[now] ?? 0);
+
+/**
+ * What a foe is doing that a pose shows: `held`, its action's own (a
+ * wind-up, a dash: set and let go by the action); `flash`, a moment's (hurt,
+ * rage) while it lasts; `charging`, wound up for a CHG strike (Foe
+ * charging); `breathOut`, the breathing's fall (idle2).
+ */
+export interface PoseState {
+  held: FoePose | null;
+  flash: FoePose | null;
+  charging: boolean;
+  breathOut: boolean;
+}
+
+/**
+ * The pose a foe wears now, the first of its action's, a moment's, the
+ * wind-up's and the breath's that it has (`has`); null for its plain
+ * picture. A hit's flinch shows over a wind-up and the wind-up comes back
+ * after it, so the CHG still reads for what it is.
+ */
+export function poseNow(s: PoseState, has: (pose: FoePose) => boolean): FoePose | null {
+  for (const pose of [s.held, s.flash, s.charging ? "charge" : null, s.breathOut ? "idle2" : null] as const)
+    if (pose && has(pose)) return pose;
+  return null;
+}

@@ -1,0 +1,76 @@
+import { describe, expect, test } from "bun:test";
+import { type FoePose, flashTakes, POSED_FOES, type PoseState, poseBody, poseNow, poseSourceOf, poseTexture } from "../../../src/foePoses";
+
+const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
+const every = (): boolean => true;
+const only =
+  (...poses: FoePose[]) =>
+  (p: FoePose): boolean =>
+    poses.includes(p);
+const still: PoseState = { held: null, flash: null, charging: false, breathOut: false };
+
+describe("pose keys", () => {
+  test("a pose's battle texture and its body grid", () => {
+    expect(poseTexture("king", "charge")).toBe("king@hd-charge");
+    expect(poseBody("king", "charge")).toBe("king@body-charge");
+  });
+
+  test("the body grid read for a pose's battle texture", () => {
+    for (const pose of ALL) expect(poseSourceOf(poseTexture("king", pose))).toBe(poseBody("king", pose));
+    expect(poseSourceOf("troll@hd-hurt")).toBe("troll@body-hurt");
+  });
+
+  test("any other key is no pose's", () => {
+    for (const key of ["king", "king@hd", "king@body", "hero-down-0@hd", "fx-slash", "@hd-rage", ""]) expect(poseSourceOf(key)).toBeNull();
+  });
+
+  test("every posed species is listed with known poses, once each", () => {
+    for (const poses of Object.values(POSED_FOES)) {
+      expect(new Set(poses).size).toBe(poses.length);
+      for (const p of poses) expect(ALL).toContain(p);
+    }
+  });
+});
+
+describe("poseNow", () => {
+  test("its plain picture with nothing on", () => {
+    expect(poseNow(still, every)).toBeNull();
+  });
+
+  test("the action's hold over a moment's, the wind-up's and the breath's", () => {
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, every)).toBe("attack");
+    expect(poseNow({ held: "charge", flash: "rage", charging: false, breathOut: false }, every)).toBe("charge");
+  });
+
+  test("a hit's flinch over the wind-up, which comes back after it", () => {
+    expect(poseNow({ ...still, flash: "hurt", charging: true }, every)).toBe("hurt");
+    expect(poseNow({ ...still, charging: true }, every)).toBe("charge");
+  });
+
+  test("the wind-up over the breath, the breath's fall alone idle2", () => {
+    expect(poseNow({ ...still, charging: true, breathOut: true }, every)).toBe("charge");
+    expect(poseNow({ ...still, breathOut: true }, every)).toBe("idle2");
+  });
+
+  test("a pose the species isn't drawn in passes to the next", () => {
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only("charge", "idle2"))).toBe("charge");
+    expect(poseNow({ ...still, flash: "hurt", breathOut: true }, only("idle2"))).toBe("idle2");
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only())).toBeNull();
+  });
+});
+
+describe("flashTakes", () => {
+  test("any moment over none", () => {
+    expect(flashTakes("hurt", null)).toBe(true);
+    expect(flashTakes("rage", null)).toBe(true);
+  });
+
+  test("a hurt leaves the roar be, the roar cuts a hurt short", () => {
+    expect(flashTakes("hurt", "rage")).toBe(false);
+    expect(flashTakes("rage", "hurt")).toBe(true);
+  });
+
+  test("a second hit starts its hurt over", () => {
+    expect(flashTakes("hurt", "hurt")).toBe(true);
+  });
+});

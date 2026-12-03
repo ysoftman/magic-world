@@ -831,6 +831,17 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   시트라 적의 몸으로 굽는다. 코인은 몸이 다 사라지는 `breaks`(`breakOf`)에 떨어진다. 새 처치 이펙트는 `fells`·`breaks`·
   `ceiling` 을 같이 정한다. 루프 조각을 한 번 보일 때는 `rise`·`fade` 를 준다.
 
+### 적 자세 (`src/foePoses.ts`)
+
+- 자세는 `<key>@hd-<pose>`(`<key>@hd` 와 같은 크기·발 줄·몸 가운데)와 몸 격자 `<key>@body-<pose>` 둘 다 구워진 것만 쓰고
+  `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스는 `POSED_FOES` 한 줄과 두 텍스처다.
+- 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
+  빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
+  쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
+- statusFx 시트는 시작할 때의 텍스처로 구워 몸을 다시 칠하니, 시트가 떠 있는 동안(`StatusFx.on`) 자세를 바꾸지 않고 시작
+  전에 원래 그림으로 돌린다(`poseForSheet`, warm 이 원래 그림으로 구움). 격노는 `rage` 자세(warm `key`)와 원래 그림 둘 다
+  굽는다(스턴 별·DOT 시트가 떠 있을 때의 격노는 원래 그림으로 친다).
+
 ### 미리 굽기 (warm)
 
 - create 에서 `bakePixelSheet` 로 한꺼번에 굽지 않는다. `warmSheets(scene, 시트 표, done)` 에 넣고 `done(key)` 뒤에 쓴다.

@@ -109,6 +109,7 @@ import {
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { type MealDef, takeMealCharge } from "../cooking";
 import { actsAgain, ELITES, type EliteKind, rollElite } from "../elite";
+import { type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
 import { bakeBattleFx, flash, loopFx, playFx, shake, warmFx } from "../fx";
 import { GameState, isNight, onSaved } from "../gameState";
 import { RESTED_WARD_TURNS } from "../home";
@@ -552,6 +553,14 @@ const FREEZE_TINT = 0x67e8f9;
 // warmStatuses bakes their poison sheets in ahead
 const PSN_TINT = 0xc084fc;
 const ENRAGE_TINT = 0xff7070;
+// the enrage's one heartbeat (statusFx "rage"), about its throb's 720ms
+const ENRAGE_BEAT_MS = 750;
+// A posed foe's hurt (foePoses.ts) as its HP drops: through the hit's freeze
+// and the knock-back out (HIT_STOP_MS + RECOIL_OUT_MS, 190ms at 1x) and into
+// the way back, a flinch and not a face it wears, at BATTLE SPEED as the
+// knock-back is; the floor keeps it a few frames at 2x
+const FOE_HURT_MS = 300;
+const FOE_HURT_MIN_MS = 160;
 // WARD's bubble round the hero (wardRing): its radius, half the 128px hero, as it ever was
 const WARD_R = 64;
 // each attack spell's projectile and the burst where it lands (fx.ts sheets)
@@ -1206,6 +1215,19 @@ class Foe {
   backRow = false;
   // its fall under way (fell): the scene time its body is gone by
   goneAt: number | null = null;
+  // Its poses (foePoses.ts, BattleScene syncPose): its plain battle texture
+  // and each pose's that is baked, null for a foe with none (create); the
+  // pose its action holds it in (a wind-up, a dash) and how many holds there
+  // have been (holdPose: a hold's let-go is its own, not a later one's); a
+  // moment's pose (hurt, rage) till its scene time; the breathing's fall
+  // (idle2); and its HP as last seen, a drop in it a hurt.
+  plain = "";
+  poses: ReadonlyMap<FoePose, string> | null = null;
+  poseHeld: FoePose | null = null;
+  holds = 0;
+  poseFlash: { pose: FoePose; until: number } | null = null;
+  breathOut = false;
+  poseHp: number;
 
   /**
    * `slot`: its place in the pack, 0 the leader (its ATB gauge, atb.ts
@@ -1218,6 +1240,7 @@ class Foe {
     readonly weakKnown: boolean,
   ) {
     this.seenHp = enemy.curHp;
+    this.poseHp = enemy.curHp;
   }
 }
 
@@ -2101,6 +2124,8 @@ export class BattleScene extends Phaser.Scene {
     const made = [...this.foes].sort((a, b) => Number(back.includes(b.slot)) - Number(back.includes(a.slot)));
     for (const f of made) {
       f.sprite = this.add.sprite(xs[f.slot], 0, battleTexture(this, f.enemy.texture)).setScale(this.enemyBaseScale);
+      f.plain = f.sprite.texture.key;
+      f.poses = this.posesOf(f);
       f.backRow = back.includes(f.slot);
       f.groundY = f.backRow ? GROUND_Y - BACK_ROW_LIFT : back.length > 0 ? GROUND_Y + FRONT_ROW_DROP : GROUND_Y;
       f.feetY = f.enemy.flying ? GROUND_Y - FLY_LIFT : f.groundY;
@@ -2160,7 +2185,10 @@ export class BattleScene extends Phaser.Scene {
 
     this.heroIdle = this.idleBob(this.playerSprite, 1400, 0);
     // each foe at a pace and offset of its own, so a pack breathes out of step
-    for (const f of this.foes) f.idle = this.idleBob(f.sprite, 1700 + f.slot * 230, 500 + f.slot * 410, f.enemy.flying);
+    for (const f of this.foes) {
+      f.idle = this.idleBob(f.sprite, 1700 + f.slot * 230, 500 + f.slot * 410, f.enemy.flying);
+      this.breathPoses(f);
+    }
     this.companionIdle = this.companionSprite && this.idleBob(this.companionSprite, 1200, 900, companionDef?.flying);
 
     this.window(32, 24, 464, 176);
@@ -3947,6 +3975,9 @@ export class BattleScene extends Phaser.Scene {
     spendAtb(this.atb, who);
     if (!foe) await this.companionAttack();
     else await this.asFoe(foe, () => this.onTop(foe.sprite, () => this.foeTurn()));
+    // a pose its action held it in (foePoses.ts) let go with the action, its
+    // own let-go (its walk home's start) the time it is meant for
+    if (foe) this.holdPose(foe, null);
     if (!foe || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
     // none standing (the last one fled, the felled won: settleFoes, victory)
     // or one felled: the scheduler's to settle before any menu comes back
@@ -5244,6 +5275,7 @@ export class BattleScene extends Phaser.Scene {
     const sprite = this.enemySprite;
     this.foe.idle?.stop();
     this.settleEnemyScale();
+    this.restPose(this.foe);
     sprite.setTint(CANDY_PINK).setTintMode(Phaser.TintModes.FILL);
     this.catchBurst.explode(14, sprite.x, sprite.y);
     // lifted off the ground as it goes, so its shadow goes with the glow
@@ -6173,6 +6205,8 @@ export class BattleScene extends Phaser.Scene {
   private async bossTell(tell: BossTell): Promise<void> {
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
     this.foe.charging = true;
+    // its wind-up's pose (foePoses.ts) with the colour, worn till it strikes
+    this.syncPose(this.foe);
     // ...and so does the strike it winds up (atb.ts announceAtb)
     announceAtb(this.atb, foeActor(this.foe.slot));
     this.updateEnemyStatus();
@@ -6202,6 +6236,9 @@ export class BattleScene extends Phaser.Scene {
     // checked before this turn spends the grace, as rollSpecial() does
     const canFreeze = !!tell.freezes && !this.frozen && this.freezeGrace === 0;
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
+    // still wound up (foePoses.ts) through the blow's still beat and
+    // draw-back, until its dash (enemyLunge) or its breath (foeRear)
+    this.holdPose(this.foe, "charge");
     this.foe.charging = false;
     this.foe.tellCooldown = BOSS_TELL_COOLDOWN;
     this.updateEnemyStatus();
@@ -6295,8 +6332,12 @@ export class BattleScene extends Phaser.Scene {
     flash(this.cameras.main, 200, 255, 60, 60);
     this.pulseEnemy(1.15, 120);
     // one heartbeat of rage as it snaps, about the throb's 720ms, its body in
-    // the ENRAGE_TINT just put on; the tint and the RAGE tag carry it on
-    this.statusOn(this.enemySprite, "rage", 750, STATUS_POP_MIN_MS);
+    // the ENRAGE_TINT just put on, roaring in its "rage" pose where it has
+    // one (poseForSheet) and back in its plain one after: the tint and the
+    // RAGE tag carry it on. Not left in the roar for the rest of the fight:
+    // its bigger body would stand over a shadow, a CHG chip and status
+    // sheets all set and baked to the plain one.
+    this.statusOn(this.enemySprite, "rage", ENRAGE_BEAT_MS, STATUS_POP_MIN_MS);
     await this.say(`${this.enemy.name} is ENRAGED! ATK UP!`, true, this.enemySprite);
   }
 
@@ -6585,6 +6626,7 @@ export class BattleScene extends Phaser.Scene {
   // (the SLIME's move is 35%). Not on a thaw's round, which has no PARRY.
   private async enemyLunge(): Promise<boolean> {
     if (!this.thawing) await this.tip("parry");
+    const f = this.foe;
     const foe = this.enemySprite;
     const hero = this.playerSprite;
     const scale = this.enemyBaseScale;
@@ -6618,6 +6660,9 @@ export class BattleScene extends Phaser.Scene {
     // at the hero's place and size at rest, where it is by the contact
     const targetX = HERO_X + (hero.width * HERO_SCALE + foe.width * scale) / 2 - FOE_REACH;
     if (!this.enemy.flying) this.dust(foe.x + DUST_KICK_PX, this.foe.groundY, foe);
+    // its blow's pose (foePoses.ts) from the dash to the end of the freeze on
+    // contact, after the draw-back that cues the PARRY: the cue keeps its look
+    const letGo = this.holdPose(f, "attack");
     await this.tweenPromise(
       foe,
       { x: targetX, ...this.posed(FOE_LEAN_FWD, STRETCH, stand), ease: this.dashEase(targetX - foe.x, FOE_DASH_MS) },
@@ -6637,6 +6682,10 @@ export class BattleScene extends Phaser.Scene {
       // the hero as a blow that landed, a parried one looked landed too.
       const out = this.anim(RECOIL_OUT_MS, RECOIL_OUT_MIN_MS);
       const sway = this.anim(REEL_MS, REEL_MIN_MS);
+      // thrown off the blade hurt, reeling, until it walks home
+      letGo();
+      this.flashPose(f, "hurt", out + 2 * sway);
+      this.syncPose(f);
       const reel = this.tweens.chain({
         targets: foe,
         tweens: [
@@ -6656,7 +6705,12 @@ export class BattleScene extends Phaser.Scene {
         delay: stop,
         duration: back,
         ease: "Sine.easeInOut",
-        onComplete: stand.done,
+        // home in its plain picture: the blow is done as the freeze ends
+        onStart: letGo,
+        onComplete: () => {
+          letGo();
+          stand.done();
+        },
       });
       this.tail(foe, home, stop + back);
     }
@@ -6686,15 +6740,21 @@ export class BattleScene extends Phaser.Scene {
   // `upright`: thrown only as far as upright, for a breath, whose sheet is
   // aimed from the mouth of the foe at rest (breathOn): leaning in 8 degrees
   // and stretched, the mouth was 9px off where the stream began.
+  // Its poses (foePoses.ts): drawn up in its wind-up's, thrown in its
+  // blow's for a blast and stood back up in its plain one; a breath's throw
+  // in the plain one, the stream aimed from the mouth at rest.
   private async foeRear(holdMs: number, upright = false): Promise<void> {
+    const f = this.foe;
     const foe = this.enemySprite;
     this.settleEnemyScale();
     const stand = this.holdBreath();
+    this.holdPose(f, "charge");
     await this.tweenPromise(
       foe,
       { ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
       this.anim(FOE_REAR_MS, FOE_REAR_MIN_MS),
     );
+    const letGo = this.holdPose(f, upright ? null : "attack");
     const out = this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS);
     const back = this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS);
     if (upright) {
@@ -6710,9 +6770,18 @@ export class BattleScene extends Phaser.Scene {
       targets: foe,
       tweens: [
         { ...this.posed(FOE_LEAN_FWD, STRETCH, stand), duration: out, ease: "Quad.easeOut" },
-        { ...this.posed(0, [1, 1], stand), delay: Math.max(0, holdMs - out), duration: back, ease: "Sine.easeInOut" },
+        {
+          ...this.posed(0, [1, 1], stand),
+          delay: Math.max(0, holdMs - out),
+          duration: back,
+          ease: "Sine.easeInOut",
+          onStart: letGo,
+        },
       ],
-      onComplete: stand.done,
+      onComplete: () => {
+        letGo();
+        stand.done();
+      },
     });
     this.tail(foe, rear, Math.max(out, holdMs) + back);
   }
@@ -6771,6 +6840,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.practice) this.refillHero();
     // before the gear and the shadows, which follow the bodies it moves
     this.poseIdle(delta);
+    for (const f of this.foes) this.syncPose(f);
     this.syncGear();
     this.syncShadow(this.heroStance);
     for (const f of this.foes) this.syncShadow(f.stance);
@@ -6892,6 +6962,128 @@ export class BattleScene extends Phaser.Scene {
       repeat: -1,
       ease: "Sine.easeInOut",
     });
+  }
+
+  // A foe's poses (foePoses.ts): each one its species is drawn in whose
+  // battle texture and body grid are both baked, swapped onto its sprite in
+  // place of its plain "<key>@hd" (the same size, feet and middle). None
+  // where the battle draws it on anything else (a copy battleHd.ts made), or
+  // with no pose baked: it is drawn as it always was. Each pose body's feet
+  // read now (footingOf), as the plain one's are (stand), not on the frame
+  // a wind-up first wears it (holdBreath).
+  private posesOf(f: Foe): ReadonlyMap<FoePose, string> | null {
+    const base = f.enemy.texture;
+    if (f.plain !== `${base}@hd`) return null;
+    const poses = new Map<FoePose, string>();
+    for (const pose of POSED_FOES[base] ?? []) {
+      const key = poseTexture(base, pose);
+      if (!this.textures.exists(key) || !this.textures.exists(poseBody(base, pose))) continue;
+      footingOf(this, poseBody(base, pose));
+      poses.set(pose, key);
+    }
+    return poses.size > 0 ? poses : null;
+  }
+
+  // The foe's breathing (idleBob) in two drawings: its plain picture as the
+  // bob rises (from its first start, and again from each turn at the
+  // bottom) and idle2 (foePoses.ts), drawn settled, as it sinks back from
+  // the top. Swapped where the bob turns and is slowest, one drawing a
+  // breath's 1.7-2.4s each way, under the action's and the moment's poses
+  // (poseNow). None under the OS's reduced motion, which has no breathing.
+  private breathPoses(f: Foe): void {
+    const idle = f.idle;
+    if (!idle || !f.poses?.has("idle2")) return;
+    const rise = (): void => {
+      f.breathOut = false;
+    };
+    idle.setCallback("onStart", rise);
+    idle.setCallback("onRepeat", rise);
+    idle.setCallback("onYoyo", () => {
+      f.breathOut = true;
+    });
+  }
+
+  // A posed foe's texture for this frame (update, and at once wherever its
+  // pose is set): the pose poseNow() picks from its action's (holdPose), a
+  // moment's (flashPose; a drop in its HP since the last look is a hurt,
+  // whatever dealt it), its CHG wind-up's and its breath's, or its plain
+  // picture once it is out of the fight (felled, fled, caught) or the fight
+  // is decided. A status sheet up on it (statusFx on) was baked off the
+  // texture it wears and repaints that body over it, so the texture holds
+  // until the sheet is gone: worn under a burn's or a poison's repaint, a
+  // pose of another shape showed round the repainted body, and the stars of
+  // a stun (a parried CHG's stagger) circle the head they were baked round.
+  // setTexture() only: the sprite keeps its scale, angle, place and tint
+  // (a hit's white, a wind-up's colour, ENRAGE_TINT, a back row's shade),
+  // and the tweens on it theirs.
+  private syncPose(f: Foe): void {
+    const poses = f.poses;
+    if (!poses) return;
+    if (f.enemy.curHp < f.poseHp) this.flashPose(f, "hurt", this.anim(FOE_HURT_MS, FOE_HURT_MIN_MS));
+    f.poseHp = f.enemy.curHp;
+    if (this.statusFx.on(f.sprite)) return;
+    if (f.poseFlash && this.time.now >= f.poseFlash.until) f.poseFlash = null;
+    const out = !standing(f) || f.down || f.goneAt !== null || this.decided;
+    const pose = out
+      ? null
+      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, breathOut: f.breathOut }, (p) => poses.has(p));
+    this.wear(f, pose);
+  }
+
+  private wear(f: Foe, pose: FoePose | null): void {
+    const key = pose ? f.poses?.get(pose) : f.plain;
+    if (key && f.sprite.texture.key !== key) f.sprite.setTexture(key);
+  }
+
+  // `f` held in `pose` by the action under way (null: let go), worn at once;
+  // returns the let-go of this hold alone, which does nothing once another
+  // has taken over (a tween's end come late, after the next action's)
+  private holdPose(f: Foe, pose: FoePose | null): () => void {
+    if (!f.poses) return () => {};
+    const hold = ++f.holds;
+    f.poseHeld = pose;
+    this.syncPose(f);
+    return () => {
+      if (f.holds !== hold) return;
+      f.poseHeld = null;
+      this.syncPose(f);
+    };
+  }
+
+  // `f` in `pose` for the next `ms` (scene time), over another moment's
+  // that ranks no higher (foePoses flashTakes: a hurt leaves a roar be)
+  private flashPose(f: Foe, pose: FoePose, ms: number): void {
+    if (!f.poses?.has(pose)) return;
+    const now = this.time.now;
+    const on = f.poseFlash && now < f.poseFlash.until ? f.poseFlash.pose : null;
+    if (!flashTakes(pose, on)) return;
+    f.poseFlash = { pose, until: now + ms };
+  }
+
+  // `f` back in its plain picture for good, what it holds let go: as it
+  // falls (fell: a death's sheet is baked off the plain body, warmStatuses)
+  // or is drawn off as caught (catchFx)
+  private restPose(f: Foe): void {
+    if (!f.poses) return;
+    f.holds += 1;
+    f.poseHeld = null;
+    f.poseFlash = null;
+    this.wear(f, null);
+  }
+
+  // A status sheet about to start on `sprite` (statusOn, showStun): a posed
+  // foe put in the texture it is baked off first, its plain one, which
+  // warmStatuses baked them all off (a pose's would be baked there and then,
+  // 12-36ms), and the rage's own pose for its enrage, held for the heartbeat
+  // (`ms`) even should the sheet not come up. Left as it is under a sheet
+  // already up, which was baked off what it wears.
+  private poseForSheet(sprite: Phaser.GameObjects.Sprite, kind: StatusKind, ms: number): void {
+    const f = this.foes.find((o) => o.sprite === sprite);
+    if (!f?.poses || this.statusFx.on(sprite)) return;
+    if (kind === "rage" && f.poses.has("rage")) {
+      this.flashPose(f, "rage", ms);
+      this.wear(f, "rage");
+    } else this.wear(f, null);
   }
 
   // The idle motion (battleIdle.ts), every frame after the tweens have moved
@@ -7187,6 +7379,14 @@ export class BattleScene extends Phaser.Scene {
         const moveFx =
           this.enemy.move && (this.enemy.move.kind === "flurry" ? this.enemy.move.at && CLUB_FX : MOVE_FX[this.enemy.move.name]?.key);
         if (moveFx) warmFx(this, [moveFx]);
+        // Off its "rage" pose where it has one, which it roars in (enrage), and
+        // off its plain picture as ever: an enrage under a sheet already up
+        // keeps the texture it wears (poseForSheet), and one comes as a
+        // parried CHG's stun stars still circle it (its turn's enrage is
+        // checked before the stagger spends it) or a DOT's tick plays out.
+        // Its pose's alone, that one was baked there and then.
+        const roar = kin.poses?.get("rage");
+        if (big && roar) this.statusFx.warm(foe, "rage", ENRAGE_TINT, undefined, roar);
         if (big) warm(foe, "rage", ENRAGE_TINT);
         // BOLT's shock and WEB SNARE skip bosses and giants; a parried wind-up's
         // strike (staggered) doesn't, but a breath can't be parried
@@ -7261,6 +7461,7 @@ export class BattleScene extends Phaser.Scene {
     const f = this.foe;
     if (f.goneAt !== null) return Math.max(0, f.goneAt - this.time.now);
     this.settleEnemyScale();
+    this.restPose(f);
     const death = this.deathOf();
     let ms = 0;
     if (death) {
@@ -7355,13 +7556,17 @@ export class BattleScene extends Phaser.Scene {
   // a status or recovery effect on a battler for ms (at BATTLE SPEED), at the
   // battler's own scale (2x, a boss's or giant's too)
   private statusOn(sprite: Phaser.GameObjects.Sprite, kind: StatusKind, ms: number, min = 0): void {
-    this.statusFx.play(sprite, kind, this.anim(ms, min));
+    const played = this.anim(ms, min);
+    this.poseForSheet(sprite, kind, played);
+    this.statusFx.play(sprite, kind, played);
   }
 
   // Stars round the foe's head from the moment `stuck` is set (BOLT's shock,
   // WEB SNARE) until the turn it costs has been said, or the foe falls first
   private showStun(): void {
-    this.foe.stunStars ??= this.statusFx.loop(this.enemySprite, "stun");
+    if (this.foe.stunStars) return;
+    this.poseForSheet(this.enemySprite, "stun", 0);
+    this.foe.stunStars = this.statusFx.loop(this.enemySprite, "stun");
   }
 
   private hideStun(): void {
