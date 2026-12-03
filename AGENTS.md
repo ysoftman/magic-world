@@ -834,10 +834,13 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 ### 적 자세 (`src/foePoses.ts`)
 
 - 자세는 `<key>@hd-<pose>`(`<key>@hd` 와 같은 크기·발 줄·몸 가운데)와 몸 격자 `<key>@body-<pose>` 둘 다 구워진 것만 쓰고
-  `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스는 `POSED_FOES` 한 줄과 두 텍스처다.
+  `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스는 `POSED_FOES` 한 줄(`{ poses, blow? }`)과
+  자세마다 두 텍스처다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
+- 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
+  내리치는 종, TROLL KING)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
 - statusFx 시트는 시작할 때의 텍스처로 구워 몸을 다시 칠하니, 시트가 떠 있는 동안(`StatusFx.on`) 자세를 바꾸지 않고 시작
   전에 원래 그림으로 돌린다(`poseForSheet`, warm 이 원래 그림으로 구움). 격노는 `rage` 자세(warm `key`)와 원래 그림 둘 다
   굽는다(스턴 별·DOT 시트가 떠 있을 때의 격노는 원래 그림으로 친다).
