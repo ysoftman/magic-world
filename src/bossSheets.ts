@@ -18,11 +18,11 @@ export const BOSS_SHEETS: Record<string, PixelSheet> = {
   // breaks at the hero's feet (the effect's crest comes down at its anchor,
   // 1.2s in: 0.65s into this span), spray and foam after it. Drawn rolling
   // right, so mirrored onto the hero. From 0.55s, the swell already a hump.
-  // In the slime's own blues (KING_SLIME_PALETTE), from its outline's navy to
-  // its shine.
+  // In the slime's own colours (KING_SLIME_PALETTE), dark to light: its
+  // outline's navy (o), its five body shades (a to e) and its shine (w).
   "fx-bs-splash": {
     fx: soften(waveCrash),
-    opts: { light: LIGHT, palette: ["#000a2e", "#001a88", "#0846c4", "#1079fd", "#48a8fe", "#a8d8ff", "#ffffff"] },
+    opts: { light: LIGHT, palette: ["#000217", "#0a40c8", "#0d74f0", "#26a2f8", "#5ac8fc", "#9de3fd", "#e4f8ff"] },
     span: [0.55, 2.15],
     frames: 20,
     directional: true,
