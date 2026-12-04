@@ -111,6 +111,28 @@ export interface PoseState {
   breathOut: boolean;
 }
 
+/** How long before its breath turns to the fall a foe coming off another pose goes to idle2 (breathShows). */
+export const BREATH_AHEAD_MS = 100;
+
+/**
+ * Whether its breath's idle2 is on (PoseState breathOut), `worn` the pose it
+ * wears (null: its plain picture): through the breath's fall (`out`), put on
+ * only as the breath turns to it (`turn`) and kept while worn. Come to
+ * mid-fall (a hurt run out, a hold let go, a sheet gone, the breath held
+ * through an action and given back), it showed for what was left of the
+ * fall: a frame or two at worst, between two other pictures, or the whole
+ * walk home. And off another pose (a hurt run out) `toTurn` ms before that
+ * turn (null: not rising, or held), within BREATH_AHEAD_MS, it goes on then
+ * and is kept to the turn: the plain picture showed for the frame or two
+ * between (QA). Only so: a lead the plain picture also took would only
+ * move that frame or two to its start. A rising bob so near its top moves
+ * under a tenth of a pixel more.
+ */
+export function breathShows(out: boolean, turn: boolean, worn: FoePose | null, toTurn: number | null): boolean {
+  if (out) return turn || worn === "idle2";
+  return worn !== null && toTurn !== null && toTurn <= BREATH_AHEAD_MS;
+}
+
 /**
  * The pose a foe wears now, the first of its action's, a moment's, the
  * wind-up's and the breath's that it has (`has`); null for its plain

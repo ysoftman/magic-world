@@ -109,7 +109,7 @@ import {
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { type MealDef, takeMealCharge } from "../cooking";
 import { actsAgain, ELITES, type EliteKind, rollElite } from "../elite";
-import { blowPoses, type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
+import { blowPoses, breathShows, type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
 import { bakeBattleFx, flash, loopFx, playFx, shake, warmFx } from "../fx";
 import { GameState, isNight, onSaved } from "../gameState";
 import { RESTED_WARD_TURNS } from "../home";
@@ -561,6 +561,12 @@ const ENRAGE_BEAT_MS = 750;
 // knock-back is; the floor keeps it a few frames at 2x
 const FOE_HURT_MS = 300;
 const FOE_HURT_MIN_MS = 160;
+// ...and a moment's pose (hurt, rage) run out as its own action is about to
+// show its own (actsNext) kept up to this much longer for it: the stage
+// freed by a hit about as its hurt ran out (the freeze, the beat, the rest),
+// a CHG's charge or a rage taking over 1-3 frames later showed the plain
+// picture between (QA). The next such gap seen was 10 frames.
+const FOE_FLASH_GRACE_MS = 100;
 // A pose held for a freeze (a blow's on contact, a blast's throw) let go as
 // the body leaves it, once the tween that moves it on has moved it this far
 // (letGoOnMove): let go as that tween started, and with the turn's end
@@ -1229,13 +1235,15 @@ class Foe {
   // pose its action holds it in (a wind-up, a dash) and how many holds there
   // have been (holdPose: a hold's let-go is its own, not a later one's); a
   // moment's pose (hurt, rage) till its scene time; the breathing's fall
-  // (idle2); and its HP as last seen, a drop in it a hurt.
+  // (idle2) and its turn to it, not yet looked at (syncPose); and its HP as
+  // last seen, a drop in it a hurt.
   plain = "";
   poses: ReadonlyMap<FoePose, string> | null = null;
   poseHeld: FoePose | null = null;
   holds = 0;
   poseFlash: { pose: FoePose; until: number } | null = null;
   breathOut = false;
+  breathTurn = false;
   poseHp: number;
 
   /**
@@ -6662,10 +6670,13 @@ export class BattleScene extends Phaser.Scene {
     this.settleEnemyScale();
     const stand = this.holdBreath();
     // its blow's poses (foePoses.ts blowPoses): a club raised from the cue
-    // (TROLL KING), or the pose it wears kept (KING SLIME: its plain one, or
-    // a CHG's wind-up held by bossStrike)
+    // (TROLL KING), or the pose it wears kept (KING SLIME: a CHG's wind-up
+    // held by bossStrike, a hurt, idle2), so nothing it was wearing runs out
+    // in the draw-back for a frame or two of another picture before the
+    // dash's (a hurt's end showed idle2 for one, QA)
     const blow = blowPoses(f.enemy.texture);
-    let letGo = blow.cue ? this.holdPose(f, blow.cue) : () => {};
+    const cue = blow.cue ?? f.poseHeld ?? this.worn(f);
+    let letGo = cue ? this.holdPose(f, cue) : () => {};
     await this.tweenPromise(
       foe,
       { x: startX + PARRY_BACK_PX, ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
@@ -7017,6 +7028,7 @@ export class BattleScene extends Phaser.Scene {
     idle.setCallback("onRepeat", rise);
     idle.setCallback("onYoyo", () => {
       f.breathOut = true;
+      f.breathTurn = true;
     });
   }
 
@@ -7038,13 +7050,45 @@ export class BattleScene extends Phaser.Scene {
     if (!poses) return;
     if (f.enemy.curHp < f.poseHp) this.flashPose(f, "hurt", this.anim(FOE_HURT_MS, FOE_HURT_MIN_MS));
     f.poseHp = f.enemy.curHp;
+    // the breath's turn to idle2 taken by this look or lost (foePoses
+    // breathShows): one under a sheet is gone with it, and the sheet gone
+    // mid-fall leaves the picture it held till the next turn (it showed idle2
+    // for the 1-2 frames left of a fall, QA); one in its own action (staged)
+    // too, whose tell or cue may come a frame or two after it (a CHG's
+    // charge, a club raised: idle2 between for those, QA)
+    const turn = f.breathTurn && this.staged !== f.sprite;
+    f.breathTurn = false;
     if (this.statusFx.on(f.sprite)) return;
-    if (f.poseFlash && this.time.now >= f.poseFlash.until) f.poseFlash = null;
+    if (f.poseFlash && this.time.now >= f.poseFlash.until + (this.actsNext(f) ? FOE_FLASH_GRACE_MS : 0)) f.poseFlash = null;
     const out = !standing(f) || f.down || f.goneAt !== null || this.decided;
+    const breathOut = breathShows(f.breathOut, turn, this.worn(f), this.toBreathTurn(f));
     const pose = out
       ? null
-      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, breathOut: f.breathOut }, (p) => poses.has(p));
+      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, breathOut }, (p) => poses.has(p));
     this.wear(f, pose);
+  }
+
+  // `f`'s own action under way (staged) or waiting for the stage (queued),
+  // its pose (a hold, a CHG's charge) not on yet: a moment's runs over
+  // (FOE_FLASH_GRACE_MS)
+  private actsNext(f: Foe): boolean {
+    return !f.poseHeld && !f.charging && (this.staged === f.sprite || this.atbQueue.includes(foeActor(f.slot)));
+  }
+
+  // ms till `f`'s breath turns to its fall (idle2), null unless it is
+  // rising and running: held (holdBreath), the walk home would wear idle2
+  private toBreathTurn(f: Foe): number | null {
+    // idleBob's one prop (y): a TweenData, none once the tween is destroyed
+    // (its fighter fallen)
+    const d = f.idle?.data?.[0] as Phaser.Tweens.TweenData | undefined;
+    if (!f.idle || f.idle.paused || !d?.isPlayingForward()) return null;
+    return d.duration - d.elapsed;
+  }
+
+  // the pose `f` wears now (its sprite's texture), null for its plain picture
+  private worn(f: Foe): FoePose | null {
+    for (const [pose, key] of f.poses ?? []) if (f.sprite.texture.key === key) return pose;
+    return null;
   }
 
   private wear(f: Foe, pose: FoePose | null): void {

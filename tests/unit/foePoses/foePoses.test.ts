@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BREATH_AHEAD_MS,
   blowPoses,
+  breathShows,
   type FoePose,
   flashTakes,
   POSED_FOES,
@@ -90,6 +92,31 @@ describe("poseNow", () => {
     expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only("charge", "idle2"))).toBe("charge");
     expect(poseNow({ ...still, flash: "hurt", breathOut: true }, only("idle2"))).toBe("idle2");
     expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only())).toBeNull();
+  });
+});
+
+describe("breathShows", () => {
+  test("idle2 put on as the breath turns to its fall, kept while worn", () => {
+    expect(breathShows(true, true, null, null)).toBe(true);
+    expect(breathShows(true, true, "hurt", null)).toBe(true);
+    expect(breathShows(true, false, "idle2", null)).toBe(true);
+  });
+
+  test("not come to mid-fall, nor on the rise", () => {
+    expect(breathShows(true, false, null, null)).toBe(false);
+    expect(breathShows(true, false, "hurt", null)).toBe(false);
+    expect(breathShows(false, true, "idle2", 1700)).toBe(false);
+  });
+
+  test("off another pose just before the turn, straight to idle2 and kept to it", () => {
+    expect(breathShows(false, false, "hurt", BREATH_AHEAD_MS)).toBe(true);
+    expect(breathShows(false, false, "idle2", 16)).toBe(true);
+    expect(breathShows(false, false, "hurt", BREATH_AHEAD_MS + 1)).toBe(false);
+  });
+
+  test("the plain picture keeps to the turn itself, and nothing goes on with the breath held", () => {
+    expect(breathShows(false, false, null, 16)).toBe(false);
+    expect(breathShows(false, false, "attack", null)).toBe(false);
   });
 });
 
