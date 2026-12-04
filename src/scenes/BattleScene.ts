@@ -212,6 +212,26 @@ const HIT_STOP_MS = 100;
 const HIT_STOP_MIN_MS = 70;
 const CRIT_STOP_MS = 150;
 const CRIT_STOP_MIN_MS = 100;
+// A "contact" blow's freeze on contact (foePoses blowPoses: the TROLL KING's
+// club, its attack pose only from the contact on), where a body blow's is
+// HIT_STOP_MS, and a CHG strike's (`heavy`, bossStrike) the longer for its
+// wash (STRIKE_FLASH_MS) over the first frames. The club shows down about
+// 2 frames longer than the freeze, ~180ms (~200), where at HIT_STOP_MS it
+// was 133ms, its first 3-4 frames under the hit's flash on the hero and a
+// CLUB SMASH's under its wash and burst all but the last few (QA). Only the
+// foe's freeze: the hero's flinch and knock-back keep HIT_STOP_MS, the stage
+// moves on at the line's beat (say) as ever and the rest is the walk home's
+// tail; FRENZY's next blow waits out a parried one's reel, longer still.
+// The floors keep 8-9 frames of it at 2x BATTLE SPEED: a "dash" blow's pose
+// shows from its dash on, this one only from the contact.
+const CONTACT_STOP_MS = 140;
+const CONTACT_STOP_MIN_MS = 100;
+const CONTACT_STOP_HEAVY_MS = 160;
+const CONTACT_STOP_HEAVY_MIN_MS = 120;
+// A held pose let go mid-walk (riseFrom) onto a picture this much taller or
+// more is squashed down to the one it leaves and let rise: under it, the
+// swap alone is left (an idle2 a row off)
+const RISE_MIN_SHARE = 0.02;
 // The blow that ends a fight (finishBlow): FIGHT's and LIMIT BREAK's freeze,
 // the shake's multiple, and a slow beat as the last foe goes down (KILL_SLOW
 // of the pace for KILL_SLOW_MS of real time): with it the freeze is ~300ms
@@ -6269,7 +6289,7 @@ export class BattleScene extends Phaser.Scene {
       await this.wait(this.anim(BREATH_LAND_MS));
     }
     // a breath can't be parried, a blow can
-    const parried = !breath && (await this.enemyLunge());
+    const parried = !breath && (await this.enemyLunge(true));
     if (!parried) {
       Sfx.hit();
       Sfx.critical();
@@ -6641,7 +6661,7 @@ export class BattleScene extends Phaser.Scene {
   // before the foe's turn it went on one with none (a HARDEN, a FLEE, an
   // EVADE, an ERUPT), the seen mark spent, a third of new saves' first fight
   // (the SLIME's move is 35%). Not on a thaw's round, which has no PARRY.
-  private async enemyLunge(): Promise<boolean> {
+  private async enemyLunge(heavy = false): Promise<boolean> {
     if (!this.thawing) await this.tip("parry");
     const f = this.foe;
     const foe = this.enemySprite;
@@ -6699,7 +6719,13 @@ export class BattleScene extends Phaser.Scene {
     this.cueKeys();
     const now = performance.now();
     const parried = press != null && now - press <= PARRY_WINDOW_MS;
-    const stop = this.hitStop(false);
+    // a club down longer than a body's (CONTACT_STOP_MS)
+    const stop =
+      blow.contact === blow.dash
+        ? this.hitStop(false)
+        : heavy
+          ? this.anim(CONTACT_STOP_HEAVY_MS, CONTACT_STOP_HEAVY_MIN_MS)
+          : this.anim(CONTACT_STOP_MS, CONTACT_STOP_MIN_MS);
     const back = this.homeMs(startX - foe.x);
     if (parried) {
       // Thrown back off the blade (PARRY_THROW_PX) at once, reeling a beat
@@ -6725,22 +6751,32 @@ export class BattleScene extends Phaser.Scene {
     } else {
       // brought down on contact (TROLL KING: the attack pose for the freeze)
       if (blow.contact !== blow.dash) letGo = this.holdPose(f, blow.contact);
+      // its lean and walk, and its shape and feet apart (riseFrom takes the
+      // second over as it stands up)
+      const rest = { scaleX: scale, scaleY: scale, y: stand.y };
+      const shape = this.tweens.add({ targets: foe, ...rest, delay: stop, duration: back, ease: "Sine.easeInOut" });
+      const held = letGo;
       const home = this.tweens.add({
         targets: foe,
         x: startX,
-        ...this.posed(0, [1, 1], stand),
+        angle: 0,
         delay: stop,
         duration: back,
         ease: "Sine.easeInOut",
         // home in its plain picture: the blow is done as the body leaves
-        // the freeze
-        ...this.letGoOnMove(foe, letGo),
+        // the freeze, and it stands up out of it
+        ...this.letGoOnMove(foe, () => {
+          const from = foe.texture.key;
+          held();
+          this.riseFrom(f, from, shape, rest, stand.feet, home);
+        }),
         onComplete: () => {
-          letGo();
+          held();
           stand.done();
         },
       });
       this.tail(foe, home, stop + back);
+      this.tail(foe, shape, stop + back);
     }
     if (press === null) {
       this.timedLate = now + PARRY_LATE_MS;
@@ -7147,6 +7183,39 @@ export class BattleScene extends Phaser.Scene {
       f.poseHeld = null;
       this.syncPose(f);
     });
+  }
+
+  // `f` let go of a held pose by `walk` mid-way (enemyLunge's walk home) onto
+  // a taller picture than `from`, the one it left: squashed down to that one's
+  // height and let rise to `rest` (its size, `feet` kept on the ground) over
+  // the rest of the walk, `shape` (the tween that had it) stopped for it. The
+  // swap alone threw the TROLL KING's crown 18px up in a frame off its club
+  // down (9 of its 96 rows), and read as bounced up off a hit (QA); the KING
+  // SLIME's 12px.
+  private riseFrom(
+    f: Foe,
+    from: string,
+    shape: Phaser.Tweens.Tween,
+    rest: { scaleX: number; scaleY: number; y: number },
+    feet: number,
+    walk: Phaser.Tweens.Tween,
+  ): void {
+    const sprite = f.sprite;
+    if (sprite.texture.key === from || !sprite.active) return;
+    const tall = (key: string): number => {
+      const body = footingOf(this, battleSource(key));
+      return body.feet - body.head;
+    };
+    const share = tall(from) / tall(sprite.texture.key);
+    // the walk's x: what is left of it in real ms (clearTail may hurry it)
+    const d = walk.data?.[0] as Phaser.Tweens.TweenData | undefined;
+    const left = d ? (d.duration - d.elapsed) / Math.max(walk.timeScale, 1e-3) : 0;
+    if (share > 1 - RISE_MIN_SHARE || left <= TWEEN_LAG_MS) return;
+    shape.stop();
+    sprite.scaleY *= share;
+    sprite.y = rest.y - feet * (sprite.scaleY - rest.scaleY);
+    const rise = this.tweens.add({ targets: sprite, ...rest, duration: left, ease: "Sine.easeOut" });
+    this.tail(sprite, rise, left);
   }
 
   // `f` in `pose` for the next `ms` (scene time), over another moment's
