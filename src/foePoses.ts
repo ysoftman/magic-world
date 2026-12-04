@@ -27,10 +27,12 @@ export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
  * pose on (blowPoses). A new one is a row in POSED_FOES and its two textures
  * a pose (above); a pose left out of `poses`, or not baked, is never asked
  * for and the foe keeps its plain picture then.
- * - idle2: the breathing's other half (BattleScene's idleBob), drawn
- *   settled (lower and wider): the plain picture as the body rises, this as
- *   it sinks back. None under the OS's reduced motion, which stops the
- *   breathing.
+ * - idle2: the breathing's other half (BattleScene's idleBob), another
+ *   drawing of the body at rest: the plain picture as the body rises, this
+ *   as it sinks back. Not drawn wider: the KING SLIME's sits two rows (of
+ *   96) lower and drawn in, its middle rows 4-11% narrower; the TROLL
+ *   KING's differs from its crown (a row higher) to its chest only. None
+ *   under the OS's reduced motion, which stops the breathing.
  * - charge: wound up for a CHG strike (bossTell) until it lunges
  *   (bossStrike), and drawing itself up for a blast (foeRear); a "contact"
  *   blow's draw-back and dash too.

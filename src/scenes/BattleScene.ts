@@ -7003,8 +7003,8 @@ export class BattleScene extends Phaser.Scene {
 
   // The foe's breathing (idleBob) in two drawings: its plain picture as the
   // bob rises (from its first start, and again from each turn at the
-  // bottom) and idle2 (foePoses.ts), drawn settled, as it sinks back from
-  // the top. Swapped where the bob turns and is slowest, one drawing a
+  // bottom) and idle2 (foePoses.ts), the body at rest drawn otherwise, as it
+  // sinks back from the top. Swapped where the bob turns and is slowest, one drawing a
   // breath's 1.7-2.4s each way, under the action's and the moment's poses
   // (poseNow). None under the OS's reduced motion, which has no breathing.
   private breathPoses(f: Foe): void {
