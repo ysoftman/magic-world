@@ -7,23 +7,28 @@
 // too, and the gear's tiers.
 //
 // The hero is its 32-cell front grid's layout doubled (art/hero.ts: the
-// sheet's two-head swordsman, a cell (x, y) there the cells (2x..2x+1,
-// 2y..2y+1) here), drawn by Scale2x across the outline only, so its
-// diagonals step by a cell, the outer outline then thinned back to one cell,
-// and detailed by hand: the hair from its tallest spike (row 2) to the chin
-// (row 31, 52% of the 58-row height), the fists (rows 42-45, cells 18-23 and
-// 40-45, the gear's grip on them, ui/HeroGear.ts) and the soles (row 59, the
-// battle's footing reads the 32-cell art) where the 32-cell art has them, and
-// the gear's grip still its centre cells (32..33, 32..33). The gear is the
-// old 64-cell art: only where it sits changed.
+// walking sheet's two-head swordsman, a cell (x, y) there the cells
+// (2x..2x+1, 2y..2y+1) here) and never past it: statusFx.ts reads the body's
+// cells off the 32-cell art and only their colours off this one. The head
+// (rows 2-31, 52% of the 58-row height) is the sheet's front frame sampled
+// at this density through the same squash the 32-cell head has, each cell's
+// shade from the sheet within the colours the 32-cell cell has (hair stays
+// hair, so a look recolours it), the outline thinned to one cell and the
+// eyes finished by hand; the body is the 32-cell body doubled, the outer
+// outline thinned to one cell, and detailed by hand. The fists (rows 42-45,
+// cells 20-25 and 38-43, the gear's grip on them, ui/HeroGear.ts) and the
+// soles (row 59, the battle's footing reads the 32-cell art) are where the
+// 32-cell art has them, and the gear's grip still its centre cells (32..33,
+// 32..33). The gear is the old 64-cell art: only where it sits changed.
 //
-// - the hero (hero-down-0, the frame the battle shows, flipped): pointed
-//   spikes with a glint (I) on each lit clump; almond eyes, a lash over the
-//   iris with a glint (w) in it; a small mouth (m) and the jaw shaded (S); a
-//   scarf lit at its left (R), pauldrons rimmed in gold, the chest plate's
-//   shade (V), fists lit from the top left, a buckle with its shade (Y), the
-//   boots' gold cuffs shaded under, the cape lit down its left edge (R) and
-//   shaded down its right (C). Its shades follow the look (heroShades).
+// - the hero (hero-down-0, the frame the battle shows, flipped, so it looks
+//   at the foes): the sheet's spikes and their lit clumps (H); eyes of a lash
+//   over the iris with a glint (w) at its top left; a small mouth (m); a
+//   scarf lit at its left (R), pauldrons trimmed in gold with its shade (Y),
+//   the chest plate's shade (V), the arms parted from the chest by a line,
+//   fists lit from the top left, a buckle with its shade (Y), gold on the
+//   knees, the cuffs shaded (Y), the cape lit down its outer edges (R) and
+//   folded (C). Its shades follow the look (heroShades).
 // - the blade (equip-*-sword): a lit edge, a fuller (v) down the middle, a
 //   dark back edge (d); a cross-guard with a lit and a shaded edge (G); the
 //   grip wrapped (B) and a round pommel.
@@ -38,70 +43,70 @@
 export const HERO_HEAD_64 = [
   "................................................................",
   "................................................................",
-  ".................................kk.............................",
-  "................................khhk............................",
-  "....................kk........kkhhhk.........kk.................",
-  "....................kk........khhhhk........khhk................",
-  "..................kkhhkk....kkhhIHddkk....kkhhhk................",
-  "..................khhhhk....khhhHHdddk....khhhhk................",
-  "................kkhhhhhk..kkhhHHhhhhddkk..khhhhhkk..............",
-  "................khhhhhhk..khhhHHhhhhdddk..khhhhhhk..............",
-  "..............kkhhIHhhhhkkhhIHhhhhhhhhddkkhhhhhhddkk............",
-  "..............khhhHHhhhhhhhhHHhhhhhhhhddhhhhhhhhdddk............",
-  "............kkhhIHHHhhhhhhHHIHhhhhhhhhhhhhhhhhhhhhddkk..........",
-  "............kdhhHHHHhhhhhhHHHHhhhhhhhhhhhhhhhhhhhhdddk..........",
-  "..........kkddHHHHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdddddk..........",
-  "..........kdddHHHHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdddddk..........",
-  "..........kdddhhhhhhddhhhhhhhhddhhhhhhhhddhhhhhhdddddk..........",
-  "..........kkddhhhhhhddhhhhhhhhddhhhhhhhhddhhhhhhddddkk..........",
-  "............kdddhhhhddhhhhhhddhhhhhhddhhhhhhddhhdddk............",
-  "............kdddhhhhddhhhhhhddhhhhhhddhhhhhhddhhdddk............",
-  "..........kkddhhhhddhhhhssddhhhhhhhhddsshhhhddhhhhddkk..........",
-  "..........kkddhhhhddhhhhssddhhhhhhhhddsshhhhddhhhhddkk..........",
-  "............kdddhhddsskkkssssssshhssssskkkssddhhdddk............",
-  "............kdddhhddsskkkksssssshhsssskkkkssddhhdddk............",
-  "............kdddhhSSsskwkissssssssssssiwkkssSShhdddk............",
-  "............kkddhhSSsskiiissssssssssssiiikssSShhddkk............",
-  "..............kdddSSssiiiissssssssssssiiiissSSdddk..............",
-  "..............kkddSSssSiiissssssssssssiiiSssSSddkk..............",
-  "................kdddSSsssssssssmmsssssssssSSdddk................",
-  "................kkddSSssssssssssssssssssssSSddkk................",
-  "................kkkkkSSSSSSSSSSSSSSSSSSSSSSkkkkk................",
-  "................kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk................",
+  "............................kkkk................................",
+  "............................kdkk................................",
+  "..........................kkddkkkk........kkkkkk................",
+  "..........................khhhdkkk........khddkk................",
+  "........................kkhhhhdkkdkk....kkhhdddk................",
+  "........................khhhhhhdkkhk....kkkhdddk................",
+  "................kkkk..kkhhHhhhhddhhhkkkkdkkkdddk................",
+  "................kdhk..khhHHhhhhdhhhhhhhhddddkkdk................",
+  "................khhhkkhhhhHhhhhhhhhhhhhhhhhhhdddkkkkkk..........",
+  "................khhhhhhhhhhhhhhhhhhhhhhhhhhhhhddddkdkk..........",
+  "............kkkkddhhhhhhhhhhhhhhhhhhhHhhhhhhhhhddkkddk..........",
+  "............kkkkkddhhhhhhHhhhhhhhhhhHHHHhhhhhhdddkdddk..........",
+  "..............khhhhhhhhhHHhhhhhhhhHHHHHHHHhhhddkkhdddk..........",
+  "..............khhhhHHhhHHHHHHhhhhHHHHHHHHHhhhhddkkdddk..........",
+  "............kkdhhhHHhhhHHHHhhhhhhhhhHHHHhhhhhhhdddkkddkk........",
+  "............kkkdhHHhhhhhhHHhhhhhhhhhhHhhhhhhhhhhdddkkddk........",
+  "..........kkdkdhhHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhdddddkddk........",
+  "..........kkkkdhhhhhhddhhhhhhhddhhhhhhhhhhhhhdddddkkddkk........",
+  "............kdddhhhhddSdhhhhhdSddhhhhhhhhhhhhdddkkkddk..........",
+  "............kkddhhhhdSSshhhhhSSshhdhhhhhhhhhhdddkhddkk..........",
+  "..............kdhhhdkSssshhhhsssSdddhhhhdhhhhdhdkddk............",
+  "..............kddddkkkkssshdsskkkkkdhhhhddhhhdddkdkk............",
+  "..............kddddkkkksssssskkkkkSShhhddddhdddddk..............",
+  "..............kkddkkwkisssssskwkiisShhhdSSddddddkk..............",
+  "................kdkkiiisssssskiiiisshhddSsdddddk................",
+  "................kkkSiiisssssssiiiSsshdhSSsddddkk................",
+  "..................ksssssssssssssssSSSSSSSddddk..................",
+  "..................kkSssssmmsssssssssSHkkkdddkk..................",
+  "....................kssssssssssssssShdkkkkdk....................",
+  "....................kkkkkkkkkkkkkkkkkkkkkkkk....................",
 ];
 
 export const HERO_TORSO_64 = [
-  "..............kkRRRRccCCCCCCCCCCCCCCCCCCCCcccccckk..............",
-  "..............kcRRccccCCCCCCCCCCCCCCCCCCCCccccccck..............",
-  "............kkccckwwwwTTkCCCccccccccCCCkTTwwwwkccckk............",
-  "............kccckkwwwwTTkkCCccccccccCCkkTTwwwwkkccck............",
-  "..........kkcccckkyyyyyyuuwwwwwwwwwwwwuuyyyyyykkcccckk..........",
-  "..........kccccckkTTTTttuuwwwwwwwwwwwwuuttTTTTkkccccck..........",
-  "..........kccccckkTTttttuuttVVwwwwVVttuuttttTTkkccccck..........",
-  "..........kccccckkTTttttuuttVVwwwwVVttuuttttTTkkccccck..........",
-  "........kkccccUUkkTTttttuuttttttttttttuuttttTTkkUUcccckk........",
-  "........kcRcccUUkkTTttttuuttttttttttttuuttttTTkkUUcccCck........",
-  "........kcRcccUUkksssssSkkttttttttttttkkSssssskkUUcccCck........",
-  "........kcRcccUUkkssssSSkkttttttttttttkkSSsssskkUUcccCck........",
-  "........kcRcccUUkkSSSSSSkkbbbbyyyybbbbkkSSSSSSkkUUcccCck........",
-  "........kcRcccUUkkkSSSSkkkbbbbyYYybbbbkkkSSSSkkkUUcccCck........",
+  "......................kRccccCcccccCCCCkkRccckk..................",
+  "......................kRcccCCccccCCCCCkkRcccck..................",
+  "..................kkkkTtkkCCccccCCkkVTTtkkRccckk................",
+  "..................kcTTtukkCCccccCCkkTTtukkRcccck................",
+  "................kkRcTyyyYtuuVVwwwwVVuuTyyyYtkkRckkkk............",
+  "................kcRcTTtttuuVVwwwwwwVuuTTtttukkRcccck............",
+  "................kcRcTTttukttTTwwVVtttukTtttukkRccccckk..........",
+  "................kcRcTtttuktttTTVVttttukTtttukkRcccccck..........",
+  "..............kkcRccttttukutttttttttuukttttukkUURcccck..........",
+  "..............kccRccutttukuutttttttuuukutttukkUURcccck..........",
+  "..............kcRckksssssSkktttttttukksssssSkkUURcccck..........",
+  "..............kcRckkssssSSkkutttttuukkssssSSkkUURcccck..........",
+  "..............kcRCkkSSSSSSkkbByyyYbbkkSSSSSSkkUURcccck..........",
+  "..............kCRCkkkSSSSkkkbbyYYYbbkkkSSSSkkkUURcccck..........",
 ];
 
 export const HERO_LEGS_64 = [
-  "......kkccRcUUUUkkkkkkkkkuttttttttttttukkkkkkkkkUUUUcCcckk......",
-  "......kcccRcUUUUUkkkkkkkuuttttttttttttuukkkkkkkUUUUUcCccck......",
-  "......kcccRcUUUUUkkkttttyyttttttttttttyyttttkkkUUUUUcCccck......",
-  "......kcccRcUUUUUUUkttttyyttttttttttttyyttttkUUUUUUUcCccck......",
-  "......kcccRcUUUUUUUUkkppppppppttttppppppppkkUUUUUUUUcCccck......",
-  "......kcccRcUUUUUUUUkkppppppppkkkkppppppppkkUUUUUUUUcCccck......",
-  "......kcccRcUUUUUUUkkyyyyyyypk....kpyyyyyyykkUUUUUUUcCccck......",
-  "......kcccRcUUUUUUkkYYYYYYYYYk....kYYYYYYYYYkkUUUUUUcCccck......",
-  "......kcccRcUUUUUUkkbbBBbbbbbk....kbbbbbBBbbkkUUUUUUcCccck......",
-  "......kkccRcUUUUUkkbbbBBbbbbbk....kbbbbbBBbbbkkUUUUUcCcckk......",
-  "........kccccckkUbbbbbBBbbbbbk....kbbbbbBBbbbbbUkkccccck........",
-  "........kkccckkkkkbbbbBBbbbkbk....kbkbbbBBbbbbkkkkkccckk........",
-  "..........kccckk..kbbbBBbbbbkk....kkbbbbBBbbbk..kkccck..........",
-  "..........kkkkkk..kkkkkkkkkkkk....kkkkkkkkkkkk..kkkkkk..........",
+  "..............kCCCCkkkkkkkppppppppppppkkkkkkkkUUUUcccckk........",
+  "..............kkCCkkkkkkkkppppppppppppkkkkkkkkUUUUccccck........",
+  "................kk..kpppppppppuuppppppppkkUUUUUURcccCCCk........",
+  "................kk..kppyypppppuupppppyypkkUUUUUURcccCCCk........",
+  "....................kpppppppppkkppppppppkkUUUUUURcccCCCk........",
+  "....................kpppppppppkkppppppppkkUUUUUURcccCCkk........",
+  "....................kyyyyyyyyykkyyyyyyyykkUUUUccccCCCk..........",
+  "....................kYYYYYYYYYkkYYYYYYYYkkUUUUccccCCkk..........",
+  "....................kbbbBBbbbbkkbbbbBBbbkkkkUUccCCCk............",
+  "....................kbbbBBbbbbkkbbbbBBbbkkkkUUccCCCk............",
+  "..................kkbbbbBBbbbbkkbbbbBBbbbbkkUUccCCkk............",
+  "..................kbbbbbBBbbbbkkbbbbBBbbbbkkkkkkkkkk............",
+  "..................kkbbbbBBbbbbkkbbbbBBbbbbkk....................",
+  "..................kkkkkkkkkkkkkkkkkkkkkkkkkk....................",
   "................................................................",
   "................................................................",
   "................................................................",

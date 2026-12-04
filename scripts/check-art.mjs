@@ -85,6 +85,7 @@ const ALIAS = {
   front: ["HERO_LEGS_32", "HERO_STEP_A_32", "HERO_STEP_B_32"],
   back: ["HERO_BACK_LEGS_32", "HERO_BACK_STEP_A_32", "HERO_BACK_STEP_B_32"],
   side: ["HERO_SIDE_STRIDE_A_32", "HERO_SIDE_PASS_A_32", "HERO_SIDE_STRIDE_B_32", "HERO_SIDE_PASS_B_32"],
+  sideTorso: ["HERO_TORSO_SIDE_FLY_32", "HERO_TORSO_SIDE_32", "HERO_TORSO_SIDE_FLY_B_32"],
 };
 const expand = (expr) => {
   const names = [];
@@ -611,26 +612,37 @@ for (const [key, , palette] of hdPx) {
 // to the chin) 49-55% of the standing height, the feet on the row the
 // battle's footing reads (29 of 32 cells, 59 of 64), the back and side views
 // as tall as the front, every walk frame ending on the feet row. Stacked head
-// + torso + legs as drawHero does, each view with its own torso and legs.
+// + torso + legs as drawHero does, each view with its own torso and legs (the
+// side's walk pairs a torso with each legs, in drawHero's order).
 {
   const span = (rows) => {
     const ys = rows.map((r, i) => ([...r].some((c) => c !== TRANSPARENT) ? i : -1)).filter((i) => i >= 0);
     return [ys[0], ys[ys.length - 1]];
   };
   const stackOf = (...names) => names.flatMap((n) => grids.get(n) ?? fail(`hero grid ${n} missing`) ?? []);
-  // [label, feet row, the front head every head spans like, [head, torso, legs[]] per view]
+  const pairs = (torso, legs) => legs.map((l) => [torso, l]);
+  // [label, feet row, the front head every head spans like, [head, [torso, legs][]] per view]
   const sets = [
     [
       "32-cell",
       29,
       "HERO_HEAD_32",
       [
-        ["HERO_HEAD_32", "HERO_TORSO_32", ALIAS.front],
-        ["HERO_UP_HEAD_32", "HERO_TORSO_BACK_32", ALIAS.back],
-        ["HERO_SIDE_HEAD_32", "HERO_TORSO_SIDE_32", ALIAS.side],
+        ["HERO_HEAD_32", pairs("HERO_TORSO_32", ALIAS.front)],
+        ["HERO_UP_HEAD_32", pairs("HERO_TORSO_BACK_32", ALIAS.back)],
+        [
+          "HERO_SIDE_HEAD_32",
+          [
+            ["HERO_TORSO_SIDE_FLY_32", "HERO_SIDE_STRIDE_A_32"],
+            ["HERO_TORSO_SIDE_32", "HERO_SIDE_PASS_A_32"],
+            ["HERO_TORSO_SIDE_FLY_B_32", "HERO_SIDE_STRIDE_B_32"],
+            ["HERO_TORSO_SIDE_32", "HERO_SIDE_PASS_B_32"],
+            ["HERO_TORSO_SIDE_32", "HERO_SIDE_STAND_32"],
+          ],
+        ],
       ],
     ],
-    ["64-cell", 59, "HERO_HEAD_64", [["HERO_HEAD_64", "HERO_TORSO_64", ["HERO_LEGS_64"]]]],
+    ["64-cell", 59, "HERO_HEAD_64", [["HERO_HEAD_64", [["HERO_TORSO_64", "HERO_LEGS_64"]]]]],
   ];
   for (const [label, feet, front, views] of sets) {
     if (!grids.has(front)) {
@@ -638,10 +650,10 @@ for (const [key, , palette] of hdPx) {
       continue;
     }
     const [top, headBottom] = span(grids.get(front));
-    for (const [head, torso, legSets] of views) {
+    for (const [head, stacks] of views) {
       const [t, b] = span(grids.get(head) ?? []);
       if (t !== top || b !== headBottom) fail(`${head} spans rows ${t}-${b}, not ${top}-${headBottom} like ${front}`);
-      for (const legs of legSets) {
+      for (const [torso, legs] of stacks) {
         const rows = stackOf(head, torso, legs);
         const [, bottom] = span(rows);
         if (bottom !== feet) fail(`${legs} ends on row ${bottom} of the ${label} hero, not the feet row ${feet}`);

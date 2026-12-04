@@ -18,21 +18,24 @@ interface Place {
 // y) of the 32-cell hero at 2 * (x - 16), 2 * (y - 16) px (the hero's texture
 // is 64px, its middle px 32, the gear's grip cell px 32-33); a mirrored gear
 // sprite's grip is cell 15, so 2 * (x - 15) across. The fists hang at the
-// hips, row 21 (art/hero.ts): cells 10 and 21 facing the camera, so the
-// shield (16x20px) hangs at the left fist over the arm and the cape and the
-// blade rises from the right one up and out, past the head's spikes (the
-// head is 22 cells wide, the blade clears it by its rows). From behind the
-// shield is slung on the back over the cape and the blade is behind the body.
-// Side on, the face turned three quarters, the near fist (cell 11) holds the
-// shield over the body and the far one (cell 21) the blade, which rises in
-// front of the face's far side rather than across it.
+// hips, row 21 (art/hero.ts): cells 11 and 20 facing the camera, mirror
+// images about the middle, as they must be: the battle draws that frame
+// flipped with the gear here unflipped (battle syncGear). The shield (16x20px)
+// hangs at the left fist over the arm and the cape and the blade rises from
+// the right one up and out, past the head's spikes. From behind the near
+// fist shows at the right (cell 23, row 20) with the blade behind the body,
+// and the shield is slung on the back over the cape. Side on, the face
+// turned three quarters, the fists are held in front, the same in every walk
+// frame: the near one at the belly (cell 17) holds the shield over the body
+// and the far one at the front (cell 20) the blade, which rises in front of
+// the face's far side.
 // The 64-cell battle hero (art/hdHero.ts) has the same hands at the same px
 // offsets doubled (battle syncGear), so a change here moves it too.
 export const GEAR_LAYOUT: Record<Facing, { weapon: Place; shield: Place }> = {
-  down: { weapon: { x: 10, y: 10, flip: false, above: true }, shield: { x: -12, y: 10, flip: false, above: true } },
-  up: { weapon: { x: 10, y: 10, flip: false, above: false }, shield: { x: 0, y: 8, flip: false, above: true } },
-  right: { weapon: { x: 10, y: 10, flip: false, above: true }, shield: { x: -10, y: 10, flip: false, above: true } },
-  left: { weapon: { x: -10, y: 10, flip: true, above: true }, shield: { x: 10, y: 10, flip: true, above: true } },
+  down: { weapon: { x: 8, y: 10, flip: false, above: true }, shield: { x: -10, y: 10, flip: false, above: true } },
+  up: { weapon: { x: 14, y: 8, flip: false, above: false }, shield: { x: 0, y: 8, flip: false, above: true } },
+  right: { weapon: { x: 8, y: 10, flip: false, above: true }, shield: { x: 2, y: 10, flip: false, above: true } },
+  left: { weapon: { x: -8, y: 10, flip: true, above: true }, shield: { x: -2, y: 10, flip: true, above: true } },
 };
 
 type GearSprite = Phaser.GameObjects.Sprite;

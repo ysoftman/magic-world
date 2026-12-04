@@ -50,231 +50,268 @@ const HERO_PALETTE = {
 };
 
 // The hero on a 32-cell grid, drawn at ART_PX (2px), so its texture is the
-// same 64px as every other sprite's: the sheet's young swordsman, a two-head
-// chibi. 29 rows from the hair's tallest spike (row 1) to the soles (row 29,
-// where the battle's footing and the shadow read the feet), the head 15 of
-// them (52%) down to the chin's outline (row 15), spiky hair over a face of
-// big eyes (two cells wide, three tall: a dark lash over the iris); a scarf
-// under the chin (row 16), pauldrons, a chest plate and the arms hanging to
-// fists at the hips (rows 21-22, cells 9-11 and 20-22: a fist's grip is what
-// ui/HeroGear.ts puts the gear on), the belt (row 22), the armour's skirt with
-// its gold (23-24), short legs and the boots with gold cuffs (25-29). The
-// cape hangs from the shoulders behind it all, red outside and lined in the
-// armour's deepest shade, its hem at row 28. Symmetric about the texture's
-// middle (cells 15|16) but for the hair's spikes.
+// same 64px as every other sprite's: the walking sheet's swordsman (2026-12,
+// its frames redrawn on this grid a sheet pixel a cell, the head squashed and
+// the body stretched to the game's two-head chibi). 29 rows from the hair's
+// tallest spike (row 1) to the soles (row 29, where the battle's footing and
+// the shadow read the feet), the head 15 of them (52%) down to the chin's
+// outline (row 15): a wild crown of spikes over a face turned three quarters
+// to the left, big eyes (two cells wide, three tall: a dark lash over the
+// iris), the near one by the ear; a scarf under the chin (rows 16-17),
+// pauldrons trimmed in gold, a chest plate and the arms hanging to fists at
+// the hips (rows 21-22, cells 10-12 and 19-21, mirror images about the
+// texture's middle (cells 15|16): the battle draws this frame flipped with the
+// gear unflipped, ui/HeroGear.ts), the belt (row 22), short legs and the
+// boots with gold cuffs (26-29). The cape hangs from the shoulders behind it
+// all, red outside and lined in the armour's deepest shade, swept to the
+// right as the sheet draws it.
 // Head, torso and legs stack as 16 + 7 + 9 rows (the legs' last two rows
-// empty), so a walk frame swaps the legs alone: the front and the back step
-// one boot up a row at a time (stand, left, stand, right), the side strides
-// and passes. The back is the hair from behind over the whole cape, the
-// boots' heels under its hem; the side is the face turned three quarters to
-// the right (the left is it mirrored), the cape trailing behind.
+// empty), so a front or back walk frame swaps the legs alone, one boot up a
+// row at a time (stand, left, stand, right): the sheet's front frames stand
+// and its back has one straight view. The back is the hair from behind over
+// the cape, the near fist at its right, the boots' heels under its hem. The
+// side (the left is it mirrored) is the face three quarters to the right over
+// a torso and legs of 8 + 8 rows taken from the sheet's run: the fists held
+// at the belly and the front, the cape trailing and lifting on the strides.
 const HERO_HEAD_32 = [
   "................................",
-  "................kk..............",
-  "..........k....khk....kk........",
-  ".........khk..khHdk..khk........",
-  "........khhk.khHhhdk.khhk.......",
-  ".......khHhhkhHhhhhdkhhhdk......",
-  "......khHHhhhHHhhhhhhhhhhdk.....",
-  ".....kdHHhhhhhhhhhhhhhhhddk.....",
-  ".....kdhhhdhhhhdhhhhdhhhddk.....",
-  "......kdhhdhhhdhhhdhhhdhdk......",
-  ".....kdhhdhhsdhhhhdshhdhhdk.....",
-  "......kdhdskkssshsskksdhdk......",
-  "......kdhSskissssssiksShdk......",
-  ".......kdSsiissssssiisSdk.......",
-  "........kdSsssssSssssSdk........",
-  "........kkkkkkkkkkkkkkkk........",
+  "..............kk................",
+  ".............khdk....kkk........",
+  "............khHhdk..khdk........",
+  "........kk.khHHhhdkkhhdk........",
+  "........khkhHHhhhhdhhhhdkkk.....",
+  "......kkhhHHhhhhhdhhHhhhhdk.....",
+  ".......khHHhhhhhdhhHHhhhhdk.....",
+  "......kdhHhhhhhdhhhhhhhhhhdk....",
+  ".....kddhhhdhhdhhhdhhhdhhddk....",
+  "......kdhhdshhsdhhdhhhdhhdk.....",
+  ".......kdhkksssskkssSdhhdk......",
+  ".......kddkisssikssSSdhdk.......",
+  "........kdiisssiissSSddk........",
+  ".........kSsssssssSkddk.........",
+  "..........kkkkkkkkkkkk..........",
 ];
 
 const HERO_UP_HEAD_32 = [
   "................................",
-  "................kk..............",
-  "..........k....khk....kk........",
-  ".........khk..khHdk..khk........",
-  "........khhk.khHhhdk.khhk.......",
-  ".......khHhhkhHhhhhdkhhhdk......",
-  "......khHHhhhHHhhhhhhhhhhdk.....",
-  ".....kdHHhhhhhhhhhhhhhhhddk.....",
-  ".....kdhhhdhhhhdhhhhdhhhddk.....",
-  "......kdhhdhhhdhhhdhhhdhdk......",
-  ".....kdhhhdhhhdhhdhhhdhhhdk.....",
-  "......kdhhdhhhdhhdhhhdhhdk......",
-  "......kdhSdhhdhhhhdhhdShdk......",
-  ".......kdShdhhddddhhdhSdk.......",
-  "........kddhddhddhddhddk........",
-  "........kkkkkkkkkkkkkkkk........",
+  "...........kk...................",
+  "..........khdk.......kk.........",
+  "..........khhdk...kkkk..........",
+  "........kkkhHhhkkkkhhdk.kk......",
+  ".........khHHhhhhhhhhhhkkk......",
+  ".........khHhhhhhhhHhhhhdk......",
+  "......kkkhhhhhhhhHHhhhhhdkk.....",
+  ".......kdhhhdhhhhhhhhhhhhddk....",
+  "........kdhhhhdhhhhhdhhhhdk.....",
+  ".......kddhhdhhhhdhhhhdhhdk.....",
+  "........kddhdhhdhhhdhhdhdk......",
+  ".........kddhddhhddhhddhdk......",
+  "..........kddddhddddhdddk.......",
+  "...........kddddddddddSk........",
+  "...........kkkkkkkkkkkkk........",
 ];
 
 const HERO_SIDE_HEAD_32 = [
   "................................",
-  "...............kk...............",
-  ".........kk...khdk..kk..........",
-  "........khk..khHhdk.khk.........",
-  ".......khhk.kHhhhdkkhhdk........",
-  "......khHhhkhHHhhhhhhhhdk.......",
-  "....kkhHHhhhHHhhhhhhhhhhdk......",
-  "...khhHHhhhhhhhhhhhhhhhhhdk.....",
-  "....kdhhhdhhhhdhhhhhhhhhhhdk....",
-  "...kddhhdhhhhdhhhhhdhhhdhhkk....",
-  "....kdhhhdhhhdhhhshhshhhkk......",
-  ".....kdhhdhhhdsskkshsksk........",
-  "......kdhhdhSssskisssiSk........",
-  ".......kdhdhSsssiisssiSk........",
-  "........kdhdSsssssssSSk.........",
-  ".........kkkkkkkkkkkkk..........",
+  "................kk..............",
+  "..........kk...khdk.............",
+  "..........khk..khhdk..kk........",
+  "..........khhkkhHhhdkkhk........",
+  ".......kk.khHhhHHhhhhhhhk.......",
+  ".......khkhHHhhhhhhhHhhhhk......",
+  "........khHHhhhhhhhHHhhhhdkk....",
+  ".......kdhHhhhhhdhhhhhhhhdk.....",
+  "......kddhhhhdhhhhhdhhhhhdk.....",
+  ".......kdhhdhhhdhhsdhhshdk......",
+  "........kddhdhdSskkkskksk.......",
+  "........kddhSsssskissiksk.......",
+  ".........kddSssssiissiisk.......",
+  "..........kdSSssssssssSk........",
+  "...........kkkkkkkkkkkk.........",
 ];
 
 const HERO_TORSO_32 = [
-  ".......kcccCCCCCCCCCCccck.......",
-  "......kckwwTkCccccCkTwwkck......",
-  ".....kcckTTtuwwwwwwutTTkcck.....",
-  ".....kcckTttutTwwTtuttTkcck.....",
-  "....kccUkTttuttttttuttTkUcck....",
-  "....kccUksSSkttttttkSSskUcck....",
-  "....kccUkSSSkbbyybbkSSSkUcck....",
+  "...........kccccccCkcck.........",
+  ".........kkTkCccCkTTkcck........",
+  "........kctytuVwwVutytkckk......",
+  "........kcTtutTwVttutTkccck.....",
+  ".......kccttuttttttuttkUcck.....",
+  ".......kcksSSkttttksSSkUcck.....",
+  ".......kckSSSkbyybkSSSkUcck.....",
 ];
 
 const HERO_TORSO_BACK_32 = [
-  ".......kcccccccccccccccck.......",
-  "......kcccccccccccccccccck......",
-  "......kcccccCccccccCccccck......",
-  ".....kccccccCccccccCcccccck.....",
-  ".....kcccCccCccccccCccCccck.....",
-  ".....kcccCccCccccccCccCccck.....",
-  "....kccccCcccCccccCcccCcccck....",
+  "..........kcccccCccccck.........",
+  ".........ktcccccCcccccTk........",
+  ".........ktccccCccCcccytk.......",
+  "........kkcccccCccCcccktk.......",
+  "........kccccCcccCccccksSk......",
+  ".......kCcccCccccCcccckSSk......",
+  ".......kccccCcccCccccCkkk.......",
 ];
 
 const HERO_TORSO_SIDE_32 = [
-  ".......kkkcccCCCCCCcckk.........",
-  "......kcckwwTkCcccckTkck........",
-  ".....kccckTTtuwwwtttukck........",
-  ".....kccckTttutTwttttuck........",
-  "....kcccUkTttuttttttuSk.........",
-  "....kcccUksSSkttttttusk.........",
-  "....kcccUkSSSkbbbbybbkk.........",
+  "........kkkcckVwTkcccCk.........",
+  "....kkkkcccckTVTtkccCk..........",
+  "....kccccccUktTttuttTk..........",
+  "....kcccccUUkttTtuttTk..........",
+  "....kccccUUUkuttkttssk..........",
+  "....kcccUUUUkuukssSkSSk.........",
+  "....kccUUUkktuukSSSkkk..........",
+  "....kkkkUk.kbbbkkkkkkk..........",
+];
+
+// the side's strides: the same torso, the cape lifted behind it (two ways,
+// so the strides don't repeat each other)
+const HERO_TORSO_SIDE_FLY_32 = [
+  "........kkkcckVwTkcccCk.........",
+  "...kkkkkcccckTVTtkccCk..........",
+  "..kccccccccUktTttuttTk..........",
+  "..kCccccccUUkttTtuttTk..........",
+  "...kkCcccUUUkuttkttssk..........",
+  ".....kkkcUUUkuukssSkSSk.........",
+  "........kUUktuukSSSkkk..........",
+  "........kkkkbbbkkkkykk..........",
+];
+
+const HERO_TORSO_SIDE_FLY_B_32 = [
+  "........kkkcckVwTkcccCk.........",
+  "....kkkkcccckTVTtkccCk..........",
+  "..kkcccccccUktTttuttTk..........",
+  "..kCcccccCUUkttTtuttTk..........",
+  "..kCcccccUUUkuttkttssk..........",
+  "...kkkcccUUUkuukssSkSSk.........",
+  "......kkkUUktuukSSSkkk..........",
+  "........kkkkbbbkkkkykk..........",
 ];
 
 // standing, and each boot a row up
 const HERO_LEGS_32 = [
-  "...kccUUkkkkuttttttukkkkUUcck...",
-  "...kccUUUkttyttttttyttkUUUcck...",
-  "...kccUUUUkppppkkppppkUUUUcck...",
-  "...kccUUUkyyyyk..kyyyykUUUcck...",
-  "...kccUUUkbBbbk..kbbBbkUUUcck...",
-  "....kcckkbbBbbk..kbbBbbkkcck....",
-  ".....kkk.kkkkkk..kkkkkk.kkk.....",
+  ".......kCkkkkppppppkkkkUUcck....",
+  "........k.kppppuppppkUUUccCk....",
+  "..........kppppkppppkUUUccCk....",
+  "..........kyyyykyyyykUUccCk.....",
+  "..........kbBbbkbbBbkkUcCk......",
+  ".........kbbBbbkbbBbbkkkkk......",
+  ".........kkkkkkkkkkkkk..........",
   "................................",
   "................................",
 ];
 
 const HERO_STEP_A_32 = [
-  "...kccUUkkkkuttttttukkkkUUcck...",
-  "...kccUUUkttyttttttyttkUUUcck...",
-  "...kccUUUkyyyykkkppppkUUUUcck...",
-  "...kccUUUkbBbbk..kyyyykUUUcck...",
-  "...kccUUUkbbBbk..kbbBbkUUUcck...",
-  "....kcckkkkkkkk..kbbBbbkkcck....",
-  ".....kkk.........kkkkkk.kkk.....",
+  ".......kCkkkkppppppkkkkUUcck....",
+  "........k.kppppuppppkUUUccCk....",
+  "..........kyyyykppppkUUUccCk....",
+  "..........kbBbbkyyyykUUccCk.....",
+  ".........kbbBbbkbbBbkkUcCk......",
+  ".........kkkkkkkbbBbbkkkkk......",
+  "...............kkkkkkk..........",
   "................................",
   "................................",
 ];
 
 const HERO_STEP_B_32 = [
-  "...kccUUkkkkuttttttukkkkUUcck...",
-  "...kccUUUkttyttttttyttkUUUcck...",
-  "...kccUUUUkppppkkkyyyykUUUcck...",
-  "...kccUUUkyyyyk..kbbBbkUUUcck...",
-  "...kccUUUkbBbbk..kbBbbkUUUcck...",
-  "....kcckkbbBbbk..kkkkkkkkcck....",
-  ".....kkk.kkkkkk.........kkk.....",
+  ".......kCkkkkppppppkkkkUUcck....",
+  "........k.kppppuppppkUUUccCk....",
+  "..........kppppkyyyykUUUccCk....",
+  "..........kyyyykbbBbkUUccCk.....",
+  "..........kbBbbkbbBbbkUcCk......",
+  ".........kbbBbbkkkkkkkkkkk......",
+  ".........kkkkkkk................",
   "................................",
   "................................",
 ];
 
 // from behind: the heels under the cape's hem
 const HERO_BACK_LEGS_32 = [
-  "....kccccCcccCccccCcccCcccck....",
-  "...kcccccCcccCccccCcccCccccck...",
-  "...kccccCcccCccccccCcccCcccck...",
-  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
-  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
-  ".........kbBbbk..kbbBbk.........",
-  ".........kkkkkk..kkkkkk.........",
+  "......kCcccCccccCccccCcck.......",
+  "......kccccCcccccCccccCck.......",
+  "......kCCCCCCCCCCCCCCCCCk.......",
+  ".......kkkkbBbkkkkbBbkkkk.......",
+  "..........kbBbk...kbBbk.........",
+  "..........kbbbk...kbbbk.........",
+  "..........kkkkk...kkkkk.........",
   "................................",
   "................................",
 ];
 
 const HERO_BACK_STEP_A_32 = [
-  "....kccccCcccCccccCcccCcccck....",
-  "...kcccccCcccCccccCcccCccccck...",
-  "...kccccCcccCccccccCcccCcccck...",
-  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
-  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
-  ".........kkkkkk..kbbBbk.........",
-  ".................kkkkkk.........",
+  "......kCcccCccccCccccCcck.......",
+  "......kccccCcccccCccccCck.......",
+  "......kCCCCCCCCCCCCCCCCCk.......",
+  ".......kkkkbBbkkkkbBbkkkk.......",
+  "..........kbbbk...kbBbk.........",
+  "..........kkkkk...kbbbk.........",
+  "..................kkkkk.........",
   "................................",
   "................................",
 ];
 
 const HERO_BACK_STEP_B_32 = [
-  "....kccccCcccCccccCcccCcccck....",
-  "...kcccccCcccCccccCcccCccccck...",
-  "...kccccCcccCccccccCcccCcccck...",
-  "...kCCCCCCCCCCCCCCCCCCCCCCCCk...",
-  "....kkkkkkbBbbkkkkbbBbkkkkkk....",
-  ".........kbBbbk..kkkkkk.........",
-  ".........kkkkkk.................",
+  "......kCcccCccccCccccCcck.......",
+  "......kccccCcccccCccccCck.......",
+  "......kCCCCCCCCCCCCCCCCCk.......",
+  ".......kkkkbBbkkkkbBbkkkk.......",
+  "..........kbBbk...kbbbk.........",
+  "..........kbbbk...kkkkk.........",
+  "..........kkkkk.................",
   "................................",
   "................................",
 ];
 
-// side on: a stride, the legs passing (also the standing frame), the other
-// stride, the other pass
+// side on: standing, then the walk: a stride, the legs passing (the back
+// boot lifted behind), the other stride, the other pass
+const HERO_SIDE_STAND_32 = [
+  "....kk..kpkppkpppppk............",
+  "........kpppk.kppppk............",
+  ".......kyyyk..kyyyyk............",
+  ".......kbBbk..kbbBbk............",
+  "......kbbBbk..kbbBbbk...........",
+  "......kkkkkk..kkkkkkk...........",
+  "................................",
+  "................................",
+];
+
 const HERO_SIDE_STRIDE_A_32 = [
-  "...kccccUUkkkttttttttk..........",
-  "...kccccUUUkttyttttyk...........",
-  "...kccccUUUkppukppppk...........",
-  "...kcccUUUkyyyk.kyyyyk..........",
-  "...kccUUUkbbbBk..kbbBbk.........",
-  "....kcckkbbBbk...kbbBbbk........",
-  ".....kk.kkkkkk...kkkkkkk........",
+  "........kpppkkkppppk............",
+  ".......kpppk...kppppk...........",
+  "......kyyyk.....kyyyyk..........",
+  ".....kbBbk......kbbBbk..........",
+  "....kbbBbk......kbbBbbk.........",
+  "....kkkkkk......kkkkkkk.........",
   "................................",
   "................................",
 ];
 
 const HERO_SIDE_PASS_A_32 = [
-  "...kccccUUkkkttttttttk..........",
-  "...kccccUUUkttyttttyk...........",
-  "...kccccUUUUkppppkkk............",
-  "...kcccUUUUUkyyyyk..............",
-  "...kccUUUUUkbbbBbk..............",
-  "....kcckkkkkbbbBbbk.............",
-  ".....kk.....kkkkkkk.............",
+  "........kpkppkppppk.............",
+  "........kyyyk.kppppk............",
+  ".......kbBbk..kyyyyk............",
+  ".......kkkkk..kbbBbk............",
+  "..............kbbBbbk...........",
+  "..............kkkkkkk...........",
   "................................",
   "................................",
 ];
 
 const HERO_SIDE_STRIDE_B_32 = [
-  "...kccccUUkkkttttttttk..........",
-  "...kccccUUUkttyttttyk...........",
-  "...kccccUUUkppukpppkk...........",
-  "...kcccUUUUkyyykkkyyyk..........",
-  "...kccUUUUkbbBbk..kbbBk.........",
-  "....kcckkbbbBkk..kbbbBbk........",
-  ".....kk.kkkkkk...kkkkkkk........",
+  "........kpppkkkppppk............",
+  ".......kpppk...kppppk...........",
+  "......kyyyk.....kyyyyk..........",
+  ".....kbbBk......kbBbbk..........",
+  "....kbbbBk......kbBbbbk.........",
+  "....kkkkkk......kkkkkkk.........",
   "................................",
   "................................",
 ];
 
 const HERO_SIDE_PASS_B_32 = [
-  "...kccccUUkkkttttttttk..........",
-  "...kccccUUUkttyttttyk...........",
-  "...kccccUUUUkuppukkk............",
-  "...kcccUUUUUkyyyyk..............",
-  "...kccUUUUUkbbBbbk..............",
-  "....kcckkkkkbbbBbbk.............",
-  ".....kk.....kkkkkkk.............",
+  "........kpkppkppppk.............",
+  "........kyyyk.kppppk............",
+  ".......kbbBk..kyyyyk............",
+  ".......kkkkk..kbBbbk............",
+  "..............kbBbbbk...........",
+  "..............kkkkkkk...........",
   "................................",
   "................................",
 ];
@@ -325,34 +362,30 @@ const flipRows = (rows: string[]): string[] => rows.map((r) => [...r].reverse().
 // rather than a scene method so bakeHero() can redraw from any scene, and
 // still `makeTexture(this, ..., HERO_PALETTE)` so check:art pairs these grids
 // with their palette like every other bake (its ALIAS names the legs of
-// each walk below).
+// each walk and the side's torsos below).
 function drawHero(this: Phaser.Scene): void {
   const frontWalk = [HERO_LEGS_32, HERO_STEP_A_32, HERO_LEGS_32, HERO_STEP_B_32];
   const backWalk = [HERO_BACK_LEGS_32, HERO_BACK_STEP_A_32, HERO_BACK_LEGS_32, HERO_BACK_STEP_B_32];
   const sideWalk = [HERO_SIDE_STRIDE_A_32, HERO_SIDE_PASS_A_32, HERO_SIDE_STRIDE_B_32, HERO_SIDE_PASS_B_32];
+  const sideTorsos = [HERO_TORSO_SIDE_FLY_32, HERO_TORSO_SIDE_32, HERO_TORSO_SIDE_FLY_B_32, HERO_TORSO_SIDE_32];
   for (let i = 0; i < frontWalk.length; i++) {
     const front = frontWalk[i];
     const back = backWalk[i];
     const side = sideWalk[i];
+    const sideTorso = sideTorsos[i];
     makeTexture(this, `hero-down-${i}`, [...HERO_HEAD_32, ...HERO_TORSO_32, ...front], HERO_PALETTE, ART_PX);
     makeTexture(this, `hero-up-${i}`, [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...back], HERO_PALETTE, ART_PX);
-    makeTexture(this, `hero-right-${i}`, [...HERO_SIDE_HEAD_32, ...HERO_TORSO_SIDE_32, ...side], HERO_PALETTE, ART_PX);
-    makeTexture(
-      this,
-      `hero-left-${i}`,
-      [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(HERO_TORSO_SIDE_32), ...flipRows(side)],
-      HERO_PALETTE,
-      ART_PX,
-    );
+    makeTexture(this, `hero-right-${i}`, [...HERO_SIDE_HEAD_32, ...sideTorso, ...side], HERO_PALETTE, ART_PX);
+    makeTexture(this, `hero-left-${i}`, [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(sideTorso), ...flipRows(side)], HERO_PALETTE, ART_PX);
   }
 
   makeTexture(this, "hero-idle-down", [...HERO_HEAD_32, ...HERO_TORSO_32, ...HERO_LEGS_32], HERO_PALETTE, ART_PX);
   makeTexture(this, "hero-idle-up", [...HERO_UP_HEAD_32, ...HERO_TORSO_BACK_32, ...HERO_BACK_LEGS_32], HERO_PALETTE, ART_PX);
-  makeTexture(this, "hero-idle-right", [...HERO_SIDE_HEAD_32, ...HERO_TORSO_SIDE_32, ...HERO_SIDE_PASS_A_32], HERO_PALETTE, ART_PX);
+  makeTexture(this, "hero-idle-right", [...HERO_SIDE_HEAD_32, ...HERO_TORSO_SIDE_32, ...HERO_SIDE_STAND_32], HERO_PALETTE, ART_PX);
   makeTexture(
     this,
     "hero-idle-left",
-    [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(HERO_TORSO_SIDE_32), ...flipRows(HERO_SIDE_PASS_A_32)],
+    [...flipRows(HERO_SIDE_HEAD_32), ...flipRows(HERO_TORSO_SIDE_32), ...flipRows(HERO_SIDE_STAND_32)],
     HERO_PALETTE,
     ART_PX,
   );
