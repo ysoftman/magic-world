@@ -841,6 +841,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
 - 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
   내리치는 종, TROLL KING)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
+- 쥔 자세는 몸이 정지에서 벗어날 때(`letGoOnMove`) 풀고, 행동 끝 안전망(`letGoAfterTail`)은 꼬리 뒤다. `"contact"` 종의 접촉
+  정지는 `CONTACT_STOP_*`(BATTLE SPEED 하한 포함)이고 귀가 때 키 큰 그림은 `riseFrom` 이 눌렀다 세운다(그냥 바꾸면 18px 튐).
+- 순간 자세는 자기 행동의 자세까지 이어 쥐고(`flashKept`), `idle2` 는 숨이 바뀌는 순간에만 켠다(`breathShows`. 둘 다 사이에
+  원래 그림이 1~7프레임 끼었다). 격노는 박동이 끝난 뒤 행동을 잇는다(박동 중 돌진은 `rage` 그림, 판에 한 번 무대를 더 쥔다).
 - statusFx 시트는 시작할 때의 텍스처로 구워 몸을 다시 칠하니, 시트가 떠 있는 동안(`StatusFx.on`) 자세를 바꾸지 않고 시작
   전에 원래 그림으로 돌린다(`poseForSheet`, warm 이 원래 그림으로 구움). 격노는 `rage` 자세(warm `key`)와 원래 그림 둘 다
   굽는다(스턴 별·DOT 시트가 떠 있을 때의 격노는 원래 그림으로 친다).
