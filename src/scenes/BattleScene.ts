@@ -561,6 +561,15 @@ const ENRAGE_BEAT_MS = 750;
 // knock-back is; the floor keeps it a few frames at 2x
 const FOE_HURT_MS = 300;
 const FOE_HURT_MIN_MS = 160;
+// A pose held for a freeze (a blow's on contact, a blast's throw) let go as
+// the body leaves it, once the tween that moves it on has moved it this far
+// (letGoOnMove): let go as that tween started, and with the turn's end
+// (othersTurn, its line's beat as long as the freeze), the body still sat
+// squashed and leaning in its plain face for 2-4 frames, the walk home's
+// ease starting slow (QA, 2026-12-04)
+const POSE_MOVE_PX = 8;
+const POSE_MOVE_DEG = 1;
+const POSE_MOVE_SHAPE = 0.02;
 // WARD's bubble round the hero (wardRing): its radius, half the 128px hero, as it ever was
 const WARD_R = 64;
 // each attack spell's projectile and the burst where it lands (fx.ts sheets)
@@ -3975,9 +3984,9 @@ export class BattleScene extends Phaser.Scene {
     spendAtb(this.atb, who);
     if (!foe) await this.companionAttack();
     else await this.asFoe(foe, () => this.onTop(foe.sprite, () => this.foeTurn()));
-    // a pose its action held it in (foePoses.ts) let go with the action, its
-    // own let-go (its walk home's start) the time it is meant for
-    if (foe) this.holdPose(foe, null);
+    // a pose its action held it in (foePoses.ts) let go by the action, as its
+    // body leaves the freeze (letGoOnMove), or here at the latest
+    if (foe) this.letGoAfterTail(foe);
     if (!foe || !this.menuOpen || !this.running || GameState.player.hp <= 0) return;
     // none standing (the last one fled, the felled won: settleFoes, victory)
     // or one felled: the scheduler's to settle before any menu comes back
@@ -6712,8 +6721,9 @@ export class BattleScene extends Phaser.Scene {
         delay: stop,
         duration: back,
         ease: "Sine.easeInOut",
-        // home in its plain picture: the blow is done as the freeze ends
-        onStart: letGo,
+        // home in its plain picture: the blow is done as the body leaves
+        // the freeze
+        ...this.letGoOnMove(foe, letGo),
         onComplete: () => {
           letGo();
           stand.done();
@@ -6782,7 +6792,7 @@ export class BattleScene extends Phaser.Scene {
           delay: Math.max(0, holdMs - out),
           duration: back,
           ease: "Sine.easeInOut",
-          onStart: letGo,
+          ...this.letGoOnMove(foe, letGo),
         },
       ],
       onComplete: () => {
@@ -7055,6 +7065,44 @@ export class BattleScene extends Phaser.Scene {
       f.poseHeld = null;
       this.syncPose(f);
     };
+  }
+
+  // A hold's let-go (holdPose) for the tween that moves `sprite` on from the
+  // freeze it was held for: called once the body is POSE_MOVE_* off where
+  // the tween found it (x, lean or shape), on the tween's onStart and
+  // onUpdate. The tween's onComplete lets go too, should it never get so far.
+  private letGoOnMove(sprite: Phaser.GameObjects.Sprite, letGo: () => void): { onStart: () => void; onUpdate: () => void } {
+    let at: { x: number; angle: number; sx: number; sy: number } | null = null;
+    let gone = false;
+    const scale = this.enemyBaseScale;
+    return {
+      onStart: () => {
+        at = { x: sprite.x, angle: sprite.angle, sx: sprite.scaleX, sy: sprite.scaleY };
+      },
+      onUpdate: () => {
+        if (gone || !at) return;
+        const shape = Math.max(Math.abs(sprite.scaleX - at.sx), Math.abs(sprite.scaleY - at.sy)) / scale;
+        if (Math.abs(sprite.x - at.x) < POSE_MOVE_PX && Math.abs(sprite.angle - at.angle) < POSE_MOVE_DEG && shape < POSE_MOVE_SHAPE)
+          return;
+        gone = true;
+        letGo();
+      },
+    };
+  }
+
+  // The last word on a pose a foe's action held it in (othersTurn, as the
+  // action hands the stage on): let go once what the action left playing on
+  // it (tail) is done, should the action's own let-go never have come. Let
+  // go at once, it cut the freeze short: the action hands on (its line's
+  // LINE_BEAT_MS) as the freeze on its blow ends, before the body moves.
+  private letGoAfterTail(f: Foe): void {
+    if (!f.poses || f.poseHeld === null) return;
+    const hold = f.holds;
+    void this.clearTail(f.sprite).then(() => {
+      if (f.holds !== hold || f.poseHeld === null) return;
+      f.poseHeld = null;
+      this.syncPose(f);
+    });
   }
 
   // `f` in `pose` for the next `ms` (scene time), over another moment's

@@ -34,9 +34,9 @@ export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
  * - charge: wound up for a CHG strike (bossTell) until it lunges
  *   (bossStrike), and drawing itself up for a blast (foeRear); a "contact"
  *   blow's draw-back and dash too.
- * - attack: a blow's (enemyLunge, at its `blow`) up to the end of its freeze
- *   on contact, a blast's throw (foeRear); the walk home is in the plain
- *   picture.
+ * - attack: a blow's (enemyLunge, at its `blow`) through its freeze on
+ *   contact, a blast's throw (foeRear), each till the body leaves it
+ *   (letGoOnMove); the walk home is in the plain picture.
  * - hurt: a moment as its HP drops (FOE_HURT_MS), whatever dealt it.
  * - rage: its enrage's one heartbeat (statusFx "rage", baked off this pose).
  */
