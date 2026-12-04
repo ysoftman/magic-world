@@ -6387,8 +6387,17 @@ export class BattleScene extends Phaser.Scene {
     // RAGE tag carry it on. Not left in the roar for the rest of the fight:
     // its bigger body would stand over a shadow, a CHG chip and status
     // sheets all set and baked to the plain one.
+    const roared = this.time.now + this.anim(ENRAGE_BEAT_MS, STATUS_POP_MIN_MS);
     this.statusOn(this.enemySprite, "rage", ENRAGE_BEAT_MS, STATUS_POP_MIN_MS);
     await this.say(`${this.enemy.name} is ENRAGED! ATK UP!`, true, this.enemySprite);
+    // and its turn goes on as the heartbeat ends: its sheet holds the body's
+    // picture (syncPose), and a blow taken up at the line's beat dashed in
+    // the roar, its club raised and brought down 3 frames at the end (QA).
+    // Two frames before it, so a pose the turn starts in (a CHG's charge) is
+    // on as the sheet goes: at its end, the plain picture showed a frame
+    // first. The clock runs on through it, as through any action: the stage
+    // is held that much longer, once a fight.
+    await this.wait(Math.max(0, roared - this.time.now - 2 * TWEEN_LAG_MS));
   }
 
   // A wind-up or enrage throb on the foe, from the size it was made at rather
