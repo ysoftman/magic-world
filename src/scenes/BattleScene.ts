@@ -581,12 +581,16 @@ const ENRAGE_BEAT_MS = 750;
 // knock-back is; the floor keeps it a few frames at 2x
 const FOE_HURT_MS = 300;
 const FOE_HURT_MIN_MS = 160;
-// ...and a moment's pose (hurt, rage) run out as its own action is about to
-// show its own (actsNext) kept up to this much longer for it: the stage
-// freed by a hit about as its hurt ran out (the freeze, the beat, the rest),
-// a CHG's charge or a rage taking over 1-3 frames later showed the plain
-// picture between (QA). The next such gap seen was 10 frames.
+// ...and a moment's pose (hurt, rage) run out kept for its own action's pose
+// (flashKept): while it waits for the stage, up to FOE_FLASH_WAIT_MS past its
+// time, and the first FOE_FLASH_GRACE_MS of its action. The stage freed by a
+// hit about as its hurt ran out (the freeze, the beat, the rest, its own
+// knock-back's tail hurried), a CHG's charge or a rage taking over 1-7
+// frames later showed the plain picture between (QA). Counted from the
+// action's start, not the hurt's end: those come at once with it, and a
+// blow's cue only after its still beat (PARRY_HOLD_MS, 9 frames at least).
 const FOE_FLASH_GRACE_MS = 100;
+const FOE_FLASH_WAIT_MS = 200;
 // A pose held for a freeze (a blow's on contact, a blast's throw) let go as
 // the body leaves it, once the tween that moves it on has moved it this far
 // (letGoOnMove): let go as that tween started, and with the turn's end
@@ -1265,6 +1269,10 @@ class Foe {
   breathOut = false;
   breathTurn = false;
   poseHp: number;
+  // the scene time its last action started (othersTurn: flashKept), and the
+  // hero's blow on its way to it (strikeIn's dash: syncPose)
+  actAt = Number.NEGATIVE_INFINITY;
+  incoming = false;
 
   /**
    * `slot`: its place in the pack, 0 the leader (its ATB gauge, atb.ts
@@ -4010,6 +4018,7 @@ export class BattleScene extends Phaser.Scene {
     // the queue as it goes, and this is the guard if anything ever misses it
     if (foe && !standing(foe)) return;
     spendAtb(this.atb, who);
+    if (foe) foe.actAt = this.time.now;
     if (!foe) await this.companionAttack();
     else await this.asFoe(foe, () => this.onTop(foe.sprite, () => this.foeTurn()));
     // a pose its action held it in (foePoses.ts) let go by the action, as its
@@ -4935,6 +4944,9 @@ export class BattleScene extends Phaser.Scene {
     if (hasWeapon) {
       this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_DOWN, duration: dash, ease: "Sine.easeIn" });
     }
+    // its target keeps the breath's picture it has till the contact (syncPose)
+    const struck = this.foe;
+    struck.incoming = true;
     // off the back foot
     this.dust(hero.x - DUST_KICK_PX, GROUND_Y, hero);
     // gathering speed into the blow (dashEase): slowest where the eye picks
@@ -4954,6 +4966,7 @@ export class BattleScene extends Phaser.Scene {
       },
     );
     onShut?.();
+    struck.incoming = false;
     // the blow first (a PERFECT is told then), then the blade's sweep in its colour
     onContact?.();
     if (hasWeapon) this.slashArc(this.perfectHit ? PERFECT_GOLD : 0xffffff);
@@ -7090,25 +7103,43 @@ export class BattleScene extends Phaser.Scene {
     // breathShows): one under a sheet is gone with it, and the sheet gone
     // mid-fall leaves the picture it held till the next turn (it showed idle2
     // for the 1-2 frames left of a fall, QA); one in its own action (staged)
-    // too, whose tell or cue may come a frame or two after it (a CHG's
-    // charge, a club raised: idle2 between for those, QA)
-    const turn = f.breathTurn && this.staged !== f.sprite;
+    // or about to start it too, whose tell or cue may come a frame or two
+    // after it (a CHG's charge, a club raised: idle2 between for those, QA)
+    const turn = f.breathTurn && this.staged !== f.sprite && !this.aboutToAct(f);
     f.breathTurn = false;
     if (this.statusFx.on(f.sprite)) return;
-    if (f.poseFlash && this.time.now >= f.poseFlash.until + (this.actsNext(f) ? FOE_FLASH_GRACE_MS : 0)) f.poseFlash = null;
+    if (f.poseFlash && this.time.now >= f.poseFlash.until && !this.flashKept(f, f.poseFlash.until)) f.poseFlash = null;
     const out = !standing(f) || f.down || f.goneAt !== null || this.decided;
-    const breathOut = breathShows(f.breathOut, turn, this.worn(f), this.toBreathTurn(f));
-    const pose = out
+    const worn = this.worn(f);
+    const breathOut = breathShows(f.breathOut, turn, worn, this.toBreathTurn(f));
+    let pose = out
       ? null
       : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, breathOut }, (p) => poses.has(p));
+    // and none of the breath's swaps as the hero's blow dashes in on it
+    // (incoming), its turn lost: one came a frame or two before the hurt (QA)
+    const breath = (p: FoePose | null): boolean => p === null || p === "idle2";
+    if (f.incoming && !out && breath(pose) && breath(worn)) pose = worn;
     this.wear(f, pose);
   }
 
-  // `f`'s own action under way (staged) or waiting for the stage (queued),
-  // its pose (a hold, a CHG's charge) not on yet: a moment's runs over
-  // (FOE_FLASH_GRACE_MS)
-  private actsNext(f: Foe): boolean {
-    return !f.poseHeld && !f.charging && (this.staged === f.sprite || this.atbQueue.includes(foeActor(f.slot)));
+  // Whether `f`'s moment's pose, run out at `until`, is kept for its own
+  // action's (a hold, a CHG's charge), not on yet: while it is about to act
+  // (aboutToAct), till FOE_FLASH_WAIT_MS past its time, and the first
+  // FOE_FLASH_GRACE_MS of the action (staged)
+  private flashKept(f: Foe, until: number): boolean {
+    if (f.poseHeld || f.charging) return false;
+    const now = this.time.now;
+    if (this.staged === f.sprite) return now < f.actAt + FOE_FLASH_GRACE_MS;
+    return now < until + FOE_FLASH_WAIT_MS && this.aboutToAct(f);
+  }
+
+  // `f` waiting for the stage: queued, or its gauge full (dequeued, its own
+  // tail hurried before it is staged) or full within FOE_FLASH_GRACE_MS (a
+  // turn starting 2 frames after a hurt ran out showed them plain before its
+  // rage, QA)
+  private aboutToAct(f: Foe): boolean {
+    const actor = foeActor(f.slot);
+    return this.atbQueue.includes(actor) || (1 - this.atb.fill[actor]) * this.atb.ms[actor] <= FOE_FLASH_GRACE_MS;
   }
 
   // ms till `f`'s breath turns to its fall (idle2), null unless it is
