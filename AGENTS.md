@@ -671,6 +671,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `DEV` 를 붙인다. 플러그인은 서버를 띄울 때 읽으니 고치면 dev 서버를 다시 띄운다. 글자는 키보드 retroStyle(2)·터치 3(snap 이
   없어 짝수의 이점이 없다)이고, 해시가 길어져도 별을 뺀 구석(x 1000 오른쪽·y 44 위)을 넘지 않게 한다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/` 에 둔다.
+- 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다. 카드는 `cards.js`,
+  기준 그림은 `ref/<id>.png`). 아티팩트였던 것을 옮긴 것이라 원본은 이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지
+  않고 biome 대상도 아니라 `index.html` 은 `bunx prettier --write` 로 맞춘다. 기준 그림은 만든 때의 게임 그림이니 격자를 다시
+  그린 캐릭터는 그 그림과 카드의 PALETTE·SCALE 줄을 같이 고친다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.
 - Phaser 4.2.1 보정. Phaser 를 올리면 각각 아직 필요한지 다시 본다.
