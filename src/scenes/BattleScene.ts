@@ -125,6 +125,7 @@ import type { PixelText } from "../pixelText";
 import { endPracticeRun, type PracticeRun, practiceEnemy, practiceHp, randomStep } from "../practice";
 import { openRelicBout, relicAtk, relicDef } from "../relics";
 import { type KeeperBout, keeperDef } from "../seals";
+import { heroFrame, heroSheetOn, SHEET_HERO } from "../sheets";
 import { type BlessingDef, takeBlessingCharge } from "../shrine";
 import { playSkill, SKILL_HITS, SKILL_SHEET_KEYS, type SkillStage } from "../skillFx";
 import { playSkillSfx, skillSfxHits } from "../skillSfx";
@@ -253,6 +254,25 @@ const RECOIL_BACK_MIN_MS = 120;
 // back as the hero faces right) and squashed (x, y of its scale), a crit's
 // or a heavy hit's (a wound-up strike, a blast) the more; braced (DEFEND,
 // GUARD) leaning into it; and how quick it goes in
+// The sheet hero (sheets.ts): its run's frames and how long each shows in a
+// dash, its fall's frames and their pace, and no lean or squash under a blow
+const HERO_RUN_FRAMES = 7;
+const HERO_RUN_FRAME_MS = 45;
+const HERO_FALL: readonly string[] = ["hurt1", "hurt2", "ko0", "ko1", "ko2"];
+const HERO_FALL_FRAME_MS = 140;
+// its frames by what they show: the crouch before a blow (and braced under
+// one), the thrust of a cast, the punch a blow lands with and the kick a crit
+// or a PERFECT does (a tech's blows take them in turn), the step back home;
+// struck, knocked down by a heavy blow and getting up from it
+const HERO_CROUCH = "atk1";
+const HERO_THRUST = "atk2";
+const HERO_BLOW = "atk3";
+const HERO_BLOW_HARD = "atk4";
+const HERO_RECOVER = "atk5";
+const HERO_HURT = "hurt0";
+const HERO_DOWN = "hurt1";
+const HERO_RISE = "hurt3";
+const REST_SHAPE: readonly [number, readonly [number, number]] = [0, [1, 1]];
 const HERO_FLINCH: readonly [number, readonly [number, number]] = [-12, [1.06, 0.94]];
 const HERO_FLINCH_HEAVY: readonly [number, readonly [number, number]] = [-18, [1.1, 0.9]];
 const HERO_BRACE: readonly [number, readonly [number, number]] = [8, [1.06, 0.94]];
@@ -1420,6 +1440,8 @@ export class BattleScene extends Phaser.Scene {
   // a foe's size as made (2, a boss's or giant's too: their 48-cell art is
   // the size), which every throb grows from and returns to
   private enemyBaseScale = 2;
+  // the hero drawn from its sprite sheet (create)
+  private sheetHero = false;
   private companionIdle?: Phaser.Tweens.Tween;
   // each fighter's footing and shadow (stand())
   private heroStance!: Stance;
@@ -2177,8 +2199,11 @@ export class BattleScene extends Phaser.Scene {
       if (f.backRow) f.sprite.setTint(BACK_ROW_SHADE);
     }
     this.shadowFloor = made[0].sprite;
-    this.playerSprite = this.add.sprite(HERO_X, 0, battleTexture(this, "hero-down-0")).setScale(2);
-    this.playerSprite.setFlipX(true);
+    // from its sprite sheet where it has one (sheets.ts): drawn facing the
+    // foe, its poses its own frames (heroPose) and no gear laid over it
+    this.sheetHero = heroSheetOn(this);
+    this.playerSprite = this.add.sprite(HERO_X, 0, battleTexture(this, this.sheetHero ? SHEET_HERO : "hero-down-0")).setScale(2);
+    this.playerSprite.setFlipX(!this.sheetHero);
     // every shadow goes under the first foe made (stand), so under every fighter
     for (const f of made)
       f.stance = this.stand(f.sprite, f.groundY, !!f.enemy.flying, undefined, f.groundY - f.feetY, f.backRow ? BACK_ROW_SHADOW : 1);
@@ -2186,8 +2211,8 @@ export class BattleScene extends Phaser.Scene {
     // the gear in the hero's hands as on the field facing the camera (ui/HeroGear.ts), at the battle's 2x
     this.weaponOverlay = this.add.sprite(0, 0, battleTexture(this, GameState.weaponTexture())).setScale(2);
     this.shieldOverlay = this.add.sprite(0, 0, battleTexture(this, GameState.armorTexture())).setScale(2);
-    this.weaponOverlay.setVisible(!!GameState.equipped.weapon);
-    this.shieldOverlay.setVisible(!!GameState.equipped.armor);
+    this.weaponOverlay.setVisible(this.armed);
+    this.shieldOverlay.setVisible(!this.sheetHero && !!GameState.equipped.armor);
     this.syncGear();
 
     const companionDef = Object.values(ENEMIES).find((e) => e.name === GameState.companion);
@@ -4398,7 +4423,8 @@ export class BattleScene extends Phaser.Scene {
     this.settleFlinch();
     this.heroIdle?.pause();
     const stand = { y: hero.y, feet: footingOf(this, battleSource(hero.texture.key)).feet };
-    const [angle, shape] = braced ? HERO_BRACE : heavy ? HERO_FLINCH_HEAVY : HERO_FLINCH;
+    const [angle, shape] = this.sheetHero ? REST_SHAPE : braced ? HERO_BRACE : heavy ? HERO_FLINCH_HEAVY : HERO_FLINCH;
+    this.heroPose(braced ? HERO_CROUCH : heavy ? HERO_DOWN : HERO_HURT);
     const into = this.anim(FLINCH_IN_MS, FLINCH_IN_MIN_MS);
     const held = Math.max(0, stop + this.anim(RECOIL_OUT_MS, RECOIL_OUT_MIN_MS) - into);
     const back = this.anim(RECOIL_BACK_MS, RECOIL_BACK_MIN_MS);
@@ -4410,10 +4436,16 @@ export class BattleScene extends Phaser.Scene {
       ],
       onComplete: () => {
         if (this.flinch?.tween === tween) this.flinch = undefined;
+        if (GameState.player.hp > 0) this.heroPose(null);
         if (!this.frozen) this.heroIdle?.resume();
       },
     });
     this.flinch = { y: stand.y, tween };
+    // knocked down by a heavy blow, it gets up as the knock-back comes back
+    if (heavy && !braced)
+      this.time.delayedCall(into + held, () => {
+        if (this.flinch?.tween === tween && GameState.player.hp > 0) this.heroPose(HERO_RISE);
+      });
     this.tail(hero, tween, into + held + back);
   }
 
@@ -4423,6 +4455,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.flinch) return;
     this.flinch.tween.stop();
     this.playerSprite.setAngle(0).setScale(HERO_SCALE).setY(this.flinch.y);
+    if (GameState.player.hp > 0) this.heroPose(null);
     this.flinch = undefined;
     if (!this.frozen) this.heroIdle?.resume();
   }
@@ -4907,7 +4940,7 @@ export class BattleScene extends Phaser.Scene {
     this.settleFlinch();
     // set by this blow's own contact if it is a PERFECT (playerAttack)
     this.perfectHit = false;
-    const hasWeapon = !!GameState.equipped.weapon;
+    const hasWeapon = this.armed;
     const trail = this.ghostTrail(hero);
     const weaponTrail = this.ghostTrail(this.weaponOverlay, 0.5);
     const startX = HERO_X;
@@ -4922,9 +4955,10 @@ export class BattleScene extends Phaser.Scene {
         ease: "Sine.easeOut",
       });
     }
+    this.heroPose(HERO_CROUCH);
     await this.tweenPromise(
       hero,
-      { x: startX - WINDUP_PX, angle: LEAN_BACK, scaleX: HERO_SCALE * CROUCH[0], scaleY: HERO_SCALE * CROUCH[1] },
+      { x: startX - WINDUP_PX, angle: this.lean(LEAN_BACK), ...this.squash(CROUCH) },
       this.anim(WINDUP_MS, WINDUP_MIN_MS),
     );
     const to = this.meleeX();
@@ -4953,9 +4987,10 @@ export class BattleScene extends Phaser.Scene {
     // the hero up, quickest as it lands
     await this.tweenPromise(
       hero,
-      { x: to, angle: LEAN_FWD, scaleX: HERO_SCALE * STRETCH[0], scaleY: HERO_SCALE * STRETCH[1], ease: this.dashEase(to - hero.x, dash) },
+      { x: to, angle: this.lean(LEAN_FWD), ...this.squash(STRETCH), ease: this.dashEase(to - hero.x, dash) },
       dash,
       (tween) => {
+        this.heroPose(`run${Math.floor(tween.elapsed / HERO_RUN_FRAME_MS) % HERO_RUN_FRAMES}`);
         trail();
         if (hasWeapon) weaponTrail();
         // PERFECT's reticle shuts on this dash's clock (strikeCue)
@@ -4967,6 +5002,7 @@ export class BattleScene extends Phaser.Scene {
     );
     onShut?.();
     struck.incoming = false;
+    this.heroPose(HERO_BLOW);
     // the blow first (a PERFECT is told then), then the blade's sweep in its colour
     onContact?.();
     if (hasWeapon) this.slashArc(this.perfectHit ? PERFECT_GOLD : 0xffffff);
@@ -4982,7 +5018,8 @@ export class BattleScene extends Phaser.Scene {
     // way where it is, or its end values snapped over the walk home's
     for (const t of this.thrust.splice(0)) t.stop();
     const back = this.homeMs(HERO_X - hero.x);
-    if (GameState.equipped.weapon) {
+    this.heroPose(HERO_RECOVER);
+    if (this.armed) {
       this.tail(hero, this.tweens.add({ targets: this.weaponOverlay, angle: 0, duration: back, ease: "Sine.easeOut" }), back);
     }
     this.tail(
@@ -4995,6 +5032,7 @@ export class BattleScene extends Phaser.Scene {
         scaleY: HERO_SCALE,
         duration: back,
         ease: "Sine.easeInOut",
+        onComplete: () => this.heroPose(null),
       }),
       back,
     );
@@ -5005,7 +5043,7 @@ export class BattleScene extends Phaser.Scene {
   private async castPose(): Promise<void> {
     this.settleFlinch();
     const hero = this.playerSprite;
-    const hasWeapon = !!GameState.equipped.weapon;
+    const hasWeapon = this.armed;
     if (hasWeapon) {
       // from where it is, as strikeIn's: the READY's lift (poseIdle) too
       this.tweens.add({
@@ -5015,11 +5053,13 @@ export class BattleScene extends Phaser.Scene {
         ease: "Sine.easeOut",
       });
     }
+    this.heroPose(HERO_CROUCH);
     await this.tweenPromise(
       hero,
-      { x: HERO_X - WINDUP_PX / 2, angle: LEAN_BACK, scaleX: HERO_SCALE * CROUCH[0], scaleY: HERO_SCALE * CROUCH[1] },
+      { x: HERO_X - WINDUP_PX / 2, angle: this.lean(LEAN_BACK), ...this.squash(CROUCH) },
       this.anim(WINDUP_MS, WINDUP_MIN_MS),
     );
+    this.heroPose(HERO_THRUST);
     if (hasWeapon) {
       this.thrust.push(
         this.tweens.add({
@@ -5034,9 +5074,8 @@ export class BattleScene extends Phaser.Scene {
       this.tweens.add({
         targets: hero,
         x: hero.x + WINDUP_PX,
-        angle: LEAN_FWD,
-        scaleX: HERO_SCALE * STRETCH[0],
-        scaleY: HERO_SCALE * STRETCH[1],
+        angle: this.lean(LEAN_FWD),
+        ...this.squash(STRETCH),
         duration: this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS),
         ease: "Quad.easeOut",
       }),
@@ -5046,7 +5085,8 @@ export class BattleScene extends Phaser.Scene {
   // one more blow of a weapon tech landing: the blade whips through again
   // and the hero jabs in, the foe knocked back
   private meleeHit(crit: boolean): void {
-    if (GameState.equipped.weapon) {
+    this.heroPose(this.playerSprite.texture.key === heroFrame(this, HERO_BLOW) ? HERO_BLOW_HARD : HERO_BLOW);
+    if (this.armed) {
       this.weaponOverlay.setAngle(-50);
       this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_DOWN, duration: this.anim(70), ease: "Sine.easeIn" });
       this.slashArc();
@@ -6895,6 +6935,7 @@ export class BattleScene extends Phaser.Scene {
   private async lunge(crit = false, onContact?: () => void, hold = 0, onShut?: () => void, contactAt?: number): Promise<void> {
     this.finisher = false;
     await this.strikeIn(onContact, hold, onShut, contactAt);
+    if (crit || this.perfectHit) this.heroPose(HERO_BLOW_HARD);
     // a PERFECT's freeze a crit's: at a plain blow's 100ms the timing paid
     // in numbers only (critic, 2026-11-27)
     await this.wait(this.finisher ? this.anim(KILL_STOP_MS, KILL_STOP_MIN_MS) : this.hitStop(crit || this.perfectHit));
@@ -7286,6 +7327,11 @@ export class BattleScene extends Phaser.Scene {
   // (`ms`) even should the sheet not come up. Left as it is under a sheet
   // already up, which was baked off what it wears.
   private poseForSheet(sprite: Phaser.GameObjects.Sprite, kind: StatusKind, ms: number): void {
+    // the sheet hero as a posed foe: in the frame it stands in, which heroPose then keeps
+    if (sprite === this.playerSprite) {
+      this.heroPose(null);
+      return;
+    }
     const f = this.foes.find((o) => o.sprite === sprite);
     if (!f?.poses || this.statusFx.on(sprite)) return;
     if (kind === "rage" && f.poses.has("rage")) {
@@ -7378,7 +7424,7 @@ export class BattleScene extends Phaser.Scene {
       sprite: hero,
       base: HERO_SCALE,
       home: HERO_X,
-      tool: GameState.equipped.weapon ? this.weaponOverlay : undefined,
+      tool: this.armed ? this.weaponOverlay : undefined,
       want: pick(() =>
         this.frozen || GameState.player.hp <= 0
           ? null
@@ -7621,7 +7667,7 @@ export class BattleScene extends Phaser.Scene {
     // The hero's fall (soulFx.ts), ahead of the move sheets when it is a blow
     // or two from it, behind them otherwise (below).
     const frail = GameState.player.hp <= GameState.effMaxHp() * SOUL_WARM_HP;
-    if (frail) warmSoul(this, hero);
+    if (frail && !this.sheetHero) warmSoul(this, hero);
     // The hero's moves' sheets (skillFx.ts, techFx.ts), wanted from the first
     // turn: the last move used, then the companion's (fx.ts COMPANION_SHEETS:
     // its first skill comes after the hero's first turn at the soonest), then
@@ -7643,7 +7689,7 @@ export class BattleScene extends Phaser.Scene {
         .flatMap(sheetsOf),
     );
     if (rest.size > 0) warmFx(this, [...rest]);
-    if (!frail) warmSoul(this, hero);
+    if (!frail && !this.sheetHero) warmSoul(this, hero);
   }
 
   // How the foe dies, if not in fx-poof: its own kind's way (a creature of
@@ -8198,7 +8244,7 @@ export class BattleScene extends Phaser.Scene {
     this.limitCut();
     await this.wait(this.anim(LIMIT_CUT_GAP_MS, LIMIT_CUT_GAP_MIN_MS));
     this.finisher = false;
-    if (GameState.equipped.weapon) {
+    if (this.armed) {
       this.weaponOverlay.setAngle(-50);
       this.tweens.add({ targets: this.weaponOverlay, angle: WEAPON_DOWN, duration: this.anim(70), ease: "Sine.easeIn" });
       this.slashArc();
@@ -8539,7 +8585,38 @@ export class BattleScene extends Phaser.Scene {
   // The hit's flash goes out of the body it dims.
   private soulRise(): void {
     this.playerSprite.clearTint();
-    playSoul(this, this.playerSprite, this.anim(2200));
+    if (!this.sheetHero) {
+      playSoul(this, this.playerSprite, this.anim(2200));
+      return;
+    }
+    // the sheet's own fall, a frame at a time (soulFx.ts reads the grid hero)
+    this.settleFlinch();
+    for (const [i, frame] of HERO_FALL.entries())
+      this.time.delayedCall(this.anim(i * HERO_FALL_FRAME_MS), () => this.heroPose(frame, true));
+  }
+
+  // The sheet hero's frame (sheets.ts): `name` one of its sheet's, null the
+  // one it stands in. Nothing for the grid hero, whose poses are tweens. Kept
+  // as it is under a status sheet, which repaints the body it started on
+  // (StatusFx.on), but for its fall (`force`).
+  private heroPose(name: string | null, force = false): void {
+    if (!this.sheetHero || (!force && this.statusFx.on(this.playerSprite))) return;
+    const key = name ? heroFrame(this, name) : battleTexture(this, SHEET_HERO);
+    if (this.playerSprite.texture.key !== key) this.playerSprite.setTexture(key);
+  }
+
+  // a tween's lean and squash, none over the sheet hero: its frames are the pose
+  private lean(degrees: number): number {
+    return this.sheetHero ? 0 : degrees;
+  }
+  private squash(shape: readonly [number, number]): { scaleX: number; scaleY: number } {
+    const [x, y] = this.sheetHero ? [1, 1] : shape;
+    return { scaleX: HERO_SCALE * x, scaleY: HERO_SCALE * y };
+  }
+
+  // whether the weapon is drawn in the hero's hand (the overlay): not over a sheet hero
+  private get armed(): boolean {
+    return !this.sheetHero && !!GameState.equipped.weapon;
   }
 
   // An ARENA bout won: bank this boss's share of the prize and, unless it was
