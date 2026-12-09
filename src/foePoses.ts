@@ -58,6 +58,9 @@ export interface PosedFoe {
 export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   king: { poses: ["idle2", "charge", "attack", "hurt", "rage"] },
   troll: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
+  // its fist drawn back as it runs in, thrown as it lands
+  mossGolem: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
+  flameDrake: { poses: ["idle2", "charge", "attack", "hurt", "rage"] },
 };
 
 /**

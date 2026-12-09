@@ -494,12 +494,23 @@ function framePixels(sprite: Phaser.GameObjects.Sprite, key: string): FramePixel
   const frame = sprite.scene.textures.getFrame(key, sprite.frame.name) ?? sprite.frame;
   const src = frame.source.image;
   if (!(src instanceof HTMLCanvasElement || src instanceof HTMLImageElement)) return null;
-  const tw = frame.cutWidth;
-  const th = frame.cutHeight;
   // off the art's own canvas (texelsOf): drawn into a new canvas first, the
   // read waited on the GPU for both, most of a later battle's create (8-43ms)
-  const data = texelsOf(src, frame.cutX, frame.cutY, tw, th);
-  return data && { data, tw, th };
+  const data = texelsOf(src, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight);
+  if (!data) return null;
+  // a sprite sheet's frame (sheets.ts hiRes) has `res` texels a side to each
+  // one a baked "@hd" has: read as that, the middle texel of each
+  const res = frame.source.resolution;
+  if (res === 1) return { data, tw: frame.cutWidth, th: frame.cutHeight };
+  const [tw, th] = [Math.floor(frame.cutWidth / res), Math.floor(frame.cutHeight / res)];
+  const texels = new Uint8ClampedArray(tw * th * 4);
+  const mid = res >> 1;
+  for (let y = 0; y < th; y++)
+    for (let x = 0; x < tw; x++) {
+      const from = ((y * res + mid) * frame.cutWidth + x * res + mid) * 4;
+      texels.set(data.subarray(from, from + 4), (y * tw + x) * 4);
+    }
+  return { data: texels, tw, th };
 }
 
 // pixelfx colours are ImageData bytes read as one number: R in the low byte
@@ -1077,7 +1088,8 @@ export class StatusFx {
     // under the battler, its shadow under that (BattleScene stand())
     if (sheet.layered) this.scene.children.moveBelow(sprites[0], target);
     // from the battler's middle (its origin) down to its feet, at its size now
-    const texels = feet - target.frame.cutHeight / 2;
+    // realHeight: a sprite sheet's frame is cut at twice the size it draws at (sheets.ts hiRes)
+    const texels = feet - target.frame.realHeight / 2;
     const show = (f: number): void => {
       for (const s of sprites)
         s.setFrame(f)

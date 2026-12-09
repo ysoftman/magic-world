@@ -6,6 +6,12 @@ declare const process: { env: { NODE_ENV?: string } };
 // main.ts imports the font CSS for its side effect; the bundler handles it
 declare module "*.css";
 
+// a sprite sheet (sheets.ts): the bundler copies the file and gives its URL
+declare module "*.png" {
+  const url: string;
+  export default url;
+}
+
 // pixelfx (github:patch-gg/pixelfx, plain JS): just what fx.ts bakes sheets
 // with, typed here rather than turning on allowJs for the whole package
 declare module "pixelfx" {

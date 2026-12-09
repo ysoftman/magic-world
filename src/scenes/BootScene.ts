@@ -14,6 +14,7 @@ import { bakeTroll } from "../art/troll";
 import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakePixelFonts } from "../pixelText";
+import { bakeSheets, preloadSheets } from "../sheets";
 import { bakeCraftedGear } from "../ui/Blacksmith";
 
 // The art is in src/art/, a file an area: tiles.ts (the terrain) and
@@ -39,6 +40,10 @@ export class BootScene extends Phaser.Scene {
     super("Boot");
   }
 
+  preload(): void {
+    preloadSheets(this);
+  }
+
   create(): void {
     this.buildTextures();
     this.scene.start("Title");
@@ -58,6 +63,8 @@ export class BootScene extends Phaser.Scene {
     bakeHdBosses.call(this);
     bakeKing.call(this);
     bakeTroll.call(this);
+    // the fighters that have a sprite sheet, over the grids' battle pictures
+    bakeSheets(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);
