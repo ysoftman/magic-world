@@ -1,0 +1,61 @@
+{
+  "hero": {
+    "cell": [180, 180],
+    "foot": 20,
+    "cols": 8,
+    "frames": [
+      "down0",
+      "down1",
+      "down2",
+      "down3",
+      "up0",
+      "up1",
+      "up2",
+      "run0",
+      "run1",
+      "run2",
+      "run3",
+      "run4",
+      "run5",
+      "run6",
+      "atk0",
+      "atk1",
+      "atk2",
+      "atk3",
+      "atk4",
+      "atk5",
+      "atk6",
+      "hurt0",
+      "hurt1",
+      "hurt2",
+      "hurt3",
+      "ko0",
+      "ko1",
+      "ko2"
+    ]
+  },
+  "king": {
+    "cell": [240, 220],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "troll": {
+    "cell": [300, 300],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "mossGolem": {
+    "cell": [320, 260],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "flameDrake": {
+    "cell": [260, 260],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  }
+}
