@@ -4,7 +4,7 @@
 
 ## 진행 중
 
-- 스프라이트 시트 전환(`native-sheets` 브랜치, AGENTS.md "스프라이트 시트" 절). 받은 다섯 장(주인공, KING SLIME, TROLL KING,
+- 스프라이트 시트 전환(AGENTS.md "스프라이트 시트" 절). 받은 다섯 장(주인공, KING SLIME, TROLL KING,
   MOSS GOLEM, FLAME DRAKE)은 전투와 필드 주인공에 들어갔다. 남은 것:
   - 시트가 없는 캐릭터는 격자 그림이라 한 화면에 섞인다: GLACIER GOLEM, 일반 몬스터와 희귀 변종, 거인, 동료, NPC·마을 사람.
     시트를 받으면 `scripts/pack-sheets.py` 의 `SHEETS` 한 줄과 `sheets.ts` 로 넣는다.
