@@ -756,6 +756,30 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 아이템·요리를 새로 넣으면 `src/art/icons.ts` 에 `icon-<키>` 격자·팔레트와 `bakeIcons` 한 줄을 넣는다(빠지면 missing
   텍스처). 장비 아이콘은 `EQUIP_*_PALETTE` 로 칠한다.
 
+## 스프라이트 시트 (`src/sheets.ts`, `scripts/pack-sheets.py`)
+
+사용자가 준 시트는 격자·팔레트로 다시 그리지 않고 그림 그대로 쓴다(사용자 결정, 2026-12-09: 32~96칸 격자와 15~24색 팔레트로
+옮기던 것이 품질의 상한이었다). 시트가 있는 캐릭터는 그 프레임을, 없는 캐릭터는 예전 격자 그림을 쓴다.
+
+- 원본은 `art-src/sheets/` 에 받은 그대로 두고 고치지 않는다. 패커(`~/.local/share/mise/installs/python/3.14/bin/python3 -I
+  scripts/pack-sheets.py [--debug 폴더]`, numpy·opencv)가 프레임을 윤곽(연결 성분)으로 잘라 배경을 지우고 발을 한 줄에 세워
+  `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(전투 5/8, 필드 5/16, 면적 필터) 색과 프레임은 줄이지
+  않는다. 격자로 자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가 멈춘다).
+- 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름)과 `sheets.ts` 의 `URLS` 한 줄이다. 적의 프레임 이름은
+  `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을 넣는다. 잘린 결과는
+  `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
+- 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
+  `source.resolution` 2 와 절반 크기의 프레임)라 2배로 그리는 전투 코드가 손대지 않고 1텍셀을 1px 로 그린다. 몸 격자
+  (`<키>@body`·`@body-<자세>`)도 프레임에서 같이 구워 `footingOf` 와 statusFx 가 읽는다. 전투원 텍스처의 크기는 `frame.cutWidth`
+  가 아니라 `realWidth`·`sprite.width` 로 읽는다(실제 사례: 처치 시트가 몸보다 130px 위에 떴다).
+- 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroField`
+  (`sceneCommon` 의 `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래)다. 시트 주인공에는 장비
+  겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를 쓰지 않고(프레임이 곧 자세다), 상태 시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
+- 시트가 안 불리면(`heroSheetOn`·`fieldHeroOn` 이 거짓) 격자 그림과 예전 동작으로 돈다. 주인공 그림을 쓰는 새 코드는 두 길을
+  다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다.
+- `hiRes` 는 Phaser 4.2.1 의 `TexturerImage`(쿼드를 `source.resolution` 으로 나눔)와 `Frame.realWidth` 에 기댄다. Phaser 를 올리면
+  전투 스크린샷으로 크기와 발 줄을 다시 본다.
+
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
 
 지역별 전투 배경과 타이틀 배경(`title-bg`)은 부팅 때 한 번 1280x720 텍스처로 굽는다. 칸은 필드·전투원과 같은 2px
