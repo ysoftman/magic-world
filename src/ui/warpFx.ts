@@ -6,6 +6,7 @@ import { Sfx } from "../audio";
 import { bakePixelSheet, type PixelSheet, sheetInfo, warmSheets } from "../fx";
 import { GameState } from "../gameState";
 import { ART_PX, texelsOf } from "../pixelart";
+import { fieldHeroIdle, fieldHeroOn } from "../sheets";
 import { GEAR_LAYOUT } from "./HeroGear";
 
 // The ABYSS's portals taken: the hero blinks out of the field in violet light
@@ -116,8 +117,10 @@ interface Body {
 
 // The hero facing the camera with the gear it wears, as the field draws it
 // (HeroGear's "down": both over the hero, the shield's sprite made after the
-// weapon's): each picture's middle `dx`, `dy` screen px off the hero's.
-function layers(): { key: string; dx: number; dy: number; flip: boolean }[] {
+// weapon's): each picture's middle `dx`, `dy` screen px off the hero's. The
+// sprite sheet's hero (sheets.ts) is its one picture, no gear over it.
+function layers(scene: Phaser.Scene): { key: string; dx: number; dy: number; flip: boolean }[] {
+  if (fieldHeroOn(scene)) return [{ key: fieldHeroIdle("down"), dx: 0, dy: 0, flip: false }];
   const { weapon, shield } = GEAR_LAYOUT.down;
   return [
     { key: "hero-idle-down", dx: 0, dy: 0, flip: false },
@@ -134,7 +137,7 @@ function bodyOf(scene: Phaser.Scene): Body | null {
   const cells = new Map<number, number>();
   const at = (cx: number, cy: number): number => (cy + 512) * 1024 + cx + 512;
   let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
-  for (const { key, dx, dy, flip } of layers()) {
+  for (const { key, dx, dy, flip } of layers(scene)) {
     const frame = scene.textures.getFrame(key);
     const src = frame?.source.image;
     if (!frame || !(src instanceof HTMLCanvasElement || src instanceof HTMLImageElement)) return null;

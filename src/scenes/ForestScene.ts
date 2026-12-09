@@ -38,6 +38,7 @@ import {
   fadeAreaTitle,
   firstStrike,
   HeroWalk,
+  heroIdleTexture,
   holdFightsForToast,
   isLandingCell,
   meetFoe,
@@ -46,6 +47,7 @@ import {
   type Roamer,
   saveAndQuit,
   saveOnShutdown,
+  setHeroBody,
   startWaterAnimation,
   takeFightSpot,
   walkOut,
@@ -176,10 +178,10 @@ export class ForestScene extends Phaser.Scene {
     }
 
     const at = turn?.at ?? back ?? { x: FOREST_ENTRY.x, y: FOREST_ENTRY.y + TILE * 2 };
-    this.player = this.physics.add.sprite(at.x, at.y, "hero-idle-down");
+    this.player = this.physics.add.sprite(at.x, at.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
-    this.player.body?.setSize(40, 32).setOffset(12, 32);
+    setHeroBody(this.player);
     // Both layers: every tree — the whole map border included — moved to the
     // object layer and carries its collision there, not on the ground.
     this.physics.add.collider(this.player, this.layer);

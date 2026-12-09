@@ -45,6 +45,7 @@ import {
 import { PixelText } from "./pixelText";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
+import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk } from "./sheets";
 import { shrineSpent } from "./shrine";
 import { SKILL_SHEET_KEYS } from "./skillFx";
 import { TECH_SHEET_KEYS } from "./techFx";
@@ -594,14 +595,30 @@ export function addBorderDressing(
  * anims manager, so the exists() guard keeps re-entering a scene cheap.
  */
 export function createWalkAnimations(scene: Phaser.Scene): void {
+  const sheet = fieldHeroOn(scene);
   for (const dir of WALK_DIRECTIONS) {
     const key = `walk-${dir}`;
     if (scene.anims.exists(key)) continue;
-    const frames: Phaser.Types.Animations.AnimationFrame[] = Array.from({ length: WALK_FRAME_COUNT }, (_, i) => ({
-      key: `hero-${dir}-${i}`,
-    }));
-    scene.anims.create({ key, frames, frameRate: WALK_FRAME_RATE, repeat: -1 });
+    // the hero's sprite sheet (sheets.ts) has its own frames and pace a way
+    const walk = sheet ? fieldHeroWalk(dir) : null;
+    const frames: Phaser.Types.Animations.AnimationFrame[] = walk
+      ? walk.frames.map((frame) => ({ key: frame }))
+      : Array.from({ length: WALK_FRAME_COUNT }, (_, i) => ({ key: `hero-${dir}-${i}` }));
+    scene.anims.create({ key, frames, frameRate: walk?.rate ?? WALK_FRAME_RATE, repeat: -1 });
   }
+}
+
+/** The map hero's texture stood facing `way`: its sprite sheet's (sheets.ts) where it has one. */
+export const heroIdleTexture = (scene: Phaser.Scene, way: LastMove): string =>
+  fieldHeroOn(scene) ? fieldHeroIdle(way) : `hero-idle-${way}`;
+
+/**
+ * The map hero's body: 40x32 from its sprite's middle down, whatever the
+ * size of its texture (the grid's 64px, a sprite sheet's cell, whose feet
+ * are as far under the middle: scripts/pack-sheets.py `feet`).
+ */
+export function setHeroBody(hero: Phaser.Physics.Arcade.Sprite): void {
+  hero.body?.setSize(40, 32).setOffset((hero.width - 40) / 2, hero.height / 2);
 }
 
 // px a second on each axis, so a diagonal is that on both
@@ -663,10 +680,10 @@ export class HeroWalk implements WarpWalker {
     } else {
       this.idle();
     }
-    const { shadow, companion, weapon, shield } = this.followers;
+    const { shadow, companion } = this.followers;
     shadow.setPosition(this.hero.x, this.hero.y + 28);
     companion.update(this.hero.x, this.hero.y);
-    placeHeroGear(weapon, shield, this.hero, this.facing);
+    this.placeGear();
     return moving;
   }
 
@@ -684,7 +701,16 @@ export class HeroWalk implements WarpWalker {
   /** Stopped and turned to the idle frame of the way it last went. */
   idle(): void {
     this.halt();
-    this.hero.setTexture(`hero-idle-${this.facing}`);
+    this.hero.setTexture(heroIdleTexture(this.hero.scene, this.facing));
+  }
+
+  // the gear in the hero's hands; none over the sprite sheet's hero, whose frames are whole pictures
+  private placeGear(): void {
+    const { weapon, shield } = this.followers;
+    if (fieldHeroOn(this.hero.scene)) {
+      weapon.setVisible(false);
+      shield.setVisible(false);
+    } else placeHeroGear(weapon, shield, this.hero, this.facing);
   }
 
   /**
@@ -696,7 +722,7 @@ export class HeroWalk implements WarpWalker {
     if (!on) return;
     this.facing = "down";
     this.idle();
-    placeHeroGear(this.followers.weapon, this.followers.shield, this.hero, this.facing);
+    this.placeGear();
   }
 
   /** The hero, its shadow and gear, and its companion (as the hero unless given): as a warp shows them. */

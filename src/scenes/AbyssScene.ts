@@ -49,11 +49,13 @@ import {
   fadeAreaTitle,
   fadeInAfterAreaTitle,
   HeroWalk,
+  heroIdleTexture,
   holdFightsForToast,
   isWalkableCell,
   type Roamer,
   saveAndQuit,
   saveOnShutdown,
+  setHeroBody,
   startWaterAnimation,
   walkOut,
   wanderRoamers,
@@ -424,10 +426,10 @@ export class AbyssScene extends Phaser.Scene {
     for (const [i, c] of pillarFires.entries()) addProp(this, PILLAR_FIRE, c.x, c.y + PILLAR_FIRE_DY, PILLAR_FIRE_DEPTH, (i * 0.618) % 1);
 
     const start = back ?? cellCenter(floor.spawn);
-    this.player = this.physics.add.sprite(start.x, start.y, "hero-idle-down");
+    this.player = this.physics.add.sprite(start.x, start.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
-    this.player.body?.setSize(40, 32).setOffset(12, 32);
+    setHeroBody(this.player);
     // pools collide on the terrain layer, the rock on the object layer
     this.physics.add.collider(this.player, this.layer);
     this.physics.add.collider(this.player, this.objectLayer);

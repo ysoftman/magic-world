@@ -49,6 +49,7 @@ import {
   fadeAreaTitle,
   firstStrike,
   HeroWalk,
+  heroIdleTexture,
   holdFightsForToast,
   isLandingCell,
   meetFoe,
@@ -57,6 +58,7 @@ import {
   type Roamer,
   saveAndQuit,
   saveOnShutdown,
+  setHeroBody,
   startWaterAnimation,
   takeFightSpot,
   walkOut,
@@ -249,10 +251,10 @@ export class VolcanoScene extends Phaser.Scene {
     }
 
     const at = back ?? { x: VOLCANO_ENTRY.x, y: VOLCANO_ENTRY.y + TILE * 2 };
-    this.player = this.physics.add.sprite(at.x, at.y, "hero-idle-down");
+    this.player = this.physics.add.sprite(at.x, at.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
-    this.player.body?.setSize(40, 32).setOffset(12, 32);
+    setHeroBody(this.player);
     // lava collides on the terrain layer, the basalt on the object layer
     this.physics.add.collider(this.player, this.layer);
     this.physics.add.collider(this.player, this.objectLayer);

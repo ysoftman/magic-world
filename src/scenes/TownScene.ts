@@ -86,6 +86,7 @@ import {
   FieldToasts,
   firstStrike,
   HeroWalk,
+  heroIdleTexture,
   holdFightsForToast,
   isLandingCell,
   isWalkableCell,
@@ -96,6 +97,7 @@ import {
   type Roamer,
   saveAndQuit,
   saveOnShutdown,
+  setHeroBody,
   startWaterAnimation,
   type TileLayers,
   walkOut,
@@ -623,10 +625,10 @@ export class TownScene extends Phaser.Scene {
     // the map editor can paint a tree (or water) over wherever the hero was
     // standing — drop them back at the town spawn rather than inside a wall
     const safeSpawn = isWalkableCell(level, Math.floor(spawn.x / TILE), Math.floor(spawn.y / TILE)) ? spawn : PLAYER_SPAWN;
-    this.player = this.physics.add.sprite(safeSpawn.x, safeSpawn.y, "hero-idle-down");
+    this.player = this.physics.add.sprite(safeSpawn.x, safeSpawn.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
     this.player.setDepth(10);
-    this.player.body?.setSize(40, 32).setOffset(12, 32);
+    setHeroBody(this.player);
     // Both layers: the trees and the house block moved off the terrain layer
     // and carry their collision on the object layer now.
     this.physics.add.collider(this.player, this.layers.terrain);

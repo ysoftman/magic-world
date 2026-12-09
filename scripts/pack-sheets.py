@@ -50,11 +50,24 @@ HERO = (
     + [f"ko{i}" for i in range(3)]
 )
 
+# The hero on a map: a field sprite is drawn a texel a screen pixel, and at
+# 5/16 the hero stands as tall as the townsfolk. Its feet 30px under the
+# cell's middle, where the maps' hero has them (its shadow, its body).
+FIELD = (
+    [f"down{i}" for i in range(4)]
+    + [f"up{i}" for i in range(3)]
+    + [f"run{i}" for i in range(7)]
+    + ["atk0"]
+)
+
 # key: the file, its frames across and down, their names in reading order.
-# `rows`: the frames that share a ground line, a row of the sheet each (a
+# `ground: "row"`: the frames of a row of the sheet share a ground line (a
 # leap leaves it, a run's passing frame too); without it every frame stands
 # on its own lowest row. `own`: frames on their own lowest row all the same
 # (lying down). `flat`: frames centred on their whole body, not their feet.
+# `scale` and `step`: screen px to a sheet px and what a cell's sides are
+# multiples of, where not NUM/DEN and CELL_STEP. `only`: the frames packed.
+# `feet`: the feet line this many px under the cell's middle.
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -64,6 +77,19 @@ SHEETS: dict[str, dict] = {
         "ground": "row",
         "own": ["ko0", "ko1", "ko2"],
         "flat": ["ko0", "ko1", "ko2"],
+    },
+    "heroField": {
+        "file": "hero.png",
+        "cols": 7,
+        "rows": 4,
+        "names": HERO,
+        "ground": "row",
+        "own": ["ko0", "ko1", "ko2"],
+        "flat": ["ko0", "ko1", "ko2"],
+        "scale": (5, 16),
+        "step": 10,
+        "only": FIELD,
+        "feet": 30,
     },
     "king": {
         "file": "king-slime.png",
@@ -187,19 +213,33 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
             {"name": name, "mask": m, "box": b, "ground": ground, "ax": round(ax)}
         )
 
+    if "only" in spec:
+        placed = [p for p in placed if p["name"] in spec["only"]]
+    num, den = spec.get("scale", (NUM, DEN))
+    step = spec.get("step", CELL_STEP)
     half = max(max(p["ax"] - p["box"][0], p["box"][2] - p["ax"]) for p in placed) + PAD
     up = max(p["ground"] - p["box"][1] for p in placed) + PAD
     down = max(max(p["box"][3] - p["ground"], 0) for p in placed) + PAD
 
     def cell(px: float) -> int:
-        return int(np.ceil(px * NUM / DEN / CELL_STEP) * CELL_STEP)
+        return int(np.ceil(px * num / den / step) * step)
 
-    cw, ch = cell(2 * half), cell(up) + cell(down)
+    cw = cell(2 * half)
+    if "feet" in spec:
+        # the feet line that far under the middle: the taller half twice
+        feet = spec["feet"]
+        ch = 2 * max(cell(up) - feet, feet + cell(down))
+        ch = int(np.ceil(ch / step) * step)
+        foot = ch // 2 - feet
+    else:
+        # the empty rows under the feet, whole body cells of the battle's
+        foot = cell(down)
+        ch = cell(up) + foot
     # the cell in sheet px, the feet's middle on its centre column
-    sw, sh = cw * DEN // NUM, ch * DEN // NUM
-    # the empty rows under the feet, whole body cells of the battle's (CELL_STEP)
-    foot = cell(down)
-    ground_src = sh - foot * DEN // NUM
+    sw, sh = cw * den // num, ch * den // num
+    ground_src = sh - foot * den // num
+    if sw * num != cw * den or sh * num != ch * den or (foot * den) % num:
+        sys.exit(f"{key}: a {cw}x{ch} cell is not whole sheet px at {num}/{den}")
 
     per_row = 8
     rows = -(-len(placed) // per_row)
@@ -269,7 +309,12 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
     print(
         f"{key}: {len(placed)} frames, cell {cw}x{ch}, feet {foot}px over the cell's bottom, {(OUT / (key + '.png')).stat().st_size // 1024} KB"
     )
-    return {"cell": [cw, ch], "foot": foot, "cols": per_row, "frames": names}
+    return {
+        "cell": [cw, ch],
+        "foot": foot,
+        "cols": per_row,
+        "frames": [p["name"] for p in placed],
+    }
 
 
 def main() -> None:
