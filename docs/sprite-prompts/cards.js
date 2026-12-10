@@ -8,7 +8,8 @@
 // frame and the feet of a row on one line; the frames in the packer's order
 // (`frames`). Nothing is drawn on a grid or cut to a palette: the packer keeps
 // the picture and resizes it once, a sheet px to 5/8 of a screen px in battle
-// and 5/16 on a map, so a figure's height on the sheet is its size in the game.
+// (the TROLL KING's 20/37) and 5/16 on a map, so a figure's height on the
+// sheet is its size in the game.
 //
 // The heights: the five received sheets drew a character about 4 sheet px
 // tall to an art px of its old battle grid (the hero 221/58, KING SLIME
@@ -28,6 +29,9 @@ window.SPRITE_CARDS = (() => {
   const HERO_SHEET = `${SHEETS}hero.png`;
   // screen px a sheet px (scripts/pack-sheets.py: NUM/DEN, heroField's scale)
   const BATTLE = 5 / 8;
+  // the TROLL KING's battle frames (pack-sheets.py TROLL_BATTLE): at 5/8 its
+  // raised club went under the foe's window
+  const TROLL_BATTLE = 20 / 37;
   const MAP = 5 / 16;
   const CANVAS = "1536x1024";
   // an old height in art px of the battle grid (a map grid's px are two of
@@ -124,7 +128,7 @@ window.SPRITE_CARDS = (() => {
         canvas: CANVAS,
         grid: "4x2",
         height: `${h}px`,
-        game: `전투 ${onScreen(h, BATTLE)}`,
+        game: `전투 ${onScreen(h, c.battle ?? BATTLE)}`,
         bg: c.bg,
       },
       sheet,
@@ -400,6 +404,7 @@ window.SPRITE_CARDS = (() => {
       human: true,
       have: `${SHEETS}troll-king.png`,
       h: 360,
+      battle: TROLL_BATTLE,
       bg: "#0000FF",
       look: "a hulking green troll king: olive-green skin with darker mossy patches, a small gold crown, red eyes under heavy brows, tusks, long arms, a ragged brown loincloth, a big wooden club in one hand",
       plan: "A hunched giant on two legs with long arms reaching to the knees. The weapon is a wooden club, not a hammer.",

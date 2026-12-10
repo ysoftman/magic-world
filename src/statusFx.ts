@@ -334,12 +334,13 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
   // flash and a wind-up's colour, and the steam and lines rising off a big
   // foe's head would keep reaching for the foe's window. Its red glow on the
   // beat lights a disc some 300px across: a faint one with FLASHES off.
-  // The steam and the lines off the tallest, the TROLL KING in its rage pose
-  // (troll@body-rage: its crown's top 44 cells up, at y 280; the KING
-  // SLIME's rage 41, the FLAME DRAKE's 36 up since its side-on art), rise
-  // some 16 cells over its head, to y 216: into the window (to 200) when
-  // bosses were drawn at 6px. Gone 234px (58 cells) over the feet, y 222, and
-  // at the 1.15x throb's peak (feet at 470, 4.6px cells) y 201.
+  // The steam and the lines off the tallest, the MOSS GOLEM and the FLAME
+  // DRAKE in their rage poses (<key>@body-rage off their sheets: the top 55
+  // cells up, at y 236; the TROLL KING's 54 at its smaller battle frames,
+  // pack-sheets.py TROLL_BATTLE, the KING SLIME's 47), rise some 16 cells
+  // over the head, to y 172: into the window (to 200). Gone 234px (58 cells)
+  // over the feet, y 222, and at the 1.15x throb's peak (their feet at 472,
+  // 4.6px cells) y 203; the KING SLIME's, its feet at 470, y 200.
   rage: {
     fx: rage,
     span: [0, 0.75],
