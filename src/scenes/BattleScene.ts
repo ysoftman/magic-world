@@ -592,7 +592,7 @@ const BUBBLE_TOP = 208;
 // leave over the speaker's head (popBubble, speakerBody).
 const BUBBLE_TAIL = 16;
 const BUBBLE_HEAD_ROOM = 4;
-// A lone foe whose head is up in the band (a sheet boss's: from y 187 for the
+// A lone foe whose head is up in the band (a sheet boss's: from y 224 for the
 // TROLL KING's raised club to 262 for the FLAME DRAKE at rest, where the box
 // and tail over it reach 270..322) says its news beside its head, on the
 // hero's side, its tail out of the box's right side: its right rim
@@ -602,7 +602,7 @@ const BUBBLE_HEAD_ROOM = 4;
 // keep it to two rows (16-18 for the warnings). Two, its rim's foot at 284
 // (touch 310): three on the keyboard (310) lay on the hero's hair as it
 // struck the MOSS GOLEM under it (from 308, breathing). Its left rim is from
-// x 540 (the MOSS GOLEM's 18 glyphs; the TROLL KING's 16 from 552), and the
+// x 540 (the MOSS GOLEM's 18 glyphs; the TROLL KING's 16 from 590), and the
 // hero's bubble ends at 538 (the longest tip; 542 at 29 glyphs a row, touch
 // 664), so where the two meet the foe's takes three rows of 16 or goes over
 // its head as it did (bubbleMeets).
@@ -2223,12 +2223,16 @@ export class BattleScene extends Phaser.Scene {
         .setDepth(120);
     }
 
-    // Bosses and giants draw at 2x as every battler does, their 48-cell art
-    // (96px) making them 192px. On the ground their tops are at y 284 (the
-    // golems), 288 (the TROLL KING), 304 (KING SLIME) and 312 (the FLAME
-    // DRAKE), the highest about 272 through the 1.15x charge pulse: clear of
-    // the enemy window (to y 200), which a boss centred at 280 ran under. The
-    // fliers' tops are at 256 at most.
+    // Bosses and giants draw at 2x as every battler does, a grid one's 48-cell
+    // art (96px) making it 192px, its top at y 284 (GLACIER GOLEM), the
+    // highest about 272 through the 1.15x pulse. A sheet boss's frame is a
+    // texel a screen px (sheets.ts), its tops at rest from 224 (the TROLL
+    // KING's raised club) to 308, and through its breath, a CHG's throb, an
+    // enrage's and its blow's PARRY cue (drawn up x1.1, leant back) the
+    // highest are the TROLL KING's club at 203 (pack-sheets.py TROLL_BATTLE)
+    // and the MOSS GOLEM's fists at 201: clear of the enemy window (to y 202
+    // with its rim) but for a pixel of the golem's. A boss centred at 280 ran
+    // under it. The fliers' tops are at 256 at most.
     this.enemyBaseScale = 2;
     // each foe in its place (FOE_XS), made before the hero, whose lunge then
     // passes over a pack's near ones to reach a far one; a back row's

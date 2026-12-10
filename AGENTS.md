@@ -765,8 +765,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 
 - 원본은 `art-src/sheets/` 에 받은 그대로 두고 고치지 않는다. 패커(`~/.local/share/mise/installs/python/3.14/bin/python3 -I
   scripts/pack-sheets.py [--debug 폴더]`, numpy·opencv)가 프레임을 윤곽(연결 성분)으로 잘라 배경을 지우고 발을 한 줄에 세워
-  `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(전투 5/8, 필드 5/16, 면적 필터) 색과 프레임은 줄이지
-  않는다. 격자로 자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가 멈춘다).
+  `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(전투 5/8, TROLL KING 전투만 20/37, 필드 5/16, 면적
+  필터) 색과 프레임은 줄이지 않는다. 격자로 자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가
+  멈춘다).
 - 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름)과 `sheets.ts` 의 `URLS` 한 줄이다. 적의 프레임 이름은
   `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을 넣는다. 잘린 결과는
   `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
@@ -793,7 +794,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 키 큰 프레임(실제 사례: 보스 CHG 예고 말풍선이 TROLL KING 의 곤봉과 머리를 덮었다): 혼자인 적의 머리가 말풍선 띠(y 208..)에
   닿으면 BattleScene `popBubble` 이 머리 옆(영웅 쪽)에 두 줄로 세운다. 피하는 몸은 `speakerBody` 가 몸 격자의 줄 폭으로 읽고
   `attack` 을 뺀 모든 자세와 격노 박동(`BUBBLE_GROW`)을 넣는다. 영웅의 말풍선과 겹치면 세 줄, 그래도 겹치면(터치) 머리 위다.
-  자세·시트를 더하면 프레임 꼭대기를 다시 잰다(적 창 y 200, 영웅 머리 y 308 둘레).
+  자세·시트를 더하면 프레임 꼭대기를 다시 잰다(적 창은 테두리까지 y 202, 영웅 머리 y 308 둘레). 숨쉬기 4px 위에서 CHG 박동(1.08)·
+  격노 박동(1.15)과 일격의 PARRY 큐(`FOE_REAR_SHAPE` 세로 1.1배, 14도 젖힘. 돌진 큐가 `charge` 인 종은 이때가 가장 높다)를 넣는다.
+  TROLL KING 은 5/8 에서 큐의 곤봉이 38px 들어가 전투 시트만 20/37 이다(패커 `TROLL_BATTLE`, 수치는 그 위 주석).
 
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
 

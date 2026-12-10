@@ -30,10 +30,24 @@ SRC = ROOT / "art-src" / "sheets"
 OUT = ROOT / "src" / "assets" / "sheets"
 
 # Screen pixels to a sheet pixel, one ratio for every sheet so the fighters
-# keep the sizes the sheets give them beside each other. 5/8: the tallest
-# pose (the TROLL KING's raised club, 429 sheet px) ends under the battle's
-# stat windows (y 200) from the ground line (y 456).
+# keep the sizes the sheets give them beside each other, but the TROLL
+# KING's in battle (TROLL_BATTLE). 5/8: the others' tallest poses, as their
+# breathing (4px), a CHG's throb (x1.08), an enrage's (x1.15) and a blow's
+# PARRY cue (drawn up x1.1, leant back: TROLL_BATTLE) lift them, stay under
+# the battle's stat windows (to y 202 with their rims) from the ground line
+# (y 456), the closest the FLAME DRAKE's rage (206 at the cue, 212 at its
+# throb), but for the MOSS GOLEM's raised fists at its cue: 200.9, a pixel
+# into the rim.
 NUM, DEN = 5, 8
+# The TROLL KING's battle frames, 14% smaller than the others' ratio: at 5/8
+# its raised club (charge, 430 sheet px over its feet) went 38px over y 202
+# at its blow's PARRY cue (BattleScene enemyLunge: drawn up x1.1 about its
+# feet and leant 14 degrees back), 30 at a CHG's throb, 20 at an enrage's
+# (rage), and 10 in the dash, there under the ATB window. The largest ratio
+# under 5/8 whose cells keep CELL_STEP that has it clear of y 202 in every
+# one, its breath at its highest: the cue's 203.4 the closest (a CHG's 210,
+# an enrage's 218, the dash's 228), where 5/9 left the cue at 196.
+TROLL_BATTLE = (20, 37)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -98,7 +112,13 @@ SHEETS: dict[str, dict] = {
         "names": BOSS,
         "flat": BOSS,
     },
-    "troll": {"file": "troll-king.png", "cols": 4, "rows": 2, "names": BOSS},
+    "troll": {
+        "file": "troll-king.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": TROLL_BATTLE,
+    },
     "mossGolem": {"file": "moss-golem.png", "cols": 4, "rows": 2, "names": BOSS},
     "flameDrake": {"file": "flame-drake.png", "cols": 4, "rows": 2, "names": BOSS},
 }

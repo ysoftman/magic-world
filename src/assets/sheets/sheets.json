@@ -47,7 +47,7 @@
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
   "troll": {
-    "cell": [300, 300],
+    "cell": [260, 260],
     "foot": 20,
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
