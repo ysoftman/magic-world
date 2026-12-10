@@ -20,7 +20,7 @@ import * as stunned from "pixelfx/fx/status/stunned";
 import { battleSource } from "./battleHd";
 import { bakePixelSheet, type PixelSheet, warmSheets } from "./fx";
 import { GameState } from "./gameState";
-import { densityOf, finish } from "./hiresPaint";
+import { densityOf, finish, hiFrame } from "./hiresPaint";
 import { ART_PX, texelsOf } from "./pixelart";
 
 // The battle's status and recovery effects: pixelfx effects that act on a
@@ -102,6 +102,14 @@ interface StatusSheet extends PixelSheet {
   fells?: boolean;
   /** a death's moment its body is gone, in the effect's seconds: where the foe's gold drops from (breakOf) */
   breaks?: number;
+  /**
+   * it draws the body in the body's own colours (actor.pixels, read as it
+   * draws or kept from its create), not only shapes over it: on a sprite
+   * sheet's battler a fine sheet (fineBody) goes over it with the body it
+   * paints at the sheet's own texel. One that does not (burn's flash, the
+   * freeze's ice, a heal) leaves the sprite under it to show the picture
+   */
+  repaints?: boolean;
 }
 
 // rage's ceiling and the deaths': over the feet at GROUND_Y (456), y 222,
@@ -305,12 +313,12 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
   // frosted over (status/frozen): the body redrawn in ice, rime, snow above,
   // frost underfoot. Ice from its greys: frozen pulls a colour only 38% of the
   // way to ice, which left a red KING SLIME pink-brown
-  chill: { fx: frozen, opts: { palette: ICE_RAMP }, span: [0, 0.9], frames: 10, body: "grey" },
+  chill: { fx: frozen, opts: { palette: ICE_RAMP }, span: [0, 0.9], frames: 10, body: "grey", repaints: true },
   // arcs crawling over the outline, two jolts that flare the whole body
-  shock: { fx: electrified, span: [0, 1], frames: 10 },
+  shock: { fx: electrified, span: [0, 1], frames: 10, repaints: true },
   // one tick of poisoned: purple rolling up the body, blisters popping, a ring
   // on the floor, sweat dripping
-  poison: { fx: poisoned, opts: { palette: PSN_RAMP, veins: "#1a0533" }, span: [0, 0.8], frames: 10, body: "tinted" },
+  poison: { fx: poisoned, opts: { palette: PSN_RAMP, veins: "#1a0533" }, span: [0, 0.8], frames: 10, body: "tinted", repaints: true },
   // frost races in and climbs the hero, a block of ice crystallizes round it
   // and glints; it cracks and bursts later, past the span: the hero stays frozen
   freeze: { fx: freeze, opts: { palette: ICE_RAMP }, span: [0.1, 1.5], frames: 12 },
@@ -343,6 +351,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     soft: 0.35,
     ownSeed: true,
     ceiling: WINDOW_CEILING,
+    repaints: true,
   },
   // The MOSS GOLEM regrowing its moss (BattleScene regenerate): one turn of
   // leaves tumbling up a spiral round it, behind and in front of it (its
@@ -385,6 +394,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     fade: 0.2,
     soft: 0.35,
     fells: true,
+    repaints: true,
     breaks: 1.4,
     ceiling: WINDOW_CEILING,
   },
@@ -399,6 +409,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     fade: 0.2,
     soft: 0.35,
     fells: true,
+    repaints: true,
     breaks: 1.6,
     ceiling: WINDOW_CEILING,
   },
@@ -415,6 +426,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     fade: 0.15,
     soft: 0.35,
     fells: true,
+    repaints: true,
     breaks: 2.2,
     ceiling: WINDOW_CEILING,
   },
@@ -428,6 +440,7 @@ const STATUS_SHEETS: Record<StatusKind, StatusSheet> = {
     fade: 0.2,
     soft: 0.35,
     fells: true,
+    repaints: true,
     breaks: 1.2,
     ceiling: WINDOW_CEILING,
   },
@@ -465,11 +478,14 @@ const greyOf = ([r, g, b]: Rgb): Rgb => {
   return [l, l, l];
 };
 
-// a battler's frame as RGBA bytes, texture size
+// a battler's frame as RGBA bytes, all its texels: `res` of them a side to
+// each pixel of the texture the battle thinks it has (a sprite sheet's frame,
+// sheets.ts hiRes: 2), 1 for any other
 interface FramePixels {
   data: Uint8ClampedArray;
   tw: number;
   th: number;
+  res: number;
 }
 
 // The texture a battler drawn with `key` has its body read from: its art as
@@ -498,19 +514,7 @@ function framePixels(sprite: Phaser.GameObjects.Sprite, key: string): FramePixel
   // read waited on the GPU for both, most of a later battle's create (8-43ms)
   const data = texelsOf(src, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight);
   if (!data) return null;
-  // a sprite sheet's frame (sheets.ts hiRes) has `res` texels a side to each
-  // one a baked "@hd" has: read as that, the middle texel of each
-  const res = frame.source.resolution;
-  if (res === 1) return { data, tw: frame.cutWidth, th: frame.cutHeight };
-  const [tw, th] = [Math.floor(frame.cutWidth / res), Math.floor(frame.cutHeight / res)];
-  const texels = new Uint8ClampedArray(tw * th * 4);
-  const mid = res >> 1;
-  for (let y = 0; y < th; y++)
-    for (let x = 0; x < tw; x++) {
-      const from = ((y * res + mid) * frame.cutWidth + x * res + mid) * 4;
-      texels.set(data.subarray(from, from + 4), (y * tw + x) * 4);
-    }
-  return { data: texels, tw, th };
+  return { data, tw: frame.cutWidth, th: frame.cutHeight, res: frame.source.resolution };
 }
 
 // pixelfx colours are ImageData bytes read as one number: R in the low byte
@@ -522,10 +526,13 @@ const packed = ([r, g, b]: Rgb): number => ((255 << 24) | (b << 16) | (g << 8) |
 // crops the frame to the cells that are on (the mask, a.x/a.y/a.w/a.h and the
 // head with it), the anchor staying where the frame's would be. `lift`: the
 // cells the body hovers over the anchor (a flier over the ground). With `hd`
-// (the battler's "@hd" texels) `subs` is the same body four times, each cell
-// in the colour of one of its quarters there (top left, top right, bottom
-// left, bottom right, mirrored with the sprite), its own colour where that
-// quarter is empty, for hdBody.
+// (the battler's "@hd" texels) `subs` is the same body `sub` x `sub` times,
+// each cell in the colour of one of its texels there (row by row from the
+// top left, mirrored with the sprite), its own colour where that texel is
+// empty (or faint, SHEET_SOLID): four, its quarters, for a baked "@hd" (`sub`
+// HD_RES, a texel an art cell's half: hdBody's); sixteen for a sprite sheet's
+// frame (`sub` FINE_RES, its texels a screen pixel each: quartersOf picks
+// hdBody's four of them, fineBody takes all).
 function actorOf(
   sprite: Phaser.GameObjects.Sprite,
   { data, tw, th }: FramePixels,
@@ -533,12 +540,15 @@ function actorOf(
   trim = false,
   lift = 0,
   hd: FramePixels | null = null,
-): { actor: Actor; subs: Actor[] | null; feet: number } {
+): { actor: Actor; subs: Actor[] | null; feet: number; sub: number } {
   const w = Math.ceil(tw / ART_PX);
   const h = Math.ceil(th / ART_PX);
   const mask = new Uint8Array(w * h);
   const pixels = new Uint32Array(w * h);
-  const quarters = hd ? [0, 1, 2, 3].map(() => new Uint32Array(w * h)) : null;
+  // the hd texels to a cell a side, and the alpha a texel of them is the body's from
+  const sub = ART_PX * (hd?.res ?? 1);
+  const solid = (hd?.res ?? 1) > 1 ? SHEET_SOLID : 1;
+  const quarters = hd ? Array.from({ length: sub * sub }, () => new Uint32Array(w * h)) : null;
   const colourOf = (bytes: Uint8ClampedArray, i: number): number => {
     const rgb: Rgb = [bytes[i], bytes[i + 1], bytes[i + 2]];
     return packed(recolor ? recolor(rgb) : rgb);
@@ -558,13 +568,14 @@ function actorOf(
         const at = cy * w + mx;
         mask[at] = 1;
         pixels[at] = colourOf(data, i);
-        quarters?.forEach((q, s) => {
-          // the quarter's texel, its column mirrored within the cell too
-          const dx = s & 1;
-          const qx = cx * HD_RES + (sprite.flipX ? HD_RES - 1 - dx : dx);
-          const qi = ((cy * HD_RES + (s >> 1)) * tw + qx) * 4;
-          q[at] = hd && hd.data[qi + 3] > 0 ? colourOf(hd.data, qi) : pixels[at];
-        });
+        if (hd)
+          quarters?.forEach((q, s) => {
+            // the sub's texel, its column mirrored within the cell too
+            const dx = s % sub;
+            const qx = cx * sub + (sprite.flipX ? sub - 1 - dx : dx);
+            const qi = ((cy * sub + Math.floor(s / sub)) * hd.tw + qx) * 4;
+            q[at] = hd.data[qi + 3] >= solid ? colourOf(hd.data, qi) : pixels[at];
+          });
         [left, right, top, bottom] = [Math.min(left, mx), Math.max(right, mx), Math.min(top, cy), Math.max(bottom, cy)];
         break;
       }
@@ -583,10 +594,14 @@ function actorOf(
     chest: [0, Math.round(ay * 0.6)],
   });
   // the same mask for all four, so what an effect works out once per body (cached by its mask) is the same in each
-  const withSubs = (a: Actor, crop: (px: Uint32Array) => Uint32Array): { actor: Actor; subs: Actor[] | null; feet: number } => ({
+  const withSubs = (
+    a: Actor,
+    crop: (px: Uint32Array) => Uint32Array,
+  ): { actor: Actor; subs: Actor[] | null; feet: number; sub: number } => ({
     actor: a,
     subs: quarters?.map((q) => ({ ...a, pixels: crop(q) })) ?? null,
     feet,
+    sub,
   });
   if (!trim || right < left) return withSubs(actor(mask, pixels, x, y, w, h), (px) => px);
   const [cw, ch] = [right - left + 1, bottom - top + 1];
@@ -740,6 +755,217 @@ export function hdBody(fx: FxModule, subs: Actor[]): FxModule {
   return wrapped as unknown as FxModule;
 }
 
+// A sprite sheet's battler (sheets.ts) is drawn a texel a screen pixel: its
+// "@hd" has FINE_RES texels a side to an art cell, an effect pixel. Its
+// sheets are baked as any "@hd" battler's are (hdBody, at HD_RES, the body
+// in four of its texels' colours: quartersOf), and one that repaints its
+// body (StatusSheet.repaints) gets a fine sheet at FINE_RES over its front
+// (fineBody): the body's texels whose own colour, as the effect painted it,
+// is not the one the sheet under it shows there. Baked at HD_RES alone the
+// body came out in 4px blocks over the sheet's 1px picture.
+const FINE_RES = 4;
+
+// effect pixels a fine sheet's crop reaches round the body: past the light
+// an edge of it fades out over (fx.ts EDGE_FADE, 8), so a texel of the body
+// it draws is never faded where the sheet under it is not, and the few the
+// effect moves the body by (a shudder, a sway)
+const FINE_REACH = 12;
+
+/**
+ * The subs (actorOf's `sub` x `sub`, row by row as the sprite is drawn) a
+ * sprite sheet's battler's HD_RES sheets take their quarters' colours from
+ * (`quarters`: top left, top right, bottom left, bottom right), the texel
+ * each had when the battle read its frame at HD_RES (the middle one of each
+ * of the quarter's own, mirrored with the sprite), so those sheets are baked
+ * as before; and for each sub, the quarter's sub its texel shows on them
+ * (`shown`, fineBody's).
+ */
+function quartersOf(sub: number, flipX: boolean): { quarters: number[]; shown: number[] } {
+  const n = sub / HD_RES;
+  // the middle texel of a quarter's n: the right of two, the left mirrored
+  const mid = (d: number, flip: boolean): number => d * n + (flip ? (n - 1) >> 1 : n >> 1);
+  const quarters = [0, 1, 2, 3].map((q) => mid(q & 1, flipX) + mid(q >> 1, false) * sub);
+  const shown = Array.from({ length: sub * sub }, (_, s) => quarters[(s % sub >= n ? 1 : 0) | (Math.floor(s / sub) >= n ? 2 : 0)]);
+  return { quarters, shown };
+}
+
+// A fine sheet (FINE_RES) of a battler's repaint: its key, the sheet, and
+// its anchor in its crop (fineCrop), as a fraction (a sprite's origin) and
+// as the row (fadeAboveCeiling's originY)
+interface Fine {
+  key: string;
+  sheet: PixelSheet;
+  // its frame showing its sheet's frame f (fineBody)
+  frameOf: (f: number) => number;
+  origin: [number, number];
+  originY: number;
+}
+
+// The part of `sheet`'s canvas a fine sheet of `actor` is baked over (a
+// PixelSheet crop): the body's box and FINE_REACH round it
+function fineCrop(sheet: StatusSheet, actor: Actor): [number, number, number, number] {
+  const {
+    size: [w, h],
+    origin: [ax, ay],
+  } = sheet.fx.meta;
+  const [x, y] = [ax + actor.x, ay + actor.y];
+  return [
+    Math.max(0, x - FINE_REACH),
+    Math.max(0, y - FINE_REACH),
+    Math.min(w, x + actor.w + FINE_REACH),
+    Math.min(h, y + actor.h + FINE_REACH),
+  ];
+}
+
+// A sprite sheet's texel (sheets.ts) is the body's from this alpha. Its
+// outline is soft, and the faint texels round it keep the colour of the
+// generator's backdrop (the FLAME DRAKE's dark green, the TROLL KING's navy):
+// a repaint draws a body opaque, so those take their cell's colour (bodyOf's,
+// weighed by alpha), as the texels outside the picture always have.
+const SHEET_SOLID = 128;
+
+// The pieces each frame of a fine sheet is baked in, a frame of the sheet
+// each (only the last shown), so warmSheets spreads one over its budgets:
+// whole, a death's frame (seventeen effects and their sims) held a frame for
+// 15-25ms (headless), against the 8-13ms of its sheet's own.
+const FINE_PIECES = 4;
+
+/**
+ * The fine sheet over a repaint of a sprite sheet's battler (FINE_RES): `fx`
+ * drawn once at HD_RES as its sheet under this draws it (for its light) and
+ * once per sub of `subs` (`sub` x `sub` of them, actorOf) at a texel a pixel
+ * with no light, as hdBody draws its quarters; into the frame (`sub` texels a
+ * pixel) go only the texels whose sub painted the body another colour than
+ * the sub the sheet under it shows there (`shown`), where that sheet shows
+ * the body, each with the light that sheet has there. Everything else is
+ * left clear, so the sheet under it shows: its flames, frost, stars and glow,
+ * the battle's 2px, and the body where the quarter's colour is the texel's
+ * own. A frame the effect drew with no colour of the body is left clear
+ * without its subs drawn, and so is any from `breaks` on (a death's body in
+ * pieces: they fly as the battle's 2px cells).
+ *
+ * Each of its `frames` (over `span`) is FINE_PIECES of the sheet's, the
+ * seventeen effects' lives made, stepped (as sheetBaker steps one: its first
+ * `from` and each frame's share, at 120Hz or finer) and drawn a share of
+ * them in each; those from `breaks` on are one clear frame, the last.
+ * `frameOf` says which of the sheet's is frame f's.
+ */
+function fineBody(
+  fx: FxModule,
+  subs: Actor[],
+  sub: number,
+  shown: number[],
+  [from, to]: [number, number],
+  frames: number,
+  breaks?: number,
+): { fx: FxModule; frames: number; frameOf: (f: number) => number } {
+  const real = fx as Acting;
+  const n = sub / HD_RES;
+  const shift = Math.round(Math.log2(sub));
+  const within = sub - 1;
+  const step = (to - from) / frames;
+  // the frames before `breaks`, timed as sheetBaker times them
+  let drawn = 0;
+  for (let t = from; drawn < frames && (breaks === undefined || t < breaks); t += step) drawn++;
+  // the lives each piece draws: the main (0) and the subs (1..)
+  const pieces = Array.from({ length: FINE_PIECES }, (_, i) =>
+    Array.from({ length: subs.length + 1 }, (_, k) => k).filter((k) => Math.floor((k * FINE_PIECES) / (subs.length + 1)) === i),
+  );
+  const { duration = 1, loop = false } = real.meta as { duration?: number; loop?: boolean };
+  const wrapped = {
+    meta: real.meta,
+    create(opts: Record<string, unknown>): Live {
+      let reads = 0;
+      let kept = false;
+      // each life, the frame its sim is at, and its own time
+      const lives: { live: Live; o: Record<string, unknown>; at: number; t: number }[] = [];
+      const advance = (life: { live: Live; o: Record<string, unknown>; t: number }, dt: number): void => {
+        life.t += dt;
+        const m = Math.max(1, Math.ceil(dt * 120 - 1e-9));
+        for (let i = 0; i < m; i++) life.live.update?.(dt / m, life.o);
+      };
+      const lifeOf = (k: number): { live: Live; o: Record<string, unknown>; at: number; t: number } => {
+        const made = lives[k];
+        if (made) return made;
+        // the main in its first quarter's colours (hdBody's), counting reads
+        const actor = k === 0 ? { ...subs[shown[0]], pixels: watched(subs[shown[0]].pixels, () => reads++) } : subs[k - 1];
+        const o = { ...opts, actor };
+        reads = 0;
+        const life = { live: real.create ? real.create(o) : real, o, at: 0, t: 0 };
+        if (k === 0) kept = reads > 0;
+        if (from > 0) advance(life, from);
+        lives[k] = life;
+        return life;
+      };
+      let low: FxFrame[] = [];
+      let coarse: FxFrame | null = null;
+      let next = 0;
+      let painted = false;
+      return {
+        // each life keeps its own time (lifeOf, advance)
+        update(): void {},
+        draw(p: unknown): void {
+          const frame = (p as Drawing).frame;
+          const piece = next++;
+          if (piece >= drawn * FINE_PIECES || densityOf(frame) !== sub) return;
+          const f = Math.floor(piece / FINE_PIECES);
+          const part = piece % FINE_PIECES;
+          const [w, h, ox, oy] = [frame.w / sub, frame.h / sub, frame.ox / sub, frame.oy / sub];
+          if (!coarse) {
+            coarse = hiFrame(frame.w / n, frame.h / n, frame.ox / n, frame.oy / n, HD_RES);
+            low = subs.map(() => createFrame(w, h, ox, oy));
+          }
+          for (const k of pieces[part]) {
+            const life = lifeOf(k);
+            for (; life.at < f; life.at++) advance(life, step);
+            // the main read nothing this frame: the subs are only stepped
+            if (k > 0 && !painted) continue;
+            const at = painterFor(clearFrame(k === 0 ? coarse : low[k - 1])) as Drawing;
+            at.place(Number(opts.x ?? 0), Number(opts.y ?? 0), !!opts.flip, Number(opts.angle ?? 0));
+            at.fade = 1;
+            at.lightK = k === 0 ? Number(opts.light ?? 1) : 0;
+            if (k === 0) reads = 0;
+            drawLayers(life.live, at, loop ? life.t % duration : Math.min(life.t, duration), life.o);
+            if (k === 0) {
+              finish(coarse);
+              painted = kept || reads > 0;
+            }
+          }
+          if (part < FINE_PIECES - 1 || !painted) return;
+          const { color, light } = frame;
+          const cw = coarse.w;
+          // the colour of the body the sheet under it drew with (hdBody's main)
+          const first = low[shown[0]].color;
+          for (let y = 0; y < frame.h; y++) {
+            const sy = y + frame.oy;
+            const row = ((sy >> shift) - oy) * w - ox;
+            const crow = Math.floor(y / n) * cw;
+            for (let x = 0; x < frame.w; x++) {
+              const sx = x + frame.ox;
+              const q = (sx & within) | ((sy & within) << shift);
+              const i = row + (sx >> shift);
+              const c = low[q].color[i];
+              const under = low[shown[q]].color[i];
+              if (c === under) continue;
+              // the sheet under it shows its quarter's body there (mergeQuarters),
+              // or its main's, unless that drew its own shape over the body
+              const ci = crow + Math.floor(x / n);
+              if (under === first[i] && coarse.color[ci] !== under) continue;
+              color[y * frame.w + x] = c;
+              light[y * frame.w + x] = coarse.light[ci];
+            }
+          }
+        },
+      };
+    },
+  };
+  return {
+    fx: wrapped as unknown as FxModule,
+    frames: drawn * FINE_PIECES + (drawn < frames ? 1 : 0),
+    frameOf: (f) => (f < drawn ? f * FINE_PIECES + FINE_PIECES - 1 : drawn * FINE_PIECES),
+  };
+}
+
 // Erases what a baked sheet draws over its ceiling and fades the CEILING_FADE
 // pixels under it: a status sheet's frames are the effect's whole canvas (no
 // crop), its anchor on row origin[1] of each. `cell`: the screen px an effect
@@ -763,11 +989,15 @@ export function fadeAboveCeiling(scene: Phaser.Scene, key: string, originY: numb
   const gone = Math.max(0, originY - Math.round(ceiling / cell)) * res;
   const band = CEILING_FADE * res;
   const ctx = tex.getContext();
+  // uploaded again only if a frame reached over its ceiling (a fine sheet's,
+  // its body's texels, does not)
+  let cut = false;
   for (const name of tex.getFrameNames()) {
     const frame = tex.get(name);
     // the whole frame's top row on the canvas
     const top = frame.cutY - (frame.trimmed ? frame.y : 0);
     if (top + gone + band <= frame.cutY) continue;
+    cut = true;
     ctx.save();
     ctx.beginPath();
     ctx.rect(frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight);
@@ -782,7 +1012,7 @@ export function fadeAboveCeiling(scene: Phaser.Scene, key: string, originY: numb
     ctx.fillRect(frame.cutX, top + gone, frame.cutWidth, band);
     ctx.restore();
   }
-  tex.refresh();
+  if (cut) tex.refresh();
 }
 
 // a battler's own seed for an effect, the same every battle
@@ -841,11 +1071,20 @@ export class StatusFx {
   private readonly lifts = new Map<Phaser.GameObjects.Sprite, number>();
   // how many sheets each battler has up now, a loop's through its fade (on())
   private readonly up = new Map<Phaser.GameObjects.Sprite, number>();
+  // each fine sheet (FINE_RES) asked for, by its key: baked only by a warm,
+  // after everything the battle queued in its create, and shown over its
+  // sheet from the first frame it is in (sprites())
+  private readonly fines = new Map<string, Fine>();
+  // those not handed to warmSheets yet (flushFines), each with what fades its ceiling
+  private pending: { fine: Fine; settle: () => void }[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      scene.events.off(Phaser.Scenes.Events.UPDATE, this.flushFines);
       for (const tex of this.textures) if (scene.textures.exists(tex)) scene.textures.remove(tex);
       this.textures.clear();
+      this.fines.clear();
+      this.pending = [];
       this.faded.clear();
       this.frames.clear();
       this.feet.clear();
@@ -968,6 +1207,7 @@ export class StatusFx {
     if (this.feet.has(plan.key)) return;
     const bake = this.bakeOf(target, kind, plan);
     if (!bake) return;
+    this.warmFine(bake.fine, kind, target);
     let left = plan.layers.length;
     warmSheets(this.scene, bake.sheets, (key) => {
       this.settle(key, kind, target, bake.res);
@@ -978,6 +1218,33 @@ export class StatusFx {
       }
     });
   }
+
+  // A fine sheet into the warm, once: from the scene's next update, so after
+  // every sheet its create queued (the battle's first uses, which the sheet
+  // under it serves till then)
+  private warmFine(fine: Fine | null, kind: StatusKind, target: Phaser.GameObjects.Sprite): void {
+    if (!fine || this.fines.has(fine.key)) return;
+    this.fines.set(fine.key, fine);
+    this.textures.add(fine.key);
+    // its ceiling faded as its sheet's (settle), on the cell of `target`
+    const ceiling = STATUS_SHEETS[kind].ceiling;
+    const cell = ART_PX * Math.round(target.scaleX);
+    const settle = (): void => {
+      if (ceiling !== undefined) fadeAboveCeiling(this.scene, fine.key, fine.originY, ceiling, cell, FINE_RES);
+      this.faded.add(fine.key);
+    };
+    if (!this.pending.length) this.scene.events.once(Phaser.Scenes.Events.UPDATE, this.flushFines);
+    this.pending.push({ fine, settle });
+  }
+
+  private readonly flushFines = (): void => {
+    const queued = this.pending;
+    this.pending = [];
+    const settles = new Map(queued.map(({ fine, settle }) => [fine.key, settle]));
+    warmSheets(this.scene, Object.fromEntries(queued.map(({ fine }) => [fine.key, fine.sheet])), (key) => {
+      if (!this.faded.has(key)) settles.get(key)?.();
+    });
+  };
 
   // What a bake of `kind` on `target` reads, so its key: the battler's frame
   // (its "@hd" texture's, which a body is baked from at HD_RES; `source`'s,
@@ -1022,21 +1289,21 @@ export class StatusFx {
     target: Phaser.GameObjects.Sprite,
     kind: StatusKind,
     plan: Plan,
-  ): { sheets: Record<string, PixelSheet>; feet: number; res: number } | null {
+  ): { sheets: Record<string, PixelSheet>; fine: Fine | null; feet: number; res: number } | null {
     const sheet = STATUS_SHEETS[kind];
     const pixels = this.read(target, bodyKey(plan.source));
     if (!pixels) return null;
     const hd = hdKey(plan.source);
-    const quarters = hd && this.read(target, hd);
-    const body = actorOf(
-      target,
-      pixels,
-      plan.recolor,
-      sheet.trim,
-      plan.lift,
-      quarters && quarters.tw === pixels.tw && quarters.th === pixels.th ? quarters : null,
-    );
-    const res = body.subs ? HD_RES : 1;
+    const texels = hd && this.read(target, hd);
+    // its "@hd" over its body texel for texel (a sprite sheet's frame: `res` of them to one)
+    const over = texels && texels.tw === pixels.tw * texels.res && texels.th === pixels.th * texels.res;
+    const body = actorOf(target, pixels, plan.recolor, sheet.trim, plan.lift, over ? texels : null);
+    // a sprite sheet's battler: its sheets in the quarters it had before
+    // (quartersOf), the texels between them in a fine sheet of their own
+    const fineSubs = body.subs && body.sub === FINE_RES ? body.subs : null;
+    const pick = fineSubs ? quartersOf(FINE_RES, target.flipX) : null;
+    const subs = fineSubs && pick ? pick.quarters.map((q) => fineSubs[q]) : body.subs;
+    const res = subs ? HD_RES : 1;
     const opts = {
       ...sheet.opts,
       actor: body.actor,
@@ -1046,10 +1313,23 @@ export class StatusFx {
     const sheets: Record<string, PixelSheet> = {};
     plan.layers.forEach((key, i) => {
       const fx = sheet.layered ? layerOf(sheet.fx, i === 0) : sheet.fx;
-      sheets[key] = { ...sheet, fx: body.subs ? hdBody(fx, body.subs) : fx, opts, res, trimFrames: res > 1 };
+      sheets[key] = { ...sheet, fx: subs ? hdBody(fx, subs) : fx, opts, res, trimFrames: res > 1 };
       this.textures.add(key);
     });
-    return { sheets, feet: body.feet, res };
+    if (!fineSubs || !pick || !sheet.repaints) return { sheets, fine: null, feet: body.feet, res };
+    // over the front layer: the back one's body is under the battler
+    const fx = sheet.layered ? layerOf(sheet.fx, false) : sheet.fx;
+    const crop = fineCrop(sheet, body.actor);
+    const { origin } = sheet.fx.meta;
+    const baked = fineBody(fx, fineSubs, FINE_RES, pick.shown, sheet.span, sheet.frames, sheet.breaks);
+    const fine: Fine = {
+      key: `${plan.key}:fine`,
+      sheet: { fx: baked.fx, opts, span: sheet.span, frames: baked.frames, res: FINE_RES, trimFrames: true, crop },
+      frameOf: baked.frameOf,
+      origin: [(origin[0] - crop[0]) / (crop[2] - crop[0]), (origin[1] - crop[1]) / (crop[3] - crop[1])],
+      originY: origin[1] - crop[1],
+    };
+    return { sheets, fine, feet: body.feet, res };
   }
 
   // a texture just baked: its ceiling faded, once, on the cell of `target`
@@ -1069,6 +1349,8 @@ export class StatusFx {
     if (feet === undefined) {
       const bake = this.bakeOf(target, kind, plan);
       if (!bake) return null;
+      // never baked here: the sheet under it serves till a warm has it
+      this.warmFine(bake.fine, kind, target);
       // a layer a warm still under way has finished is skipped
       for (const [key, s] of Object.entries(bake.sheets)) {
         bakePixelSheet(this.scene, key, s);
@@ -1090,11 +1372,26 @@ export class StatusFx {
     // from the battler's middle (its origin) down to its feet, at its size now
     // realHeight: a sprite sheet's frame is cut at twice the size it draws at (sheets.ts hiRes)
     const texels = feet - target.frame.realHeight / 2;
+    // the fine sheet over the front one, put in on the first frame shown
+    // after its warm is done (a loop begun before upgrades as it runs)
+    const fine = this.fines.get(`${plan.key}:fine`);
+    let fineOn: Phaser.GameObjects.Sprite | null = null;
+    const refine = (): void => {
+      if (fineOn || !fine || !this.faded.has(fine.key) || !this.scene.textures.exists(fine.key)) return;
+      const front = sprites[sprites.length - 1];
+      fineOn = this.scene.add
+        .sprite(target.x, target.y, fine.key, fine.frameOf(0))
+        .setOrigin(...fine.origin)
+        .setAlpha(front.alpha);
+      this.scene.children.moveAbove(fineOn, front);
+      sprites.push(fineOn);
+    };
     const show = (f: number): void => {
+      refine();
       for (const s of sprites)
-        s.setFrame(f)
+        s.setFrame(s === fineOn && fine ? fine.frameOf(f) : f)
           .setPosition(target.x, target.y + texels * target.scaleY)
-          .setScale(scale);
+          .setScale(s === fineOn ? (target.scaleX * ART_PX) / FINE_RES : scale);
     };
     show(0);
     return {

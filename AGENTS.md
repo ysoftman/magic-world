@@ -876,6 +876,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 처치는 `deathOf` 가 고르고(`PETRIFY_KIN` petrify, 얼음 shatter, 불 dissolve, ABYSS disintegrate, 그 밖 fx-poof) `fells`
   시트라 적의 몸으로 굽는다. 코인은 몸이 다 사라지는 `breaks`(`breakOf`)에 떨어진다. 새 처치 이펙트는 `fells`·`breaks`·
   `ceiling` 을 같이 정한다. 루프 조각을 한 번 보일 때는 `rise`·`fade` 를 준다.
+- 시트 전투원(`sheets.ts`)도 시트는 `res: 2`·`hdBody` 로 굽고(`quartersOf` 가 칸마다 텍셀 넷을 고른다), 몸을 몸 색으로 다시
+  칠하는 시트(`repaints`)에만 `res: 4` 고운 시트(`fineBody`)를 앞 층 위에 얹는다(2px 칸만이면 1px 그림이 4px 덩어리가 됐다).
+  고운 시트는 바로 굽지 않고 create 가 넣은 warm 뒤에(`flushFines`) 한 프레임을 `FINE_PIECES` 조각으로 나눠 굽는다(통째면
+  처치 한 프레임이 15~25ms). 다 구워지기 전에는 아래 시트만 보이고 도는 loop 는 구워지면 얹는다. 처치는 `breaks` 앞만 굽는다.
+  새 상태 시트는 `repaints` 를 정한다: 몸 색을 읽어 칠하면 켜고, 모양만 얹으면(freeze 의 얼음, burn) 끈다. 시트의 흐린 외곽
+  텍셀(alpha < `SHEET_SOLID`)은 생성기 배경색이 남아 칸 색으로 칠한다.
 
 ### 적 자세 (`src/foePoses.ts`)
 
