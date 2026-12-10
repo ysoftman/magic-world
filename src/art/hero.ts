@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { lookUnlocked } from "../achievements";
 import { ART_PX, buildRamp, makeTexture } from "../pixelart";
+import { lookPicture, paintHeroSheets, sheetLooksOn } from "../sheetLooks";
 import { EQUIP_SHIELD_64, EQUIP_SWORD_64, HERO_HEAD_64, HERO_LEGS_64, HERO_TORSO_64 } from "./hdHero";
 
 // The hero: its 32-cell frames, the looks it can wear (HERO_LOOKS, bakeHero)
@@ -407,6 +408,18 @@ function drawLookPreviews(scene: Phaser.Scene): void {
   });
 }
 
+/**
+ * The sprite sheet's hero in look `look` as a `w` x `h` picture, its feet on
+ * the bottom edge (sheetLooks.ts: the save card, the look picker), or null
+ * where the sheet or the maps that recolour it did not load: the grid's
+ * hero-look-<look> instead, for every look alike (sheetLooksOn).
+ */
+export function sheetLookPicture(scene: Phaser.Scene, look: number, w: number, h: number): string | null {
+  if (!sheetLooksOn(scene)) return null;
+  const index = HERO_LOOKS[look] ? look : 0;
+  return lookPicture(scene, String(index), index ? HERO_LOOKS[index] : null, HERO_LOOKS[0], w, h);
+}
+
 // the look the hero-* textures currently show; BootScene bakes BLUE
 let bakedLook = 0;
 
@@ -418,7 +431,8 @@ let bakedLook = 0;
  * texture without clearing it, so each one is cleared first; the Texture and
  * Frame objects stay the same, which keeps the walk animations' frame
  * references valid. The villagers have textures of their own, so they're
- * untouched.
+ * untouched. The sprite sheet's hero (sheets.ts) is baked again in the look
+ * too, its textures drawn over in place the same way (sheetLooks.ts).
  * A no-op when that look is already baked. A look the save's achievements
  * haven't earned (lookUnlocked) is BLUE too, though the count never drops.
  */
@@ -432,6 +446,7 @@ export function bakeHero(scene: Phaser.Scene, look: number): void {
     if (tex instanceof Phaser.Textures.CanvasTexture) tex.clear();
   }
   drawHero.call(scene);
+  paintHeroSheets(scene, index ? HERO_LOOKS[index] : null, HERO_LOOKS[0]);
   bakedLook = index;
 }
 

@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { sheetLookPicture } from "../art/hero";
 import { Sfx, TITLE_THEME } from "../audio";
 import { BUILT_AT } from "../buildInfo";
 import { GAME_HEIGHT, GAME_WIDTH, VERSION_TAG } from "../config";
@@ -55,6 +56,11 @@ const CARD_W = CARD_PAD_X + PREVIEW + PREVIEW_GAP + 16 * 5 * 4 + CARD_PAD_X;
 const PREVIEW_X = -CARD_W / 2 + CARD_PAD_X + PREVIEW / 2;
 const PREVIEW_Y = (20 + CARD_LINE_GAP) / 2;
 const SIDE_X = -CARD_W / 2 + CARD_PAD_X + PREVIEW + PREVIEW_GAP;
+// The sprite sheet's hero (art/hero.ts sheetLookPicture), where it loaded:
+// no gear over it (as on the maps and in battle), and as tall as the bottom
+// two lines' band, x -180..-148, y -10..38: 8px under the header (bottom
+// -18), the card's 12px padding under it and the 8px gap to the lines.
+const PREVIEW_H = 20 * 2 + CARD_LINE_GAP;
 // The gear as GEAR_LAYOUT.down holds it, but the sword in close to the body:
 // held out in the hand (x 22) its blade ran 8px past the 32px box into the
 // "LV" beside it. The blade's art ends 13px right of its grip at half size,
@@ -287,9 +293,14 @@ export class TitleScene extends Phaser.Scene {
         // empty or damaged slot keeps them centered and draws no hero
         const [figure, shield, sword] = hero;
         for (const line of [lines[1], lines[2]]) line.setOrigin(save ? 0 : 0.5, 0.5).setX(save ? SIDE_X : 0);
-        figure.setVisible(!!save).setTexture(`hero-look-${save && HERO_LOOKS[save.look] ? save.look : 0}`);
-        shield.setVisible(!!save?.armor).setTexture(save?.armor ?? "equip-shield");
-        sword.setVisible(!!save?.weapon).setTexture(save?.weapon ?? "equip-sword");
+        const look = save && HERO_LOOKS[save.look] ? save.look : 0;
+        const sheet = save ? sheetLookPicture(this, look, PREVIEW, PREVIEW_H) : null;
+        figure
+          .setVisible(!!save)
+          .setTexture(sheet ?? `hero-look-${look}`)
+          .setScale(sheet ? 1 : 0.5);
+        shield.setVisible(!sheet && !!save?.armor).setTexture(save?.armor ?? "equip-shield");
+        sword.setVisible(!sheet && !!save?.weapon).setTexture(save?.weapon ?? "equip-sword");
         // 2px on the screen's grid either way (the picked one was 3px): its gold says it
         gridOutline(bg, picked ? 0xffd166 : 0xffffff, picked ? 1 : 0.4).setFillStyle(
           0x0b0b2b,

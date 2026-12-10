@@ -1,0 +1,572 @@
+#!/usr/bin/env python3
+"""Maps the parts of the hero's sheets that a look recolours (src/sheetLooks.ts).
+
+    python3 scripts/hero-regions.py [--debug DIR] [--check]
+
+src/assets/sheets/{hero,heroField}.png  the packed sheets (pack-sheets.py), read only
+src/assets/heroRegions/<key>.png  a texel for each of the sheet's: red the part
+    (its number in REGIONS x STEP, 0 where no look changes it), green how much
+    of the texel is that part (0..255), blue 0, alpha 255 (nothing for a
+    browser to premultiply)
+src/assets/heroRegions/regions.json  the parts, each part's colour in the
+    battle sheet (OKLab: the middle of its lightness, chroma and hue, its
+    darkest and lightest, which keep a look's shades in range), and each
+    sheet's size, hash and each frame's alpha summed (the game leaves a frame
+    of another packing of the sheet as it is)
+
+A sheet frame is a painting cut to a cell and resized once, every colour
+kept, so a part has no colours of its own to swap: its texels are the part's
+shades and, round its edge, blends of it with the outline, the skin, the gold
+or another part. Each texel of the battle sheet is sorted by its colour
+(OKLab) into the hair's pink brown, the cape's red, the armour's blue, the
+leather's orange brown, or the colours no look changes (the outline, the
+skin, the gold, the white glints), then by where it is: a blue blot in the
+face is an eye, red in the face a mouth, blue behind the body next to the
+cape the cape's lining (the armour's deepest shade, as the grid hero has
+it), the body's blue past the belt the trousers, brown at the gold of the
+belt and the boots leather. A texel beside a kept colour, or sorted into
+nothing, is a blend: the part's by as much as its colour lies from the kept
+colour beside it toward the part's own a little way in. The look moves it
+that share of the way.
+
+The map sheet is the battle sheet at half its size (pack-sheets.py), so each
+of its frames takes its parts from the battle frame of its name, halved.
+
+After writing, format regions.json with biome (bunx biome check --write);
+--check compares its values, not its text.
+
+--check  exits 1 if the maps written would differ from those in the tree
+--debug DIR  each frame, its parts in flat colours and the share, side by side
+
+Needs numpy and opencv-python.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+SHEETS = ROOT / "src" / "assets" / "sheets"
+OUT = ROOT / "src" / "assets" / "heroRegions"
+
+# the parts (sheetLooks.ts REGIONS: the same order), and the red of a part's texels
+REGIONS = ["hair", "armour", "leather", "trousers", "cape"]
+STEP = 40
+HAIR, ARMOUR, LEATHER, TROUSERS, CAPE = range(1, 6)
+
+# Frames of the hero lying down (pack-sheets.py `flat`): what shows of the
+# body is the sleeves, the legs under the cape, so all its blue is armour (a
+# KO that split it at the belt turned the legs one colour, then the other).
+LYING = {"ko0", "ko1", "ko2"}
+
+# what no look changes
+OUTLINE, SKIN, WHITE, GOLD, KEPT = range(10, 15)
+
+
+def srgb_to_linear(c: np.ndarray) -> np.ndarray:
+    c = c / 255.0
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def oklab(rgb: np.ndarray) -> np.ndarray:
+    r, g, b = (srgb_to_linear(rgb[..., i].astype(np.float64)) for i in range(3))
+    lms = [
+        np.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b),
+        np.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b),
+        np.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b),
+    ]
+    l, m, s = lms
+    return np.stack(
+        [
+            0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+        ],
+        -1,
+    )
+
+
+def components(mask: np.ndarray) -> tuple[int, np.ndarray]:
+    n, labels = cv2.connectedComponents(mask.astype(np.uint8), connectivity=8)
+    return n, labels
+
+
+def ring(comp: np.ndarray, width: int) -> np.ndarray:
+    k = np.ones((3, 3), np.uint8)
+    return cv2.dilate(comp.astype(np.uint8), k, iterations=width).astype(bool) & ~comp
+
+
+def share(ring_px: np.ndarray, cls: np.ndarray, *wanted: int) -> float:
+    """the share of the ring's texels (outline and empty left out) in `wanted`"""
+    near = cls[ring_px]
+    near = near[(near != OUTLINE) & (near != 0)]
+    return float(np.isin(near, wanted).mean()) if near.size else 0.0
+
+
+def classify(
+    cell: np.ndarray, s: float, lying: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
+    """a cell's parts (0, a REGION or a kept class a texel, LYING: no trousers) and its OKLab lightness"""
+    rgb = cell[..., 2::-1]
+    alpha = cell[..., 3]
+    lab = oklab(rgb)
+    L = lab[..., 0]
+    C = np.hypot(lab[..., 1], lab[..., 2])
+    H = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    ratio = C / np.maximum(L, 0.05)
+    # the body's texels are 200..254 opaque; under 200 is the rim into the
+    # empty round the outline, what the packer keyed away tinting it: kept
+    op = alpha >= 200
+    area = s * s
+    cls = np.zeros(L.shape, np.uint8)
+    cls[(alpha > 0) & ~op] = OUTLINE
+
+    # by colour alone first
+    outline = op & (L < 0.13)
+    cls[outline] = OUTLINE
+    free = op & ~outline
+    white = free & (C < 0.03) & (L > 0.80)
+    skin = free & (L >= 0.70) & (H >= 22) & (H <= 72) & (C >= 0.03) & (C <= 0.16)
+    gold = free & (H > 60) & (H < 110) & (C >= 0.07) & (L >= 0.48)
+    cls[white] = WHITE
+    cls[skin & ~white] = SKIN
+    cls[gold & (cls == 0)] = GOLD
+    free = op & (cls == 0)
+    red = free & ((H < 38) | (H > 330)) & (ratio > 0.24) & (L >= 0.2)
+    blue = free & (H >= 235) & (H <= 330) & (C >= 0.022) & (L >= 0.14)
+    # (the hair's lightest is under 0.6; past it a brown is the skin's shade
+    # or a blend of it, sorted by what lies round it in shares())
+    brown = (
+        free
+        & ~red
+        & ~blue
+        & (L >= 0.16)
+        & (L < 0.60)
+        & ((H < 75) | (H > 330))
+        & (C >= 0.018)
+    )
+
+    # red: the cape and the scarf, but a small blot inside the face is a
+    # mouth (a scrap of the scarf under the chin touches the armour's blue)
+    n, lab_r = components(red)
+    for i in range(1, n):
+        comp = lab_r == i
+        around = ring(comp, 2)
+        mouth = (
+            comp.sum() <= 90 * area
+            and share(around, cls, SKIN, WHITE) >= 0.5
+            and not (around & blue).any()
+        )
+        cls[comp] = KEPT if mouth else CAPE
+
+    # brown: the hair (the biggest blot and what lies on it), the leather at
+    # the gold of the belt and the boots and apart from the hair, and the
+    # skin's shading into the outline (beside the face, the hands)
+    n, lab_b = components(brown)
+    sizes = [(lab_b == i).sum() for i in range(n)]
+    main = int(np.argmax(sizes[1:])) + 1 if n > 1 else 0
+    hair = lab_b == main if main and sizes[main] >= 600 * area else np.zeros_like(brown)
+    near_hair = (
+        cv2.distanceTransform((~hair).astype(np.uint8), cv2.DIST_L2, 3)
+        if hair.any()
+        else np.full(L.shape, 1e9)
+    )
+    hairish = (H < 34) | (H > 330)
+    for i in range(1, n):
+        comp = lab_b == i
+        if i == main and hair.any():
+            cls[comp] = HAIR
+            continue
+        around = ring(comp, 2)
+        golden = (cls[around] == GOLD).sum() >= 2
+        size = comp.sum()
+        if golden and size < 1500 * area:
+            cls[comp] = LEATHER
+        elif near_hair[comp].min() <= 4 * s + 1:
+            cls[comp] = (
+                HAIR
+                if hairish[comp].mean() >= 0.4 and share(around, cls, SKIN) < 0.5
+                else KEPT
+            )
+        elif share(around, cls, SKIN) >= 0.4:
+            cls[comp] = KEPT
+        else:
+            cls[comp] = LEATHER
+
+    # blue: an eye in the face, the cape's lining behind the body, the rest
+    # the body: armour, and past the belt the trousers
+    n, lab_u = components(blue)
+    body = np.zeros_like(blue)
+    for i in range(1, n):
+        comp = lab_u == i
+        around = ring(comp, 2)
+        size = comp.sum()
+        if size <= 220 * area and share(around, cls, SKIN, WHITE) >= 0.45:
+            cls[comp] = KEPT
+        elif share(around, cls, CAPE) >= 0.35 and np.median(L[comp]) < 0.33:
+            cls[comp] = ARMOUR
+        else:
+            body |= comp
+    cls[body] = ARMOUR
+    if not lying:
+        split_trousers(cls, body, s)
+    # the lining where it runs into the body's blue: the dark of it that
+    # touches the cape is the armour's deepest shade, never the trousers
+    cape = cv2.dilate(
+        (cls == CAPE).astype(np.uint8),
+        np.ones((3, 3), np.uint8),
+        iterations=int(2 * s) + 1,
+    ).astype(bool)
+    n, lab_d = components(body & (L < 0.30))
+    for i in range(1, n):
+        comp = lab_d == i
+        if (comp & cape).any():
+            cls[comp] = ARMOUR
+    return cls, L
+
+
+def split_trousers(cls: np.ndarray, body: np.ndarray, s: float) -> None:
+    """The body's blue past the belt as the trousers. The belt (leather that
+    is not the boots, which are the leather farthest from the hair) cuts the
+    body's blue in pieces: one (nearly) all past the belt, from the hair
+    toward the boots, is the legs, one (nearly) all short of it the torso or
+    an arm. A piece that spans the belt (where an arm hides it) is cut at a
+    line through the belt across that way."""
+    hair = np.argwhere(cls == HAIR)
+    leather = cls == LEATHER
+    if not len(hair) or not leather.any() or not body.any():
+        return
+    head = hair.mean(0)
+    n, lab_l = components(leather)
+    # the specks of brown at a gold trim are leather too but steer nothing
+    parts = [p for p in (lab_l == i for i in range(1, n)) if p.sum() >= 20 * s * s]
+    if not parts:
+        return
+    reach = [np.linalg.norm(np.argwhere(p).mean(0) - head) for p in parts]
+    far = max(reach)
+    boots = np.any([p for p, r in zip(parts, reach) if r >= 0.82 * far], axis=0)
+    # the belt: the biggest piece of the rest at the waist, with the half
+    # across the buckle from it (not a speck of leather at a gold trim)
+    waist = sorted(
+        (p for p, r in zip(parts, reach) if 0.4 * far <= r < 0.82 * far),
+        key=lambda p: -p.sum(),
+    )
+    belt = np.zeros_like(body)
+    if waist:
+        near = cv2.distanceTransform((~waist[0]).astype(np.uint8), cv2.DIST_L2, 3)
+        belt = np.any(
+            [
+                p
+                for p in waist
+                if p is waist[0]
+                or p.sum() >= 0.4 * waist[0].sum()
+                and near[p].min() <= 12 * s
+            ],
+            axis=0,
+        )
+    axis = np.argwhere(boots).mean(0) - head
+    axis /= np.linalg.norm(axis)
+
+    def along(pts: np.ndarray) -> np.ndarray:
+        return (pts - head) @ axis
+
+    toe = along(np.argwhere(boots)).mean()
+    line = along(np.argwhere(belt)).mean() + 1.5 * s if belt.any() else 0.72 * toe
+    cut = cv2.dilate(belt.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    n, lab_p = components(body & ~cut)
+    for i in range(1, n):
+        pts = np.argwhere(lab_p == i)
+        past = along(pts) > line
+        if past.mean() >= 0.8:
+            cls[pts[:, 0], pts[:, 1]] = TROUSERS
+        elif past.mean() > 0.2:
+            cls[pts[past, 0], pts[past, 1]] = TROUSERS
+    # the body under the cut goes with the piece beside it
+    ys, xs = np.nonzero(body & cut)
+    for y, x in zip(ys, xs):
+        y0, y1, x0, x1 = max(y - 2, 0), y + 3, max(x - 2, 0), x + 3
+        near = cls[y0:y1, x0:x1]
+        if (near == TROUSERS).sum() > (near == ARMOUR).sum() - 1:
+            cls[y, x] = TROUSERS
+
+
+def nearest(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """each texel's distance to `mask` and the nearest texel of it"""
+    dist, labels = cv2.distanceTransformWithLabels(
+        (~mask).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL
+    )
+    # a texel's label is its nearest texel of `mask`'s, those numbered in scan order
+    pts = np.argwhere(mask)
+    order = np.zeros(labels.max() + 1, np.int64)
+    order[labels[pts[:, 0], pts[:, 1]]] = np.arange(len(pts))
+    return dist, pts[order[labels]]
+
+
+def shares(
+    cls: np.ndarray, lab: np.ndarray, op: np.ndarray, s: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each texel's part and how much of it the part is (0..1). A part's texel
+    with nothing kept beside it is all the part. One beside the outline, the
+    skin or the gold, or one sorted into nothing, is a blend: its share is how
+    far its colour lies from the kept colour beside it (the one it is most
+    nearly a mix with) toward the part's own colour a little way in."""
+    part = np.where(cls <= CAPE, cls, 0).astype(np.uint8)
+    kept = op & (cls >= OUTLINE)
+    edge = cv2.dilate(kept.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    whole = (part > 0) & ~edge
+    m = whole.astype(np.float64)
+    loose = op & ((cls == 0) | (part > 0) & edge)
+    if not whole.any():
+        return part * 0, m
+    reach = 3 * s + 1
+    inner = {
+        i: nearest(whole & (part == i))
+        for i in range(1, len(REGIONS) + 1)
+        if (whole & (part == i)).any()
+    }
+    _, any_inner = nearest(whole)
+    h, w = cls.shape
+    ys, xs = np.nonzero(loose)
+    for y, x in zip(ys, xs):
+        own = int(part[y, x]) or int(part[tuple(any_inner[y, x])])
+        if own not in inner:
+            part[y, x] = 0
+            continue
+        dist, pos = inner[own]
+        if dist[y, x] > reach:
+            part[y, x] = 0
+            continue
+        R = lab[tuple(pos[y, x])]
+        P = lab[y, x]
+        y0, y1, x0, x1 = max(y - 2, 0), min(y + 3, h), max(x - 2, 0), min(x + 3, w)
+        F = lab[y0:y1, x0:x1][kept[y0:y1, x0:x1]]
+        if not len(F):
+            t = 1.0
+        else:
+            d = R - F
+            t = np.clip(((P - F) * d).sum(1) / np.maximum((d * d).sum(1), 1e-6), 0, 1)
+            # the kept colour the texel is most nearly a mix of with the part's
+            miss = np.linalg.norm(F + t[:, None] * d - P, axis=1)
+            t = float(t[np.argmin(miss)])
+        part[y, x] = own
+        m[y, x] = t
+    part[m <= 0] = 0
+    return part, m
+
+
+def stats(lab: np.ndarray, part: np.ndarray, m: np.ndarray) -> dict:
+    """each part's colours where it is whole: its middle and its range, OKLab LCh"""
+    out = {}
+    for i, name in enumerate(REGIONS, 1):
+        px = lab[(part == i) & (m >= 0.99)]
+        if not len(px):
+            continue
+        L = px[:, 0]
+        C = np.hypot(px[:, 1], px[:, 2])
+        h = np.degrees(np.arctan2(np.median(px[:, 2]), np.median(px[:, 1]))) % 360
+        out[name] = {
+            "L": round(float(np.median(L)), 4),
+            "C": round(float(np.median(C)), 4),
+            "h": round(float(h), 2),
+            "lo": round(float(np.percentile(L, 3)), 4),
+            "hi": round(float(np.percentile(L, 97)), 4),
+        }
+    return out
+
+
+FLAT = {
+    0: (0, 70, 0),
+    HAIR: (230, 60, 210),
+    ARMOUR: (60, 120, 255),
+    LEATHER: (255, 150, 0),
+    TROUSERS: (40, 230, 230),
+    CAPE: (255, 30, 30),
+}
+
+
+def picture(
+    cell: np.ndarray, part: np.ndarray, m: np.ndarray, cls: np.ndarray | None
+) -> np.ndarray:
+    """the frame beside its parts in flat colours, dimmed where a part has less of a texel"""
+    alpha = cell[..., 3:4] / 255.0
+    base = (cell[..., :3] * alpha + np.array([40, 90, 40]) * (1 - alpha)).astype(
+        np.uint8
+    )
+    flat = np.zeros_like(base)
+    for i, c in FLAT.items():
+        flat[part == i] = c[::-1]
+    if cls is not None:
+        flat[(part == 0) & (cls >= OUTLINE)] = (90, 90, 90)
+    shade = (m[..., None] * flat + (1 - m[..., None]) * base * 0.35).astype(np.uint8)
+    k = 3 if cell.shape[0] > 120 else 6
+    big = lambda im: cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
+    return np.hstack([big(base), big(shade)])
+
+
+def cells(key: str) -> tuple[np.ndarray, list[tuple[str, int, int, int, int]]]:
+    packed = json.loads((SHEETS / "sheets.json").read_text())[key]
+    cw, ch = packed["cell"]
+    cols = packed["cols"]
+    sheet = cv2.imread(str(SHEETS / f"{key}.png"), cv2.IMREAD_UNCHANGED)
+    at = [
+        (name, (i % cols) * cw, (i // cols) * ch, cw, ch)
+        for i, name in enumerate(packed["frames"])
+    ]
+    return sheet, at
+
+
+def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
+    """the battle sheet's map, its parts' colours, and each frame's parts and shares"""
+    sheet, at = cells("hero")
+    out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
+    out[..., 3] = 255
+    labs, parts, ms, frames = [], [], [], {}
+    for name, x, y, cw, ch in at:
+        cell = sheet[y : y + ch, x : x + cw]
+        cls, _ = classify(cell, 1.0, name in LYING)
+        lab = oklab(cell[..., 2::-1])
+        part, m = shares(cls, lab, cell[..., 3] > 0, 1.0)
+        out[y : y + ch, x : x + cw, 2] = part * STEP
+        out[y : y + ch, x : x + cw, 1] = np.round(m * 255).astype(np.uint8)
+        labs.append(lab.reshape(-1, 3))
+        parts.append(part.ravel())
+        ms.append(m.ravel())
+        frames[name] = (cell, part, m)
+        if debug:
+            cv2.imwrite(str(debug / f"hero-{name}.png"), picture(cell, part, m, cls))
+    colours = stats(np.concatenate(labs), np.concatenate(parts), np.concatenate(ms))
+    return out, colours, frames
+
+
+def halves(
+    cell: np.ndarray, part: np.ndarray, m: np.ndarray, oy: int, ox: int
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """a battle frame at half its size from texel (oy, ox): its picture and, a
+    texel each 2x2, the part with the most of them and how much of the four that is"""
+    h, w = (cell.shape[0] - oy) // 2, (cell.shape[1] - ox) // 2
+    crop = lambda a: a[oy : oy + 2 * h, ox : ox + 2 * w]
+    small = cv2.resize(
+        crop(cell).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
+    )
+    blocks = lambda a: a.reshape(h, 2, w, 2).transpose(0, 2, 1, 3).reshape(h, w, 4)
+    pb, mb = blocks(crop(part)), blocks(crop(m))
+    sums = np.stack([(mb * (pb == i)).sum(-1) for i in range(len(REGIONS) + 1)], -1)
+    sums[..., 0] = 0
+    best = sums.argmax(-1).astype(np.uint8)
+    return small, best, sums.max(-1) / 4
+
+
+def field(frames: dict, debug: Path | None) -> np.ndarray:
+    """The map sheet's map: the same art at half the battle's size, so each
+    frame takes its parts from the battle frame of its name, laid over it
+    where the two pictures agree best (the cells set them on their feet
+    each in its own way). Its texels are too few for the battle's rules (a
+    belt a texel high)."""
+    sheet, at = cells("heroField")
+    out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
+    out[..., 3] = 255
+    for name, x, y, cw, ch in at:
+        cell = sheet[y : y + ch, x : x + cw].astype(np.float32)
+        best = None
+        for oy in (0, 1):
+            for ox in (0, 1):
+                small, part, m = halves(*frames[name], oy, ox)
+                sh, sw = small.shape[:2]
+                pad = np.zeros((ch + 2 * sh, cw + 2 * sw, 4), np.float32)
+                pad[sh : sh + ch, sw : sw + cw] = cell
+                # where the half-size frame sits in the cell: the least difference
+                score = cv2.matchTemplate(pad, small, cv2.TM_SQDIFF)
+                _, _, (bx, by), _ = cv2.minMaxLoc(score)
+                err = score[by, bx] / (sh * sw)
+                if best is None or err < best[0]:
+                    best = (err, bx - sw, by - sh, part, m)
+        err, dx, dy, part, m = best
+        sh, sw = part.shape
+        P = np.zeros((ch, cw), np.uint8)
+        M = np.zeros((ch, cw))
+        ys, xs = (
+            slice(max(dy, 0), min(dy + sh, ch)),
+            slice(max(dx, 0), min(dx + sw, cw)),
+        )
+        src = (slice(ys.start - dy, ys.stop - dy), slice(xs.start - dx, xs.stop - dx))
+        P[ys, xs] = part[src]
+        M[ys, xs] = m[src]
+        # nothing where the map's frame is empty or its rim
+        rim = cell[..., 3] < 200
+        P[rim] = 0
+        M[rim] = 0
+        P[M <= 0] = 0
+        out[y : y + ch, x : x + cw, 2] = P * STEP
+        out[y : y + ch, x : x + cw, 1] = np.round(M * 255).astype(np.uint8)
+        if err > 600:
+            print(
+                f"heroField {name}: the battle frame matches badly ({err:.0f})",
+                file=sys.stderr,
+            )
+        if debug:
+            cv2.imwrite(
+                str(debug / f"heroField-{name}.png"),
+                picture(cell.astype(np.uint8), P, M, None),
+            )
+    return out
+
+
+def main() -> None:
+    debug = (
+        Path(sys.argv[sys.argv.index("--debug") + 1]) if "--debug" in sys.argv else None
+    )
+    check = "--check" in sys.argv
+    if debug:
+        debug.mkdir(parents=True, exist_ok=True)
+    hero, colours, frames = battle(debug)
+    maps = {"hero": hero, "heroField": field(frames, debug)}
+    meta: dict = {"parts": REGIONS, "step": STEP, "colours": colours}
+    for key in maps:
+        sheet, at = cells(key)
+        meta[key] = {
+            "size": [sheet.shape[1], sheet.shape[0]],
+            "sheet": hashlib.sha1(sheet.tobytes()).hexdigest()[:12],
+            # each frame's alpha summed: the game paints a frame only where
+            # its own sums the same (a sheet packed again without its map)
+            "ink": {
+                name: int(sheet[y : y + ch, x : x + cw, 3].sum(dtype=np.int64))
+                for name, x, y, cw, ch in at
+            },
+        }
+    text = json.dumps(meta, indent=2) + "\n"
+    if check:
+        stale = []
+        for key, image in maps.items():
+            old = cv2.imread(str(OUT / f"{key}.png"), cv2.IMREAD_UNCHANGED)
+            if (
+                old is None
+                or old.shape != image.shape
+                or not np.array_equal(old, image)
+            ):
+                stale.append(f"{key}.png")
+        meta_path = OUT / "regions.json"
+        # read back, so a formatter's line breaks are no change
+        if not meta_path.exists() or json.loads(meta_path.read_text()) != json.loads(
+            text
+        ):
+            stale.append("regions.json")
+        if stale:
+            print("stale:", ", ".join(stale), "(run scripts/hero-regions.py)")
+            sys.exit(1)
+        print("hero regions up to date")
+        return
+    OUT.mkdir(parents=True, exist_ok=True)
+    for key, image in maps.items():
+        cv2.imwrite(str(OUT / f"{key}.png"), image)
+    (OUT / "regions.json").write_text(text)
+    print(text, end="")
+
+
+if __name__ == "__main__":
+    main()

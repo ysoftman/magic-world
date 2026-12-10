@@ -78,12 +78,25 @@ export function preloadSheets(scene: Phaser.Scene): void {
   for (const [sheet, url] of Object.entries(URLS)) scene.load.image(sourceKey(sheet), url);
 }
 
+// The textures put() made. One put again at the same size is drawn over in
+// place (the hero in a new look, sheetLooks.ts), so a sprite showing it and
+// an animation's frames (the map hero's walks) keep it.
+const made = new Map<string, Phaser.Textures.CanvasTexture>();
+
 /** A texture of `canvas` under `key` (in place of what was baked there), drawn at 1/res of its texels. */
 export function put(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement, res = 1): void {
+  const own = made.get(key);
+  if (own && scene.textures.get(key) === own && own.width === canvas.width && own.height === canvas.height) {
+    own.context.clearRect(0, 0, own.width, own.height);
+    own.context.drawImage(canvas, 0, 0);
+    own.refresh();
+    return;
+  }
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const texture = scene.textures.addCanvas(key, canvas);
-  if (!texture || res === 1) return;
-  hiRes(texture, res);
+  if (!texture) return;
+  made.set(key, texture);
+  if (res !== 1) hiRes(texture, res);
 }
 
 // The texture's one frame at 1/res its size to everything but the renderer's
@@ -130,15 +143,26 @@ function bodyOf(frame: HTMLCanvasElement): HTMLCanvasElement {
   return body;
 }
 
-/** A sheet's frame `name` cut out on a canvas of its own, or null where the sheet has none. */
-export function frameOf(scene: Phaser.Scene, sheet: string, name: string): HTMLCanvasElement | null {
+/** Repaints a sheet's frame `name`, cut out on `frame` from (x, y) of the sheet, in place (sheetLooks.ts). */
+export type SheetTint = (sheet: string, name: string, frame: HTMLCanvasElement, x: number, y: number) => void;
+let sheetTint: SheetTint | null = null;
+
+/** What frameOf repaints every frame with from now on (the hero's look, sheetLooks.ts), or null for none. */
+export function setSheetTint(tint: SheetTint | null): void {
+  sheetTint = tint;
+}
+
+/** A sheet's frame `name` cut out on a canvas of its own, repainted by `tint`, or null where the sheet has none. */
+export function frameOf(scene: Phaser.Scene, sheet: string, name: string, tint = sheetTint): HTMLCanvasElement | null {
   const at = SHEETS[sheet]?.frames.indexOf(name) ?? -1;
   if (at < 0 || !scene.textures.exists(sourceKey(sheet))) return null;
   const { cell, cols } = SHEETS[sheet];
   const [cw, ch] = cell;
+  const [x, y] = [(at % cols) * cw, Math.floor(at / cols) * ch];
   const canvas = readableCanvas(cw, ch);
   const source = scene.textures.get(sourceKey(sheet)).getSourceImage() as HTMLImageElement;
-  canvas.getContext("2d")?.drawImage(source, (at % cols) * cw, Math.floor(at / cols) * ch, cw, ch, 0, 0, cw, ch);
+  canvas.getContext("2d")?.drawImage(source, x, y, cw, ch, 0, 0, cw, ch);
+  tint?.(sheet, name, canvas, x, y);
   return canvas;
 }
 
@@ -184,23 +208,29 @@ export function fieldHeroWalk(way: WalkWay): { frames: string[]; rate: number } 
 }
 
 /**
+ * The hero's battle pictures under SHEET_HERO and its map frames
+ * (bakeFieldHero), in the look frameOf paints them (bakeSheets, and again
+ * on a new look, sheetLooks.ts: each texture drawn over in place, put).
+ */
+export function bakeHeroSheets(scene: Phaser.Scene): void {
+  bakeFieldHero(scene);
+  for (const name of SHEETS.hero?.frames ?? []) {
+    if (name === HERO_REST) putFighter(scene, "hero", name, `${SHEET_HERO}@hd`, SHEET_HERO);
+    else putFighter(scene, "hero", name, `${SHEET_HERO}@hd-${name}`, `${SHEET_HERO}@body-${name}`);
+  }
+}
+
+/**
  * The battle textures of every fighter that has a sheet, in place of the
  * grids' (after they baked, BootScene): a foe's "<key>@hd" and its poses
  * "<key>@hd-<pose>" with their bodies ("<key>@body", "<key>@body-<pose>"),
- * and the hero's under SHEET_HERO; and the hero's map frames (bakeFieldHero).
+ * and the hero's (bakeHeroSheets).
  */
 export function bakeSheets(scene: Phaser.Scene): void {
-  bakeFieldHero(scene);
+  bakeHeroSheets(scene);
   for (const sheet of Object.keys(SHEETS)) {
     // and not the bosses' map and bestiary sheets, which sheetBosses.ts loads
-    if (sheet === FIELD_SHEET || !(sheet in URLS)) continue;
-    if (sheet === "hero") {
-      for (const name of SHEETS.hero.frames) {
-        if (name === HERO_REST) putFighter(scene, sheet, name, `${SHEET_HERO}@hd`, SHEET_HERO);
-        else putFighter(scene, sheet, name, `${SHEET_HERO}@hd-${name}`, `${SHEET_HERO}@body-${name}`);
-      }
-      continue;
-    }
+    if (sheet === "hero" || sheet === FIELD_SHEET || !(sheet in URLS)) continue;
     putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`);
     for (const pose of FOE_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);
   }

@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import { earnedCount, lookNeeds, lookUnlocked } from "../achievements";
+import { sheetLookPicture } from "../art/hero";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
@@ -26,6 +27,11 @@ const FRAME_W = 144;
 const FRAME_H = 140;
 const FRAME_Y = PANEL_TOP + 142;
 const NAME_DY = 86;
+// The sprite sheet's hero (art/hero.ts sheetLookPicture), where it loaded:
+// in a 120x124 box on the frame's middle, 8px inside its top and bottom,
+// made the first time the picker opens (the grid's hero-look-<i>@hd else).
+const PICTURE_W = 120;
+const PICTURE_H = 124;
 const DETAIL_Y = PANEL_TOP + 438;
 const PICKED = "#ffd166";
 // a look still to earn: its hero as a flat shape, the count it opens at on it
@@ -61,8 +67,10 @@ export class LookPicker {
   // the key that opened the picker (ENTER/Z on the title, which also start a
   // game) is still being dispatched when open() runs; anything older is ignored
   private openedAt = 0;
+  private scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     // swallows taps meant for whatever is under the panel; a tap on it backs out
     const dim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive();
     dim.on("pointerdown", () => {
@@ -130,6 +138,10 @@ export class LookPicker {
     this.jump = null;
     this.confirmQueued = false;
     this.cancelQueued = false;
+    this.heroes.forEach((hero, i) => {
+      const sheet = sheetLookPicture(this.scene, i, PICTURE_W, PICTURE_H);
+      if (sheet) hero.setTexture(sheet).setScale(1).setY(lookY(i));
+    });
     this.render();
     this.root.setVisible(true);
   }

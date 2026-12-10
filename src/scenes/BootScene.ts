@@ -15,6 +15,7 @@ import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakePixelFonts } from "../pixelText";
 import { bakeBossSheets, preloadBossSheets } from "../sheetBosses";
+import { preloadHeroLooks } from "../sheetLooks";
 import { bakeSheets, preloadSheets } from "../sheets";
 import { bakeCraftedGear } from "../ui/Blacksmith";
 
@@ -44,6 +45,7 @@ export class BootScene extends Phaser.Scene {
   preload(): void {
     preloadSheets(this);
     preloadBossSheets(this);
+    preloadHeroLooks(this);
   }
 
   create(): void {
