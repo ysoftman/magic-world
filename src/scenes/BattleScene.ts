@@ -588,6 +588,27 @@ const BUBBLE_GLYPH_MS = 45;
 const BUBBLE_FADE_MS = 600;
 const BUBBLE_RIM = 4;
 const BUBBLE_TOP = 208;
+// The tail's reach under the box (four 4px rows) and the room it and the box
+// leave over the speaker's head (popBubble, speakerBody).
+const BUBBLE_TAIL = 16;
+const BUBBLE_HEAD_ROOM = 4;
+// A lone foe whose head is up in the band (a sheet boss's: from y 187 for the
+// TROLL KING's raised club to 262 for the FLAME DRAKE at rest, where the box
+// and tail over it reach 270..322) says its news beside its head, on the
+// hero's side, its tail out of the box's right side: its right rim
+// BUBBLE_SIDE_GAP left of the body (the tail's 16px) in any of its poses but
+// the lunge's as it throbs at its largest (pulseEnemy's enrage, BUBBLE_GROW
+// about its middle), the fewest glyphs a row from BUBBLE_SIDE_GLYPHS that
+// keep it to two rows (16-18 for the warnings). Two, its rim's foot at 284
+// (touch 310): three on the keyboard (310) lay on the hero's hair as it
+// struck the MOSS GOLEM under it (from 308, breathing). Its left rim is from
+// x 540 (the MOSS GOLEM's 18 glyphs; the TROLL KING's 16 from 552), and the
+// hero's bubble ends at 538 (the longest tip; 542 at 29 glyphs a row, touch
+// 664), so where the two meet the foe's takes three rows of 16 or goes over
+// its head as it did (bubbleMeets).
+const BUBBLE_SIDE_GAP = 16;
+const BUBBLE_SIDE_GLYPHS = 16;
+const BUBBLE_GROW = 1.15;
 const FREEZE_TINT = 0x67e8f9;
 // a poison tick's purple, filled on the foe and multiplied on the hero, which
 // warmStatuses bakes their poison sheets in ahead
@@ -1090,6 +1111,33 @@ function footingOf(scene: Phaser.Scene, key: string): Footing {
   }
   footings.set(key, footing);
   return footing;
+}
+
+// Each row of a body grid (as footingOf reads it): its opaque texels' span
+// across, [left, right) in texture px, or null for an empty row. What a
+// news bubble keeps off a speaker's body reads it (speakerBody). Kept by the
+// grid's image, not its key: a key baked again (a look's recolour) is read anew.
+const rowSpans = new WeakMap<object, readonly ([number, number] | null)[]>();
+function rowSpansOf(scene: Phaser.Scene, key: string): readonly ([number, number] | null)[] {
+  const src = scene.textures.get(key).getSourceImage();
+  const known = rowSpans.get(src);
+  if (known) return known;
+  const { width: w, height: h } = src;
+  const data = src instanceof HTMLCanvasElement || src instanceof HTMLImageElement ? texelsOf(src, 0, 0, w, h) : null;
+  const rows: ([number, number] | null)[] = [];
+  for (let y = 0; y < h; y++) {
+    let l = w;
+    let r = -1;
+    if (data)
+      for (let x = 0; x < w; x++)
+        if (data[(y * w + x) * 4 + 3] > 0) {
+          l = Math.min(l, x);
+          r = x;
+        }
+    rows.push(r < 0 ? null : [l, r + 1]);
+  }
+  rowSpans.set(src, rows);
+  return rows;
 }
 
 // a fighter on the ground (stand()), and what its shadow follows (syncShadow)
@@ -8812,18 +8860,25 @@ export class BattleScene extends Phaser.Scene {
   // The bubble up (bubble), in place of the last over `by`, fading out after
   // `read`. Kept on the screen, its white rim 20px in, its top at the stat
   // windows' (BUBBLE_TOP) whoever says it: over the hero it is up from y 208
-  // to 284 (touch 310), its tail to 296 (322), the head 40px under it (14).
+  // to 284 (touch 310), its tail to 296 (322), the sheet hero's head 16px
+  // under it (2: its hair at 312 breathing).
   // There the hero's numbers and pops (a blow's damage, DEFEND, PARRY! to its
   // right) pop under it and rise no further (popupTop, keepUnder): with its
   // bottom over the head, where they pop, the first blow's number and DEFEND
   // lay across a tip's second row, the blow 2.4s into its 3.3s (QA,
-  // 2026-11-28). A boss's or a flier's head is higher, and its bubble then
-  // lies over the top of it. In the message box's size (touch 33), white on
-  // the windows' navy, a white rim as the town's HOME bubble has. At depth 0,
-  // after the bodies and the plates: what is drawn after it (a hit's sheet,
-  // LIMIT BREAK!) is over it, as a tip's bubble over the hero hid the PARRY!
-  // of the blow it told of (QA). A pack's foe's covers the plates over its
-  // head.
+  // 2026-11-28). Off the speaker's body (speakerBody): a lone foe whose head
+  // is up in the band says it beside its head (BUBBLE_SIDE_GAP): over it, a
+  // sheet boss's CHG warning hid the wind-up it told of, the TROLL KING's
+  // club and head under "raises its club!" (QA, 2026-12-10). Over its head
+  // as it was only where another speaker's bubble is (bubbleMeets), and a
+  // pack's foe's, which covers the plates over its head, its neighbour
+  // standing where it would go. A tail that would point into
+  // the head under a clear box is aimed past it, the nearest it can be (the
+  // touch tail into the sheet hero's hair). In the message box's size (touch
+  // 33), white on the windows' navy, a white rim as the town's HOME bubble
+  // has. At depth 0, after the bodies and the plates: what is drawn after it
+  // (a hit's sheet, LIMIT BREAK!) is over it, as a tip's bubble over the hero
+  // hid the PARRY! of the blow it told of (QA).
   private popBubble(text: string, by: Phaser.GameObjects.Sprite, read: number): void {
     const old = this.bubbles.get(by);
     if (old) {
@@ -8832,29 +8887,95 @@ export class BattleScene extends Phaser.Scene {
     }
     const even = (v: number): number => Math.round(v / ART_PX) * ART_PX;
     const size = msgLayout().size;
-    // a glyph's half more: a row of just BUBBLE_GLYPHS wrapped at the width
-    const wrap = (BUBBLE_GLYPHS + 0.5) * BODY_GLYPH_W[size];
-    const t = this.add.pixelText(0, 0, text, bodyStyle(size, "#f5f5f5")).setWordWrapWidth(wrap, true);
-    // a whole 4px either side of the middle, so the clamp's ends are even
-    const w = Math.ceil(t.width / (2 * ART_PX)) * 2 * ART_PX + 24;
-    const h = even(t.height) + 16;
-    const x = even(Phaser.Math.Clamp(by.x, w / 2 + 24, GAME_WIDTH - w / 2 - 24));
-    const y = BUBBLE_TOP + BUBBLE_RIM + h;
-    const tail = even(Phaser.Math.Clamp(by.x - x, -w / 2 + 20, w / 2 - 20));
+    const t = this.add.pixelText(0, 0, text, bodyStyle(size, "#f5f5f5"));
+    // its box wrapped at `glyphs` a row: a glyph's half more, so a row of
+    // just that many fits, and a whole 4px either side of the middle, so the
+    // clamp's ends are even
+    const fit = (glyphs: number): [number, number] => {
+      t.setWordWrapWidth((glyphs + 0.5) * BODY_GLYPH_W[size], true);
+      return [Math.ceil(t.width / (2 * ART_PX)) * 2 * ART_PX + 24, even(t.height) + 16];
+    };
+    let [w, h] = fit(BUBBLE_GLYPHS);
+    let x = even(Phaser.Math.Clamp(by.x, w / 2 + 24, GAME_WIDTH - w / 2 - 24));
+    let y = BUBBLE_TOP + BUBBLE_RIM + h;
+    const body = this.speakerBody(by);
+    const meets = (left: number, right: number, top: number, bottom: number): boolean => {
+      const s = body(top, bottom);
+      return !!s && s[0] < right && s[1] > left;
+    };
+    // beside the head, its tail out of its right side near its foot (its
+    // middle 20px up, where a head under the band's top is), not under it
+    let side = false;
+    const over = y + BUBBLE_TAIL + BUBBLE_HEAD_ROOM;
+    if (by !== this.playerSprite && this.foes.length === 1 && meets(x - w / 2 - BUBBLE_RIM, x + w / 2 + BUBBLE_RIM, BUBBLE_TOP, over)) {
+      const room = this.speakerBody(by, BUBBLE_GROW, true);
+      // the fewest glyphs a row from BUBBLE_SIDE_GLYPHS that keep it to two
+      // rows; just those, three, should another speaker's bubble be where
+      // that would go; over the head should it still be
+      let glyphs = BUBBLE_SIDE_GLYPHS;
+      fit(glyphs);
+      while (t.height > (2 * size * 13) / 11 && glyphs < BUBBLE_GLYPHS) fit(++glyphs);
+      for (const g of new Set([glyphs, BUBBLE_SIDE_GLYPHS])) {
+        const [sw, sh] = fit(g);
+        const sy = BUBBLE_TOP + BUBBLE_RIM + sh;
+        const left = room(BUBBLE_TOP, Math.max(over, sy + BUBBLE_RIM))?.[0] ?? by.x;
+        const sx = even(Math.max(sw / 2 + 24, left - BUBBLE_SIDE_GAP - BUBBLE_RIM - sw / 2));
+        if (this.bubbleMeets(sx - sw / 2 - BUBBLE_RIM, sx + sw / 2 + BUBBLE_RIM, by)) continue;
+        [w, h, x, y, side] = [sw, sh, sx, sy, true];
+        break;
+      }
+      if (!side) fit(BUBBLE_GLYPHS);
+    }
+    let tail = even(Phaser.Math.Clamp(by.x - x, -w / 2 + 20, w / 2 - 20));
+    if (!side && !meets(x - w / 2 - BUBBLE_RIM, x + w / 2 + BUBBLE_RIM, BUBBLE_TOP, y + BUBBLE_RIM)) {
+      // each tail row's reach either side of it is 16px less 4 a row down
+      const rows = [0, 1, 2, 3].map((r) => body(y + 4 * r, y + 4 * r + 4));
+      const clear = (at: number): boolean =>
+        rows.every((s, r) => !s || x + at + 16 - 4 * r + BUBBLE_HEAD_ROOM <= s[0] || x + at - 16 + 4 * r - BUBBLE_HEAD_ROOM >= s[1]);
+      const [from, lo, hi] = [tail, -w / 2 + 20, w / 2 - 20];
+      for (let d = ART_PX; d <= w && !clear(tail); d += ART_PX) {
+        const at = [from - d, from + d].filter((a) => a >= lo && a <= hi && clear(a)).sort((a, b) => Math.abs(a) - Math.abs(b));
+        if (at.length > 0) tail = at[0];
+      }
+    }
     t.setPosition(-w / 2 + 12, -h + 8);
     const g = this.add.graphics();
     g.fillStyle(0xffffff).fillRect(-w / 2 - BUBBLE_RIM, -h - BUBBLE_RIM, w + BUBBLE_RIM * 2, h + BUBBLE_RIM * 2);
     g.fillStyle(0x0b0b2b).fillRect(-w / 2, -h, w, h);
-    // the tail in 4px steps down from the box's rim, which it opens
+    // the tail in 4px steps out of the box's rim, which it opens: down from
+    // its foot, or right from its side to the head beside it
     for (let r = 0; r < 4; r++) {
       const half = 12 - 4 * r;
-      g.fillStyle(0xffffff).fillRect(tail - half - 4, 4 * r, 2 * half + 8, 4);
-      if (half > 0) g.fillStyle(0x0b0b2b).fillRect(tail - half, 4 * r, 2 * half, 4);
+      if (!side) {
+        g.fillStyle(0xffffff).fillRect(tail - half - 4, 4 * r, 2 * half + 8, 4);
+        if (half > 0) g.fillStyle(0x0b0b2b).fillRect(tail - half, 4 * r, 2 * half, 4);
+      } else {
+        g.fillStyle(0xffffff).fillRect(w / 2 + 4 * r, -20 - half - 4, 4, 2 * half + 8);
+        if (half > 0) g.fillStyle(0x0b0b2b).fillRect(w / 2 + 4 * r, -20 - half, 4, 2 * half);
+      }
     }
     // its size the rim's, for what keeps under it (popupTop): its middle x
-    // and its foot, y + BUBBLE_RIM
-    const c = this.add.container(x, y, [g, t]).setSize(w + BUBBLE_RIM * 2, h + BUBBLE_RIM * 2);
+    // and its foot, y + BUBBLE_RIM; what it says and till when, should it
+    // have to go over its speaker's head after all (below)
+    const c = this.add
+      .container(x, y, [g, t])
+      .setSize(w + BUBBLE_RIM * 2, h + BUBBLE_RIM * 2)
+      .setData({ text, until: this.time.now + read, beside: side });
     this.bubbles.set(by, c);
+    // A foe's beside its head where this one now is is put up again for the
+    // rest of its reading, three rows beside it or over its head (above), or
+    // goes, its reading done: the hero's full width meets the MOSS GOLEM's
+    // two rows at its widest (to x 542, from 540), and on touch (to 664) any.
+    for (const [who, o] of [...this.bubbles]) {
+      if (who === by || !o.getData("beside") || !this.bubbleMeets(o.x - o.width / 2, o.x + o.width / 2, who)) continue;
+      const left = o.getData("until") - this.time.now;
+      if (left > 0) this.popBubble(o.getData("text"), who, left);
+      else {
+        this.tweens.killTweensOf(o);
+        o.destroy();
+        this.bubbles.delete(who);
+      }
+    }
     // The popups up as it comes keep under it too: one under its foot rises
     // no further than it, one over it still held moves down under it (held
     // anew there, its hold's tween going back up otherwise), and one over it
@@ -8888,6 +9009,57 @@ export class BattleScene extends Phaser.Scene {
         c.destroy();
       },
     });
+  }
+
+  // Whether another speaker's bubble than `by`'s is up over x left..right
+  // (every one is from BUBBLE_TOP down): a foe's beside its head and the
+  // hero's meet on touch, which has no room for the two side by side, and on
+  // the keyboard only past the longest tip (BUBBLE_SIDE_GAP).
+  private bubbleMeets(left: number, right: number, by: Phaser.GameObjects.Sprite): boolean {
+    for (const [who, c] of this.bubbles) if (who !== by && c.x - c.width / 2 < right && c.x + c.width / 2 > left) return true;
+    return false;
+  }
+
+  // What of a speaker's body its bubble keeps off (popBubble): the body's
+  // left and right over screen rows y0..y1 (null for none there), off its
+  // grids' rows (rowSpansOf) as they stand on the screen at its rest, each as
+  // high as its breathing lifts it and, `grow` > 1, as large too as a throb
+  // about its middle makes it. In its picture now and, a foe's, the plain one
+  // it goes back to (from a CHG's charge, an enrage's roar); `home`, in every
+  // pose it may wear where it stands (foePoses.ts: all but a blow's attack,
+  // which is on its way to the hero), for a spot beside it that none reaches
+  // while the bubble is up (a hit's hurt, an enrage's roar).
+  private speakerBody(by: Phaser.GameObjects.Sprite, grow = 1, home = false): (y0: number, y1: number) => [number, number] | null {
+    const foe = this.foes.find((f) => f.sprite === by);
+    const stance = foe ? foe.stance : by === this.playerSprite ? this.heroStance : undefined;
+    const [scale, restY] = [stance?.scale ?? by.scaleY, stance?.restY ?? by.y];
+    const lift = foe?.enemy.flying ? FLY_BOB_PX : IDLE_BOB_PX;
+    const poses = home && foe?.poses ? [...foe.poses].filter(([pose]) => pose !== "attack").map(([, key]) => key) : [];
+    const keys = new Set([by.texture.key, ...(foe ? [foe.plain] : []), ...poses].map(battleSource));
+    // each opaque row's box: top, bottom, left, right
+    const rows: [number, number, number, number][] = [];
+    for (const key of keys) {
+      const spans = rowSpansOf(this, key);
+      const w = this.textures.get(key).getSourceImage().width;
+      for (const g of new Set([1, grow])) {
+        const s = scale * g;
+        spans.forEach((span, i) => {
+          if (!span) return;
+          const [l, r] = by.flipX ? [w - span[1], w - span[0]] : span;
+          const y = restY + (i - spans.length * by.originY) * s;
+          rows.push([y - lift, y + s, by.x + (l - w * by.originX) * s, by.x + (r - w * by.originX) * s]);
+        });
+      }
+    }
+    return (y0, y1) => {
+      let [l, r] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+      for (const [t, b, left, right] of rows)
+        if (t < y1 && b > y0) {
+          l = Math.min(l, left);
+          r = Math.max(r, right);
+        }
+      return r > l ? [l, r] : null;
+    };
   }
 
   // A plain line into the message box (say): under the last line said, that

@@ -786,6 +786,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   아니라 응답 바이트를 `src/assets/sheets/` 의 파일과 견줘 고른다).
 - `hiRes` 는 Phaser 4.2.1 의 `TexturerImage`(쿼드를 `source.resolution` 으로 나눔)와 `Frame.realWidth` 에 기댄다. Phaser 를 올리면
   전투 스크린샷으로 크기와 발 줄을 다시 본다.
+- 키 큰 프레임(실제 사례: 보스 CHG 예고 말풍선이 TROLL KING 의 곤봉과 머리를 덮었다): 혼자인 적의 머리가 말풍선 띠(y 208..)에
+  닿으면 BattleScene `popBubble` 이 머리 옆(영웅 쪽)에 두 줄로 세운다. 피하는 몸은 `speakerBody` 가 몸 격자의 줄 폭으로 읽고
+  `attack` 을 뺀 모든 자세와 격노 박동(`BUBBLE_GROW`)을 넣는다. 영웅의 말풍선과 겹치면 세 줄, 그래도 겹치면(터치) 머리 위다.
+  자세·시트를 더하면 프레임 꼭대기를 다시 잰다(적 창 y 200, 영웅 머리 y 308 둘레).
 
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
 
