@@ -7,6 +7,7 @@ import { GameState } from "../gameState";
 import { CATCHABLE, ENEMIES, type EnemyDef, type EnemySpecial } from "../monsters";
 import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { bossIcon } from "../sheetBosses";
 import { type FieldFx, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
@@ -544,8 +545,16 @@ export class BestiaryUI {
       const rowSeen = GameState.seenMonsters.includes(def.name);
       const rowCaught = GameState.caught.filter((n) => n === def.name).length;
       const isCompanion = rowCaught > 0 && def.name === GameState.companion;
-      // every foe's art at ICON_SCALE, its cells a px whatever its size
-      icon.setTexture(def.texture).setScale(ICON_SCALE).setVisible(rowSeen);
+      // every foe's art at ICON_SCALE, its cells a px whatever its size; a
+      // boss with a sprite sheet its idle packed at the size (sheetBosses.ts),
+      // a texel a px, not its map picture shrunk here
+      const sheetIcon = bossIcon(this.scene, def.texture);
+      icon
+        .setTexture(sheetIcon ?? def.texture)
+        .setScale(sheetIcon ? 1 : ICON_SCALE)
+        .setVisible(rowSeen);
+      // the tap box the picture's, not the first page's SLIME (64px) it was made with
+      icon.input?.hitArea.setTo(0, 0, icon.width, icon.height);
       const partner = rowCaught > 0 && GameState.isPartner(def.name);
       const { weak, can } = rowSeen ? speciesNotes(def, partner) : { weak: "", can: "" };
       // a row without a note (unseen, or a plain SLIME) keeps its name

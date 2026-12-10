@@ -63,5 +63,53 @@
     "foot": 20,
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "kingField": {
+    "cell": [110, 120],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "kingIcon": {
+    "cell": [44, 38],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "trollField": {
+    "cell": [150, 140],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "trollIcon": {
+    "cell": [48, 48],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "mossGolemField": {
+    "cell": [130, 120],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "mossGolemIcon": {
+    "cell": [48, 44],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "flameDrakeField": {
+    "cell": [130, 120],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "flameDrakeIcon": {
+    "cell": [48, 42],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
   }
 }

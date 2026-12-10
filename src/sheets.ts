@@ -53,7 +53,8 @@ const HERO_REST = "atk0";
 const FOE_REST = "idle";
 const FOE_POSES: readonly string[] = ["idle2", "charge", "attack", "hurt", "rage"];
 
-const sourceKey = (sheet: string): string => `sheet:${sheet}`;
+/** The loaded sheet's own texture (preloadSheets, sheetBosses.ts). */
+export const sourceKey = (sheet: string): string => `sheet:${sheet}`;
 
 /** A way the hero walks on a map. */
 export type WalkWay = "down" | "up" | "right" | "left";
@@ -77,9 +78,8 @@ export function preloadSheets(scene: Phaser.Scene): void {
   for (const [sheet, url] of Object.entries(URLS)) scene.load.image(sourceKey(sheet), url);
 }
 
-// A texture of `canvas` under `key` (in place of what was baked there), drawn
-// at 1/res of its texels
-function put(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement, res = 1): void {
+/** A texture of `canvas` under `key` (in place of what was baked there), drawn at 1/res of its texels. */
+export function put(scene: Phaser.Scene, key: string, canvas: HTMLCanvasElement, res = 1): void {
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const texture = scene.textures.addCanvas(key, canvas);
   if (!texture || res === 1) return;
@@ -131,7 +131,7 @@ function bodyOf(frame: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 /** A sheet's frame `name` cut out on a canvas of its own, or null where the sheet has none. */
-function frameOf(scene: Phaser.Scene, sheet: string, name: string): HTMLCanvasElement | null {
+export function frameOf(scene: Phaser.Scene, sheet: string, name: string): HTMLCanvasElement | null {
   const at = SHEETS[sheet]?.frames.indexOf(name) ?? -1;
   if (at < 0 || !scene.textures.exists(sourceKey(sheet))) return null;
   const { cell, cols } = SHEETS[sheet];
@@ -192,7 +192,8 @@ export function fieldHeroWalk(way: WalkWay): { frames: string[]; rate: number } 
 export function bakeSheets(scene: Phaser.Scene): void {
   bakeFieldHero(scene);
   for (const sheet of Object.keys(SHEETS)) {
-    if (sheet === FIELD_SHEET) continue;
+    // and not the bosses' map and bestiary sheets, which sheetBosses.ts loads
+    if (sheet === FIELD_SHEET || !(sheet in URLS)) continue;
     if (sheet === "hero") {
       for (const name of SHEETS.hero.frames) {
         if (name === HERO_REST) putFighter(scene, sheet, name, `${SHEET_HERO}@hd`, SHEET_HERO);

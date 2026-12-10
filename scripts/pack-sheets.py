@@ -103,6 +103,33 @@ SHEETS: dict[str, dict] = {
     "flameDrake": {"file": "flame-drake.png", "cols": 4, "rows": 2, "names": BOSS},
 }
 
+# A boss roaming a map (src/sheetBosses.ts): its front, side and back at the
+# map hero's 5/16, so the two stand as the sheets draw them beside each other
+# (as the battle has them at 5/8): 88-112px tall, where the 48-cell grids it
+# stands in for were 82-86. Its feet 50px under the cell's middle, where the
+# grids' (96px, their feet on the bottom row) were within 2px: the hit box
+# (sceneCommon addRoamer) is set about that middle. A multiple of 5, as a
+# cell's every side at 5/16 must be whole sheet px.
+BOSS_FIELD = ["idle", "side", "back"]
+# Its bestiary icon (ui/BestiaryUI.ts): the idle at 1/8, centred on its body,
+# 38-48px a side: no more than the grids' 96px at the panel's half (48px).
+BOSS_ICON = ["idle"]
+for _boss in ("king", "troll", "mossGolem", "flameDrake"):
+    SHEETS[f"{_boss}Field"] = {
+        **SHEETS[_boss],
+        "scale": (5, 16),
+        "step": 10,
+        "only": BOSS_FIELD,
+        "feet": 50,
+    }
+    SHEETS[f"{_boss}Icon"] = {
+        **SHEETS[_boss],
+        "flat": BOSS,
+        "scale": (1, 8),
+        "step": 2,
+        "only": BOSS_ICON,
+    }
+
 
 def load(path: Path) -> np.ndarray:
     """The sheet as float RGBA (0..1), its flat background keyed out where it has no alpha of its own."""

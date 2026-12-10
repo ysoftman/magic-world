@@ -775,8 +775,13 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroField`
   (`sceneCommon` 의 `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래)다. 시트 주인공에는 장비
   겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를 쓰지 않고(프레임이 곧 자세다), 상태 시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
+- 보스의 필드·도감(`src/sheetBosses.ts`): 같은 시트를 패커가 `<키>Field`(5/16, 주인공과 같은 배율, 발은 칸 가운데에서 50px 아래)와
+  `<키>Icon`(1/8)으로 다시 묶는다. `idle`·`back` 은 격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고
+  `faceRoamer` 가 걷는 방향으로 고른다(옆은 뒤집음). 칸이 96px 보다 커도 보스 히트박스는 `addRoamer`·마을 TROLL KING 이 칸
+  가운데 기준으로 격자 때의 60x36 을 준다. 도감은 `<키>@icon` 을 1배로 그린다(48px 자리 안).
 - 시트가 안 불리면(`heroSheetOn`·`fieldHeroOn` 이 거짓) 격자 그림과 예전 동작으로 돈다. 주인공 그림을 쓰는 새 코드는 두 길을
-  다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다.
+  다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다(dev 서버는 `/_bun/asset/<해시>.png` 로 내보내니 파일 이름이
+  아니라 응답 바이트를 `src/assets/sheets/` 의 파일과 견줘 고른다).
 - `hiRes` 는 Phaser 4.2.1 의 `TexturerImage`(쿼드를 `source.resolution` 으로 나눔)와 `Frame.realWidth` 에 기댄다. Phaser 를 올리면
   전투 스크린샷으로 크기와 발 줄을 다시 본다.
 

@@ -1321,6 +1321,7 @@ interface Stalk {
  * hopping as it goes (hop); a `boss` is slower. A boss is half as big again by
  * its texture (48 cells, 96px, src/art/monsters.ts), drawn at 1x in the
  * field's 2px cells as every roamer is: it was 64px art at 1.5x, 3px cells.
+ * One with a sprite sheet is its sheet's frames instead (sheetBosses.ts).
  * The scene keeps it in its roamers, for wanderRoamers and for the fight it
  * starts.
  */
@@ -1337,9 +1338,12 @@ export function addRoamer<K extends string>(
   const sprite = group.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
   sprite.setDepth(10);
   // the hit box low in the middle of the art, in proportion to the texture:
-  // a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x
-  const k = sprite.width / 64;
-  sprite.body?.setSize(40 * k, 24 * k).setOffset(12 * k, 32 * k);
+  // a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x. Set about the
+  // texture's middle (the same box on a square texture): a boss drawn from
+  // its sprite sheet is a bigger cell, its feet where the 96px had them about
+  // the middle (sheetBosses.ts), and keeps the box the grid had
+  const k = boss ? 1.5 : sprite.width / 64;
+  sprite.body?.setSize(40 * k, 24 * k).setOffset(sprite.width / 2 - 20 * k, sprite.height / 2);
   const roamer: Roamer<K> = {
     sprite,
     minX: zone.cx - zone.w / 2 + 8,
@@ -1431,8 +1435,10 @@ const ALERT_SFX_GAP_MS = 400;
 let alertSfxAt = 0;
 
 // A roamer's picture for the way it walks: `<key>-down` (its front) walking
-// down, `<key>-up` (its back) walking up, `<key>` to the side, mirrored
-// walking right (the art faces left). A kind with no such picture, or one not
+// down, `<key>-up` (its back) walking up, `<key>-side` or else `<key>` to the
+// side, mirrored walking right (the art faces left). A boss drawn from its
+// sprite sheet (sheetBosses.ts) has a side and a back, and its `<key>` is its
+// front, so it stands facing the hero. A kind with no such picture, or one not
 // the size of `<key>` (the hit box, the hop's lift and the feet are set by
 // it), keeps `<key>` and mirrors as before: by its heading's sideways part,
 // held while that is under ROAMER_FLIP_X so straight up or down does not
@@ -1468,8 +1474,9 @@ function faceRoamer(r: Roamer): void {
   const face: RoamerFace = upright ? (y > 0 ? "down" : "up") : "side";
   if (face !== look.face) {
     look.face = face;
-    const key = face === "side" ? look.base : roamerPicture(s, look.base, face);
-    look.mirrors = key === look.base;
+    const key = roamerPicture(s, look.base, face);
+    // a side picture turns by mirroring, as `base` does whichever way it is
+    look.mirrors = key === look.base || face === "side";
     // same size, so the display origin (and the hop's lift in it) stays put
     if (s.texture.key !== key) s.setFrame(s.scene.textures.getFrame(key), true, false);
     if (!look.mirrors) s.setFlipX(false);
@@ -1478,7 +1485,7 @@ function faceRoamer(r: Roamer): void {
 }
 
 // `<base>-<face>` if there is one the size of `base`, else `base`
-function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: "down" | "up"): string {
+function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: RoamerFace): string {
   const key = `${base}-${face}`;
   const textures = s.scene.textures;
   if (!textures.exists(key)) return base;

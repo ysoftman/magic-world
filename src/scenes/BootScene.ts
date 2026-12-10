@@ -14,6 +14,7 @@ import { bakeTroll } from "../art/troll";
 import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakePixelFonts } from "../pixelText";
+import { bakeBossSheets, preloadBossSheets } from "../sheetBosses";
 import { bakeSheets, preloadSheets } from "../sheets";
 import { bakeCraftedGear } from "../ui/Blacksmith";
 
@@ -42,6 +43,7 @@ export class BootScene extends Phaser.Scene {
 
   preload(): void {
     preloadSheets(this);
+    preloadBossSheets(this);
   }
 
   create(): void {
@@ -65,6 +67,8 @@ export class BootScene extends Phaser.Scene {
     bakeTroll.call(this);
     // the fighters that have a sprite sheet, over the grids' battle pictures
     bakeSheets(this);
+    // and the bosses' map pictures and bestiary icons, over their grids'
+    bakeBossSheets(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);
