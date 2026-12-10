@@ -672,9 +672,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   없어 짝수의 이점이 없다)이고, 해시가 길어져도 별을 뺀 구석(x 1000 오른쪽·y 44 위)을 넘지 않게 한다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/` 에 둔다.
 - 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다. 카드는 `cards.js`,
-  기준 그림은 `ref/<id>.png`). 아티팩트였던 것을 옮긴 것이라 원본은 이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지
-  않고 biome 대상도 아니라 `index.html` 은 `bunx prettier --write` 로 맞춘다. 기준 그림은 만든 때의 게임 그림이니 격자를 다시
-  그린 캐릭터는 그 그림과 카드의 PALETTE·SCALE 줄을 같이 고친다.
+  기준 그림은 `ref/<id>.png` 나 받은 시트, 그림체 기준은 `art-src/sheets/` 의 받은 시트). 아티팩트였던 것을 옮긴 것이라 원본은
+  이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라 `index.html`·`cards.js` 는
+  `bunx prettier --write` 로 맞춘다. 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격,
+  같은 배율, 발 줄, 프레임 순서)과 권장 키(옛 격자 높이 x4, 받은 다섯 장 기준)를 적으니, 패커의 배율·프레임 이름이 바뀌면
+  `cards.js` 의 그 줄을 같이 고친다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.
 - Phaser 4.2.1 보정. Phaser 를 올리면 각각 아직 필요한지 다시 본다.
