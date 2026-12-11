@@ -7,38 +7,109 @@
 // the frames out by their outlines, the largest first); one scale for every
 // frame and the feet of a row on one line; the frames in the packer's order
 // (`frames`). Nothing is drawn on a grid or cut to a palette: the packer keeps
-// the picture and resizes it once, a sheet px to 5/8 of a screen px in battle
-// (the TROLL KING's 20/37) and 5/16 on a map, so a figure's height on the
-// sheet is its size in the game.
+// the picture and resizes it once, by the sheet's own ratio (its `scale`), so
+// a figure's size in the game is set there and not by its height on the
+// sheet. What a flat background leaves of its colour on the figures' rim
+// (the outline's blend into it) is the packer's to take out too (its
+// `despill`), so a card asks only for a colour the character has none of.
 //
-// The heights: the five received sheets drew a character about 4 sheet px
-// tall to an art px of its old battle grid (the hero 221/58, KING SLIME
-// 280/76, MOSS GOLEM 327/85, TROLL KING 357/84, FLAME DRAKE 309/72), so a
-// card asks for its old height (the figure in ref/<id>.png, art/*) times 4:
-// the old sizes beside each other, a little larger, as those five came in.
-// Their pixels are not one size (PIXELS below): a card asks for the hero's.
+// What a generator keeps of a card, by the eight received sheets: the layout,
+// the frames' order, the background, the gaps, the feet line, and how fine
+// the figure is drawn (the art pixels it is tall). Not its px: it draws the
+// figures to fill the canvas's cells. The first five came about 4 sheet px
+// tall to an art px of the character's old battle grid (the hero 221/58, KING
+// SLIME 280/76, MOSS GOLEM 327/85, TROLL KING 357/84, FLAME DRAKE 309/72).
+// The three asked for at that 4 came at 5 to 6 (the SLIME 220/44 for the 180
+// asked, the GOBLIN 269/44 for 180, the hero's walk 355/58 for 225), their
+// art pixels larger with them (5.5, 6.2 and 5.5 sheet px for the 4 to 5
+// asked), so the figures as fine as asked or finer (40, 43 and 64 art pixels
+// tall for the 36 to 50 asked). So a card states its sizes by its IMAGE 2, a
+// received sheet of the size and the fineness wanted (LIKE below): the
+// figure's height beside that sheet's figure (its px a hint), and the art
+// pixels it is drawn tall, which hold at whatever size the sheet comes.
 //
 // A card: `sheet`, the prompt for a sheet image generator, its settings in
 // `smeta`; `tool`, the short description for an 8-direction character tool,
 // its settings in `tmeta`; `ref`, the picture attached first (ref/<id>.png
 // unless given); `style`, a received sheet attached second for the drawing
-// style and the pixel density; `have`, the received sheet already in the game;
-// `frames`, the frames' names in the packer's order, a row a string.
+// style, the size and the pixel density (`twin`: for the body itself, the
+// card's character the same one in other colours); `have`, the received sheet
+// already in the game; `frames`, the frames' names in the packer's order, a
+// row a string.
 window.SPRITE_CARDS = (() => {
   const SHEETS = "../../art-src/sheets/";
   const HERO_SHEET = `${SHEETS}hero.png`;
-  // screen px a sheet px (scripts/pack-sheets.py: NUM/DEN, heroField's scale)
+  const HERO_WALK_SHEET = `${SHEETS}hero-walk.png`;
+  // screen px a sheet px, a sheet's own (scripts/pack-sheets.py `scale`): the
+  // first five's NUM/DEN in battle and heroField's on a map
   const BATTLE = 5 / 8;
+  const MAP = 5 / 16;
   // the TROLL KING's battle frames (pack-sheets.py TROLL_BATTLE): at 5/8 its
   // raised club went under the foe's window
   const TROLL_BATTLE = 20 / 37;
-  const MAP = 5 / 16;
+  // the three that came larger than asked (pack-sheets.py SLIME_BATTLE,
+  // GOBLIN_BATTLE and heroWalk's scale): the two monsters 1.18 times their
+  // old grids' 88px in battle, the walk as tall on a map as heroField's hero.
+  // An ordinary monster's map frames are at half its battle's (off_battle).
+  const SLIME_BATTLE = 10 / 21;
+  const GOBLIN_BATTLE = 5 / 13;
+  const HERO_WALK_MAP = 1 / 5;
   const CANVAS = "1536x1024";
-  // an old height in art px of the battle grid (a map grid's px are two of
-  // them) to the sheet's, to the nearest 10
-  const tall = (artPx) => Math.round((artPx * 4) / 10) * 10;
+  const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+  // ---- the received sheets a new card's IMAGE 2 is. `h`: its standing
+  // figure's height on the sheet (pack-sheets.py's cut of its idle or its
+  // down0, top to lowest solid px); `art`: that character's old height in art
+  // px of the battle grid; `fine`: the art pixels the sheet draws it tall (`h`
+  // by the sheet's art pixel); `k`: screen px its sheet px.
+  const LIKE = {
+    slime: {
+      src: `${SHEETS}slime.png`,
+      name: "SLIME",
+      h: 220,
+      art: 44,
+      fine: 40,
+      k: SLIME_BATTLE,
+    },
+    goblin: {
+      src: `${SHEETS}goblin.png`,
+      name: "GOBLIN",
+      h: 270,
+      art: 44,
+      fine: 43,
+      k: GOBLIN_BATTLE,
+    },
+    golem: {
+      src: `${SHEETS}moss-golem.png`,
+      name: "MOSS GOLEM",
+      h: 330,
+      k: BATTLE,
+    },
+    walk: {
+      src: HERO_WALK_SHEET,
+      name: "hero",
+      h: 355,
+      art: 58,
+      fine: 64,
+      k: HERO_WALK_MAP,
+    },
+  };
+  // A character beside its IMAGE 2's figure, by their old heights (`art`: art
+  // px of the battle grid, the figure in ref/<id>.png; a map grid's px are two
+  // of them): its height on the sheet to the nearest 10 (`part`: of a sheet
+  // whose rows are lower than IMAGE 2's), the art pixels it is drawn tall, its
+  // height on the screen at that sheet's ratio, and the words for it.
+  const sized = (art, like, part = 1) =>
+    round10((art / like.art) * like.h * part);
+  const fineness = (art, like) => Math.round((art / like.art) * like.fine);
+  const shown = (art, like) =>
+    `약 ${Math.round((art / like.art) * like.h * like.k)}px`;
+  const times = (r) =>
+    Math.abs(r - 1) < 0.05
+      ? "as tall as"
+      : `about ${r.toFixed(1)} times as tall as`;
 
   const HUMAN = "사람형";
   const CREATURE =
@@ -50,14 +121,22 @@ window.SPRITE_CARDS = (() => {
     "IMAGE 1 (attached) is this character as the game draws it now: a small low-resolution picture with its main colours as swatches under it. Keep its design (silhouette, body plan, face, props and colour identity) and draw it anew at a much higher resolution, with more detail and shading. The swatches name its colours; they are no limit.";
   const image1Sheet = (what) =>
     `IMAGE 1 (attached) is this character's sprite sheet in the game. ${what}`;
-  const image2 = (what) =>
-    `IMAGE 2 (attached) is ${what} from the same game. Follow its layout, its drawing style, its dark outline and its shading. Do not copy its character (its body, face, crown, weapon or colours).`;
-  // The hero's sheet draws an art pixel in 4 to 5 sheet px, the FLAME DRAKE's
-  // in 7 to 8, the other bosses' in about 10: a figure of a monster's height
-  // at 10 would be a few dozen pixels tall, so every new sheet takes the
-  // hero's (who stands beside it in every fight) whatever its IMAGE 2.
-  const PIXELS =
-    "PIXELS: crisp pixel art drawn fine, an art pixel about 4 to 5 px of the sheet as in this game's hero sheet (never chunkier), a dark outline about one art pixel wide.";
+  const image2 = (like) =>
+    `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Follow its layout, its drawing style, its pixel density, its dark outline and its shading. Do not copy its character (its body, face, clothes, weapon or colours).`;
+  // A twin: the character of IMAGE 2 over again in the colours of IMAGE 1.
+  const TWIN_COLOURS =
+    "IMAGE 1 (attached) shows its colours: the game's small low-resolution picture of it, its main colours as swatches under it (no limit, only its colour identity).";
+  const twinSheet = (like, twin) =>
+    `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Draw the very same ${twin.thing}, its body, poses, layout, size, drawing style and pixel density, only ${twin.how}.`;
+  // An art pixel in sheet px: the hero's 4.5 to 5, its walk's and the SLIME's
+  // 5.5, the GOBLIN's 6.2, the KING SLIME's about 6, the FLAME DRAKE's 7 to
+  // 8, the TROLL KING's and the MOSS GOLEM's 10. A generator sets the px (the
+  // head comment), so a card names the art pixels its standing figure is tall
+  // instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
+  // 46 art pixels for the 72 to 85 of their old grids) would be some 20 tall
+  // beside the hero's 48.
+  const pixelsLine = (fine) =>
+    `PIXELS: crisp pixel art as fine as IMAGE 2, never chunkier: the standing character about ${fine} art pixels tall, a dark outline about one art pixel wide.`;
   const bodyPlan = (p) =>
     `BODY PLAN: ${p} Add no limbs, clothes, weapons or parts the design does not have.`;
   const VIEW =
@@ -66,12 +145,24 @@ window.SPRITE_CARDS = (() => {
     "VIEW: slightly turned (3/4), the way each row below says. Not top-down, not isometric.";
   const sheetLine = (layout) =>
     `SHEET: a ${CANVAS} canvas (or larger in the same proportions), ${layout}, in reading order. No grid lines, borders, labels or numbers.`;
-  const sizeLine = (h, like = "") =>
-    `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is about ${h} px tall on a ${CANVAS} canvas${like} (top to lowest point; scale it up with a larger canvas). A pose may reach higher or lower (a raised arm, a crouch) while the body keeps its size.`;
+  // `beside`: the figure of an attached sheet it is as tall as. The px alone
+  // were not kept (the head comment); beside a sheet they agree with, they
+  // are a hint.
+  const sizeLine = (h, beside) =>
+    `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is ${beside}: about ${h} px tall on a ${CANVAS} canvas (top to lowest point; scale it up with a larger canvas). A pose may reach higher or lower (a raised arm, a crouch) while the body keeps its size.`;
+  const AS_IMAGE1 = "as tall as in IMAGE 1";
   const FEET =
     "FEET: the lowest point of every frame in a row (the feet; for a body that hovers, its bottom) sits on one level line, the character centred over it.";
+  // The size is what gives way: the received figures came 22 to 58% taller
+  // than asked, and the bosses' as close as 8 px to each other.
   const SPACING =
-    "SPACING: each frame is one figure on its own: no two figures touch or overlap (tails, wings, capes and weapons included), with a clear gap of 40 px or more between them and from the canvas edge. A small mark that belongs to a frame (a sweat drop over a hurt head) sits right next to its own figure.";
+    "SPACING: each frame is one figure on its own: no two figures touch or overlap (tails, wings, capes and weapons included), with a clear gap of 40 px or more between them and from the canvas edge. If a wide or tall pose would not leave that gap, draw every frame smaller, never closer. A small mark that belongs to a frame (a sweat drop over a hurt head) sits right next to its own figure.";
+  // A card's `bg` is picked by the character's own colours only. Not by its
+  // outline: the generators draw that next to black on any background (on
+  // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
+  // about 20), and no line asks for a harder edge: the rim that blends into
+  // the background came on all six sheets that have one (pack-sheets.py
+  // takes its colour out, `despill`).
   const background = (bg) =>
     `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
   const NO_EFFECTS =
@@ -80,9 +171,17 @@ window.SPRITE_CARDS = (() => {
     `${view} Crisp, detailed pixel art at the largest size, a dark outline, shaded, on a transparent background. Use the attached reference image for the design and colours.`;
 
   // ---- bosses and monsters: the received bosses' layout, 4x2, facing the hero on the left
+  // The battle goes from charge to attack in one blow (foePoses.ts `blow`),
+  // so the two are drawn as one move's wind-up and its landing. An ordinary
+  // monster never enrages: its rage frame keeps the packer's eight and is
+  // not shown.
   const FOE_FRAMES = ["idle idle2 charge attack", "hurt rage side back"];
+  // `have`: its received sheet, drawn again. `like`: the received sheet a new
+  // one's IMAGE 2 is (LIKE), `art` its old height beside that sheet's figure;
+  // `twin`: the very character of that sheet in other colours.
   function foe(c) {
-    const h = c.h ?? tall(c.art);
+    const like = c.like;
+    const h = c.h ?? (c.twin ? like.h : sized(c.art, like));
     const move = c.move ?? "walking";
     const rage = c.boss
       ? "enraged (roaring, at half health)"
@@ -93,9 +192,21 @@ window.SPRITE_CARDS = (() => {
             "Draw it again in the same design, drawing style, pixel density, size and layout.",
           ),
         ]
-      : [c.image1 ?? IMAGE1_GAME, c.image2 ?? image2(c.styleName)];
+      : c.twin
+        ? [TWIN_COLOURS, twinSheet(like, c.twin)]
+        : [IMAGE1_GAME, image2(like)];
     // a received sheet, or a twin drawn as its IMAGE 2 is, keeps its own pixels
-    const pixels = c.have || c.twin ? [] : [PIXELS];
+    const pixels = c.have || c.twin ? [] : [pixelsLine(fineness(c.art, like))];
+    const beside = c.have
+      ? AS_IMAGE1
+      : c.twin
+        ? `as tall as the ${like.name} in IMAGE 2`
+        : `${times(c.art / like.art)} the standing ${like.name} in IMAGE 2`;
+    // on the screen: a received sheet's by its own ratios, a twin's by its
+    // IMAGE 2's, a new one's by its old height beside its IMAGE 2's figure
+    const game = c.have
+      ? `전투 ${onScreen(h, c.battle ?? BATTLE)} · 맵 ${onScreen(h, c.map ?? MAP)}`
+      : `전투 ${c.twin ? `약 ${onScreen(h, like.k)}` : shown(c.art, like)}`;
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`,
       ...images,
@@ -104,14 +215,14 @@ window.SPRITE_CARDS = (() => {
       VIEW,
       "",
       sheetLine("4 columns x 2 rows of frames"),
-      sizeLine(h),
+      sizeLine(h, beside),
       FEET,
       SPACING,
       background(c.bg),
       NO_EFFECTS,
       "",
       "FRAMES, left to right:",
-      `Row 1, battle, facing LEFT toward the hero: idle (standing ready) | breathing out (the same pose a little lower and drawn in; not wider, not moved sideways) | charge (${c.charge}) | attack (${c.attack})`,
+      `Row 1, battle, facing LEFT toward the hero: idle (standing ready) | breathing out (the same pose a little lower and drawn in; not wider, not moved sideways) | charge (wound up the moment before its blow: ${c.charge}) | attack (the moment the blow lands: ${c.attack})`,
       `Row 2: hurt (flinching back, eyes shut) | ${rage} | ${move}, side view facing LEFT (for the map) | ${move} away, seen from behind (for the map)`,
     ].join("\n");
     return {
@@ -120,7 +231,8 @@ window.SPRITE_CARDS = (() => {
       ko: c.ko,
       en: c.en,
       ref: c.have ?? c.ref,
-      style: c.have ? undefined : c.style,
+      style: c.have ? undefined : like.src,
+      twin: !!c.twin,
       have: c.have,
       note: c.note ?? "",
       frames: FOE_FRAMES,
@@ -128,7 +240,7 @@ window.SPRITE_CARDS = (() => {
         canvas: CANVAS,
         grid: "4x2",
         height: `${h}px`,
-        game: `전투 ${onScreen(h, c.battle ?? BATTLE)}`,
+        game,
         bg: c.bg,
       },
       sheet,
@@ -143,27 +255,31 @@ window.SPRITE_CARDS = (() => {
     };
   }
 
-  // ---- people: the hero's sheet sets the body plan, the height and the style
+  // ---- people: the hero's walking sheet sets the body plan, the height and
+  // the style. It is the map hero's front and back, which a villager stands
+  // beside, drawn finer than the first sheet (64 art pixels tall to its 48),
+  // and its two rows are a walker's first two.
   const CHIBI =
     "A two-head-tall chibi like the hero in IMAGE 2: the head about half the height, short body and legs.";
   const CHIBI_TOOL =
     "A two-head-tall chibi like the game's hero: the head about half the height, short body and legs.";
   const HERO_STYLE =
-    "IMAGE 2 (attached) is the hero's sprite sheet from the same game. Follow its drawing style, its pixel density, its dark outline and its shading, and give this character the hero's body plan and height. Do not copy the hero.";
+    "IMAGE 2 (attached) is the hero's walking sheet from the same game. Follow its drawing style, its pixel density, its dark outline and its shading, and give this character the hero's body plan and proportions. Do not copy the hero.";
 
   // A town NPC stands in one place facing the camera.
   function npc(c) {
-    const h = tall(c.art * 2);
+    const like = LIKE.walk;
+    const h = sized(c.art * 2, like);
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (town NPC), ${c.look}.`,
       IMAGE1_GAME,
       HERO_STYLE,
-      PIXELS,
+      pixelsLine(fineness(c.art * 2, like)),
       bodyPlan(CHIBI),
-      "VIEW: facing the camera, slightly turned (3/4), as the hero's first frames in IMAGE 2. Not top-down, not isometric.",
+      "VIEW: facing the camera, slightly turned (3/4), as the hero stands in the first frame of IMAGE 2. Not top-down, not isometric.",
       "",
       sheetLine("4 frames in one row across its middle"),
-      sizeLine(h, ", as tall as the hero in IMAGE 2"),
+      sizeLine(h, `${times((c.art * 2) / like.art)} the hero in IMAGE 2`),
       FEET,
       SPACING,
       background(c.bg),
@@ -177,14 +293,14 @@ window.SPRITE_CARDS = (() => {
       group: "마을 NPC",
       ko: c.ko,
       en: c.en,
-      style: HERO_SHEET,
+      style: like.src,
       note: c.note ?? "",
       frames: ["idle idle2 blink talk"],
       smeta: {
         canvas: CANVAS,
         grid: "4x1",
         height: `${h}px`,
-        game: `맵 ${onScreen(h, MAP)}`,
+        game: `맵 ${shown(c.art * 2, like)}`,
         bg: c.bg,
       },
       sheet,
@@ -199,8 +315,9 @@ window.SPRITE_CARDS = (() => {
     };
   }
 
-  // A walk: a stand, then four steps whose legs show (the received hero's
-  // walks toward and away from the camera barely move them).
+  // A walk: a stand, then four steps whose legs show (the hero's first sheet
+  // barely moved them toward and away from the camera; hero-walk.png came of
+  // these lines).
   const WALK_FEET =
     "FEET: in every frame of a row the planted foot (the lowest point) sits on one level line, the character centred over it; a lifted knee or heel stays above it.";
   const WALK_INTRO =
@@ -212,19 +329,25 @@ window.SPRITE_CARDS = (() => {
   const WALK_SIDE =
     "Row 3, side view facing RIGHT: standing | stride, left leg forward | passing (left leg planted, right knee lifted) | stride, right leg forward | passing (right leg planted, left knee lifted)";
 
-  // A villager walks about the town.
+  // A villager walks about the town: IMAGE 2's two rows and a third, so on
+  // the same canvas its figures are three quarters of that sheet's.
+  const WALKER_PART = 0.75;
   function walker(c) {
-    const h = tall(c.art * 2);
+    const like = LIKE.walk;
+    const h = sized(c.art * 2, like, WALKER_PART);
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (walking villager), ${c.look}.`,
       IMAGE1_GAME,
-      HERO_STYLE,
-      PIXELS,
+      `${HERO_STYLE} Its two rows are rows 1 and 2 of this sheet: walk this character through the same steps.`,
+      pixelsLine(fineness(c.art * 2, like)),
       bodyPlan(CHIBI),
       ROW_VIEW,
       "",
       sheetLine("5 columns x 3 rows of frames"),
-      sizeLine(h, ", as tall as the hero in IMAGE 2"),
+      sizeLine(
+        h,
+        "about three quarters as tall as the hero in IMAGE 2 (three rows on this canvas for its two)",
+      ),
       WALK_FEET,
       SPACING,
       background(c.bg),
@@ -240,14 +363,14 @@ window.SPRITE_CARDS = (() => {
       group: "마을 사람",
       ko: c.ko,
       en: c.en,
-      style: HERO_SHEET,
+      style: like.src,
       note: c.note ?? "",
       frames: ["down0-4", "up0-4", "side0-4"],
       smeta: {
         canvas: CANVAS,
         grid: "5x3",
         height: `${h}px`,
-        game: `맵 ${onScreen(h, MAP)}`,
+        game: `맵 ${shown(c.art * 2, like)}`,
         bg: c.bg,
       },
       sheet,
@@ -276,7 +399,7 @@ window.SPRITE_CARDS = (() => {
     en: "HERO",
     ref: HERO_SHEET,
     have: HERO_SHEET,
-    note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 앞·뒤 걷기만 새로 받으려면 다음 카드를 씁니다.",
+    note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 맵의 앞·뒤 걷기는 다음 카드의 시트가 맡습니다(이 시트 1행의 걷기는 다리가 거의 안 움직입니다).",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -294,7 +417,7 @@ window.SPRITE_CARDS = (() => {
       ROW_VIEW,
       "",
       sheetLine("7 columns x 4 rows of frames"),
-      sizeLine(HERO_H),
+      sizeLine(HERO_H, AS_IMAGE1),
       "FEET: the feet of every frame in a row share one level line, the character centred over them. Only the flying knee kick (row 3) leaves it, and the last three frames of row 4 lie on the ground.",
       SPACING,
       background("#00FF00"),
@@ -315,31 +438,40 @@ window.SPRITE_CARDS = (() => {
     },
     tool: `${cap(HERO_LOOK)}.\n${HERO_PLAN}\n${toolLine("Side view (3/4), facing RIGHT.")}`,
   };
+  // The walks toward the camera and away from it, a sheet of their own: the
+  // first sheet's barely move the legs. It was asked for at the first
+  // sheet's 225 px (that sheet attached) and came at 350 to 364, the generator
+  // filling a 5x2 canvas's cells as it had the 7x4's; its stands are 356 and
+  // 354. Should one come at the first sheet's size (a stand about 230 px),
+  // pack-sheets.py's heroWalk goes to heroField's (5, 16) and HERO_WALK_MAP
+  // with it.
+  const HERO_WALK_H = LIKE.walk.h;
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
     ko: "주인공 (앞·뒤 걷기)",
     en: "HERO",
-    ref: HERO_SHEET,
-    note: "받은 시트 1행의 앞·뒤 걷기는 다리가 거의 안 움직입니다. 이 시트를 받으면 맵 걷기(sheets.ts FIELD_WALKS)를 바꿉니다. 그림 1 로 받은 주인공 시트를 첨부합니다.",
+    ref: HERO_WALK_SHEET,
+    have: HERO_WALK_SHEET,
+    note: "받은 시트가 맵의 앞·뒤 걷기에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     frames: ["down0-4", "up0-4"],
     smeta: {
       canvas: CANVAS,
       grid: "5x2",
-      height: `${HERO_H}px`,
-      game: `맵 ${onScreen(HERO_H, MAP)}`,
+      height: `${HERO_WALK_H}px`,
+      game: `맵 ${onScreen(HERO_WALK_H, HERO_WALK_MAP)}`,
       bg: "#00FF00",
     },
     sheet: [
       `Pixel-art sprite sheet of ONE game character: the HERO (walking frames), ${HERO_LOOK}.`,
       image1Sheet(
-        "Draw this same hero, in its design, drawing style, pixel density and size, in new walking frames: the walks in its first row barely move the legs.",
+        "Draw it again in the same design, drawing style, pixel density, size and layout.",
       ),
       bodyPlan(HERO_PLAN),
       "VIEW: slightly turned (3/4), as in IMAGE 1. Not top-down, not isometric.",
       "",
       sheetLine("5 columns x 2 rows of frames, one row in each half"),
-      sizeLine(HERO_H, ", as tall as in IMAGE 1"),
+      sizeLine(HERO_WALK_H, AS_IMAGE1),
       WALK_FEET,
       SPACING,
       background("#00FF00"),
@@ -359,22 +491,29 @@ window.SPRITE_CARDS = (() => {
     tool: `${cap(HERO_LOOK)}.\n${HERO_PLAN}\n${toolLine("Facing the camera, slightly turned (3/4).")}`,
   };
 
-  // ---- the received sheets a foe's style is matched to
-  const STYLE = {
-    king: [`${SHEETS}king-slime.png`, "the KING SLIME's sprite sheet"],
-    troll: [`${SHEETS}troll-king.png`, "the TROLL KING's sprite sheet"],
-    drake: [`${SHEETS}flame-drake.png`, "the FLAME DRAKE's sprite sheet"],
-    golem: [`${SHEETS}moss-golem.png`, "the MOSS GOLEM's sprite sheet"],
-  };
-  const styled = (key, c) => ({
-    style: STYLE[key][0],
-    styleName: STYLE[key][1],
-    ...c,
-  });
+  // ---- the received sheet a foe's IMAGE 2 is. An ordinary monster's is an
+  // ordinary monster's, not a boss's: the monsters of a field stand together
+  // in a pack, and the two received are near each other in fineness (40 and
+  // 43 art pixels tall, 5.5 and 6.2 px an art pixel) and keep their figures
+  // apart (78 px or more), where the bosses' sheets draw up to 10 px an art
+  // pixel and stand as close as 8 to 30. A body of one mass (jelly, flame)
+  // after the SLIME's, one with parts (limbs, wings, a weapon) after the
+  // GOBLIN's, the richer drawing.
+  const styled = (key, c) => ({ like: LIKE[key], ...c });
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
   const baseNote = (base) =>
     `${base} 시트를 먼저 받았으면 그림 2 대신 그 시트를 첨부합니다. 같은 몸에 색만 다른 시트가 나옵니다.`;
+  // A variant whose kind's sheet is here: that sheet its IMAGE 2, the same
+  // body and poses in its own colours (as the GLACIER GOLEM is the MOSS
+  // GOLEM's).
+  const recoloured = (key, thing, c) => ({
+    ...VARIANT,
+    like: LIKE[key],
+    twin: { thing, how: "in the colours IMAGE 1 shows" },
+    note: `그림 2 로 받은 ${LIKE[key].name} 시트를 첨부해 같은 몸·자세를 색만 바꿔 그리게 합니다.`,
+    ...c,
+  });
 
   const cards = [
     hero,
@@ -393,7 +532,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A jelly blob only: no arms, no legs, no body, no neck, no clothes, no cape; the crown sits right on the jelly.",
       charge: "squashed flat and wide, gathering power",
       attack: "body slam: stretched forward and low, lunging to the LEFT",
-      note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     }),
     foe({
       id: "troll",
@@ -410,7 +549,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A hunched giant on two legs with long arms reaching to the knees. The weapon is a wooden club, not a hammer.",
       charge: "club raised high behind the head with both hands",
       attack: "club smashed down in front of him",
-      note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 거인은 이 하나뿐입니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 거인은 이 하나뿐입니다.",
     }),
     foe({
       id: "mossGolem",
@@ -426,7 +565,7 @@ window.SPRITE_CARDS = (() => {
       plan: "Made only of stacked boulders: no skin, no clothes, no weapon.",
       charge: "fist drawn far back, body twisted",
       attack: "a straight punch, stone fist thrust forward to the LEFT",
-      note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     }),
     foe(
       styled("golem", {
@@ -435,16 +574,11 @@ window.SPRITE_CARDS = (() => {
         ko: "글레이셔 골렘 (설원 보스)",
         en: "GLACIER GOLEM",
         boss: true,
-        twin: true,
+        twin: { thing: "golem", how: "in ice as IMAGE 1 shows it" },
         human: true,
-        h: 330,
         bg: "#FF00FF",
         look: "the MOSS GOLEM's twin in ice: a golem of rounded pale-blue ice boulders, glowing cyan crystal growing over the head, shoulders and arms where the moss golem has moss, dark deep-set eyes, huge fists, short thick legs, hunched forward",
         plan: "Made only of stacked ice boulders and crystal: no skin, no clothes, no weapon.",
-        image1:
-          "IMAGE 1 (attached) shows its colours: the game's small low-resolution picture of it, its main colours as swatches under it (no limit, only its colour identity).",
-        image2:
-          "IMAGE 2 (attached) is the MOSS GOLEM's sprite sheet from the same game. Draw the very same golem, its body, poses, layout, size, drawing style and pixel density, only in ice as IMAGE 1 shows it.",
         charge: "fist drawn far back, body twisted",
         attack: "a straight punch, ice fist thrust forward to the LEFT",
         note: "지금은 모스 골렘 그림을 색만 바꿔 씁니다. 그림 2 로 받은 MOSS GOLEM 시트를 첨부해 같은 몸·자세를 얼음으로 그리게 합니다.",
@@ -463,42 +597,44 @@ window.SPRITE_CARDS = (() => {
       plan: "A four-legged dragon with wings: no human body, no rider, no armour.",
       charge: "head pulled back, chest puffed, wings raised",
       attack: "breath pose: head thrust forward, jaws wide open; draw NO fire",
-      note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
+    }),
+    foe({
+      ...MONSTER,
+      id: "slime",
+      ko: "슬라임 (동굴)",
+      en: "SLIME",
+      have: LIKE.slime.src,
+      h: LIKE.slime.h,
+      battle: SLIME_BATTLE,
+      map: SLIME_BATTLE / 2,
+      bg: "#FF00FF",
+      move: "hopping",
+      look: "a green jelly slime shaped like a drop with a pointed tip, a glossy white shine, two big black oval eyes, a darker green base",
+      plan: "A jelly blob only: no arms, no legs, no body, no clothes.",
+      charge: "squashed flat, about to spring",
+      attack: "leaping to the LEFT, body stretched long",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. GOLDEN SLIME, MAGMA SLIME 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+    }),
+    foe({
+      ...MONSTER,
+      id: "goblin",
+      ko: "고블린 (동굴)",
+      en: "GOBLIN",
+      human: true,
+      have: LIKE.goblin.src,
+      h: LIKE.goblin.h,
+      battle: GOBLIN_BATTLE,
+      map: GOBLIN_BATTLE / 2,
+      bg: "#0000FF",
+      look: "a small green goblin: big pointed ears, red eyes under angry brows, a smirk, a brown leather tunic and belt, bare feet, a wooden club in one hand",
+      plan: "A small hunched humanoid, shorter than a child.",
+      charge: "club raised behind the head",
+      attack: "club swung down in front",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. CURSED GOBLIN 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
     foe(
-      styled("king", {
-        ...MONSTER,
-        id: "slime",
-        ko: "슬라임 (동굴)",
-        en: "SLIME",
-        art: 44,
-        bg: "#FF00FF",
-        move: "hopping",
-        look: "a green jelly slime shaped like a drop with a pointed tip, a glossy white shine, two big black oval eyes, a darker green base",
-        plan: "A jelly blob only: no arms, no legs, no body, no clothes.",
-        charge: "squashed flat, about to spring",
-        attack: "leaping to the LEFT, body stretched long",
-        note: "GOLDEN SLIME, MAGMA SLIME 은 '변종' 카드로 따로 뽑습니다.",
-      }),
-    ),
-    foe(
-      styled("troll", {
-        ...MONSTER,
-        id: "goblin",
-        ko: "고블린 (동굴)",
-        en: "GOBLIN",
-        human: true,
-        art: 44,
-        bg: "#0000FF",
-        look: "a small green goblin: big pointed ears, red eyes under angry brows, a smirk, a brown leather tunic and belt, bare feet, a wooden club in one hand",
-        plan: "A small hunched humanoid, shorter than a child.",
-        charge: "club raised behind the head",
-        attack: "club swung down in front",
-        note: "CURSED GOBLIN 은 '변종' 카드로 따로 뽑습니다.",
-      }),
-    ),
-    foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "bat",
         ko: "박쥐 (동굴)",
@@ -513,7 +649,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "wolf",
         ko: "늑대 (동굴·마을 들판)",
@@ -527,7 +663,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "wasp",
         ko: "말벌 (숲)",
@@ -543,7 +679,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "spider",
         ko: "거미 (숲)",
@@ -558,7 +694,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("troll", {
+      styled("goblin", {
         ...MONSTER,
         id: "orc",
         ko: "오크 (숲)",
@@ -573,7 +709,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("slime", {
         ...MONSTER,
         id: "wisp",
         ko: "나이트 위스프 (밤 희귀종)",
@@ -588,7 +724,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "frostMoth",
         ko: "서리 나방 (설원)",
@@ -604,7 +740,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("troll", {
+      styled("goblin", {
         ...MONSTER,
         id: "yeti",
         ko: "예티 (설원)",
@@ -618,7 +754,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "fireImp",
         ko: "파이어 임프 (화산)",
@@ -633,7 +769,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...MONSTER,
         id: "salamander",
         ko: "샐러맨더 (화산)",
@@ -647,55 +783,46 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("king", {
-        ...VARIANT,
+      recoloured("slime", "slime", {
         id: "goldSlime",
         ko: "골든 슬라임 (동굴 희귀종)",
         en: "GOLDEN SLIME",
-        art: 44,
         bg: "#0000FF",
         move: "hopping",
         look: "the cave's rare golden slime: a jelly slime shaped like a drop with a pointed tip, in shining gold with deep amber shading and a cream-white shine, two big dark oval eyes",
         plan: "The SLIME in gold: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
         charge: "squashed flat, about to spring",
         attack: "leaping to the LEFT, body stretched long",
-        note: baseNote("SLIME"),
       }),
     ),
     foe(
-      styled("king", {
-        ...VARIANT,
+      recoloured("slime", "slime", {
         id: "magmaSlime",
         ko: "마그마 슬라임 (화산)",
         en: "MAGMA SLIME",
-        art: 44,
         bg: "#0000FF",
         move: "hopping",
         look: "the volcano's slime: a jelly slime shaped like a drop with a pointed tip, in molten orange with dark red-brown shading and a pale yellow shine, two big dark oval eyes",
         plan: "The SLIME in molten colours: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
         charge: "squashed flat, about to spring",
         attack: "leaping to the LEFT, body stretched long",
-        note: baseNote("SLIME"),
       }),
     ),
     foe(
-      styled("troll", {
-        ...VARIANT,
+      recoloured("goblin", "goblin", {
         id: "cursedGoblin",
         ko: "저주받은 고블린 (동굴 희귀종)",
         en: "CURSED GOBLIN",
         human: true,
-        art: 44,
         bg: "#00FF00",
         look: "the cave's rare cursed goblin: a small violet-skinned goblin with big pointed ears, glowing gold eyes under angry brows, a smirk, a dark purple-grey leather tunic and belt, bare feet, an ashen grey-violet club in one hand",
         plan: "The GOBLIN in cursed colours: the same small hunched humanoid, shorter than a child, and the same poses; only its colours differ.",
         charge: "club raised behind the head",
         attack: "club swung down in front",
-        note: baseNote("GOBLIN"),
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...VARIANT,
         id: "silverWasp",
         ko: "실버 말벌 (숲 희귀종)",
@@ -711,7 +838,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...VARIANT,
         id: "auroraMoth",
         ko: "오로라 나방 (설원 희귀종)",
@@ -727,7 +854,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("drake", {
+      styled("goblin", {
         ...VARIANT,
         id: "gildedImp",
         ko: "길디드 임프 (화산 희귀종)",
