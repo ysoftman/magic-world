@@ -3,7 +3,8 @@
 
     python3 scripts/hero-regions.py [--debug DIR] [--check]
 
-src/assets/sheets/{hero,heroField}.png  the packed sheets (pack-sheets.py), read only
+src/assets/sheets/{hero,heroField,heroWalk}.png  the packed sheets (pack-sheets.py), read only
+art-src/sheets/hero-walk.png  the walk sheet as it was handed over, read only
 src/assets/heroRegions/<key>.png  a texel for each of the sheet's: red the part
     (its number in REGIONS x STEP, 0 where no look changes it), green how much
     of the texel is that part (0..255), blue 0, alpha 255 (nothing for a
@@ -12,7 +13,9 @@ src/assets/heroRegions/regions.json  the parts, each part's colour in the
     battle sheet (OKLab: the middle of its lightness, chroma and hue, its
     darkest and lightest, which keep a look's shades in range), and each
     sheet's size, hash and each frame's alpha summed (the game leaves a frame
-    of another packing of the sheet as it is)
+    of another packing of the sheet as it is); for the walk sheet, the
+    colours its hair and cape are drawn in (MATCHED), which the game brings
+    to the battle sheet's
 
 A sheet frame is a painting cut to a cell and resized once, every colour
 kept, so a part has no colours of its own to swap: its texels are the part's
@@ -32,6 +35,13 @@ that share of the way.
 The map sheet is the battle sheet at half its size (pack-sheets.py), so each
 of its frames takes its parts from the battle frame of its name, halved.
 
+The walk sheet (the map hero's walks toward the camera and away from it) is
+a sheet of its own, packed only at the maps' size: no battle frame has its
+poses. Its frames are sorted where they were drawn, on the supplied sheet at
+its full size (keyed and cut as pack-sheets.py does, by the same rules), and
+their parts brought down to the packed frames' texels, so many sheet px a
+side to each.
+
 After writing, format regions.json with biome (bunx biome check --write);
 --check compares its values, not its text.
 
@@ -44,6 +54,7 @@ Needs numpy and opencv-python.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -67,6 +78,17 @@ LYING = {"ko0", "ko1", "ko2"}
 
 # what no look changes
 OUTLINE, SKIN, WHITE, GOLD, KEPT = range(10, 15)
+
+# The parts whose colours a sheet drawn apart from the battle sheet is
+# brought to it by (sheetLooks.ts): the walk sheet's hair is lighter and
+# warmer than the first sheet's (OKLab L 0.54, C 0.109, hue 30 for 0.48,
+# 0.075, 24) and its cape brighter (L 0.57, C 0.195 for 0.51, 0.167), 0.06
+# to 0.07 apart, which showed as the hero turned from a side to the camera.
+# Each is one stuff over a large area, so its middle colour is a like for
+# like measure of two sheets. The armour's, the trousers' and the leather's
+# go by what of them a frame shows (the cape's lining, the chest's silver, a
+# boot's sole), and are within 0.03 where they can be compared.
+MATCHED = ["hair", "cape"]
 
 
 def srgb_to_linear(c: np.ndarray) -> np.ndarray:
@@ -110,9 +132,11 @@ def share(ring_px: np.ndarray, cls: np.ndarray, *wanted: int) -> float:
 
 
 def classify(
-    cell: np.ndarray, s: float, lying: bool = False
+    cell: np.ndarray, s: float, lying: bool = False, apart: bool = False
 ) -> tuple[np.ndarray, np.ndarray]:
-    """a cell's parts (0, a REGION or a kept class a texel, LYING: no trousers) and its OKLab lightness"""
+    """a cell's parts (0, a REGION or a kept class a texel, LYING: no trousers,
+    `apart`: a sheet drawn apart from the battle sheet, drawn()) and its
+    OKLab lightness"""
     rgb = cell[..., 2::-1]
     alpha = cell[..., 3]
     lab = oklab(rgb)
@@ -124,6 +148,9 @@ def classify(
     # empty round the outline, what the packer keyed away tinting it: kept
     op = alpha >= 200
     area = s * s
+    # how far round a blot its neighbours are read: two texels of the battle
+    # sheet (an outline there is three thick)
+    wide = max(2, round(2 * s))
     cls = np.zeros(L.shape, np.uint8)
     cls[(alpha > 0) & ~op] = OUTLINE
 
@@ -157,7 +184,7 @@ def classify(
     n, lab_r = components(red)
     for i in range(1, n):
         comp = lab_r == i
-        around = ring(comp, 2)
+        around = ring(comp, wide)
         mouth = (
             comp.sum() <= 90 * area
             and share(around, cls, SKIN, WHITE) >= 0.5
@@ -183,8 +210,8 @@ def classify(
         if i == main and hair.any():
             cls[comp] = HAIR
             continue
-        around = ring(comp, 2)
-        golden = (cls[around] == GOLD).sum() >= 2
+        around = ring(comp, wide)
+        golden = (cls[around] == GOLD).sum() >= 2 * area
         size = comp.sum()
         if golden and size < 1500 * area:
             cls[comp] = LEATHER
@@ -199,15 +226,38 @@ def classify(
         else:
             cls[comp] = LEATHER
 
+    # In a sheet whose hair is drawn lighter and warmer than the battle
+    # sheet's (the walk sheet's), inside the hair, all that lies round it
+    # hair: its glints, a brown lighter than the browns above (the middle of
+    # one, too far in for shares(), stayed brown in a white-haired look), and
+    # the specks of its warmest shade that sorted as the cape's red. Not in
+    # the battle sheet, where a speck moved the hair's middle and with it a
+    # texel of one frame between the armour and the trousers.
+    if apart:
+        light = op & (cls == 0) & (L >= 0.60) & ((H < 75) | (H > 330)) & (C >= 0.018)
+        for blots, most in ((light, hair.sum()), (cls == CAPE, 90 * area)):
+            n, lab_g = components(blots)
+            for i in range(1, n):
+                comp = lab_g == i
+                if comp.sum() <= most and share(ring(comp, wide), cls, HAIR) >= 0.95:
+                    cls[comp] = HAIR
+
     # blue: an eye in the face, the cape's lining behind the body, the rest
     # the body: armour, and past the belt the trousers
     n, lab_u = components(blue)
     body = np.zeros_like(blue)
     for i in range(1, n):
         comp = lab_u == i
-        around = ring(comp, 2)
+        around = ring(comp, wide)
         size = comp.sum()
-        if size <= 220 * area and share(around, cls, SKIN, WHITE) >= 0.45:
+        # (apart: a sleeve between a shoulder drawn white and the hand is
+        # no eye. The walk sheet's eyes have the face all round them, 0.97
+        # and more; its sleeves, cut from the body by an outline, 0.63 at
+        # most. The battle sheet's eyes sit under the hair in some frames,
+        # so its share stays where its maps were made with it.)
+        if size <= 220 * area and share(around, cls, SKIN, WHITE) >= (
+            0.8 if apart else 0.45
+        ):
             cls[comp] = KEPT
         elif share(around, cls, CAPE) >= 0.35 and np.median(L[comp]) < 0.33:
             cls[comp] = ARMOUR
@@ -278,7 +328,9 @@ def split_trousers(cls: np.ndarray, body: np.ndarray, s: float) -> None:
 
     toe = along(np.argwhere(boots)).mean()
     line = along(np.argwhere(belt)).mean() + 1.5 * s if belt.any() else 0.72 * toe
-    cut = cv2.dilate(belt.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    cut = cv2.dilate(
+        belt.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=max(1, round(s))
+    ).astype(bool)
     n, lab_p = components(body & ~cut)
     for i in range(1, n):
         pts = np.argwhere(lab_p == i)
@@ -288,9 +340,15 @@ def split_trousers(cls: np.ndarray, body: np.ndarray, s: float) -> None:
         elif past.mean() > 0.2:
             cls[pts[past, 0], pts[past, 1]] = TROUSERS
     # the body under the cut goes with the piece beside it
+    near_by = max(2, round(2 * s))
     ys, xs = np.nonzero(body & cut)
     for y, x in zip(ys, xs):
-        y0, y1, x0, x1 = max(y - 2, 0), y + 3, max(x - 2, 0), x + 3
+        y0, y1, x0, x1 = (
+            max(y - near_by, 0),
+            y + near_by + 1,
+            max(x - near_by, 0),
+            x + near_by + 1,
+        )
         near = cls[y0:y1, x0:x1]
         if (near == TROUSERS).sum() > (near == ARMOUR).sum() - 1:
             cls[y, x] = TROUSERS
@@ -404,9 +462,17 @@ def picture(
     if cls is not None:
         flat[(part == 0) & (cls >= OUTLINE)] = (90, 90, 90)
     shade = (m[..., None] * flat + (1 - m[..., None]) * base * 0.35).astype(np.uint8)
-    k = 3 if cell.shape[0] > 120 else 6
+    k = max(1, min(6, round(600 / cell.shape[0])))
     big = lambda im: cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
     return np.hstack([big(base), big(shade)])
+
+
+def colours_of(frames: dict) -> dict:
+    """stats() over a sheet's frames (name: its cell, parts and shares)"""
+    labs = [oklab(cell[..., 2::-1]).reshape(-1, 3) for cell, _, _ in frames.values()]
+    parts = [part.ravel() for _, part, _ in frames.values()]
+    ms = [m.ravel() for _, _, m in frames.values()]
+    return stats(np.concatenate(labs), np.concatenate(parts), np.concatenate(ms))
 
 
 def cells(key: str) -> tuple[np.ndarray, list[tuple[str, int, int, int, int]]]:
@@ -444,39 +510,98 @@ def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
     return out, colours, frames
 
 
-def halves(
-    cell: np.ndarray, part: np.ndarray, m: np.ndarray, oy: int, ox: int
+def reduced(
+    cell: np.ndarray, part: np.ndarray, m: np.ndarray, k: int, oy: int, ox: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """a battle frame at half its size from texel (oy, ox): its picture and, a
-    texel each 2x2, the part with the most of them and how much of the four that is"""
-    h, w = (cell.shape[0] - oy) // 2, (cell.shape[1] - ox) // 2
-    crop = lambda a: a[oy : oy + 2 * h, ox : ox + 2 * w]
+    """a frame at 1/k its size from texel (oy, ox): its picture and, a texel
+    each k x k, the part with the most of them and how much of the k x k that is"""
+    h, w = (cell.shape[0] - oy) // k, (cell.shape[1] - ox) // k
+    crop = lambda a: a[oy : oy + k * h, ox : ox + k * w]
     small = cv2.resize(
         crop(cell).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
     )
-    blocks = lambda a: a.reshape(h, 2, w, 2).transpose(0, 2, 1, 3).reshape(h, w, 4)
+    blocks = lambda a: a.reshape(h, k, w, k).transpose(0, 2, 1, 3).reshape(h, w, k * k)
     pb, mb = blocks(crop(part)), blocks(crop(m))
     sums = np.stack([(mb * (pb == i)).sum(-1) for i in range(len(REGIONS) + 1)], -1)
     sums[..., 0] = 0
     best = sums.argmax(-1).astype(np.uint8)
-    return small, best, sums.max(-1) / 4
+    return small, best, sums.max(-1) / (k * k)
 
 
-def field(frames: dict, debug: Path | None) -> np.ndarray:
-    """The map sheet's map: the same art at half the battle's size, so each
-    frame takes its parts from the battle frame of its name, laid over it
-    where the two pictures agree best (the cells set them on their feet
-    each in its own way). Its texels are too few for the battle's rules (a
-    belt a texel high)."""
-    sheet, at = cells("heroField")
+def packer():
+    """pack-sheets.py as a module: its table of the sheets, how it keys a
+    sheet's background away and finds its frames"""
+    spec = importlib.util.spec_from_file_location(
+        "pack_sheets", ROOT / "scripts" / "pack-sheets.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def drawn(key: str, debug: Path | None) -> tuple[dict, int]:
+    """A sheet's frames as they were drawn, each with its parts and shares,
+    and how many sheet px a side go to a packed texel. For a sheet packed
+    only at the maps' size: sorted at the supplied sheet's own size, where a
+    belt is rows high, by the battle's rules at the size the sheet's hero is
+    to the battle's (the map's hero is half the battle's, so a sheet k times
+    its map size is k/2 the battle's)."""
+    pack = packer()
+    spec = pack.SHEETS[key]
+    num, den = spec["scale"]
+    if den % num:
+        sys.exit(f"{key}: packed at {num}/{den}, not whole sheet px to a texel")
+    k = den // num
+    s = k / 2
+    rgba = pack.load(pack.SRC / spec["file"], spec.get("despill", 0))
+    masks = pack.frames_of(rgba, len(spec["names"]), spec["cols"])
+    frames = {}
+    for name, mask in zip(spec["names"], masks):
+        ys, xs = np.where(mask)
+        y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        cut = rgba[y0:y1, x0:x1].copy()
+        cut[..., 3] *= mask[y0:y1, x0:x1]
+        # no colour where it is empty, as a packed cell has none
+        cut[cut[..., 3] == 0] = 0
+        # with a margin of a packed texel, as a cell has round its frame
+        cell = np.zeros((cut.shape[0] + 2 * k, cut.shape[1] + 2 * k, 4), np.uint8)
+        cell[k:-k, k:-k] = (np.clip(cut[..., [2, 1, 0, 3]], 0, 1) * 255 + 0.5).astype(
+            np.uint8
+        )
+        # the two px next to the keyed-out ground are its blend into the
+        # outline, opaque where the key took them for the figure's, in the
+        # ground's colour: the rim, no part's (as classify() keeps what is
+        # under 200)
+        empty = (cell[..., 3] < 128).astype(np.uint8)
+        rim = cv2.dilate(empty, np.ones((3, 3), np.uint8), iterations=2).astype(bool)
+        cell[..., 3][rim] = np.minimum(cell[..., 3][rim], 199)
+        cls, _ = classify(cell, s, apart=True)
+        lab = oklab(cell[..., 2::-1])
+        part, m = shares(cls, lab, cell[..., 3] > 0, s)
+        frames[name] = (cell, part, m)
+        if debug:
+            cv2.imwrite(
+                str(debug / f"{key}-drawn-{name}.png"), picture(cell, part, m, cls)
+            )
+    return frames, k
+
+
+def field(key: str, frames: dict, k: int, debug: Path | None) -> np.ndarray:
+    """A map sheet's map: art drawn k times its size, so each frame takes its
+    parts from the larger frame of its name (the battle's at twice the size,
+    or the frame as it was drawn, drawn()), laid over it where the two
+    pictures agree best (the cells set them on their feet each in its own
+    way). Its texels are too few for the battle's rules (a belt a texel
+    high)."""
+    sheet, at = cells(key)
     out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
     out[..., 3] = 255
     for name, x, y, cw, ch in at:
         cell = sheet[y : y + ch, x : x + cw].astype(np.float32)
         best = None
-        for oy in (0, 1):
-            for ox in (0, 1):
-                small, part, m = halves(*frames[name], oy, ox)
+        for oy in range(k):
+            for ox in range(k):
+                small, part, m = reduced(*frames[name], k, oy, ox)
                 sh, sw = small.shape[:2]
                 pad = np.zeros((ch + 2 * sh, cw + 2 * sw, 4), np.float32)
                 pad[sh : sh + ch, sw : sw + cw] = cell
@@ -506,12 +631,12 @@ def field(frames: dict, debug: Path | None) -> np.ndarray:
         out[y : y + ch, x : x + cw, 1] = np.round(M * 255).astype(np.uint8)
         if err > 600:
             print(
-                f"heroField {name}: the battle frame matches badly ({err:.0f})",
+                f"{key} {name}: the larger frame matches badly ({err:.0f})",
                 file=sys.stderr,
             )
         if debug:
             cv2.imwrite(
-                str(debug / f"heroField-{name}.png"),
+                str(debug / f"{key}-{name}.png"),
                 picture(cell.astype(np.uint8), P, M, None),
             )
     return out
@@ -525,7 +650,12 @@ def main() -> None:
     if debug:
         debug.mkdir(parents=True, exist_ok=True)
     hero, colours, frames = battle(debug)
-    maps = {"hero": hero, "heroField": field(frames, debug)}
+    walk, k = drawn("heroWalk", debug)
+    maps = {
+        "hero": hero,
+        "heroField": field("heroField", frames, 2, debug),
+        "heroWalk": field("heroWalk", walk, k, debug),
+    }
     meta: dict = {"parts": REGIONS, "step": STEP, "colours": colours}
     for key in maps:
         sheet, at = cells(key)
@@ -539,6 +669,8 @@ def main() -> None:
                 for name, x, y, cw, ch in at
             },
         }
+    own = colours_of(walk)
+    meta["heroWalk"]["colours"] = {part: own[part] for part in MATCHED}
     text = json.dumps(meta, indent=2) + "\n"
     if check:
         stale = []

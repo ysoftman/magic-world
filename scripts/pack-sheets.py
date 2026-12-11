@@ -73,6 +73,18 @@ FIELD = (
     + [f"run{i}" for i in range(7)]
     + ["atk0"]
 )
+# The map hero's walks toward the camera and away from it (sheets.ts
+# FIELD_WALKS), a sheet of their own: a row each, a stand and four steps
+# (hero.png's barely move the legs). Its hero is drawn 1.56 times the size of
+# hero.png's (the stands 356 and 354 sheet px tall where that one's are 228
+# and 232, the outline 8-9 px thick for 5-6; laid over each other the stands'
+# outlines agree best at 0.65), so it packs at 1/5 where "heroField" is at
+# 5/16: the stands 71px tall on a map in both, the outline 1.7px. Every frame
+# centred on its whole body (`flat`): the feet of a walk seen from the front
+# step to either side of it, and set on them the head went 8px from side to
+# side on a map, where on the body's box it keeps within 1px. A row's frames
+# on one ground line: a foot lifted toward the camera hangs under it.
+WALK = [f"down{i}" for i in range(5)] + [f"up{i}" for i in range(5)]
 
 # key: the file, its frames across and down, their names in reading order.
 # `ground: "row"`: the frames of a row of the sheet share a ground line (a
@@ -82,6 +94,8 @@ FIELD = (
 # `scale` and `step`: screen px to a sheet px and what a cell's sides are
 # multiples of, where not NUM/DEN and CELL_STEP. `only`: the frames packed.
 # `feet`: the feet line this many px under the cell's middle.
+# `despill`: the background's colour taken out of the figures' rim too
+# (load()): True, or a share of it (0..1).
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -104,6 +118,18 @@ SHEETS: dict[str, dict] = {
         "step": 10,
         "only": FIELD,
         "feet": 30,
+    },
+    "heroWalk": {
+        "file": "hero-walk.png",
+        "cols": 5,
+        "rows": 2,
+        "names": WALK,
+        "ground": "row",
+        "flat": WALK,
+        "scale": (1, 5),
+        "step": 10,
+        "feet": 30,
+        "despill": True,
     },
     "king": {
         "file": "king-slime.png",
@@ -151,8 +177,10 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake"):
     }
 
 
-def load(path: Path) -> np.ndarray:
-    """The sheet as float RGBA (0..1), its flat background keyed out where it has no alpha of its own."""
+def load(path: Path, despill: float = 0) -> np.ndarray:
+    """The sheet as float RGBA (0..1), its flat background keyed out where it
+    has no alpha of its own, and with `despill` (a sheet's option: all of it
+    at 1, or a share) the background's colour taken out of the rim it left."""
     bgra = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     if bgra is None:
         sys.exit(f"cannot read {path}")
@@ -171,6 +199,22 @@ def load(path: Path) -> np.ndarray:
     # the background's share taken back out of a blended edge
     a = np.maximum(alpha, 1e-3)[..., None]
     rgb = np.clip((rgb - (1 - a) * bg) / a, 0, 1)
+    # The px of an outline that blended with the background keep some of its
+    # colour: the key takes a px for whole at HI, well before it is. On the
+    # walk sheet's green 8249 opaque px had green over red and blue by more
+    # than 0.1, every one within two px of the empty, and 711 texels of the
+    # packed sheet (3%) kept a green rim, which showed on snow. So within
+    # two px of the empty the background's high channels (green; red and
+    # blue of a magenta) come down by what the lower of them has over the
+    # highest of the others, which is no colour an outline has of its own.
+    # Asked for a sheet (`despill`): the rim of a figure that is the
+    # background's hue itself (a navy outline on blue) would grey with it.
+    key = bg > (bg.max() + bg.min()) / 2
+    if despill and key.any() and not key.all():
+        empty = (alpha < 0.5).astype(np.uint8)
+        rim = cv2.dilate(empty, np.ones((3, 3), np.uint8), iterations=2) > 0
+        spill = rgb[..., key].min(axis=2) - rgb[..., ~key].max(axis=2)
+        rgb[..., key] -= (float(despill) * np.maximum(spill, 0) * rim)[..., None]
     return np.dstack([rgb, alpha])
 
 
@@ -219,7 +263,7 @@ def frames_of(rgba: np.ndarray, count: int, cols: int) -> list[np.ndarray]:
 
 
 def pack(key: str, spec: dict, debug: Path | None) -> dict:
-    rgba = load(SRC / spec["file"])
+    rgba = load(SRC / spec["file"], spec.get("despill", 0))
     names: list[str] = spec["names"]
     cols: int = spec["cols"]
     masks = frames_of(rgba, len(names), cols)

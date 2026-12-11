@@ -1,9 +1,10 @@
 import type Phaser from "phaser";
 import heroMapUrl from "./assets/heroRegions/hero.png";
 import heroFieldMapUrl from "./assets/heroRegions/heroField.png";
+import heroWalkMapUrl from "./assets/heroRegions/heroWalk.png";
 import regions from "./assets/heroRegions/regions.json";
 import { readableCanvas, texelsOf } from "./pixelart";
-import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint } from "./sheets";
+import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint, setWalkDressed } from "./sheets";
 
 // The hero's sprite sheets (sheets.ts) in the look the player wears
 // (art/hero.ts HERO_LOOKS). A sheet frame is a painting, every colour kept,
@@ -27,6 +28,14 @@ import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint } fr
 // so each battle picture, its body and the map frames are baked again under
 // their own keys, drawn over in place (sheets.ts put): what shows the hero,
 // and the walks' frames, need nothing else. BLUE is the sheet as it is.
+//
+// But the walk sheet (the map hero's walks down and up), which was drawn
+// apart from the first: its hair is lighter and warmer and its cape
+// brighter (0.06 to 0.07 apart in OKLab), which showed each time the hero
+// turned from a side to the camera. The parts the maps list its own colours
+// for (hero-regions.py MATCHED) are brought to the battle sheet's the same
+// way, their darkest, middle and lightest laid on the battle sheet's, in
+// BLUE too, and a look moves them from there.
 
 /** A look's five colours (art/hero.ts HERO_LOOKS): hair, armour, leather, trousers, cape. */
 export interface LookColours {
@@ -52,20 +61,26 @@ interface PartColour {
   L: number;
   lo: number;
   hi: number;
+  /** its middle chroma and hue (degrees) */
+  C: number;
+  h: number;
 }
 interface SheetMap {
   size: readonly number[];
   /** each frame's alpha summed: a frame of another packing of the sheet is left as it is */
   ink: Readonly<Record<string, number>>;
+  /** the parts this sheet draws in colours of its own, not the battle sheet's */
+  colours?: Readonly<Partial<Record<Part, PartColour>>>;
 }
+// the hero's sheets (sheets.ts): the battle's, the maps', and the maps' walks down and up
+type LookSheet = "hero" | "heroField" | "heroWalk";
 const META = regions as unknown as {
   parts: readonly string[];
   step: number;
   colours: Readonly<Record<Part, PartColour>>;
-  hero: SheetMap;
-  heroField: SheetMap;
-};
-const MAP_URLS: Readonly<Record<string, string>> = { hero: heroMapUrl, heroField: heroFieldMapUrl };
+} & Readonly<Record<LookSheet, SheetMap>>;
+const MAP_URLS: Readonly<Record<LookSheet, string>> = { hero: heroMapUrl, heroField: heroFieldMapUrl, heroWalk: heroWalkMapUrl };
+const isLookSheet = (sheet: string): sheet is LookSheet => sheet in MAP_URLS;
 const mapKey = (sheet: string): string => `heroLooks:${sheet}`;
 
 // how far a part's shades may go (OKLab lightness), and how far a spread is pressed at most
@@ -76,9 +91,20 @@ const MIN_SPREAD = 0.15;
 const GAMUT_PULL = 0.8;
 const GAMUT_TRIES = 6;
 
-/** Queue the maps on a scene's loader (BootScene preload). */
+/**
+ * Queue the maps on a scene's loader (BootScene preload). And what the
+ * sheets bake with once it is done, before any look is put on: BLUE's
+ * (painter), made when the first frame asks for it, the maps loaded by then.
+ */
 export function preloadHeroLooks(scene: Phaser.Scene): void {
   for (const [sheet, url] of Object.entries(MAP_URLS)) scene.load.image(mapKey(sheet), url);
+  // the walk sheet's frames only where they are painted as the first map sheet's are
+  setWalkDressed((s) => mapOf(s, "heroWalk") !== null || mapOf(s, "heroField") === null);
+  let blue: SheetTint | null | undefined;
+  setSheetTint((...frame) => {
+    if (blue === undefined) blue = painter(scene, null, null);
+    blue?.(...frame);
+  });
 }
 
 // A map read off its image once: each texel's part (1.., 0 none) and its share (0..255)
@@ -92,7 +118,7 @@ function mapOf(scene: Phaser.Scene, sheet: string): RegionMap | null {
   const had = maps.get(sheet);
   if (had !== undefined) return had;
   const key = mapKey(sheet);
-  const meta = sheet === "hero" || sheet === "heroField" ? META[sheet] : null;
+  const meta = isLookSheet(sheet) ? META[sheet] : null;
   let map: RegionMap | null = null;
   if (meta && META.parts.join() === PARTS.map(([part]) => part).join() && scene.textures.exists(key)) {
     const image = scene.textures.get(key).getSourceImage() as HTMLImageElement;
@@ -164,19 +190,29 @@ interface Shift {
   sin: number;
 }
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
-function shiftOf(part: Part, slot: keyof LookColours, look: LookColours, base: LookColours): Shift {
-  const { L: mid, lo, hi } = META.colours[part];
-  const [L0, C0, h0] = lch(base[slot]);
-  const [L1, C1, h1] = lch(look[slot]);
-  const centre = clamp(mid + L1 - L0, FLOOR, CEIL);
+// A part's shift to `look` from `base` (BLUE; neither: BLUE as it is).
+// `own`: the part's colour in the sheet painted, where that is not the
+// battle sheet's: its darkest, middle and lightest go to the battle
+// sheet's, its chroma and hue to that one's, and the look moves it on.
+function shiftOf(part: Part, slot: keyof LookColours, look: LookColours | null, base: LookColours | null, own?: PartColour): Shift {
+  const to = META.colours[part];
+  const from = own ?? to;
+  let [lighter, chroma, turn] = [0, 1, 0];
+  if (look && base) {
+    const [L0, C0, h0] = lch(base[slot]);
+    const [L1, C1, h1] = lch(look[slot]);
+    [lighter, chroma, turn] = [L1 - L0, C1 / Math.max(C0, 1e-4), h1 - h0];
+  }
+  const centre = clamp(to.L + lighter, FLOOR, CEIL);
+  turn += ((to.h - from.h) * Math.PI) / 180;
   return {
-    mid,
+    mid: from.L,
     centre,
-    up: clamp((CEIL - centre) / Math.max(hi - mid, 1e-3), MIN_SPREAD, 1),
-    down: clamp((centre - FLOOR) / Math.max(mid - lo, 1e-3), MIN_SPREAD, 1),
-    k: C1 / Math.max(C0, 1e-4),
-    cos: Math.cos(h1 - h0),
-    sin: Math.sin(h1 - h0),
+    up: ((to.hi - to.L) / Math.max(from.hi - from.L, 1e-3)) * clamp((CEIL - centre) / Math.max(to.hi - to.L, 1e-3), MIN_SPREAD, 1),
+    down: ((to.L - to.lo) / Math.max(from.L - from.lo, 1e-3)) * clamp((centre - FLOOR) / Math.max(to.L - to.lo, 1e-3), MIN_SPREAD, 1),
+    k: chroma * (to.C / Math.max(from.C, 1e-4)),
+    cos: Math.cos(turn),
+    sin: Math.sin(turn),
   };
 }
 
@@ -232,13 +268,21 @@ function paint(map: RegionMap, shifts: readonly (Shift | null)[], frame: HTMLCan
   ctx.putImageData(image, 0, 0);
 }
 
-// what repaints the hero's sheets' frames in `look`, or null without the maps
-function painter(scene: Phaser.Scene, look: LookColours, base: LookColours): SheetTint | null {
-  if (!mapOf(scene, "hero") && !mapOf(scene, "heroField")) return null;
-  const shifts = [null, ...PARTS.map(([part, slot]) => shiftOf(part, slot, look, base))];
+// What repaints the hero's sheets' frames in `look` (null: BLUE, `base`'s),
+// or null without the maps. Each sheet's shifts by part number: none in BLUE
+// for a part in the battle sheet's colours, which stays as painted.
+function painter(scene: Phaser.Scene, look: LookColours | null, base: LookColours | null): SheetTint | null {
+  const shifts = new Map<string, readonly (Shift | null)[]>();
+  for (const sheet of Object.keys(MAP_URLS).filter(isLookSheet)) {
+    const own = META[sheet].colours;
+    if (!mapOf(scene, sheet) || (!look && !own)) continue;
+    shifts.set(sheet, [null, ...PARTS.map(([part, slot]) => (look || own?.[part] ? shiftOf(part, slot, look, base, own?.[part]) : null))]);
+  }
+  if (!shifts.size) return null;
   return (sheet, name, frame, x, y) => {
-    const map = sheet === "hero" || sheet === "heroField" ? mapOf(scene, sheet) : null;
-    if (map) paint(map, shifts, frame, x, y, META[sheet as "hero" | "heroField"].ink[name]);
+    const map = mapOf(scene, sheet);
+    const parts = shifts.get(sheet);
+    if (map && parts && isLookSheet(sheet)) paint(map, parts, frame, x, y, META[sheet].ink[name]);
   };
 }
 
@@ -248,7 +292,7 @@ function painter(scene: Phaser.Scene, look: LookColours, base: LookColours): She
  * the maps did not load the hero keeps the sheet's colours.
  */
 export function paintHeroSheets(scene: Phaser.Scene, look: LookColours | null, base: LookColours): void {
-  setSheetTint(look && painter(scene, look, base));
+  setSheetTint(painter(scene, look, base));
   bakeHeroSheets(scene);
 }
 

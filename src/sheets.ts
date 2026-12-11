@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import heroUrl from "./assets/sheets/hero.png";
 import heroFieldUrl from "./assets/sheets/heroField.png";
+import heroWalkUrl from "./assets/sheets/heroWalk.png";
 import kingUrl from "./assets/sheets/king.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import packed from "./assets/sheets/sheets.json";
@@ -12,8 +13,9 @@ import { ART_PX, readableCanvas } from "./pixelart";
 // PNG cell (scripts/pack-sheets.py cuts them out of art-src/sheets and sets
 // them on their feet; nothing is redrawn on a grid or cut to a palette).
 // A texel of a cell is a screen pixel in battle, so nothing scales it again.
-// The hero's frames for a map are a sheet of their own ("heroField", the
-// same pictures at the size the maps draw a character), a texture each.
+// The hero's frames for a map are sheets of their own ("heroField", the
+// same pictures at the size the maps draw a character, and "heroWalk", its
+// walks toward the camera and away from it), a texture each.
 //
 // The battle draws its fighters at 2x a texture the size of their art
 // (battleHd.ts), so a frame goes in as a texture of twice that resolution:
@@ -35,6 +37,7 @@ interface PackedSheet {
 const URLS: Readonly<Record<string, string>> = {
   hero: heroUrl,
   heroField: heroFieldUrl,
+  heroWalk: heroWalkUrl,
   king: kingUrl,
   troll: trollUrl,
   mossGolem: mossGolemUrl,
@@ -58,20 +61,51 @@ export const sourceKey = (sheet: string): string => `sheet:${sheet}`;
 
 /** A way the hero walks on a map. */
 export type WalkWay = "down" | "up" | "right" | "left";
-// The map hero's sheet: the frames of each way's walk in the order they
-// play, how many a second, and the frame it stands in. The sheet's side
-// frames face right; the left's are those mirrored. Its walk up is three
-// frames, the middle one between the two steps.
+// The map hero's sheets. "heroField": the hero's first sheet at the maps'
+// size, its walk to a side (a run) and the frame it stands in to a side;
+// its side frames face right, the left's are those mirrored. "heroWalk":
+// the walks toward the camera and away from it, a row each of a stand and
+// four steps (a foot forward, the passing step, the other foot, its passing
+// step), drawn to stand as tall on a map as the first sheet's hero.
 const FIELD_SHEET = "heroField";
-const FIELD_HERO = "heroField";
-const FIELD_WALKS: Readonly<Record<"down" | "up" | "side", { frames: readonly string[]; rate: number; idle: string }>> = {
-  down: { frames: ["down0", "down1", "down2", "down3"], rate: 8, idle: "down0" },
-  up: { frames: ["up0", "up1", "up0", "up2"], rate: 8, idle: "up0" },
-  side: { frames: ["run0", "run1", "run2", "run3", "run4", "run5", "run6"], rate: 12, idle: "atk0" },
+const WALK_SHEET = "heroWalk";
+// A way's walk: the sheet it is on, its frames in the order they play, how
+// many a second, and the frame it stands in.
+interface FieldWalk {
+  sheet: string;
+  frames: readonly string[];
+  rate: number;
+  idle: string;
+}
+type FieldWalks = Readonly<Record<"down" | "up" | "side", FieldWalk>>;
+// Down and up at 8 a second, two steps in half a second: about the pace of
+// the run to a side (two steps in 0.58s), so a turn keeps the stride.
+const FIELD_WALKS: FieldWalks = {
+  down: { sheet: WALK_SHEET, frames: ["down1", "down2", "down3", "down4"], rate: 8, idle: "down0" },
+  up: { sheet: WALK_SHEET, frames: ["up1", "up2", "up3", "up4"], rate: 8, idle: "up0" },
+  side: { sheet: FIELD_SHEET, frames: ["run0", "run1", "run2", "run3", "run4", "run5", "run6"], rate: 12, idle: "atk0" },
 };
-const SIDE_FRAMES: ReadonlySet<string> = new Set([...FIELD_WALKS.side.frames, FIELD_WALKS.side.idle]);
-const walkOf = (way: WalkWay): (typeof FIELD_WALKS)["side"] => FIELD_WALKS[way === "down" || way === "up" ? way : "side"];
-const fieldKey = (way: WalkWay, frame: string): string => `${FIELD_HERO}-${way === "left" ? "left" : "right"}-${frame}`;
+// Where the walk sheet did not load, or cannot wear the looks
+// (walkDressed): the first sheet's own walks down and up, which barely move
+// the legs (the one up is three frames, the middle one between the two
+// steps).
+const FIRST_WALKS: Pick<FieldWalks, "down" | "up"> = {
+  down: { sheet: FIELD_SHEET, frames: ["down0", "down1", "down2", "down3"], rate: 8, idle: "down0" },
+  up: { sheet: FIELD_SHEET, frames: ["up0", "up1", "up0", "up2"], rate: 8, idle: "up0" },
+};
+// the walks the map hero has: set when its frames bake (bakeFieldHero)
+let fieldWalks: FieldWalks = FIELD_WALKS;
+// Whether the walk sheet's frames take a look as the first sheet's do
+// (sheetLooks.ts, which has a map of each sheet's parts). Where they do not
+// the first sheet's walk down and up too: the hero went from a look's
+// colours to BLUE's each time it turned to the camera.
+let walkDressed: (scene: Phaser.Scene) => boolean = () => true;
+/** Set what tells whether the walk sheet's frames are repainted as the first sheet's are (sheetLooks.ts). */
+export function setWalkDressed(dressed: (scene: Phaser.Scene) => boolean): void {
+  walkDressed = dressed;
+}
+const walkOf = (way: WalkWay): FieldWalk => fieldWalks[way === "down" || way === "up" ? way : "side"];
+const fieldKey = (sheet: string, way: WalkWay, frame: string): string => `${sheet}-${way === "left" ? "left" : "right"}-${frame}`;
 
 /** Queue the sheets on a scene's loader (BootScene preload). */
 export function preloadSheets(scene: Phaser.Scene): void {
@@ -185,26 +219,54 @@ function mirrored(frame: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-// the map hero's frames, a texture each as they are and one mirrored
+// `frame` in the middle of a canvas `w` x `h` (itself where it is that size)
+function centred(frame: HTMLCanvasElement, w: number, h: number): HTMLCanvasElement {
+  if (frame.width === w && frame.height === h) return frame;
+  const canvas = readableCanvas(w, h);
+  canvas.getContext("2d")?.drawImage(frame, Math.round((w - frame.width) / 2), Math.round((h - frame.height) / 2));
+  return canvas;
+}
+
+// The map hero's frames, a texture each as they are and, of the side's, one
+// mirrored: those its walks show (fieldWalks), the walk sheet's down and up
+// where it loaded and the first sheet's without it.
+// Every texture one size, the larger of the two sheets' cells' sides: a
+// sprite's body is set from its texture's size once (sceneCommon
+// setHeroBody) and Phaser places it by the frame's, so a narrower frame in
+// a walk moved the body under the hero. Both sheets have the feet as far
+// under a cell's middle (pack-sheets.py `feet`) and the body on its middle
+// column, so a frame in the middle of the larger canvas stands where the
+// others do.
 function bakeFieldHero(scene: Phaser.Scene): void {
-  for (const name of SHEETS[FIELD_SHEET]?.frames ?? []) {
-    const frame = frameOf(scene, FIELD_SHEET, name);
-    if (!frame) return;
-    put(scene, fieldKey("right", name), frame);
-    if (SIDE_FRAMES.has(name)) put(scene, fieldKey("left", name), mirrored(frame));
+  const loaded = (sheet: string): boolean => scene.textures.exists(sourceKey(sheet)) && sheet in SHEETS;
+  if (!loaded(FIELD_SHEET)) return;
+  fieldWalks = loaded(WALK_SHEET) && walkDressed(scene) ? FIELD_WALKS : { ...FIELD_WALKS, ...FIRST_WALKS };
+  const cells = [fieldWalks.down, fieldWalks.up, fieldWalks.side].map((walk) => SHEETS[walk.sheet].cell);
+  const [w, h] = [0, 1].map((side) => Math.max(...cells.map((cell) => cell[side])));
+  for (const [way, walk] of Object.entries(fieldWalks)) {
+    for (const name of new Set([...walk.frames, walk.idle])) {
+      const frame = frameOf(scene, walk.sheet, name);
+      if (!frame) continue;
+      const cell = centred(frame, w, h);
+      put(scene, fieldKey(walk.sheet, "right", name), cell);
+      if (way === "side") put(scene, fieldKey(walk.sheet, "left", name), mirrored(cell));
+    }
   }
 }
 
-/** Whether the hero's map sheet is loaded (its frames baked). */
-export const fieldHeroOn = (scene: Phaser.Scene): boolean => scene.textures.exists(fieldKey("right", FIELD_WALKS.down.idle));
+/** Whether the hero's map sheet is loaded (its frames baked): the walk sheet's, down and up, take the first's place where that loaded too. */
+export const fieldHeroOn = (scene: Phaser.Scene): boolean => scene.textures.exists(fieldKey(FIELD_SHEET, "right", FIELD_WALKS.side.idle));
 
 /** The map hero's texture stood facing `way`. */
-export const fieldHeroIdle = (way: WalkWay): string => fieldKey(way, walkOf(way).idle);
+export function fieldHeroIdle(way: WalkWay): string {
+  const walk = walkOf(way);
+  return fieldKey(walk.sheet, way, walk.idle);
+}
 
 /** The map hero's walk `way`: its frames' textures in order, and how many a second. */
 export function fieldHeroWalk(way: WalkWay): { frames: string[]; rate: number } {
   const walk = walkOf(way);
-  return { frames: walk.frames.map((name) => fieldKey(way, name)), rate: walk.rate };
+  return { frames: walk.frames.map((name) => fieldKey(walk.sheet, way, name)), rate: walk.rate };
 }
 
 /**
@@ -230,7 +292,7 @@ export function bakeSheets(scene: Phaser.Scene): void {
   bakeHeroSheets(scene);
   for (const sheet of Object.keys(SHEETS)) {
     // and not the bosses' map and bestiary sheets, which sheetBosses.ts loads
-    if (sheet === "hero" || sheet === FIELD_SHEET || !(sheet in URLS)) continue;
+    if (sheet === "hero" || sheet === FIELD_SHEET || sheet === WALK_SHEET || !(sheet in URLS)) continue;
     putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`);
     for (const pose of FOE_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);
   }

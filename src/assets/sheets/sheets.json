@@ -40,6 +40,12 @@
     "cols": 8,
     "frames": ["down0", "down1", "down2", "down3", "up0", "up1", "up2", "run0", "run1", "run2", "run3", "run4", "run5", "run6", "atk0"]
   },
+  "heroWalk": {
+    "cell": [60, 100],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["down0", "down1", "down2", "down3", "down4", "up0", "up1", "up2", "up3", "up4"]
+  },
   "king": {
     "cell": [240, 220],
     "foot": 20,
