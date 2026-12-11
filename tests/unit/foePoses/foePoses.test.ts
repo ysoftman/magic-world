@@ -43,12 +43,16 @@ describe("pose keys", () => {
     }
   });
 
-  test("a blow brought down on contact is drawn raised and brought down", () => {
+  test("a blow that draws back in one pose and lands in another is drawn in both", () => {
     for (const { poses, blow } of Object.values(POSED_FOES))
-      if (blow === "contact") {
+      if (blow === "contact" || blow === "leap") {
         expect(poses).toContain("charge");
         expect(poses).toContain("attack");
       }
+  });
+
+  test("only what enrages is drawn in its rage: a boss or a giant, no ordinary species", () => {
+    for (const kind of ["slime", "goblin"]) expect(POSED_FOES[kind]?.poses).not.toContain("rage");
   });
 });
 
@@ -63,8 +67,19 @@ describe("blowPoses", () => {
     expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack" });
   });
 
+  test("the SLIME gathers itself for the draw-back alone, thrown from the dash on", () => {
+    expect(POSED_FOES.slime?.blow).toBe("leap");
+    expect(blowPoses("slime")).toEqual({ cue: "charge", dash: "attack", contact: "attack" });
+  });
+
+  test("the GOBLIN's club as the TROLL KING's: raised through the dash, down on contact", () => {
+    expect(POSED_FOES.goblin?.blow).toBe("contact");
+    expect(blowPoses("goblin")).toEqual(blowPoses("troll"));
+  });
+
   test("a species with no poses as the default (holdPose does nothing for it)", () => {
-    expect(blowPoses("slime")).toEqual(blowPoses("king"));
+    expect(POSED_FOES.bat).toBeUndefined();
+    expect(blowPoses("bat")).toEqual(blowPoses("king"));
   });
 });
 

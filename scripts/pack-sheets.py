@@ -48,6 +48,34 @@ NUM, DEN = 5, 8
 # one, its breath at its highest: the cue's 203.4 the closest (a CHG's 210,
 # an enrage's 218, the dash's 228), where 5/9 left the cue at 196.
 TROLL_BATTLE = (20, 37)
+# The SLIME's and the GOBLIN's battle frames, a ratio each: the two sheets are
+# not drawn to one size (the SLIME stands 220 sheet px tall, the GOBLIN 269)
+# and the 32-cell grids they stand in for were both 88px tall in battle. Each
+# to 1.18-1.19 times that, as the five sheets before them came out at
+# 1.15-1.2 times theirs: the SLIME 105px tall and 115 wide (its grid 88 and
+# 112), the GOBLIN 104 and 110 with its club (88 and 84), beside the hero's
+# 140 and the KING SLIME's 176. A ratio is 20/n here: a cell's sides are
+# CELL_STEP's and whole sheet px (42 and 52 a step). The steps either side:
+# the SLIME at 1/2 is 110px and 119 wide, the biggest thing in a pack and
+# 11px into each neighbour in a pack of five (FOE_XS, 108px apart; 7 at this,
+# the grid's 4), and at 5/11 100px, under the GOBLIN; the GOBLIN at 2/5 is
+# 108px (1.23) and at 10/27 100. Their outlines come out 6.7 and 4.6px
+# (14 and 12 sheet px), between the hero's 4.4 and the KING SLIME's 9.4.
+# The tallest either gets is the GOBLIN's raised club in its blow's cue
+# (BattleScene FOE_REAR_SHAPE): 339 sheet px, 130px, 143 as it rears, its top
+# at y 309, under the foe window (to y 202) and the tail of a two-row speech
+# bubble over its head (to y 296; on touch, y 322, it brushes it for the
+# cue). In a pack the club crosses its own plate (y 318..342) for that cue.
+# Both sheets `despill`: of the texels within two of the empty, 2522 of the
+# SLIME's 7600 kept its magenta by over 0.1 (a purple rim about its black
+# outline on every backdrop, plainest in the cave) and 5411 of the GOBLIN's
+# 10946 its blue (a blue rim in the cave, where it is met); 2 and 447 with
+# it. The GOBLIN's 447 are its own outline, drawn a navy next to black
+# (1, 1, 20): the outer two sheet px of it go to black, and nothing else of
+# it changes (no opaque texel of its body's colours by over 4 levels of 255,
+# none of the fill of its hurt's pale blue ticks at all).
+SLIME_BATTLE = (10, 21)
+GOBLIN_BATTLE = (5, 13)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -147,6 +175,22 @@ SHEETS: dict[str, dict] = {
     },
     "mossGolem": {"file": "moss-golem.png", "cols": 4, "rows": 2, "names": BOSS},
     "flameDrake": {"file": "flame-drake.png", "cols": 4, "rows": 2, "names": BOSS},
+    "slime": {
+        "file": "slime.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": SLIME_BATTLE,
+        "despill": True,
+    },
+    "goblin": {
+        "file": "goblin.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": GOBLIN_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetBosses.ts): its front, side and back at the

@@ -1,11 +1,13 @@
 import type Phaser from "phaser";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
+import goblinUrl from "./assets/sheets/goblin.png";
 import heroUrl from "./assets/sheets/hero.png";
 import heroFieldUrl from "./assets/sheets/heroField.png";
 import heroWalkUrl from "./assets/sheets/heroWalk.png";
 import kingUrl from "./assets/sheets/king.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import packed from "./assets/sheets/sheets.json";
+import slimeUrl from "./assets/sheets/slime.png";
 import trollUrl from "./assets/sheets/troll.png";
 import { ART_PX, readableCanvas } from "./pixelart";
 
@@ -42,6 +44,8 @@ const URLS: Readonly<Record<string, string>> = {
   troll: trollUrl,
   mossGolem: mossGolemUrl,
   flameDrake: flameDrakeUrl,
+  slime: slimeUrl,
+  goblin: goblinUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 

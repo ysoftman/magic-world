@@ -35,12 +35,16 @@ export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
  *   under the OS's reduced motion, which stops the breathing.
  * - charge: wound up for a CHG strike (bossTell) until it lunges
  *   (bossStrike), and drawing itself up for a blast (foeRear); a "contact"
- *   blow's draw-back and dash too.
+ *   blow's draw-back and dash too, and a "leap" blow's draw-back. That last
+ *   use is all an ordinary species has for it (none of them winds up a CHG
+ *   or blasts), so one drawn in it is given such a blow.
  * - attack: a blow's (enemyLunge, at its `blow`) through its freeze on
  *   contact, a blast's throw (foeRear), each till the body leaves it
  *   (letGoOnMove); the walk home is in the plain picture.
  * - hurt: a moment as its HP drops (FOE_HURT_MS), whatever dealt it.
  * - rage: its enrage's one heartbeat (statusFx "rage", baked off this pose).
+ *   A boss's or a giant's alone: nothing else enrages, so an ordinary
+ *   species leaves it out though its sheet has the frame.
  */
 export interface PosedFoe {
   readonly poses: readonly FoePose[];
@@ -50,9 +54,12 @@ export interface PosedFoe {
    * - "contact": attack from the contact, the draw-back and the dash in
    *   charge: a weapon raised overhead as it rears and runs in, brought down
    *   as it lands (the TROLL KING's club: down from the dash on, it would
-   *   slide in already swung).
+   *   slide in already swung);
+   * - "leap": charge for the draw-back alone, attack from the dash on: a body
+   *   gathered as it rears and thrown as it goes (the SLIME's squash, then
+   *   its stretch).
    */
-  readonly blow?: "dash" | "contact";
+  readonly blow?: "dash" | "contact" | "leap";
 }
 
 export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
@@ -61,6 +68,10 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   // its fist drawn back as it runs in, thrown as it lands
   mossGolem: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
   flameDrake: { poses: ["idle2", "charge", "attack", "hurt", "rage"] },
+  // flat on the ground as it draws back, long and thrown forward as it goes
+  slime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // its club over its head as it runs in, brought down as it lands
+  goblin: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
 };
 
 /**
@@ -68,12 +79,13 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
  * its cue (the PARRY's: the draw-back; null, whatever it wears already, its
  * plain picture or a CHG's wind-up), through its dash, and from its contact
  * to the end of its freeze. Swapped at the cue, the hint and its sound, a
- * raised club tells no sooner than they do.
+ * raised club or a gathered body tells no sooner than they do.
  */
 export function blowPoses(kind: string): { cue: FoePose | null; dash: FoePose; contact: FoePose } {
-  return POSED_FOES[kind]?.blow === "contact"
-    ? { cue: "charge", dash: "charge", contact: "attack" }
-    : { cue: null, dash: "attack", contact: "attack" };
+  const blow = POSED_FOES[kind]?.blow;
+  if (blow === "contact") return { cue: "charge", dash: "charge", contact: "attack" };
+  if (blow === "leap") return { cue: "charge", dash: "attack", contact: "attack" };
+  return { cue: null, dash: "attack", contact: "attack" };
 }
 
 const HD_POSE = "@hd-";

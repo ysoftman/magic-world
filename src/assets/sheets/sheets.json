@@ -70,6 +70,18 @@
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
+  "slime": {
+    "cell": [180, 140],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "goblin": {
+    "cell": [180, 160],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
   "kingField": {
     "cell": [110, 120],
     "foot": 10,
