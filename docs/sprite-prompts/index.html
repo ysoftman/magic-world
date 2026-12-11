@@ -475,16 +475,24 @@
             <li>
               생성기는 배치·프레임 순서·배경·간격·발 줄은 지키지만 키(px)는
               지키지 않고 캔버스의 칸을 채워 그립니다(슬라임 180→220px, 고블린
-              180→270px, 주인공 걷기 225→355px). 그래서 게임 안 크기는 시트의
-              키가 아니라 패커의 시트별 배율(<code>scale</code>)이 정합니다.
-              처음 다섯 장은 전투 5/8·맵 5/16(TROLL KING 전투만 20/37, 곤봉이 적
-              창 밑으로 들어가서), 슬라임은 전투 10/21, 고블린은 5/13(둘 다 맵은
-              그 절반), 주인공 걷기는 맵 1/5 입니다. 카드의 키는 그림 2 의
-              그림과 견준 크기이고 px 는 참고입니다.
+              180→270px, 주인공 앞·뒤 걷기 225→355px). 그래서 게임 안 크기는
+              시트의 키가 아니라 패커의 시트별 배율(<code>scale</code>)이
+              정합니다. 처음 다섯 장은 전투 5/8·맵 5/16(TROLL KING 전투만 20/37,
+              곤봉이 적 창 밑으로 들어가서), 슬라임은 전투 10/21, 고블린은
+              5/13(둘 다 맵은 그 절반), 주인공 앞·뒤 걷기는 맵 1/5 입니다.
+              카드의 키는 그림 2 의 그림과 견준 크기이고 px 는 참고입니다.
             </li>
             <li>
-              그림 한 점은 시트에서 주인공 4.5~5px, 주인공 걷기·슬라임 5.5px,
-              고블린 6.2px, KING SLIME 약 6px, FLAME DRAKE 7~8px, TROLL
+              주인공의 맵 걷기는 네 방향을 한 장에 받습니다(카드 #02: 행마다 서
+              있기 1칸과 걷기 6칸, 위에서부터 아래·위·오른쪽·왼쪽). 걷기 한
+              바퀴는 한 발마다 내딛기·무게 싣기·지나가기 세 칸이고, 네 행의 같은
+              열이 같은 걸음이어야 방향을 바꿔도 걸음이 이어집니다. 지금 게임은
+              앞·뒤(받은 걷기 시트의 4걸음)와 옆(전체 시트의 달리기, 왼쪽은
+              뒤집음)을 서로 다른 시트에서 가져옵니다.
+            </li>
+            <li>
+              그림 한 점은 시트에서 주인공 4.5~5px, 주인공 앞·뒤 걷기·슬라임
+              5.5px, 고블린 6.2px, KING SLIME 약 6px, FLAME DRAKE 7~8px, TROLL
               KING·MOSS GOLEM 약 10px 입니다. 생성기가 시트를 통째로 키워도
               그림을 몇 점으로 그리는지는 요청대로 왔으므로(슬라임 40점, 고블린
               43점: 옛 그림 44점), 카드는 px 대신 서 있는 키가 몇 점인지를
@@ -577,7 +585,7 @@
     <article class="card frame" id="${esc(c.id)}">
       <div class="refs">
         <figure><img class="${isSheet(refSrc(c)) ? "sheet" : ""}" src="${esc(refSrc(c))}" alt="${esc(c.ko)} ${c.have ? "받은 시트" : "지금 게임 그림과 주요 색"}"><figcaption>그림 1 · ${c.have ? "받은 시트" : c.ref ? "캐릭터 시트" : c.twin ? "색 기준" : "디자인"}</figcaption></figure>
-        ${c.style ? `<figure><img class="sheet" src="${esc(c.style)}" alt="${c.twin ? "같은 몸으로 첨부할 원종의 받은 시트" : "그림체 기준으로 첨부할 받은 시트"}"><figcaption>그림 2 · ${c.twin ? "같은 몸의 받은 시트" : "그림체 기준 시트"}</figcaption></figure>` : ""}
+        ${c.style ? `<figure><img class="sheet" src="${esc(c.style)}" alt="${c.styleLabel ? `${esc(c.styleLabel)}로 첨부할 받은 시트` : c.twin ? "같은 몸으로 첨부할 원종의 받은 시트" : "그림체 기준으로 첨부할 받은 시트"}"><figcaption>그림 2 · ${c.styleLabel ? esc(c.styleLabel) : c.twin ? "같은 몸의 받은 시트" : "그림체 기준 시트"}</figcaption></figure>` : ""}
       </div>
       <div>
         <div class="head"><span class="no px">#${String(c.n).padStart(2, "0")}</span><span class="ko">${esc(c.ko)}</span><span class="en px">${esc(c.en)}</span><span class="grp">${esc(c.group)}</span></div>

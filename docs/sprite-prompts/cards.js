@@ -36,9 +36,10 @@
 // the picture attached first (ref/<id>.png unless given); `style`, a
 // received sheet attached second for the drawing
 // style, the size and the pixel density (`twin`: for the body itself, the
-// card's character the same one in other colours); `have`, the received sheet
-// already in the game; `frames`, the frames' names in the packer's order, a
-// row a string.
+// card's character the same one in other colours; `styleLabel`: what the page
+// calls it, where it is attached for something else); `have`, the received
+// sheet already in the game; `frames`, the frames' names in the packer's
+// order, a row a string.
 window.SPRITE_CARDS = (() => {
   const SHEETS = "../../art-src/sheets/";
   const HERO_SHEET = `${SHEETS}hero.png`;
@@ -367,7 +368,7 @@ window.SPRITE_CARDS = (() => {
     en: "HERO",
     ref: HERO_SHEET,
     have: HERO_SHEET,
-    note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 맵의 앞·뒤 걷기는 다음 카드의 시트가 맡습니다(이 시트 1행의 걷기는 다리가 거의 안 움직입니다).",
+    note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있고, 맵은 2행의 달리기를 옆걸음으로 쓰며 왼쪽은 뒤집어 씁니다(1행의 걷기는 다리가 거의 안 움직여 쓰지 않습니다). 맵에서 네 방향으로 걷는 그림은 다음 카드로 따로 받습니다.",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -398,48 +399,74 @@ window.SPRITE_CARDS = (() => {
       "Row 4: struck (flinching back, eyes shut, mouth open) | knocked down (sitting hard on the ground) | falling back | getting up (crouched, one hand down) | lying face down | lying face down, slumped | lying still",
     ].join("\n"),
   };
-  // The walks toward the camera and away from it, a sheet of their own: the
-  // first sheet's barely move the legs. It was asked for at the first
-  // sheet's 225 px (that sheet attached) and came at 350 to 364, the generator
-  // filling a 5x2 canvas's cells as it had the 7x4's; its stands are 356 and
-  // 354. Should one come at the first sheet's size (a stand about 230 px),
-  // pack-sheets.py's heroWalk goes to heroField's (5, 16) and HERO_WALK_MAP
-  // with it.
-  const HERO_WALK_H = LIKE.walk.h;
+  // The hero on a map, one sheet for the four ways it walks. What the game
+  // has now is of two sheets and reads as two drawings: down and up are
+  // hero-walk.png's stand and four steps (its hero 1.56 times the first
+  // sheet's, its outline 8 to 17% thinner once packed), a side is hero.png's
+  // run of seven with the battle's ready stance to stand in, and the left is
+  // the right mirrored. So this card asks for all four on one sheet in
+  // hero.png's own grid (7x4, on which its figures came about 225 px tall):
+  // a row a way, a stand and one walk cycle of six. The six are the four
+  // steps hero-walk.png came of (WALK_TOWARD) and, after each stride, the
+  // frame where the weight comes down on the front foot: without it a walk
+  // snaps from a stride to its passing step.
+  // When it comes: pack-sheets.py's heroWalk takes its grid and names (at
+  // heroField's 5/16 if its stand is about 230 px), sheets.ts FIELD_WALKS a
+  // row of it for every way (the left its own row, or the right's mirrored
+  // should that row come out of step with it), hero-regions.py maps it again
+  // and LIKE.walk above becomes this sheet.
+  // the art pixels hero.png draws its hero tall (225 px at 4.5 to 5 a pixel)
+  const HERO_FINE = 48;
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
-    ko: "주인공 (앞·뒤 걷기)",
+    ko: "주인공 (맵 걷기 4방향)",
     en: "HERO",
-    ref: HERO_WALK_SHEET,
-    have: HERO_WALK_SHEET,
-    note: "받은 시트가 맵의 앞·뒤 걷기에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
-    frames: ["down0-4", "up0-4"],
+    ref: HERO_SHEET,
+    style: HERO_WALK_SHEET,
+    styleLabel: "지금의 앞·뒤 걷기 시트",
+    note: "맵에서 아래·위·오른쪽·왼쪽으로 걷는 그림을 한 장에 받는 카드입니다(행마다 서 있기 1칸 + 걷기 6칸). 지금 게임은 앞·뒤를 그림 2 의 4걸음으로, 옆은 그림 1 의 달리기와 전투 자세로 그리고 왼쪽은 오른쪽을 뒤집어 써서 두 시트의 그림이 섞입니다. 받은 뒤에는 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다 같은지를 봅니다. 왼쪽 행만 어긋났으면 1~3행으로도 쓸 수 있고(왼쪽은 오른쪽을 뒤집음), 결과가 그림 2 의 크기나 4걸음을 따라가면 그림 1 만 첨부해 다시 뽑습니다.",
+    frames: ["down0-6", "up0-6", "right0-6", "left0-6"],
     smeta: {
       canvas: CANVAS,
-      grid: "5x2",
-      height: `${HERO_WALK_H}px`,
-      game: `맵 ${onScreen(HERO_WALK_H, HERO_WALK_MAP)}`,
+      grid: "7x4",
+      height: `${HERO_H}px`,
+      game: `맵 ${onScreen(HERO_H, MAP)}`,
       bg: "#00FF00",
     },
     sheet: [
-      `Pixel-art sprite sheet of ONE game character: the HERO (walking frames), ${HERO_LOOK}.`,
+      `Pixel-art sprite sheet of ONE game character: the HERO walking on a map in its four directions, ${HERO_LOOK}.`,
       image1Sheet(
-        "Draw it again in the same design, drawing style, pixel density, size and layout.",
+        "Keep its hero exactly: the design, the proportions, the colours, the drawing style, the outline, the pixel density and the size its figures are. This sheet is laid out as that one is (7 columns x 4 rows) and holds only standing and walking.",
       ),
+      "IMAGE 2 (attached) is the same hero's walk toward the camera and away from it as the game has it now, drawn larger and in four steps. Take from it how the legs step and how the cape and the back look in those two views; not its size, its thinner outline or its number of frames.",
+      `PIXELS: crisp pixel art as fine as IMAGE 1, never chunkier: the standing hero about ${HERO_FINE} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
       bodyPlan(HERO_PLAN),
-      "VIEW: slightly turned (3/4), as in IMAGE 1. Not top-down, not isometric.",
+      ROW_VIEW,
       "",
-      sheetLine("5 columns x 2 rows of frames, one row in each half"),
-      sizeLine(HERO_WALK_H, AS_IMAGE1),
+      sheetLine("7 columns x 4 rows of frames, one direction in each row"),
+      sizeLine(HERO_H, AS_IMAGE1),
       WALK_FEET,
       SPACING,
       background("#00FF00"),
       NO_EFFECTS,
       "",
-      WALK_INTRO,
-      WALK_TOWARD,
-      WALK_AWAY,
+      "ROWS, top to bottom: the same walk seen from four sides.",
+      "Row 1: facing the camera, walking toward the viewer.",
+      "Row 2: seen from behind, walking away from the viewer.",
+      "Row 3: side view facing RIGHT, walking to the right.",
+      "Row 4: side view facing LEFT, walking to the left: row 3 as in a mirror, column by column (so its left and right swap).",
+      "",
+      "COLUMNS, left to right, the same step in the same column of every row: the hero standing, then ONE walk cycle of six frames that loops (column 7 leads back into column 2).",
+      "Column 1: standing still, feet together, arms at the sides.",
+      "Column 2: stride: the left foot forward with its heel down, the right foot back on its toes, the legs at their widest; the right arm forward, the left arm back.",
+      "Column 3: weight: the body comes down on the left foot (its knee bent, the body at its lowest) as the right foot leaves the ground.",
+      "Column 4: passing: the left leg straight under the body (the body at its highest), the right knee lifted and passing it; the arms by the sides.",
+      "Column 5: stride: the right foot forward with its heel down, the left foot back on its toes, the legs at their widest; the left arm forward, the right arm back.",
+      "Column 6: weight: the body comes down on the right foot (its knee bent, the body at its lowest) as the left foot leaves the ground.",
+      "Column 7: passing: the right leg straight under the body (the body at its highest), the left knee lifted and passing it; the arms by the sides.",
+      "",
+      "MOTION: a calm, even walk: not a run (one foot is always on the ground), not a march, the body upright. In columns 2 to 7 each frame differs from the one before it in the legs and the arms, never the same legs redrawn. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. The hair, the scarf's tail and the cape sway a little with the step, a frame behind the body. Nothing else changes: the head, the face, the body and the armour keep one size and shape in every frame of a row, and the body stays over the middle of its frame (it walks in place and does not travel along the row).",
     ].join("\n"),
   };
 
