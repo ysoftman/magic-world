@@ -28,10 +28,13 @@
 // figure's height beside that sheet's figure (its px a hint), and the art
 // pixels it is drawn tall, which hold at whatever size the sheet comes.
 //
-// A card: `sheet`, the prompt for a sheet image generator, its settings in
-// `smeta`; `tool`, the short description for an 8-direction character tool,
-// its settings in `tmeta`; `ref`, the picture attached first (ref/<id>.png
-// unless given); `style`, a received sheet attached second for the drawing
+// A card is one prompt for one image: `sheet`, the prompt (an image generator
+// that takes attached pictures and follows a layout draws the whole sheet,
+// every pose and every way the character walks, at one go; a tool that turns
+// one character to eight directions follows neither the layout nor the poses,
+// so the page has no second prompt for one), its settings in `smeta`; `ref`,
+// the picture attached first (ref/<id>.png unless given); `style`, a
+// received sheet attached second for the drawing
 // style, the size and the pixel density (`twin`: for the body itself, the
 // card's character the same one in other colours); `have`, the received sheet
 // already in the game; `frames`, the frames' names in the packer's order, a
@@ -57,7 +60,6 @@ window.SPRITE_CARDS = (() => {
   const CANVAS = "1536x1024";
   const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
-  const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
   // ---- the received sheets a new card's IMAGE 2 is. `h`: its standing
   // figure's height on the sheet (pack-sheets.py's cut of its idle or its
@@ -111,12 +113,6 @@ window.SPRITE_CARDS = (() => {
       ? "as tall as"
       : `about ${r.toFixed(1)} times as tall as`;
 
-  const HUMAN = "사람형";
-  const CREATURE =
-    "사람형 아님(동물·생물). 사람형 틀만 있으면 이 도구는 쓰지 말 것";
-  const BIGGEST = "도구가 주는 가장 큰 크기";
-  const SIDE_VIEW = "side (없으면 가장 낮은 각도)";
-
   const IMAGE1_GAME =
     "IMAGE 1 (attached) is this character as the game draws it now: a small low-resolution picture with its main colours as swatches under it. Keep its design (silhouette, body plan, face, props and colour identity) and draw it anew at a much higher resolution, with more detail and shading. The swatches name its colours; they are no limit.";
   const image1Sheet = (what) =>
@@ -167,8 +163,6 @@ window.SPRITE_CARDS = (() => {
     `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
   const NO_EFFECTS =
     "NO EFFECTS: no slash trails, fire, breath, sparks, magic, dust, speed lines, ground shadows, text or watermark.";
-  const toolLine = (view) =>
-    `${view} Crisp, detailed pixel art at the largest size, a dark outline, shaded, on a transparent background. Use the attached reference image for the design and colours.`;
 
   // ---- bosses and monsters: the received bosses' layout, 4x2, facing the hero on the left
   // The battle goes from charge to attack in one blow (foePoses.ts `blow`),
@@ -244,14 +238,6 @@ window.SPRITE_CARDS = (() => {
         bg: c.bg,
       },
       sheet,
-      tmeta: {
-        size: BIGGEST,
-        view: SIDE_VIEW,
-        template: c.human ? HUMAN : CREATURE,
-        dirs: "west(전투·맵 옆), north(맵 뒷모습)",
-        anims: "idle, walk, attack, hurt",
-      },
-      tool: `${cap(c.look)}.\n${c.plan}\n${toolLine("Side view (3/4), facing LEFT.")}`,
     };
   }
 
@@ -261,8 +247,6 @@ window.SPRITE_CARDS = (() => {
   // and its two rows are a walker's first two.
   const CHIBI =
     "A two-head-tall chibi like the hero in IMAGE 2: the head about half the height, short body and legs.";
-  const CHIBI_TOOL =
-    "A two-head-tall chibi like the game's hero: the head about half the height, short body and legs.";
   const HERO_STYLE =
     "IMAGE 2 (attached) is the hero's walking sheet from the same game. Follow its drawing style, its pixel density, its dark outline and its shading, and give this character the hero's body plan and proportions. Do not copy the hero.";
 
@@ -304,14 +288,6 @@ window.SPRITE_CARDS = (() => {
         bg: c.bg,
       },
       sheet,
-      tmeta: {
-        size: BIGGEST,
-        view: SIDE_VIEW,
-        template: HUMAN,
-        dirs: "south",
-        anims: "idle",
-      },
-      tool: `${cap(c.look)}.\n${CHIBI_TOOL}\n${toolLine("Facing the camera, slightly turned (3/4).")}`,
     };
   }
 
@@ -374,14 +350,6 @@ window.SPRITE_CARDS = (() => {
         bg: c.bg,
       },
       sheet,
-      tmeta: {
-        size: BIGGEST,
-        view: SIDE_VIEW,
-        template: HUMAN,
-        dirs: "south, north, east",
-        anims: "walk",
-      },
-      tool: `${cap(c.look)}.\n${CHIBI_TOOL}\n${toolLine("Side view (3/4).")}`,
     };
   }
 
@@ -429,14 +397,6 @@ window.SPRITE_CARDS = (() => {
       "Row 3, side view facing RIGHT, fighting with bare fists: ready stance (fists up, knees bent) | crouch (low, weight back, about to spring) | cast (one arm thrust forward, palm open) | punch (fist thrust forward, body behind it) | flying knee kick (off the ground) | stepping back (recovering) | guard (fists high)",
       "Row 4: struck (flinching back, eyes shut, mouth open) | knocked down (sitting hard on the ground) | falling back | getting up (crouched, one hand down) | lying face down | lying face down, slumped | lying still",
     ].join("\n"),
-    tmeta: {
-      size: BIGGEST,
-      view: SIDE_VIEW,
-      template: HUMAN,
-      dirs: "east(전투·맵 옆), south, north",
-      anims: "idle, walk, run, attack(punch, kick), hurt, death",
-    },
-    tool: `${cap(HERO_LOOK)}.\n${HERO_PLAN}\n${toolLine("Side view (3/4), facing RIGHT.")}`,
   };
   // The walks toward the camera and away from it, a sheet of their own: the
   // first sheet's barely move the legs. It was asked for at the first
@@ -481,14 +441,6 @@ window.SPRITE_CARDS = (() => {
       WALK_TOWARD,
       WALK_AWAY,
     ].join("\n"),
-    tmeta: {
-      size: BIGGEST,
-      view: SIDE_VIEW,
-      template: HUMAN,
-      dirs: "south, north",
-      anims: "walk",
-    },
-    tool: `${cap(HERO_LOOK)}.\n${HERO_PLAN}\n${toolLine("Facing the camera, slightly turned (3/4).")}`,
   };
 
   // ---- the received sheet a foe's IMAGE 2 is. An ordinary monster's is an
@@ -540,7 +492,6 @@ window.SPRITE_CARDS = (() => {
       ko: "트롤 킹 (마을 거인)",
       en: "TROLL KING",
       boss: true,
-      human: true,
       have: `${SHEETS}troll-king.png`,
       h: 360,
       battle: TROLL_BATTLE,
@@ -557,7 +508,6 @@ window.SPRITE_CARDS = (() => {
       ko: "모스 골렘 (숲 보스)",
       en: "MOSS GOLEM",
       boss: true,
-      human: true,
       have: `${SHEETS}moss-golem.png`,
       h: 330,
       bg: "#0000FF",
@@ -575,7 +525,6 @@ window.SPRITE_CARDS = (() => {
         en: "GLACIER GOLEM",
         boss: true,
         twin: { thing: "golem", how: "in ice as IMAGE 1 shows it" },
-        human: true,
         bg: "#FF00FF",
         look: "the MOSS GOLEM's twin in ice: a golem of rounded pale-blue ice boulders, glowing cyan crystal growing over the head, shoulders and arms where the moss golem has moss, dark deep-set eyes, huge fists, short thick legs, hunched forward",
         plan: "Made only of stacked ice boulders and crystal: no skin, no clothes, no weapon.",
@@ -621,7 +570,6 @@ window.SPRITE_CARDS = (() => {
       id: "goblin",
       ko: "고블린 (동굴)",
       en: "GOBLIN",
-      human: true,
       have: LIKE.goblin.src,
       h: LIKE.goblin.h,
       battle: GOBLIN_BATTLE,
@@ -699,7 +647,6 @@ window.SPRITE_CARDS = (() => {
         id: "orc",
         ko: "오크 (숲)",
         en: "ORC",
-        human: true,
         art: 50,
         bg: "#0000FF",
         look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, a bone-studded leather bandolier across the chest, a brown loincloth, a wooden club",
@@ -813,7 +760,6 @@ window.SPRITE_CARDS = (() => {
         id: "cursedGoblin",
         ko: "저주받은 고블린 (동굴 희귀종)",
         en: "CURSED GOBLIN",
-        human: true,
         bg: "#00FF00",
         look: "the cave's rare cursed goblin: a small violet-skinned goblin with big pointed ears, glowing gold eyes under angry brows, a smirk, a dark purple-grey leather tunic and belt, bare feet, an ashen grey-violet club in one hand",
         plan: "The GOBLIN in cursed colours: the same small hunched humanoid, shorter than a child, and the same poses; only its colours differ.",

@@ -18,7 +18,7 @@
    PICTURE each character's design picture (or its received sheet) and the sheet its style follows, beside its prompt
    COLOUR navy #0b0b2b ground, panel #16164a, gold #ffd166, sky #8ecbff, done green #86efac
    TYPE Press Start 2P for names and numbers + system sans for Korean, monospace prompts
-   LAYOUT laptop: header with progress, tool switch and filters, then cards (sprite left, prompt right); phone: stacked */
+   LAYOUT laptop: header with progress, the three steps and filters, then cards (sprite left, prompt right); phone: stacked */
       :root {
         color-scheme: dark;
         --bg: #0b0b2b;
@@ -29,7 +29,6 @@
         --gold: #ffd166;
         --sky: #8ecbff;
         --ok: #86efac;
-        --warn: #fca5a5;
         --line: #f5f5f5;
       }
       * {
@@ -113,59 +112,11 @@
       .cells i.on {
         background: var(--ok);
       }
-      .tools {
-        margin-top: 28px;
-        padding: 18px 20px;
-        display: grid;
-        gap: 14px;
-      }
-      .tools h2 {
-        margin: 0;
-        font-size: 13px;
-        color: var(--gold);
-      }
-      .seg {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-      }
-      .seg button {
-        font: inherit;
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--ink);
-        background: var(--panel2);
-        border: 2px solid #4a4a8a;
-        padding: 10px 16px;
-        cursor: pointer;
-        min-height: 48px;
-      }
-      .seg button[aria-pressed="true"] {
-        border-color: var(--gold);
-        color: #1a1028;
-        background: var(--gold);
-      }
-      .why {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 20px;
-      }
-      .why div {
-        font-size: 15px;
-      }
-      .why b {
-        display: block;
-        color: var(--sky);
-        margin-bottom: 4px;
-      }
-      .why p {
-        margin: 0;
-      }
       .steps {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 20px;
-        margin-top: 22px;
+        margin-top: 28px;
         padding: 18px 20px;
       }
       .steps b {
@@ -203,8 +154,7 @@
         border-color: var(--gold);
         color: var(--gold);
       }
-      nav button:hover,
-      .seg button:hover {
+      nav button:hover {
         border-color: var(--sky);
       }
       nav button span {
@@ -312,22 +262,6 @@
         height: 12px;
         outline: 1px solid #fff;
       }
-      .set {
-        display: grid;
-        grid-template-columns: max-content minmax(0, 1fr);
-        gap: 4px 14px;
-        margin: 12px 0;
-        font-size: 15px;
-      }
-      .set dt {
-        color: var(--sky);
-      }
-      .set dd {
-        margin: 0;
-      }
-      .set dd.warn {
-        color: var(--warn);
-      }
       .note {
         margin: 0 0 12px;
         color: var(--ok);
@@ -378,7 +312,6 @@
       }
       .acts button:focus-visible,
       nav button:focus-visible,
-      .seg button:focus-visible,
       .acts label:focus-within {
         outline: 2px solid var(--sky);
         outline-offset: 2px;
@@ -436,8 +369,7 @@
         header .top {
           grid-template-columns: minmax(0, 1fr);
         }
-        .steps,
-        .why {
+        .steps {
           grid-template-columns: minmax(0, 1fr);
         }
       }
@@ -467,8 +399,10 @@
             magic-world 캐릭터 <span id="total"></span>개의 스프라이트 시트를
             하나씩 생성하는 프롬프트입니다. 받은 시트는 패커가 그림 그대로 잘라
             게임에 넣으므로, 카드에는 크기·색 제한 대신 패커가 읽을 수 있는
-            배치·배경·키를 적었습니다. 먼저 쓰는 생성 도구를 고르면 카드마다 그
-            도구에 맞는 프롬프트와 설정이 나옵니다.
+            배치·배경·키를 적었습니다. 카드 하나가 시트 한 장입니다: 그림을
+            첨부하고 프롬프트를 붙여 넣으면 그 캐릭터의 자세와 걷는 방향이 한
+            번에 한 장으로 나옵니다. 게임에 들어간 여덟 장(주인공 28칸과 앞·뒤
+            걷기, 보스 넷, 슬라임, 고블린)이 이렇게 나왔습니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -477,32 +411,6 @@
         </div>
       </div>
       <div class="wrap">
-        <section class="tools frame" aria-label="생성 도구">
-          <h2 class="px">TOOL</h2>
-          <div class="seg" id="mode"></div>
-          <div class="why">
-            <div>
-              <b>시트 이미지 생성기 (권장)</b>
-              <p>
-                프롬프트 하나로 한 장짜리 이미지를 만드는 일반 생성기입니다. 칸
-                배치와 자세를 따르므로 전투 동작이 모두 나옵니다. 게임에 들어간
-                여덟 장이 이 방식으로 나왔습니다(주인공 28칸과 앞·뒤 걷기, 보스
-                넷, 슬라임, 고블린).
-              </p>
-            </div>
-            <div>
-              <b>8방향 캐릭터 도구</b>
-              <p>
-                캐릭터 하나를 8방향으로 돌려 그리는 도구입니다. 칸 배치와 자세
-                지시는 무시하므로 짧은 묘사만 넣고, 크기는 도구가 주는 가장 큰
-                것을, 시점·틀은 직접 고르며, 자세는 도구의 애니메이션 기능으로
-                따로 만듭니다. 받은 프레임은 카드의 프레임 순서대로 한 장에
-                늘어놓아야(같은 배율, 서로 떨어지게) 패커가 읽습니다. 사람형
-                틀로 만들면 슬라임에도 팔다리가 생깁니다.
-              </p>
-            </div>
-          </div>
-        </section>
         <div class="steps frame">
           <div>
             <b class="px">1 ATTACH</b>
@@ -517,8 +425,11 @@
           <div>
             <b class="px">2 PASTE</b>
             <p>
-              프롬프트를 복사해 붙여 넣습니다. 시트가 한 장에서 무너지면
-              캔버스·캐릭터 키는 그대로 두고 한 행만 채우게 하세요.
+              프롬프트를 복사해 붙여 넣으면 시트 한 장이 한 번에 나옵니다.
+              그림을 첨부할 수 있고 칸 배치를 따르는 이미지 생성기에 씁니다(한
+              캐릭터를 8방향으로 돌려 그리는 전용 도구는 칸 배치와 자세를 따르지
+              않아 맞지 않습니다). 시트가 한 장에서 무너지면 캔버스·캐릭터 키는
+              그대로 두고 한 행만 채우게 하세요.
             </p>
           </div>
           <div>
@@ -627,18 +538,9 @@
             : repoPath(rel);
         };
         const KEY = "sprite-prompt-pack-done";
-        const MODE_KEY = "sprite-prompt-pack-mode";
-        const MODES = [
-          ["sheet", "시트 이미지 생성기"],
-          ["tool", "8방향 캐릭터 도구"],
-        ];
         let done = new Set();
-        let mode = "sheet";
         try {
           done = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
-        } catch (e) {}
-        try {
-          if (localStorage.getItem(MODE_KEY) === "tool") mode = "tool";
         } catch (e) {}
         let group = "전체";
         const esc = (s) =>
@@ -665,10 +567,9 @@
         const save = () => {
           try {
             localStorage.setItem(KEY, JSON.stringify([...done]));
-            localStorage.setItem(MODE_KEY, mode);
           } catch (e) {}
         };
-        const promptOf = (c) => (mode === "sheet" ? c.sheet : c.tool);
+        const promptOf = (c) => c.sheet;
 
         list.innerHTML = cards
           .map(
@@ -697,33 +598,13 @@
           .join("");
 
         const metaHtml = (c) => {
-          if (mode === "sheet") {
-            const m = c.smeta;
-            return `<div class="tags"><span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span><span>키 약 ${esc(m.height)}</span><span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
-          }
-          const m = c.tmeta;
-          const warn = m.template.includes("아님") ? " warn" : "";
-          return `<dl class="set"><dt>크기</dt><dd>${esc(m.size)}</dd><dt>시점</dt><dd>${esc(m.view)}</dd><dt>틀</dt><dd class="${warn.trim()}">${esc(m.template)}</dd><dt>쓰는 방향</dt><dd>${esc(m.dirs)}</dd><dt>애니메이션</dt><dd>${esc(m.anims)}</dd></dl>`;
+          const m = c.smeta;
+          return `<div class="tags"><span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span><span>키 약 ${esc(m.height)}</span><span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
         };
-
-        const modeEl = document.getElementById("mode");
-        const drawMode = () => {
-          modeEl.innerHTML = MODES.map(
-            ([k, label]) =>
-              `<button type="button" aria-pressed="${k === mode}" data-m="${k}">${esc(label)}</button>`,
-          ).join("");
-          for (const c of cards) {
-            document.getElementById("meta-" + c.id).innerHTML = metaHtml(c);
-            document.getElementById("p-" + c.id).textContent = promptOf(c);
-          }
-        };
-        modeEl.addEventListener("click", (e) => {
-          const b = e.target.closest("button");
-          if (!b) return;
-          mode = b.dataset.m;
-          save();
-          drawMode();
-        });
+        for (const c of cards) {
+          document.getElementById("meta-" + c.id).innerHTML = metaHtml(c);
+          document.getElementById("p-" + c.id).textContent = promptOf(c);
+        }
 
         const filters = document.getElementById("filters");
         const countIn = (g) =>
@@ -805,7 +686,6 @@
             msg.textContent = "";
           }, 4000);
         });
-        drawMode();
         apply();
       }
     </script>
