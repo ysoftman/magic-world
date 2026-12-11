@@ -675,8 +675,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   기준 그림은 `ref/<id>.png` 나 받은 시트, 그림체 기준은 `art-src/sheets/` 의 받은 시트). 아티팩트였던 것을 옮긴 것이라 원본은
   이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라 `index.html`·`cards.js` 는
   `bunx prettier --write` 로 맞춘다. 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격,
-  같은 배율, 발 줄, 프레임 순서)과 권장 키(옛 격자 높이 x4, 받은 다섯 장 기준)를 적으니, 패커의 배율·프레임 이름이 바뀌면
-  `cards.js` 의 그 줄을 같이 고친다.
+  같은 배율, 발 줄, 프레임 순서)을 적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니(받은 세 장이 요청의 1.2~1.6배) 크기는
+  그림 2(받은 시트, `cards.js` 의 `LIKE`)의 그림과 견줘 적고 고운 정도는 서 있는 키의 art 픽셀 수로 적는다. 게임 안 크기는
+  패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 `cards.js` 의 그 줄(`*_BATTLE`,
+  `LIKE`, `have`)을 같이 고친다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.
 - Phaser 4.2.1 보정. Phaser 를 올리면 각각 아직 필요한지 다시 본다.
@@ -747,7 +749,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   NPC·마을 사람은 아직 예전 몸 설계(2026-11-27)라 머리카락 폭·몸 폭·3/4 얼굴이 다르다. 장비 쥠점은 `GEAR_LAYOUT` 이다.
 - 공유 격자(`SLIME_32`·`GOBLIN_32`)에 문자를 더하면 쓰는 팔레트 전부에 키를 넣는다. 희귀 변종은 tint 대신 전용 팔레트,
   보스·거인은 전용 격자다(키운 고블린 격자는 '큰 고블린'으로 읽혔다). 크게 그릴 때는 배율이 아니라 칸 수를 늘리고, 64px
-  텍스처를 가정하던 곳(`addRoamer` 히트박스, `BestiaryUI` 아이콘 배율)은 텍스처 폭에 맞춘다.
+  텍스처를 가정하던 곳(`addRoamer` 히트박스, `BestiaryUI` 아이콘 배율)은 텍스처 폭에 맞춘다. 시트 칸은 격자 크기가 아니라
+  `sheetMonsters.ts` 의 `fieldStance` 로 잰다("스프라이트 시트" 절).
 - 전투원은 HD 격자(`<key>@hd`, 64·96칸)를 원래 팔레트로 원래 텍스처와 같은 크기로 굽고 전투가 2배로 그린다. 원래 격자의
   정확한 2배 배치라 장비·`footingOf`·숨결 `focus` 가 맞는다. 팔레트는 키를 더하기만 한다(기존 값은 외곽 거리 규칙에 묶여
   있다). 새 몬스터·장비는 HD 격자도 같이 그린다(없으면 `battleTexture` 가 4px 사본을 준다).
@@ -765,27 +768,47 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 
 - 원본은 `art-src/sheets/` 에 받은 그대로 두고 고치지 않는다. 패커(`~/.local/share/mise/installs/python/3.14/bin/python3 -I
   scripts/pack-sheets.py [--debug 폴더]`, numpy·opencv)가 프레임을 윤곽(연결 성분)으로 잘라 배경을 지우고 발을 한 줄에 세워
-  `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(전투 5/8, TROLL KING 전투만 20/37, 필드 5/16, 면적
-  필터) 색과 프레임은 줄이지 않는다. 격자로 자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가
-  멈춘다).
-- 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름)과 `sheets.ts` 의 `URLS` 한 줄이다. 적의 프레임 이름은
-  `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을 넣는다. 잘린 결과는
-  `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
+  `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(면적 필터) 색과 프레임은 줄이지 않는다. 격자로
+  자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가 멈춘다).
+- 받은 시트는 여덟 장이다(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING, MOSS GOLEM, FLAME DRAKE, SLIME, GOBLIN). 배율은
+  시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만 20/37), 일반 몬스터는 종마다 상수
+  (`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13)다. 생성기가 시트마다 다른 크기로 그려서(SLIME 220px, GOBLIN 269px) 예전 격자
+  전투 키(88px)의 약 1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서 시트 px 정수)을 고른다. 필드·도감은 이 배율에서
+  나오니 그 `scale` 만 고친다.
+- 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름, 단색 배경이면 `despill`)과 `sheets.ts` 의 `URLS` 한 줄이다.
+  적의 프레임 이름은 `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을
+  넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
+- 단색 배경 시트는 `"despill": True`(또는 0..1 몫)를 켠다: 키로 지우면 외곽선과 배경이 섞인 테두리에 배경색이 남는다(SLIME
+  테두리 텍셀의 33% 가 자홍, GOBLIN 49% 가 파랑, 걷기 시트는 눈 바닥에서 초록 테). 켜면 `load()` 가 빈 곳에서 받은 시트 2px
+  안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
+  `heroWalk`·`slime`·`goblin` 이다(주인공·KING SLIME 은 제 알파가 있어 키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의
+  남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN 은 바깥 외곽선만
+  바뀌었다). 걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
 - 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
   `source.resolution` 2 와 절반 크기의 프레임)라 2배로 그리는 전투 코드가 손대지 않고 1텍셀을 1px 로 그린다. 몸 격자
   (`<키>@body`·`@body-<자세>`)도 프레임에서 같이 구워 `footingOf` 와 statusFx 가 읽는다. 전투원 텍스처의 크기는 `frame.cutWidth`
   가 아니라 `realWidth`·`sprite.width` 로 읽는다(실제 사례: 처치 시트가 몸보다 130px 위에 떴다).
 - 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroField`
-  (`sceneCommon` 의 `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래)다. 시트 주인공에는 장비
-  겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를 쓰지 않고(프레임이 곧 자세다), 상태 시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
+  (옆걸음·옆 서 있기)와 `heroWalk`(아래·위 서 있기 `down0`·`up0` 과 걷기 1~4, 8fps)다(`sheets.ts` 의 `FIELD_WALKS`, `sceneCommon`
+  의 `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 걷기 시트는 hero.png 의 1.56배로 와서
+  1/5 로 묶는다(둘 다 맵 71px. 같은 크기로 다시 받으면 5/16). 맵 주인공 텍스처는 모두 한 크기(두 시트 칸의 큰 변, 지금 80x100)로
+  굽는다(프레임 폭이 다르면 걷는 중 히트박스가 어긋난다). `heroWalk` 가 안 불리거나 영역 지도가 없으면 `heroField` 의 예전
+  down/up 으로 돈다. 시트 주인공에는 장비 겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를 쓰지 않고(프레임이 곧 자세다), 상태
+  시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
 - 주인공 외형(`src/sheetLooks.ts`): `bakeHero` 가 `frameOf` 로 자른 프레임을 다시 칠해 같은 키에 제자리로 굽는다(`put`). 칠할 곳은
   영역 지도(`src/assets/heroRegions/`: 머리·갑옷·가죽·바지·망토와 그 몫)이고, BLUE 와 외형 색의 차이만큼 OKLab 에서 옮겨 명암을
-  지킨다. 주인공 시트를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check` 는 값으로 견준다.
-  어긋난 프레임은 원래 색이고 dev 는 console.error). 타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
-- 보스의 필드·도감(`src/sheetBosses.ts`): 같은 시트를 패커가 `<키>Field`(5/16, 주인공과 같은 배율, 발은 칸 가운데에서 50px 아래)와
-  `<키>Icon`(1/8)으로 다시 묶는다. `idle`·`back` 은 격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고
-  `faceRoamer` 가 걷는 방향으로 고른다(옆은 뒤집음). 칸이 96px 보다 커도 보스 히트박스는 `addRoamer`·마을 TROLL KING 이 칸
-  가운데 기준으로 격자 때의 60x36 을 준다. 도감은 `<키>@icon` 을 1배로 그린다(48px 자리 안).
+  지킨다. 주인공 시트(걷기 시트 포함)를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check`
+  는 값으로 견준다. 어긋난 프레임은 원래 색이고 dev 는 console.error). `heroWalk` 는 전투 짝 프레임이 없어 받은 원본에서 직접
+  분류하고, 더 밝게 온 머리·망토 색(`MATCHED`, `regions.json` 의 `heroWalk.colours`)을 전투 시트 색으로 옮긴다(BLUE 에서도).
+  타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
+- 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
+  같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
+  (SLIME 32, GOBLIN 28)를 시트 px 정수로 맞춘 줄(지금 둘 다 30px 아래)·아이콘은 맵 배율의 절반에 가장 가까운 1/n 이다.
+  `idle`·`back` 은 격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고 `faceRoamer` 가 걷는 방향으로 고른다(옆은
+  뒤집음). 격자의 `<키>-down` 은 시트가 들어갈 때 지운다. 칸이 격자 크기(64·96px)가 아니니 텍스처 크기로 재던 곳(로머 히트박스,
+  동료 그림자, 압도 연기)은 `fieldStance`(대신한 격자의 변과 발 줄)로 잰다. 도감은 `<키>@icon` 을 1배로 그린다(보스 48px, 일반
+  32px 자리 안). 새 일반 몬스터 시트는 `MONSTER_FEET` 한 줄과 `FIELD_URLS`·`ICON_URLS` 한 줄씩이다. 격자를 나눠 쓰던
+  변종(GOLDEN·MAGMA SLIME, CURSED GOBLIN)은 제 시트가 올 때까지 격자다.
 - 시트가 안 불리면(`heroSheetOn`·`fieldHeroOn` 이 거짓) 격자 그림과 예전 동작으로 돈다. 주인공 그림을 쓰는 새 코드는 두 길을
   다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다(dev 서버는 `/_bun/asset/<해시>.png` 로 내보내니 파일 이름이
   아니라 응답 바이트를 `src/assets/sheets/` 의 파일과 견줘 고른다).
@@ -886,13 +909,15 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 ### 적 자세 (`src/foePoses.ts`)
 
 - 자세는 `<key>@hd-<pose>`(`<key>@hd` 와 같은 크기·발 줄·몸 가운데)와 몸 격자 `<key>@body-<pose>` 둘 다 구워진 것만 쓰고
-  `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스는 `POSED_FOES` 한 줄(`{ poses, blow? }`)과
+  `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스·시트 종은 `POSED_FOES` 한 줄(`{ poses, blow? }`)과
   자세마다 두 텍스처다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
 - 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
-  내리치는 종, TROLL KING)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
+  내리치는 종, TROLL KING·GOBLIN)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
+  `"leap"`(몸을 모았다 던지는 종, SLIME)은 PARRY 큐에만 `charge` 이고 돌진부터 `attack` 이다. 일반 종은 CHG·격노가 없어 `rage`
+  를 `poses` 에 넣지 않고, `charge` 는 `blow` 가 `"contact"`·`"leap"` 일 때만 쓰인다.
 - 쥔 자세는 몸이 정지에서 벗어날 때(`letGoOnMove`) 풀고, 행동 끝 안전망(`letGoAfterTail`)은 꼬리 뒤다. `"contact"` 종의 접촉
   정지는 `CONTACT_STOP_*`(BATTLE SPEED 하한 포함)이고 귀가 때 키 큰 그림은 `riseFrom` 이 눌렀다 세운다(그냥 바꾸면 18px 튐).
 - 순간 자세는 자기 행동의 자세까지 이어 쥐고(`flashKept`), `idle2` 는 숨이 바뀌는 순간에만 켠다(`breathShows`. 둘 다 사이에
