@@ -2596,7 +2596,7 @@ export class TownScene extends Phaser.Scene {
       const y = zone.cy + (Math.random() - 0.5) * zone.h * 0.6;
       // 96px art (48 cells) at 1x, in the field's 2px cells: it was 64px art
       // at 1.6x (3.2px cells, 102px), a little bigger and much coarser. Its
-      // sprite sheet's frames where they loaded (sheetBosses.ts), a bigger
+      // sprite sheet's frames where they loaded (sheetMonsters.ts), a bigger
       // cell: the hit box about its middle, as addRoamer sets a boss's
       const sprite = this.roamerGroup.create(x, y, "troll") as Phaser.Physics.Arcade.Sprite;
       sprite.setDepth(10);

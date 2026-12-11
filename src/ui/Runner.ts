@@ -182,7 +182,9 @@ export class FieldRunner {
     this.target = at;
     // a roamer in every way but where it goes: its depth, hit box and hop
     this.sprite = scene.physics.add.sprite(at.x, at.y, texture).setDepth(10);
-    this.sprite.body?.setSize(40, 24).setOffset(12, 32);
+    // about the texture's middle, as addRoamer sets it: 12, 32 on the 64px
+    // grids, and where a sprite sheet's cell of another size would have it
+    this.sprite.body?.setSize(40, 24).setOffset(this.sprite.width / 2 - 20, this.sprite.height / 2);
     hop(scene, this.sprite);
     scene.physics.add.overlap(hero, this.sprite, () => {
       if (this.gone || this.paused()) return;

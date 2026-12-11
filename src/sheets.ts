@@ -60,7 +60,7 @@ const HERO_REST = "atk0";
 const FOE_REST = "idle";
 const FOE_POSES: readonly string[] = ["idle2", "charge", "attack", "hurt", "rage"];
 
-/** The loaded sheet's own texture (preloadSheets, sheetBosses.ts). */
+/** The loaded sheet's own texture (preloadSheets, sheetMonsters.ts). */
 export const sourceKey = (sheet: string): string => `sheet:${sheet}`;
 
 /** A way the hero walks on a map. */
@@ -295,7 +295,7 @@ export function bakeHeroSheets(scene: Phaser.Scene): void {
 export function bakeSheets(scene: Phaser.Scene): void {
   bakeHeroSheets(scene);
   for (const sheet of Object.keys(SHEETS)) {
-    // and not the bosses' map and bestiary sheets, which sheetBosses.ts loads
+    // and not the monsters' map and bestiary sheets, which sheetMonsters.ts loads
     if (sheet === "hero" || sheet === FIELD_SHEET || sheet === WALK_SHEET || !(sheet in URLS)) continue;
     putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`);
     for (const pose of FOE_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);

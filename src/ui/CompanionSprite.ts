@@ -3,12 +3,14 @@ import { GameState } from "../gameState";
 import { TILE } from "../levels";
 import { ENEMIES } from "../monsters";
 import { stepEllipse } from "../pixelart";
+import { fieldStance } from "../sheetMonsters";
 
 // How far behind the hero, along the path the hero actually walked, the
 // companion keeps (gapFor): half the hero's body (its 40px), half the
 // companion's texture at SCALE and a little air, so the two never overlap
 // side by side and a corner is cut the way the hero cut it. A 64px companion
-// keeps 56px back, the TROLL KING (96px) 72px.
+// keeps 56px back, the TROLL KING (96px) 72px; one drawn from a sprite sheet
+// by its cell, packed about the widest of its pictures (sheetMonsters.ts).
 const HERO_HALF = 20;
 const AIR = 4;
 const gapFor = (width: number): number => HERO_HALF + (width * SCALE) / 2 + AIR;
@@ -31,11 +33,14 @@ const besideAt = (gap: number) => [
 // hero's size (64px; the TROLL KING, a giant, 96px as it roams the town). At
 // 0.75 its cells were 1.5px, 1px and 2px columns by turns.
 const SCALE = 1;
-// its shadow: the hero's own (pixelart.ts addGroundShadow) under a 64px
-// texture, in proportion under a bigger one
+// its shadow: the hero's own (pixelart.ts addGroundShadow) under 64px art,
+// in proportion under bigger, its middle SHADOW_RISE over the art's feet
+// line (the bottom row of a grid's texture: 28px under a 64px one's middle).
+// The art's size and feet are fieldStance's: a sprite sheet's cell is not
+// the size of the grid it stands in for, nor are its feet on its bottom row.
 const SHADOW_W = 40;
 const SHADOW_H = 16;
-const SHADOW_DY = 28;
+const SHADOW_RISE = 4;
 // a hop per step while walking, still when the hero stops
 const HOP_PX = 4;
 const HOP_MS = 280;
@@ -63,7 +68,7 @@ export class CompanionSprite {
   private walking = 0;
   // how far behind the hero it keeps and its shadow under it, for its texture
   private gap = gapFor(64);
-  private shadowDy = SHADOW_DY;
+  private shadowDy = 64 / 2 - SHADOW_RISE;
   private readonly calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   private readonly onPostUpdate = (_time: number, delta: number): void => this.step(delta);
 
@@ -164,10 +169,11 @@ export class CompanionSprite {
   // a new companion's texture, its gap behind the hero and its shadow
   private fit(texture: string): void {
     this.sprite.setTexture(texture);
-    const k = (this.sprite.height * SCALE) / 64;
+    const { size, feet } = fieldStance(this.scene, texture);
+    const k = (size * SCALE) / 64;
     this.gap = gapFor(this.sprite.width);
     this.shadow.setSize(SHADOW_W * k, SHADOW_H * k);
-    this.shadowDy = SHADOW_DY * k;
+    this.shadowDy = (feet - SHADOW_RISE * k) * SCALE;
   }
 
   private hop(): number {

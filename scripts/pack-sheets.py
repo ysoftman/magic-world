@@ -20,6 +20,7 @@ import json
 import shutil
 import subprocess
 import sys
+from math import gcd, lcm
 from pathlib import Path
 
 import cv2
@@ -193,7 +194,7 @@ SHEETS: dict[str, dict] = {
     },
 }
 
-# A boss roaming a map (src/sheetBosses.ts): its front, side and back at the
+# A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
 # map hero's 5/16, so the two stand as the sheets draw them beside each other
 # (as the battle has them at 5/8): 88-112px tall, where the 48-cell grids it
 # stands in for were 82-86. Its feet 50px under the cell's middle, where the
@@ -219,6 +220,52 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake"):
         "step": 2,
         "only": BOSS_ICON,
     }
+
+# An ordinary monster roaming a map and in the bestiary (src/sheetMonsters.ts),
+# from the sheet the battle packs above. On a map at half its battle ratio,
+# whatever that is set to (as the hero and the bosses are 5/8 in battle and
+# 5/16 on a map), so the maps keep the sizes the battle gives them beside
+# each other. Its feet about this many px under the cell's middle, where the
+# 32-cell grid it stands in for (64px) had its own: the hit box (sceneCommon
+# addRoamer) is set about that middle, and the "!" of one that has seen the
+# hero stands 40px over it. The SLIME's as its grid's, on the bottom row;
+# the GOBLIN's 4px under its grid's (24), which keeps the sheet's taller back
+# as far under the "!" as the grid's head was.
+MONSTER_FEET = {"slime": 32, "goblin": 28}
+
+
+def off_battle(monster: str, feet: int) -> dict[str, dict]:
+    """The map and bestiary sheets of an ordinary monster, by its battle sheet's ratio."""
+    num, den = SHEETS[monster].get("scale", (NUM, DEN))
+    g = gcd(num, den * 2)
+    num, den = num // g, den * 2 // g
+    return {
+        f"{monster}Field": {
+            **SHEETS[monster],
+            "scale": (num, den),
+            # a cell's sides even, and whole sheet px at the ratio
+            "step": lcm(2, num),
+            "only": BOSS_FIELD,
+            # the nearest that leaves the feet line on a whole sheet px too
+            "feet": round(feet / num) * num,
+        },
+        # Its bestiary icon, centred on its body: its map picture's half, as
+        # the grids' icons are (BestiaryUI ICON_SCALE), to the nearest 1/n,
+        # which packs a cell tight about it whatever the battle's ratio (at
+        # 5/42 a cell's sides were multiples of 10 and the icon sat 3px over
+        # its middle)
+        f"{monster}Icon": {
+            **SHEETS[monster],
+            "flat": BOSS,
+            "scale": (1, round(den * 2 / num)),
+            "step": 2,
+            "only": BOSS_ICON,
+        },
+    }
+
+
+for _monster, _feet in MONSTER_FEET.items():
+    SHEETS.update(off_battle(_monster, _feet))
 
 
 def load(path: Path, despill: float = 0) -> np.ndarray:

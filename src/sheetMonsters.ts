@@ -1,0 +1,128 @@
+import type Phaser from "phaser";
+import flameDrakeFieldUrl from "./assets/sheets/flameDrakeField.png";
+import flameDrakeIconUrl from "./assets/sheets/flameDrakeIcon.png";
+import goblinFieldUrl from "./assets/sheets/goblinField.png";
+import goblinIconUrl from "./assets/sheets/goblinIcon.png";
+import kingFieldUrl from "./assets/sheets/kingField.png";
+import kingIconUrl from "./assets/sheets/kingIcon.png";
+import mossGolemFieldUrl from "./assets/sheets/mossGolemField.png";
+import mossGolemIconUrl from "./assets/sheets/mossGolemIcon.png";
+import packed from "./assets/sheets/sheets.json";
+import slimeFieldUrl from "./assets/sheets/slimeField.png";
+import slimeIconUrl from "./assets/sheets/slimeIcon.png";
+import trollFieldUrl from "./assets/sheets/trollField.png";
+import trollIconUrl from "./assets/sheets/trollIcon.png";
+import { frameOf, put, sourceKey } from "./sheets";
+
+// The monsters that have a sprite sheet, off the battle too: on a map and in
+// the bestiary. Their battle pictures are sheets.ts's; these are the same
+// sheets packed again (scripts/pack-sheets.py "<key>Field", "<key>Icon"):
+//
+// - On a map a monster is drawn as its EnemyDef texture "<key>", and a
+//   roamer of it is turned by sceneCommon's faceRoamer: "<key>" walking down
+//   and stood (its front, the sheet's idle), "<key>-up" walking up (its
+//   back), "<key>-side" walking sideways (the sheet's side, which faces left
+//   as the grids do; mirrored walking right). Put in place of the grids'
+//   "<key>" and "<key>-up", so everything that draws it does with no change
+//   where it is made: the roamers of the fields, the town's meadows and the
+//   ABYSS, the one an OVERRUN knocks out of the grass, the companion behind
+//   the hero and beside it in battle. A grid's "<key>-down" goes (the
+//   GOBLIN's): the sheet's front is "<key>", which mirrors to the way it
+//   walks, where a "-down" would not.
+// - A cell is not the grid's size. A boss's is bigger than its 96px (5/16,
+//   the map hero's scale); a SLIME's and a GOBLIN's, at half their battle
+//   scale, come out about their 64px but not on it. Its feet are where the
+//   grid's were about its middle, and what was sized by the texture (a
+//   roamer's hit box, a companion's shadow and its gap, an OVERRUN's puff)
+//   reads fieldStance: the grid it stands in for and its feet line, so the
+//   box, the hop and the feet stay put.
+// - In the bestiary "<key>@icon", its idle packed small (a boss's at 1/8, a
+//   SLIME's and a GOBLIN's at half their map picture, as the grids' icons
+//   are; BestiaryUI draws it a texel a pixel, not the map picture shrunk).
+//
+// Nothing is baked where a sheet did not load or lacks a frame: the grids'
+// pictures stay, and the monster walks and shows as it always did. The
+// variants that share a grid with one (the golden and the magma slime, the
+// cursed goblin) have no sheet and keep the grid's.
+
+const FIELD_URLS: Readonly<Record<string, string>> = {
+  king: kingFieldUrl,
+  troll: trollFieldUrl,
+  mossGolem: mossGolemFieldUrl,
+  flameDrake: flameDrakeFieldUrl,
+  slime: slimeFieldUrl,
+  goblin: goblinFieldUrl,
+};
+const ICON_URLS: Readonly<Record<string, string>> = {
+  king: kingIconUrl,
+  troll: trollIconUrl,
+  mossGolem: mossGolemIconUrl,
+  flameDrake: flameDrakeIconUrl,
+  slime: slimeIconUrl,
+  goblin: goblinIconUrl,
+};
+const fieldSheet = (monster: string): string => `${monster}Field`;
+const iconSheet = (monster: string): string => `${monster}Icon`;
+// a map texture's suffix for the sheet's frame
+const FIELD_FRAMES: Readonly<Record<string, string>> = { idle: "", back: "-up", side: "-side" };
+// a packed sheet's cell and the empty rows under its feet (sheets.json)
+const PACKED = packed as Readonly<Record<string, { cell: number[]; foot: number }>>;
+// the side of an ordinary monster's grid art (32 cells at ART_PX)
+const GRID_PX = 64;
+
+/** How a monster's map picture stands in its texture (fieldStance). */
+export interface FieldStance {
+  /** the side of the grid art it is or stands in for, in px: 64, a boss's 96 */
+  size: number;
+  /** its feet line, in px under the texture's middle */
+  feet: number;
+}
+// those drawn from a sheet
+const stances = new Map<string, FieldStance>();
+
+/** Queue the monsters' map and bestiary sheets on a scene's loader (BootScene preload). */
+export function preloadMonsterSheets(scene: Phaser.Scene): void {
+  for (const [monster, url] of Object.entries(FIELD_URLS)) scene.load.image(sourceKey(fieldSheet(monster)), url);
+  for (const [monster, url] of Object.entries(ICON_URLS)) scene.load.image(sourceKey(iconSheet(monster)), url);
+}
+
+/** The monsters' map pictures over the grids' and their bestiary icons (BootScene, after the grids). */
+export function bakeMonsterSheets(scene: Phaser.Scene): void {
+  for (const monster of Object.keys(FIELD_URLS)) {
+    // all three or none: a front and a back of two sizes would not turn
+    // (faceRoamer keeps the front for a picture not its size)
+    const frames = Object.keys(FIELD_FRAMES).map((name) => [name, frameOf(scene, fieldSheet(monster), name)] as const);
+    if (frames.every(([, frame]) => frame)) {
+      // the grid it stands in for, read before its picture goes
+      const size = stances.get(monster)?.size ?? gridSize(scene, monster);
+      for (const [name, frame] of frames) if (frame) put(scene, `${monster}${FIELD_FRAMES[name]}`, frame);
+      if (scene.textures.exists(`${monster}-down`)) scene.textures.remove(`${monster}-down`);
+      const { cell, foot } = PACKED[fieldSheet(monster)];
+      stances.set(monster, { size, feet: cell[1] / 2 - foot });
+    }
+    const icon = frameOf(scene, iconSheet(monster), "idle");
+    if (icon) put(scene, `${monster}@icon`, icon);
+  }
+}
+
+const gridSize = (scene: Phaser.Scene, texture: string): number =>
+  scene.textures.exists(texture) ? scene.textures.getFrame(texture).realHeight : GRID_PX;
+
+/**
+ * How the map picture `texture` (an EnemyDef's) stands. A grid's is its
+ * texture: its side, and its feet on the bottom row. One drawn from a sheet
+ * is a cell of another size: the grid it took the place of, and the feet
+ * line the cell was packed about.
+ */
+export function fieldStance(scene: Phaser.Scene, texture: string): FieldStance {
+  const known = stances.get(texture);
+  if (known) return known;
+  const size = gridSize(scene, texture);
+  return { size, feet: size / 2 };
+}
+
+/** The bestiary icon baked off `texture`'s sheet (drawn at 1x), or null where it has none. */
+export function sheetIcon(scene: Phaser.Scene, texture: string): string | null {
+  const key = `${texture}@icon`;
+  return scene.textures.exists(key) ? key : null;
+}

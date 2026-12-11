@@ -45,6 +45,7 @@ import {
 import { PixelText } from "./pixelText";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
+import { fieldStance } from "./sheetMonsters";
 import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk } from "./sheets";
 import { shrineSpent } from "./shrine";
 import { SKILL_SHEET_KEYS } from "./skillFx";
@@ -1321,7 +1322,7 @@ interface Stalk {
  * hopping as it goes (hop); a `boss` is slower. A boss is half as big again by
  * its texture (48 cells, 96px, src/art/monsters.ts), drawn at 1x in the
  * field's 2px cells as every roamer is: it was 64px art at 1.5x, 3px cells.
- * One with a sprite sheet is its sheet's frames instead (sheetBosses.ts).
+ * One with a sprite sheet is its sheet's frames instead (sheetMonsters.ts).
  * The scene keeps it in its roamers, for wanderRoamers and for the fight it
  * starts.
  */
@@ -1337,12 +1338,13 @@ export function addRoamer<K extends string>(
   const y = zone.cy + (Math.random() - 0.5) * zone.h * 0.6;
   const sprite = group.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
   sprite.setDepth(10);
-  // the hit box low in the middle of the art, in proportion to the texture:
-  // a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x. Set about the
-  // texture's middle (the same box on a square texture): a boss drawn from
-  // its sprite sheet is a bigger cell, its feet where the 96px had them about
-  // the middle (sheetBosses.ts), and keeps the box the grid had
-  const k = boss ? 1.5 : sprite.width / 64;
+  // the hit box low in the middle of the art, in proportion to the grid's
+  // texture: a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x. Set
+  // about the texture's middle (the same box on a square texture): one drawn
+  // from its sprite sheet is a cell of another size, its feet where the grid
+  // had them about the middle, and keeps the box of the grid it stands in
+  // for (sheetMonsters.ts fieldStance)
+  const k = boss ? 1.5 : fieldStance(scene, texture).size / 64;
   sprite.body?.setSize(40 * k, 24 * k).setOffset(sprite.width / 2 - 20 * k, sprite.height / 2);
   const roamer: Roamer<K> = {
     sprite,
@@ -1436,8 +1438,8 @@ let alertSfxAt = 0;
 
 // A roamer's picture for the way it walks: `<key>-down` (its front) walking
 // down, `<key>-up` (its back) walking up, `<key>-side` or else `<key>` to the
-// side, mirrored walking right (the art faces left). A boss drawn from its
-// sprite sheet (sheetBosses.ts) has a side and a back, and its `<key>` is its
+// side, mirrored walking right (the art faces left). One drawn from its
+// sprite sheet (sheetMonsters.ts) has a side and a back, and `<key>` is its
 // front, so it stands facing the hero. A kind with no such picture, or one not
 // the size of `<key>` (the hit box, the hop's lift and the feet are set by
 // it), keeps `<key>` and mirrors as before: by its heading's sideways part,
@@ -2302,8 +2304,8 @@ export function meetFoe(
   // while walking), not always to its right
   const v = hero.body?.velocity ?? { x: 1, y: 0 };
   const [ax, ay] = Math.abs(v.x) >= Math.abs(v.y) ? [Math.sign(v.x) || 1, 0] : [0, Math.sign(v.y)];
-  const sprite =
-    roamer?.sprite ?? scene.add.image(hero.x + ax * 40, hero.y + ay * 40, (ENEMIES[kind] ?? ENEMIES.slime).texture).setDepth(10);
+  const texture = (ENEMIES[kind] ?? ENEMIES.slime).texture;
+  const sprite = roamer?.sprite ?? scene.add.image(hero.x + ax * 40, hero.y + ay * 40, texture).setDepth(10);
   // knocked straight away from the hero
   const dx = sprite.x - hero.x;
   const dy = sprite.y - hero.y;
@@ -2319,6 +2321,8 @@ export function meetFoe(
     duration: OVERRUN_FADE_MS,
     onComplete: () => sprite.destroy(),
   });
-  playFx(scene, "fx-poof", endX, endY + sprite.displayHeight / 2 - 4, OVERRUN_PUFF_MS, 1).setDepth(OVERRUN_PUFF_DEPTH);
+  // at its feet: a grid's texture's bottom row, not a sheet's cell's
+  const { feet } = fieldStance(scene, texture);
+  playFx(scene, "fx-poof", endX, endY + feet - 4, OVERRUN_PUFF_MS, 1).setDepth(OVERRUN_PUFF_DEPTH);
   return "overrun";
 }
