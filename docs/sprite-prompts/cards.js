@@ -13,7 +13,7 @@
 // (the outline's blend into it) is the packer's to take out too (its
 // `despill`), so a card asks only for a colour the character has none of.
 //
-// What a generator keeps of a card, by the eight received sheets: the layout,
+// What a generator keeps of a card, by the eleven received sheets: the layout,
 // the frames' order, the background, the gaps, the feet line, and how fine
 // the figure is drawn (the art pixels it is tall). Not its px: it draws the
 // figures to fill the canvas's cells. The first five came about 4 sheet px
@@ -27,6 +27,20 @@
 // received sheet of the size and the fineness wanted (LIKE below): the
 // figure's height beside that sheet's figure (its px a hint), and the art
 // pixels it is drawn tall, which hold at whatever size the sheet comes.
+// Three were asked for that way, beside the GOBLIN's sheet. The WOLF came
+// 277 tall for the 240 asked (asked 0.9 times as tall as that GOBLIN, drawn
+// 1.03 times) and 332 wide, its ears and its tail up where its old grid's
+// wolf was long and low (61 art px by 39), and on no lattice of art pixels:
+// its colour edges are 3 to 8 sheet px apart with no one spacing most met
+// (8 of its 84 patches of 160 px keep a lattice), where the GOBLIN's keep
+// to 6.2 (61 of 77). The BAT came 216 tall for the 180 asked (asked 0.7
+// times as tall as that GOBLIN, drawn 0.8 times) and 359 across its wings,
+// drawn stout: its head and body two fifths of its span where its old
+// grid's were under a third. It keeps a lattice (5.4 sheet px an art pixel,
+// 75 of its 80 patches), so it stands 40 art pixels tall for the 28 asked.
+// The WASP came as tall as asked (288 for the 290, asked 1.1 times as tall
+// as that GOBLIN) and 299 across, on no lattice either (6 of its 90
+// patches), its outline 8 sheet px where the GOBLIN's is 8.6.
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -58,6 +72,25 @@ window.SPRITE_CARDS = (() => {
   const SLIME_BATTLE = 10 / 21;
   const GOBLIN_BATTLE = 5 / 13;
   const HERO_WALK_MAP = 1 / 5;
+  // the WOLF's (pack-sheets.py WOLF_BATTLE), the GOBLIN's ratio: set by its
+  // area and not its height. Its old grid's wolf was long and low (122px by
+  // 78 in battle) and the sheet's stands 332 sheet px by 277, so 1.18 times
+  // the grid's height (1/3) would be 0.91 times its width; at 5/13 it is
+  // 1.42 times its area, 1.19 a side, 107px tall and 128 wide.
+  const WOLF_BATTLE = 5 / 13;
+  // the BAT's (pack-sheets.py BAT_BATTLE): not by its height either. The
+  // sheet's bat is stout, so at 1.18 times its old grid's height (20/63) its
+  // span would be 0.92 times the grid's; at 1/3 it is the map grid's size on
+  // a map (36px tall and 60 across) and 72px tall and 120 across in battle,
+  // 1.24 and 0.97 times the battle grid's.
+  const BAT_BATTLE = 1 / 3;
+  // the WASP's (pack-sheets.py WASP_BATTLE), short of the others' 1.18: 1.04
+  // times its old grid's height, 100px tall and 104 across. A flier's lowest
+  // px hangs at one height whatever its size, so it grows upward only, and
+  // this is the largest ratio that keeps its wings out from under the plate
+  // a pack hangs over its head (at 20/51, the 1.18, the plate is 14px down
+  // on them and the wasp 11px into each neighbour).
+  const WASP_BATTLE = 10 / 29;
   const CANVAS = "1536x1024";
   const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
@@ -66,7 +99,9 @@ window.SPRITE_CARDS = (() => {
   // figure's height on the sheet (pack-sheets.py's cut of its idle or its
   // down0, top to lowest solid px); `art`: that character's old height in art
   // px of the battle grid; `fine`: the art pixels the sheet draws it tall (`h`
-  // by the sheet's art pixel); `k`: screen px its sheet px.
+  // by the sheet's art pixel); `k`: screen px its sheet px; `beside`: the
+  // ratio a new sheet asked for beside it is packed at, where its own is not
+  // that.
   const LIKE = {
     slime: {
       src: `${SHEETS}slime.png`,
@@ -83,6 +118,20 @@ window.SPRITE_CARDS = (() => {
       art: 44,
       fine: 43,
       k: GOBLIN_BATTLE,
+    },
+    // The forest's: the SPIDER and the ORC stand in its packs. On no lattice,
+    // so its `fine` is the 47 it was asked for (its outline as wide as the
+    // GOBLIN's, the head comment). Its own ratio is a flier's, held under a
+    // pack's plate; a walker drawn beside it is packed at the others' 1.18
+    // times its old grid (20/51 for a figure of this sheet's size).
+    wasp: {
+      src: `${SHEETS}wasp.png`,
+      name: "WASP",
+      h: 290,
+      art: 48,
+      fine: 47,
+      k: WASP_BATTLE,
+      beside: 20 / 51,
     },
     golem: {
       src: `${SHEETS}moss-golem.png`,
@@ -103,12 +152,13 @@ window.SPRITE_CARDS = (() => {
   // px of the battle grid, the figure in ref/<id>.png; a map grid's px are two
   // of them): its height on the sheet to the nearest 10 (`part`: of a sheet
   // whose rows are lower than IMAGE 2's), the art pixels it is drawn tall, its
-  // height on the screen at that sheet's ratio, and the words for it.
+  // height on the screen at that sheet's ratio (or the one a sheet beside it
+  // is packed at, `beside`), and the words for it.
   const sized = (art, like, part = 1) =>
     round10((art / like.art) * like.h * part);
   const fineness = (art, like) => Math.round((art / like.art) * like.fine);
   const shown = (art, like) =>
-    `약 ${Math.round((art / like.art) * like.h * like.k)}px`;
+    `약 ${Math.round((art / like.art) * like.h * (like.beside ?? like.k))}px`;
   const times = (r) =>
     Math.abs(r - 1) < 0.05
       ? "as tall as"
@@ -125,9 +175,10 @@ window.SPRITE_CARDS = (() => {
     "IMAGE 1 (attached) shows its colours: the game's small low-resolution picture of it, its main colours as swatches under it (no limit, only its colour identity).";
   const twinSheet = (like, twin) =>
     `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Draw the very same ${twin.thing}, its body, poses, layout, size, drawing style and pixel density, only ${twin.how}.`;
-  // An art pixel in sheet px: the hero's 4.5 to 5, its walk's and the SLIME's
-  // 5.5, the GOBLIN's 6.2, the KING SLIME's about 6, the FLAME DRAKE's 7 to
-  // 8, the TROLL KING's and the MOSS GOLEM's 10. A generator sets the px (the
+  // An art pixel in sheet px: the hero's 4.5 to 5, the BAT's 5.4, the hero's
+  // walk's and the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
+  // the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10 (the
+  // WOLF's and the WASP's sheets keep to none). A generator sets the px (the
   // head comment), so a card names the art pixels its standing figure is tall
   // instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
   // 46 art pixels for the 72 to 85 of their old grids) would be some 20 tall
@@ -158,10 +209,15 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all six sheets that have one (pack-sheets.py
+  // the background came on all nine sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
+  // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
+  // figure that came in another green than the background's stays in the
+  // game. The WASP's sheet drew a far wing's sliver between its two wings and
+  // the gaps between its legs so (23 texels of its battle frames); the
+  // WOLF's kept 81 sheet px of green further in than the 2, in 12 places.
   const background = (bg) =>
-    `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
+    `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. Every gap inside a figure (between its wings, between its legs, under an arm) is that same flat ${bg} right up to the outline, never a darker or mixed shade of it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
   const NO_EFFECTS =
     "NO EFFECTS: no slash trails, fire, breath, sparks, magic, dust, speed lines, ground shadows, text or watermark.";
 
@@ -472,12 +528,14 @@ window.SPRITE_CARDS = (() => {
 
   // ---- the received sheet a foe's IMAGE 2 is. An ordinary monster's is an
   // ordinary monster's, not a boss's: the monsters of a field stand together
-  // in a pack, and the two received are near each other in fineness (40 and
-  // 43 art pixels tall, 5.5 and 6.2 px an art pixel) and keep their figures
-  // apart (78 px or more), where the bosses' sheets draw up to 10 px an art
-  // pixel and stand as close as 8 to 30. A body of one mass (jelly, flame)
-  // after the SLIME's, one with parts (limbs, wings, a weapon) after the
-  // GOBLIN's, the richer drawing.
+  // in a pack, and the SLIME's and the GOBLIN's are near each other in
+  // fineness (40 and 43 art pixels tall, 5.5 and 6.2 px an art pixel) and
+  // keep their figures apart (78 px or more), where the bosses' sheets draw
+  // up to 10 px an art pixel and stand as close as 8 to 30. A body of one
+  // mass (jelly, flame) after the SLIME's, one with parts (limbs, wings, a
+  // weapon) after the GOBLIN's, the richer drawing. The forest's two after
+  // the WASP's, which they stand beside in a pack (pack.ts FIELD_FOES): it
+  // came smoother than the GOBLIN's, on no lattice.
   const styled = (key, c) => ({ like: LIKE[key], ...c });
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
@@ -608,53 +666,64 @@ window.SPRITE_CARDS = (() => {
       attack: "club swung down in front",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. CURSED GOBLIN 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
+    // A flier's frames are packed about their whole spans, each on its own
+    // lowest row (pack-sheets.py `flat`): a wing's tip is no foot.
+    foe({
+      ...MONSTER,
+      id: "bat",
+      ko: "박쥐 (동굴)",
+      en: "BAT",
+      have: `${SHEETS}bat.png`,
+      h: 220,
+      battle: BAT_BATTLE,
+      map: BAT_BATTLE / 2,
+      bg: "#00FF00",
+      move: "flying",
+      look: "a purple bat: wide spread wings, a round furry body, pointed ears, yellow eyes, two small fangs",
+      plan: "A bat: a round body between two wings, tiny feet, no arms, no human body. It hovers: its body at the same height in every frame.",
+      charge: "wings raised high, body pulled back",
+      attack: "diving forward, fangs bared",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옛 그림보다 몸통이 통통하게 와서(머리·몸이 날개폭의 2/5) 게임 안 크기는 키가 아니라 날개폭과 맵 그림 크기로 맞췄습니다(전투 1/3).",
+    }),
+    // Its leap (attack) came drawn 25 sheet px off the row's feet line, and
+    // the packer keeps it there (its top row on one ground line, `ground`).
+    foe({
+      ...MONSTER,
+      id: "wolf",
+      ko: "늑대 (마을 들판)",
+      en: "WOLF",
+      have: `${SHEETS}wolf.png`,
+      h: 280,
+      battle: WOLF_BATTLE,
+      map: WOLF_BATTLE / 2,
+      bg: "#00FF00",
+      look: "a grey wolf with a purple-blue tint, side on: shaggy fur, a pale muzzle and chest, a black nose, a narrowed yellow eye, bared fangs, a bushy tail",
+      plan: "A wolf on four legs: no human body, no clothes.",
+      charge: "crouched low, hackles up",
+      attack: "leaping forward, jaws open",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 길고 낮던 옛 그림과 몸 비율이 달라 게임 안 크기는 키가 아니라 면적으로 맞췄습니다(전투 5/13, 고블린과 같은 배율). 도약(attack)은 땅에서 뜬 채로 와서 전투에서도 그만큼 떠서 덮칩니다.",
+    }),
+    // Its frames are packed about their whole spans, a row's on one line
+    // (pack-sheets.py `flat` and `ground`): it stands on nothing.
+    foe({
+      ...MONSTER,
+      id: "wasp",
+      ko: "말벌 (숲)",
+      en: "WASP",
+      have: `${SHEETS}wasp.png`,
+      h: 290,
+      battle: WASP_BATTLE,
+      map: WASP_BATTLE / 2,
+      bg: "#00FF00",
+      move: "flying",
+      look: "a chubby wasp: yellow and black striped body, big black visor eyes with a shine, short antennae, a stinger, pale blue veined wings drawn fully opaque",
+      plan: "An insect: head, thorax and striped abdomen, six thin legs, two wings; no human body. It hovers: its body at the same height in every frame.",
+      charge: "abdomen curled under, stinger pulled back",
+      attack: "stinger thrust forward",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 나는 몬스터는 커지는 만큼 위로만 자라 무리의 머리 위 판에 닿으므로 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.04배). SILVER WASP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+    }),
     foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "bat",
-        ko: "박쥐 (동굴)",
-        en: "BAT",
-        art: 29,
-        bg: "#00FF00",
-        move: "flying",
-        look: "a purple bat: wide spread wings, a round furry body, pointed ears, yellow eyes, two small fangs",
-        plan: "A bat: a round body between two wings, tiny feet, no arms, no human body. It hovers: its body at the same height in every frame.",
-        charge: "wings raised high, body pulled back",
-        attack: "diving forward, fangs bared",
-      }),
-    ),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "wolf",
-        ko: "늑대 (동굴·마을 들판)",
-        en: "WOLF",
-        art: 39,
-        bg: "#00FF00",
-        look: "a grey wolf with a purple-blue tint, side on: shaggy fur, a pale muzzle and chest, a black nose, a narrowed yellow eye, bared fangs, a bushy tail",
-        plan: "A wolf on four legs: no human body, no clothes.",
-        charge: "crouched low, hackles up",
-        attack: "leaping forward, jaws open",
-      }),
-    ),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "wasp",
-        ko: "말벌 (숲)",
-        en: "WASP",
-        art: 48,
-        bg: "#00FF00",
-        move: "flying",
-        look: "a chubby wasp: yellow and black striped body, big black visor eyes with a shine, short antennae, a stinger, pale blue veined wings drawn fully opaque",
-        plan: "An insect: head, thorax and striped abdomen, six thin legs, two wings; no human body. It hovers: its body at the same height in every frame.",
-        charge: "abdomen curled under, stinger pulled back",
-        attack: "stinger thrust forward",
-        note: "SILVER WASP 는 '변종' 카드로 따로 뽑습니다.",
-      }),
-    ),
-    foe(
-      styled("goblin", {
+      styled("wasp", {
         ...MONSTER,
         id: "spider",
         ko: "거미 (숲)",
@@ -669,7 +738,7 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("goblin", {
+      styled("wasp", {
         ...MONSTER,
         id: "orc",
         ko: "오크 (숲)",
@@ -795,19 +864,16 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("goblin", {
-        ...VARIANT,
+      recoloured("wasp", "wasp", {
         id: "silverWasp",
         ko: "실버 말벌 (숲 희귀종)",
         en: "SILVER WASP",
-        art: 48,
         bg: "#00FF00",
         move: "flying",
         look: "the forest's rare silver wasp: a chubby wasp in polished steel silver with near-black bands, big black visor eyes with a shine, short antennae, a stinger, pale blue glassy wings drawn fully opaque",
         plan: "The WASP in silver: the same insect (head, thorax and striped abdomen, six thin legs, two wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
         charge: "abdomen curled under, stinger pulled back",
         attack: "stinger thrust forward",
-        note: baseNote("WASP"),
       }),
     ),
     foe(
