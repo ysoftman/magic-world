@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import batFieldUrl from "./assets/sheets/batField.png";
+import batIconUrl from "./assets/sheets/batIcon.png";
 import flameDrakeFieldUrl from "./assets/sheets/flameDrakeField.png";
 import flameDrakeIconUrl from "./assets/sheets/flameDrakeIcon.png";
 import goblinFieldUrl from "./assets/sheets/goblinField.png";
@@ -12,6 +14,11 @@ import slimeFieldUrl from "./assets/sheets/slimeField.png";
 import slimeIconUrl from "./assets/sheets/slimeIcon.png";
 import trollFieldUrl from "./assets/sheets/trollField.png";
 import trollIconUrl from "./assets/sheets/trollIcon.png";
+import waspFieldUrl from "./assets/sheets/waspField.png";
+import waspIconUrl from "./assets/sheets/waspIcon.png";
+import wolfFieldUrl from "./assets/sheets/wolfField.png";
+import wolfIconUrl from "./assets/sheets/wolfIcon.png";
+import { ENEMIES } from "./monsters";
 import { frameOf, put, sourceKey } from "./sheets";
 
 // The monsters that have a sprite sheet, off the battle too: on a map and in
@@ -30,20 +37,21 @@ import { frameOf, put, sourceKey } from "./sheets";
 //   GOBLIN's): the sheet's front is "<key>", which mirrors to the way it
 //   walks, where a "-down" would not.
 // - A cell is not the grid's size. A boss's is bigger than its 96px (5/16,
-//   the map hero's scale); a SLIME's and a GOBLIN's, at half their battle
-//   scale, come out about their 64px but not on it. Its feet are where the
+//   the map hero's scale); an ordinary monster's, at half its battle scale,
+//   comes out about its 64px but not on it. Its feet are where the
 //   grid's were about its middle, and what was sized by the texture (a
 //   roamer's hit box, a companion's shadow and its gap, an OVERRUN's puff)
 //   reads fieldStance: the grid it stands in for and its feet line, so the
-//   box, the hop and the feet stay put.
-// - In the bestiary "<key>@icon", its idle packed small (a boss's at 1/8, a
-//   SLIME's and a GOBLIN's at half their map picture, as the grids' icons
+//   box, the hop and the feet stay put. A flier's picture hangs over that
+//   line, as its grid did: its ground is the grid's bottom row (`flies`).
+// - In the bestiary "<key>@icon", its idle packed small (a boss's at 1/8, an
+//   ordinary monster's at half its map picture, as the grids' icons
 //   are; BestiaryUI draws it a texel a pixel, not the map picture shrunk).
 //
 // Nothing is baked where a sheet did not load or lacks a frame: the grids'
 // pictures stay, and the monster walks and shows as it always did. The
 // variants that share a grid with one (the golden and the magma slime, the
-// cursed goblin) have no sheet and keep the grid's.
+// cursed goblin, the silver wasp) have no sheet and keep the grid's.
 
 const FIELD_URLS: Readonly<Record<string, string>> = {
   king: kingFieldUrl,
@@ -52,6 +60,9 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   flameDrake: flameDrakeFieldUrl,
   slime: slimeFieldUrl,
   goblin: goblinFieldUrl,
+  bat: batFieldUrl,
+  wasp: waspFieldUrl,
+  wolf: wolfFieldUrl,
 };
 const ICON_URLS: Readonly<Record<string, string>> = {
   king: kingIconUrl,
@@ -60,6 +71,9 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   flameDrake: flameDrakeIconUrl,
   slime: slimeIconUrl,
   goblin: goblinIconUrl,
+  bat: batIconUrl,
+  wasp: waspIconUrl,
+  wolf: wolfIconUrl,
 };
 const fieldSheet = (monster: string): string => `${monster}Field`;
 const iconSheet = (monster: string): string => `${monster}Icon`;
@@ -74,7 +88,7 @@ const GRID_PX = 64;
 export interface FieldStance {
   /** the side of the grid art it is or stands in for, in px: 64, a boss's 96 */
   size: number;
-  /** its feet line, in px under the texture's middle */
+  /** its feet line, in px under the texture's middle; a flier's the ground it hovers over, under its picture */
   feet: number;
 }
 // those drawn from a sheet
@@ -98,12 +112,18 @@ export function bakeMonsterSheets(scene: Phaser.Scene): void {
       for (const [name, frame] of frames) if (frame) put(scene, `${monster}${FIELD_FRAMES[name]}`, frame);
       if (scene.textures.exists(`${monster}-down`)) scene.textures.remove(`${monster}-down`);
       const { cell, foot } = PACKED[fieldSheet(monster)];
-      stances.set(monster, { size, feet: cell[1] / 2 - foot });
+      // A flier's cell is packed about its picture's lowest row, which is not
+      // where it stands: its grid hung over its texture's bottom row, and the
+      // ground under it (a companion's shadow, an OVERRUN's puff) stays there.
+      stances.set(monster, { size, feet: flies(monster) ? size / 2 : cell[1] / 2 - foot });
     }
     const icon = frameOf(scene, iconSheet(monster), "idle");
     if (icon) put(scene, `${monster}@icon`, icon);
   }
 }
+
+// whether the monster drawn under `texture` flies (monsters.ts `flying`)
+const flies = (texture: string): boolean => Object.values(ENEMIES).some((e) => e.texture === texture && e.flying);
 
 const gridSize = (scene: Phaser.Scene, texture: string): number =>
   scene.textures.exists(texture) ? scene.textures.getFrame(texture).realHeight : GRID_PX;

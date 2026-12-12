@@ -82,6 +82,24 @@
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
+  "bat": {
+    "cell": [140, 120],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "wasp": {
+    "cell": [140, 140],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
+  "wolf": {
+    "cell": [160, 140],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
   "kingField": {
     "cell": [110, 120],
     "foot": 10,
@@ -150,6 +168,42 @@
   },
   "goblinIcon": {
     "cell": [30, 30],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "batField": {
+    "cell": [64, 72],
+    "foot": 30,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "batIcon": {
+    "cell": [32, 22],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "waspField": {
+    "cell": [70, 80],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "waspIcon": {
+    "cell": [26, 28],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "wolfField": {
+    "cell": [80, 70],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "wolfIcon": {
+    "cell": [36, 32],
     "foot": 2,
     "cols": 8,
     "frames": ["idle"]

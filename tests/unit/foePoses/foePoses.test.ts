@@ -52,7 +52,7 @@ describe("pose keys", () => {
   });
 
   test("only what enrages is drawn in its rage: a boss or a giant, no ordinary species", () => {
-    for (const kind of ["slime", "goblin"]) expect(POSED_FOES[kind]?.poses).not.toContain("rage");
+    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf"]) expect(POSED_FOES[kind]?.poses).not.toContain("rage");
   });
 });
 
@@ -77,9 +77,27 @@ describe("blowPoses", () => {
     expect(blowPoses("goblin")).toEqual(blowPoses("troll"));
   });
 
+  test("the WASP as the SLIME: drawn up for the draw-back alone, flat and jaws first from the dash on", () => {
+    expect(POSED_FOES.wasp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.wasp?.blow).toBe("leap");
+    expect(blowPoses("wasp")).toEqual(blowPoses("slime"));
+  });
+
+  test("the WOLF as the SLIME: crouched for the draw-back alone, its leap from the dash on", () => {
+    expect(POSED_FOES.wolf?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.wolf?.blow).toBe("leap");
+    expect(blowPoses("wolf")).toEqual(blowPoses("slime"));
+  });
+
+  test("the BAT as the SLIME: its wings thrown up for the draw-back alone, its dive from the dash on", () => {
+    expect(POSED_FOES.bat?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.bat?.blow).toBe("leap");
+    expect(blowPoses("bat")).toEqual(blowPoses("slime"));
+  });
+
   test("a species with no poses as the default (holdPose does nothing for it)", () => {
-    expect(POSED_FOES.bat).toBeUndefined();
-    expect(blowPoses("bat")).toEqual(blowPoses("king"));
+    expect(POSED_FOES.spider).toBeUndefined();
+    expect(blowPoses("spider")).toEqual(blowPoses("king"));
   });
 });
 

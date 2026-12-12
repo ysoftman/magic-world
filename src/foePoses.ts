@@ -8,8 +8,11 @@
 // - "<key>@hd-<pose>": the battle texture, as "<key>@hd" is (battleHd.ts):
 //   the size of the art (96x96 for a boss's 48 cells), a texel a cell, its
 //   lowest opaque row and its body's middle across where "<key>@hd" has
-//   them. So setTexture() alone swaps it: the sprite keeps its size, origin,
-//   feet, scale, angle and tint, and no tween of it (a lunge, a throb, the
+//   them; or, off a sheet packed a row's frames to one line (pack-sheets.py
+//   `ground`), that row as far over the line as the sheet drew it: the
+//   WASP's dart ends 6px up and the WOLF's leap 9, in the air. So
+//   setTexture() alone swaps it: the sprite keeps its size, origin, feet,
+//   scale, angle and tint, and no tween of it (a lunge, a throb, the
 //   breathing, battleIdle's lean) is touched.
 // - "<key>@body-<pose>": the pose's own 48-cell grid at ART_PX, what reads
 //   the body (footingOf, statusFx.ts's repaints) reads for it (battleHd.ts
@@ -72,6 +75,12 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   slime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // its club over its head as it runs in, brought down as it lands
   goblin: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
+  // its wings thrown up as it draws back, folded behind it as it dives in jaws first
+  bat: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // drawn up with its wings high as it draws back, flat and jaws first as it darts in
+  wasp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // crouched low as it draws back, leaping jaws first as it goes
+  wolf: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
 };
 
 /**

@@ -77,6 +77,115 @@ TROLL_BATTLE = (20, 37)
 # none of the fill of its hurt's pale blue ticks at all).
 SLIME_BATTLE = (10, 21)
 GOBLIN_BATTLE = (5, 13)
+# The BAT's battle frames, a flier's. The sheet's bat is drawn stout, its
+# head and body two fifths of its span (359 sheet px, 216 tall with its
+# ears) where the 64-cell grid's were under a third of 124px, 58 tall. So
+# not by its height alone, as the SLIME and the GOBLIN were set: at 1.18
+# times the grid's (20/63: 69px tall) its span is 0.92 times the grid's
+# (114px), its outline 3px by the median where the hero's and the GOBLIN's
+# are 4, and on a map (half this, off_battle) it is 34px tall and 57 wide,
+# under the map grid's 36 and 62, which was drawn larger than the battle
+# grid's half. At 1/3 it hovers 72px tall and 120 wide, 1.24 and 0.97 times
+# the battle grid's, its outline 4px, and on a map it is the map grid's size
+# (36 and 60); a screen px is 3 sheet px a side, whole (6 on a map, 12 in
+# its icon). In a pack of five (FOE_XS, 108px apart) its wings are 6px into
+# each neighbour's, the grid's 8. The steps over: 5/14 is 77px and 128
+# (1.33 times the height, 10px into each neighbour), 5/13 83 and 138 (a head
+# as big as the GOBLIN's body, 15px).
+# `flat`, every frame centred on its span: a frame's lowest eighth, where
+# the feet are looked for, holds a wing in four of the battle's six, and set
+# on that its body stood 18 sheet px (6px) to a side from idle to idle2, every
+# breath, and 47 (16px) in its hurt. On the span they are 3.5 and 14 (1 and
+# 5px), and its wind-up (charge) and its dive (attack) lead 22 and 32 (7 and
+# 11px) toward the hero. Each frame on its own lowest row, as the battle
+# hangs a flier by it (BattleScene FLY_LIFT, y 392 at rest): the wind-up's
+# body rides 26 sheet px (9px) higher than at rest, its legs let down, the
+# hurt's 12 (4px) lower. Hung on the top row's one line (`ground`) the
+# wind-up, drawn 18 sheet px up the sheet, rose 6px more and its dive sank 2.
+# The tallest it gets is that wind-up at its blow's cue (BattleScene
+# FOE_REAR_SHAPE): 90px, 98 as it rears, its wing's tip at y 288 at the
+# highest of its hover, under the foe window (to y 202) and, in a pack,
+# across its own plate (y 286..310) for that cue, as the GOBLIN's club is.
+# Its ears at rest hover at y 312..323, under that plate, whose stack (chip
+# and mark) starts at y 234 (FoePlates STACK_TOP_MIN 208).
+# `despill`: of the texels within two of the empty, 506 of its 8873 kept the
+# sheet's green by over 0.1 (its outline is near black, so most of the green
+# left in it is dark: 1956 texels move by over 4 levels of 255, (1, 29, 11)
+# to (1, 9, 11) on average); 2 with it. Nothing inside the rim moves, nor
+# any of the 126 white texels of its fangs and its hurt's ticks.
+BAT_BATTLE = (1, 3)
+# The WASP's battle frames, a flier's, short of the 1.18 the SLIME and the
+# GOBLIN were set to: 1.04 times its 64-cell grid's height (96px, 112 wide
+# with its wings spread to the camera), 100px and 104 at rest, 118 across in
+# its dart. A flier's lowest pixel hangs 64px over the ground whatever its
+# size (BattleScene FLY_LIFT, y 392), so all it grows by goes on its top,
+# and a pack's plate has nowhere to go over it: the plate's stack keeps from
+# y 208 down (FoePlates STACK_TOP_MIN), where the grid's head at y 296 had it
+# already, and a higher head has the plate moved down onto it. At 20/51 (1.18:
+# 113px and 119 wide) the plate is 14px down on the wing, 61 texels of the
+# stand under it at rest and 271 at the top of its hover (8px, every 2.2s),
+# and the wasp is 11px into each neighbour in a pack of five (FOE_XS, 108px
+# apart; the grid's 4); at 10/27 (1.11) none at rest, 104 at the hover's top.
+# This is the largest 20/n that keeps the wing out from under the plate: its
+# tip (y 292 at rest) comes up to the plate's rim (to y 284) at the hover's
+# top, two rows of it (22 texels at the most) under the rim as it leans in
+# with its gauge near full, and it is into no neighbour. Its outline 2.8px
+# (8 sheet px; by that measure the hero's is 4.3, the GOBLIN's 3.3 and the
+# SLIME's 5.2). The tallest it gets is its raised wings at its blow's cue
+# (charge: 325 sheet px, 112px, drawn up x1.1 and leant back, BattleScene
+# FOE_REAR_SHAPE): their top at y 260 at the highest of its hover (267 seen),
+# under the foe window (to y 202); in a pack they cross its own plate for
+# that cue, as the GOBLIN's club does.
+# `flat`, every frame centred on its whole span: it stands on nothing, and
+# set on its lowest eighth (a sting's tip, a leg's) its body was 12px left
+# of the cell's middle at rest, 18 in its wind-up and 5 in its dart, which so
+# fell back 7px from the hero as it struck, in a cell 20px wider. On its span
+# the body keeps within 4px, the dart's 3 toward the hero. `ground`, a row's
+# frames on one line: the sheet draws a row's bodies at one height, the
+# dart's legs 19 sheet px over the line the stands' stings end on and the
+# side's 46. Each on its own lowest row, the dart's body sank 7px as it
+# struck and, on a map, its side's head 8px as it turned.
+# `despill`: of the 12443 opaque texels within two of the empty, 662 kept the
+# sheet's green by over 0.1; 5 with it. 3175 texels move by over 4 levels of
+# 255, all but one in that rim and 3162 of them its near-black outline's;
+# none of its wings' pale blue does (144, 177, 219 on average before and
+# after), nor does the key take any of it (the nearest wing texel is 0.66
+# from the green, the key's edge 0.5). The 23 that stay green, 18 of them
+# further in than the rim, are the sheet's own: a sliver of a far wing drawn
+# green between the two of the charge (9 texels, at the cue) and the gaps
+# between its legs (14).
+WASP_BATTLE = (10, 29)
+# The WOLF's battle frames, at the GOBLIN's ratio: the two sheets are drawn to
+# one size (their outlines 10 and 11 sheet px by one measure, 3.8 and 4.2px
+# here; the hero's 4.4). Not by its height alone, as the SLIME and the GOBLIN
+# were set: its 64-cell grid was a wolf drawn long and low (122px wide and 78
+# tall in battle), the sheet's stands compact with its ears and its tail up
+# (332 sheet px wide and 277 tall), so 1.18 times the grid's height (1/3: 92px
+# tall and 111 wide) is 0.91 times its width and 1.06 times its area, where
+# the SLIME and the GOBLIN came out 1.27 and 1.7 times their grids' areas:
+# under both of them (105 and 104px), the smallest thing in a fight, its
+# outline 3.3px. At 5/13 it stands 107px tall and 128 wide, 1.37 and 1.05
+# times the grid's, 1.42 times its area (1.19 a side, what the others' heights
+# are): as tall as the two to its ears and the longest of the three, as its
+# grid was. The steps either side: 10/27 is 103px and 123 (1.31 times the
+# area), 2/5 is 111 and 133 (1.53). It is fought alone (the town's meadows,
+# the ABYSS: no field's pack has one, pack.ts FIELD_FOES), so its 128px meet
+# no neighbour's. The tallest it gets is its hurt's ticks, 109px over its
+# feet, and its leap's ears, 108: their top at y 343 with its breath and at
+# y 332 as its dash leans it in (measured over three fights), far under the
+# foe window (to y 202).
+# `ground`: the top row's frames on one ground line, so its leap (attack) is
+# the 25 sheet px (10px) off the ground it is drawn at, its head as high as
+# it stands; on its own lowest row, a hind paw, it dived 10px under that. The
+# row under it each on its own (`own`, all four): its rage ends on that row's
+# median, its hurt, side and back 1 sheet px under, 4 over and 6 under it.
+# `flat` for the leap: set on the feet under it, that one hind paw, it was
+# 43px ahead of the others in a cell 240px wide (160 with it).
+# `despill`: of the texels within two of the empty, 2030 of its 12204 kept
+# the sheet's green by over 0.1; 2 with it. Only the rim's green moves: none
+# of the 397 white texels of its fangs and its hurt's ticks, nor of its eyes'
+# 155 yellow, by over 4 levels of 255.
+WOLF_BATTLE = (5, 13)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -192,6 +301,36 @@ SHEETS: dict[str, dict] = {
         "scale": GOBLIN_BATTLE,
         "despill": True,
     },
+    "bat": {
+        "file": "bat.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "flat": BOSS,
+        "scale": BAT_BATTLE,
+        "despill": True,
+    },
+    "wasp": {
+        "file": "wasp.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "flat": BOSS,
+        "scale": WASP_BATTLE,
+        "despill": True,
+    },
+    "wolf": {
+        "file": "wolf.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "own": ["hurt", "rage", "side", "back"],
+        "flat": ["attack"],
+        "scale": WOLF_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -231,7 +370,20 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake"):
 # hero stands 40px over it. The SLIME's as its grid's, on the bottom row;
 # the GOBLIN's 4px under its grid's (24), which keeps the sheet's taller back
 # as far under the "!" as the grid's head was.
-MONSTER_FEET = {"slime": 32, "goblin": 28}
+# The WOLF's as its grid's (24, the bottom of its paws; 25 at its 5/26, whole
+# sheet px): the hit box ends on its paws as it did, and its ears stand 28-29px
+# over the middle where the grid's front and back had them at 32 and 30.
+# The BAT's as its grid's too, which is no ground line: a flier's grid hung
+# over its texture's bottom row, its lowest row 6px under the middle (y 2..38
+# of 64), and so does the sheet's, its ears 30px over the middle as the
+# grid's were (34 seen from the side: 10 and 6px under the "!"). 6 at its
+# 1/6, where every whole px is whole sheet px.
+# The WASP's as its grid's, a flier's too (its legs' ends 28px under the
+# middle, y 12..60 of 64): 30 at its 5/29, whole sheet px, the sting's tip 2px
+# under where the grid's legs ended and the wing's tip 20px over the middle,
+# where the grid's antennae were (20px under the "!"). Its side, level with
+# them (`ground`), ends 22px under the middle.
+MONSTER_FEET = {"slime": 32, "goblin": 28, "bat": 6, "wasp": 28, "wolf": 24}
 
 
 def off_battle(monster: str, feet: int) -> dict[str, dict]:

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { BATTLE_BODIES } from "./art/monsters";
 import { poseSourceOf } from "./foePoses";
 import { ART_PX, scale2x, texelsOf } from "./pixelart";
+import { sheetBody } from "./sheets";
 
 // The battle draws its fighters at 2x, so a cell of their 32-cell art (48 for
 // a boss or giant), ART_PX in the texture, is 4px on screen where the field
@@ -169,12 +170,15 @@ export function battleTexture(scene: Phaser.Scene, key: string): string {
 
 /**
  * The art a battle texture stands for: "<key>@hd"'s <key>, or "<key>@body"
- * where its field art is another drawing (BATTLE_BODIES, art/monsters.ts);
+ * where its field art is another drawing, the WASP's a map sheet's when
+ * that loads alone (BATTLE_BODIES, art/monsters.ts), or a sprite sheet drew
+ * it (sheets.ts sheetBody, for a sheet's species not in BATTLE_BODIES: its
+ * map picture is a cell of another size);
  * a foe's pose "<key>@hd-<pose>" its own grid, "<key>@body-<pose>"
  * (foePoses.ts); any other key as it is.
  */
 export function battleSource(key: string): string {
   if (!key.endsWith(HD)) return poseSourceOf(key) ?? key;
   const base = key.slice(0, -HD.length);
-  return BATTLE_BODIES.has(base) ? `${base}${BODY}` : base;
+  return BATTLE_BODIES.has(base) || sheetBody(base) ? `${base}${BODY}` : base;
 }

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import batUrl from "./assets/sheets/bat.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import goblinUrl from "./assets/sheets/goblin.png";
 import heroUrl from "./assets/sheets/hero.png";
@@ -9,6 +10,8 @@ import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import packed from "./assets/sheets/sheets.json";
 import slimeUrl from "./assets/sheets/slime.png";
 import trollUrl from "./assets/sheets/troll.png";
+import waspUrl from "./assets/sheets/wasp.png";
+import wolfUrl from "./assets/sheets/wolf.png";
 import { ART_PX, readableCanvas } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
@@ -46,6 +49,9 @@ const URLS: Readonly<Record<string, string>> = {
   flameDrake: flameDrakeUrl,
   slime: slimeUrl,
   goblin: goblinUrl,
+  bat: batUrl,
+  wasp: waspUrl,
+  wolf: wolfUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 
@@ -204,13 +210,26 @@ export function frameOf(scene: Phaser.Scene, sheet: string, name: string, tint =
   return canvas;
 }
 
-// one battle picture and the body read for it
-function putFighter(scene: Phaser.Scene, sheet: string, name: string, picture: string, body: string): void {
+// one battle picture and the body read for it; whether both are the sheet's now
+function putFighter(scene: Phaser.Scene, sheet: string, name: string, picture: string, body: string): boolean {
   const frame = frameOf(scene, sheet, name);
-  if (!frame) return;
+  if (!frame) return false;
   put(scene, picture, frame, SHEET_RES);
   put(scene, body, bodyOf(frame));
+  return [picture, body].every((key) => scene.textures.exists(key) && scene.textures.get(key) === made.get(key));
 }
+
+// The foes whose plain battle picture a sheet drew (bakeSheets). Each one's
+// body is the sheet's too, under "<key>@body", whatever its grids were. For
+// a species given a sheet whose grids keep no body of their own
+// (art/monsters.ts BATTLE_BODIES): the battle reads such a one's body off
+// its field art, and with a sheet that is the map's cell, another size at
+// another scale (the WASP's feet stood 10px off, before its grid had a
+// body). Every sheet's species is in BATTLE_BODIES too by now.
+const sheetFoes = new Set<string>();
+
+/** Whether `key`'s plain battle picture is a sheet's frame, its body under "<key>@body" (battleHd.ts battleSource). */
+export const sheetBody = (key: string): boolean => sheetFoes.has(key);
 
 // `frame` mirrored left to right
 function mirrored(frame: HTMLCanvasElement): HTMLCanvasElement {
@@ -297,7 +316,9 @@ export function bakeSheets(scene: Phaser.Scene): void {
   for (const sheet of Object.keys(SHEETS)) {
     // and not the monsters' map and bestiary sheets, which sheetMonsters.ts loads
     if (sheet === "hero" || sheet === FIELD_SHEET || sheet === WALK_SHEET || !(sheet in URLS)) continue;
-    putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`);
+    // listed with both baked, and struck off by a bake that has not
+    if (putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`)) sheetFoes.add(sheet);
+    else sheetFoes.delete(sheet);
     for (const pose of FOE_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);
   }
 }

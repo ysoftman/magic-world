@@ -1668,6 +1668,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "cursedGoblin",
   "wolf",
   "bat",
+  "wasp",
   "mossGolem",
   "iceGolem",
   "flameDrake",
@@ -1702,6 +1703,10 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "bat-up", BAT_UP_32, BAT_PALETTE, ART_PX);
   makeTexture(this, "bat@body", BAT_BODY_32, BAT_PALETTE, ART_PX);
   makeTexture(this, "wasp", WASP_32, WASP_PALETTE, ART_PX);
+  // its field art again, under the key the battle reads its body by: its map
+  // sheet draws over "wasp" (sheetMonsters.ts), a cell of another size, and
+  // with the battle's sheet not loaded "wasp@hd" is this grid's still
+  makeTexture(this, "wasp@body", WASP_32, WASP_PALETTE, ART_PX);
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
