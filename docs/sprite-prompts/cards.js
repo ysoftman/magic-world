@@ -41,6 +41,10 @@
 // The WASP came as tall as asked (288 for the 290, asked 1.1 times as tall
 // as that GOBLIN) and 299 across, on no lattice either (6 of its 90
 // patches), its outline 8 sheet px where the GOBLIN's is 8.6.
+// Beside the WASP's sheet, the SPIDER came 226 tall for the 310 asked and
+// 334 wide, sat low with its legs spread where its old grid's spider arched
+// them over its back, and the ORC 327 for the 300; beside the SLIME's, the
+// NIGHT WISP 323 for the 220 asked (1.47 times).
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -91,6 +95,18 @@ window.SPRITE_CARDS = (() => {
   // a pack hangs over its head (at 20/51, the 1.18, the plate is 14px down
   // on them and the wasp 11px into each neighbour).
   const WASP_BATTLE = 10 / 29;
+  // the SPIDER's (pack-sheets.py SPIDER_BATTLE): by what it draws and not its
+  // height, as the WOLF's, its old grid's legs arched up over its back and
+  // the sheet's spread low; short of the others' 1.19 a side (5/11, 152px
+  // across) so two in a pack of five keep their bodies apart: 139px across
+  // and 94 tall.
+  const SPIDER_BATTLE = 5 / 12;
+  // the ORC's (pack-sheets.py ORC_BATTLE): 1.19 times its old grid's height,
+  // 119px tall.
+  const ORC_BATTLE = 4 / 11;
+  // the NIGHT WISP's (pack-sheets.py WISP_BATTLE): a flier never in a pack,
+  // so no plate holds it; 1.22 times its old grid's height, 108px tall.
+  const WISP_BATTLE = 1 / 3;
   const CANVAS = "1536x1024";
   const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
@@ -99,9 +115,7 @@ window.SPRITE_CARDS = (() => {
   // figure's height on the sheet (pack-sheets.py's cut of its idle or its
   // down0, top to lowest solid px); `art`: that character's old height in art
   // px of the battle grid; `fine`: the art pixels the sheet draws it tall (`h`
-  // by the sheet's art pixel); `k`: screen px its sheet px; `beside`: the
-  // ratio a new sheet asked for beside it is packed at, where its own is not
-  // that.
+  // by the sheet's art pixel); `k`: screen px its sheet px.
   const LIKE = {
     slime: {
       src: `${SHEETS}slime.png`,
@@ -119,11 +133,9 @@ window.SPRITE_CARDS = (() => {
       fine: 43,
       k: GOBLIN_BATTLE,
     },
-    // The forest's: the SPIDER and the ORC stand in its packs. On no lattice,
-    // so its `fine` is the 47 it was asked for (its outline as wide as the
-    // GOBLIN's, the head comment). Its own ratio is a flier's, held under a
-    // pack's plate; a walker drawn beside it is packed at the others' 1.18
-    // times its old grid (20/51 for a figure of this sheet's size).
+    // The SILVER WASP's body (a twin). On no lattice, so its `fine` is the 47
+    // it was asked for (its outline as wide as the GOBLIN's, the head
+    // comment).
     wasp: {
       src: `${SHEETS}wasp.png`,
       name: "WASP",
@@ -131,7 +143,6 @@ window.SPRITE_CARDS = (() => {
       art: 48,
       fine: 47,
       k: WASP_BATTLE,
-      beside: 20 / 51,
     },
     golem: {
       src: `${SHEETS}moss-golem.png`,
@@ -152,13 +163,12 @@ window.SPRITE_CARDS = (() => {
   // px of the battle grid, the figure in ref/<id>.png; a map grid's px are two
   // of them): its height on the sheet to the nearest 10 (`part`: of a sheet
   // whose rows are lower than IMAGE 2's), the art pixels it is drawn tall, its
-  // height on the screen at that sheet's ratio (or the one a sheet beside it
-  // is packed at, `beside`), and the words for it.
+  // height on the screen at that sheet's ratio, and the words for it.
   const sized = (art, like, part = 1) =>
     round10((art / like.art) * like.h * part);
   const fineness = (art, like) => Math.round((art / like.art) * like.fine);
   const shown = (art, like) =>
-    `약 ${Math.round((art / like.art) * like.h * (like.beside ?? like.k))}px`;
+    `약 ${Math.round((art / like.art) * like.h * like.k)}px`;
   const times = (r) =>
     Math.abs(r - 1) < 0.05
       ? "as tall as"
@@ -209,7 +219,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all nine sheets that have one (pack-sheets.py
+  // the background came on all twelve sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -533,9 +543,7 @@ window.SPRITE_CARDS = (() => {
   // keep their figures apart (78 px or more), where the bosses' sheets draw
   // up to 10 px an art pixel and stand as close as 8 to 30. A body of one
   // mass (jelly, flame) after the SLIME's, one with parts (limbs, wings, a
-  // weapon) after the GOBLIN's, the richer drawing. The forest's two after
-  // the WASP's, which they stand beside in a pack (pack.ts FIELD_FOES): it
-  // came smoother than the GOBLIN's, on no lattice.
+  // weapon) after the GOBLIN's, the richer drawing.
   const styled = (key, c) => ({ like: LIKE[key], ...c });
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
@@ -722,50 +730,60 @@ window.SPRITE_CARDS = (() => {
       attack: "stinger thrust forward",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 나는 몬스터는 커지는 만큼 위로만 자라 무리의 머리 위 판에 닿으므로 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.04배). SILVER WASP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
-    foe(
-      styled("wasp", {
-        ...MONSTER,
-        id: "spider",
-        ko: "거미 (숲)",
-        en: "SPIDER",
-        art: 52,
-        bg: "#00FF00",
-        move: "crawling",
-        look: "a purple spider: a round bulbous abdomen with a lighter hourglass mark, glossy red eyes (two big ones, small ones beside), curled fangs, eight long jointed legs",
-        plan: "A spider: a round body and eight legs; no human body.",
-        charge: "front legs raised high",
-        attack: "pouncing forward, fangs open",
-      }),
-    ),
-    foe(
-      styled("wasp", {
-        ...MONSTER,
-        id: "orc",
-        ko: "오크 (숲)",
-        en: "ORC",
-        art: 50,
-        bg: "#0000FF",
-        look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, a bone-studded leather bandolier across the chest, a brown loincloth, a wooden club",
-        plan: "A stocky humanoid, broad and short-legged.",
-        charge: "club raised over the head with both hands",
-        attack: "club smashed down in front",
-      }),
-    ),
-    foe(
-      styled("slime", {
-        ...MONSTER,
-        id: "wisp",
-        ko: "나이트 위스프 (밤 희귀종)",
-        en: "NIGHT WISP",
-        art: 44,
-        bg: "#00FF00",
-        move: "floating",
-        look: "a floating blue flame spirit: flickering blue fire with a white-hot core, a simple cute face (two eyes and a small smile) in the core, flame tips rising",
-        plan: "A floating flame only: no arms, no legs, no body. It hovers: its bottom at the same height in every frame.",
-        charge: "flame shrunk small and bright",
-        attack: "flame stretched forward in a tongue to the LEFT",
-      }),
-    ),
+    // Its frames are packed about their whole spans (pack-sheets.py `flat`):
+    // its raised front legs leave the back ones alone on the ground.
+    foe({
+      ...MONSTER,
+      id: "spider",
+      ko: "거미 (숲)",
+      en: "SPIDER",
+      have: `${SHEETS}spider.png`,
+      h: 230,
+      battle: SPIDER_BATTLE,
+      map: SPIDER_BATTLE / 2,
+      bg: "#00FF00",
+      move: "crawling",
+      look: "a purple spider: a round bulbous abdomen with a lighter hourglass mark, glossy red eyes (two big ones, small ones beside), curled fangs, eight long jointed legs",
+      plan: "A spider: a round body and eight legs; no human body.",
+      charge: "front legs raised high",
+      attack: "pouncing forward, fangs open",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 다리를 등 위로 세웠던 옛 그림과 달리 다리를 벌리고 낮게 와서 게임 안 크기는 키가 아니라 그려진 면적으로 맞추되, 다섯 마리 무리에서 다리가 너무 겹치지 않게 다른 몬스터보다 조금 작게 넣었습니다(전투 5/12).",
+    }),
+    foe({
+      ...MONSTER,
+      id: "orc",
+      ko: "오크 (숲)",
+      en: "ORC",
+      have: `${SHEETS}orc.png`,
+      h: 330,
+      battle: ORC_BATTLE,
+      map: ORC_BATTLE / 2,
+      bg: "#0000FF",
+      look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, a bone-studded leather bandolier across the chest, a brown loincloth, a wooden club",
+      plan: "A stocky humanoid, broad and short-legged.",
+      charge: "club raised over the head with both hands",
+      attack: "club smashed down in front",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옛 그림 키의 1.19배로 넣었습니다(전투 4/11). 곤봉은 고블린처럼 돌진하는 동안 치켜들고 닿는 순간 내리칩니다.",
+    }),
+    // Its frames are packed about their whole spans, a row's on one line
+    // (pack-sheets.py `flat` and `ground`), its embers with them.
+    foe({
+      ...MONSTER,
+      id: "wisp",
+      ko: "나이트 위스프 (밤 희귀종)",
+      en: "NIGHT WISP",
+      have: `${SHEETS}wisp.png`,
+      h: 320,
+      battle: WISP_BATTLE,
+      map: WISP_BATTLE / 2,
+      bg: "#00FF00",
+      move: "floating",
+      look: "a floating blue flame spirit: flickering blue fire with a white-hot core, a simple cute face (two eyes and a small smile) in the core, flame tips rising",
+      plan: "A floating flame only: no arms, no legs, no body. It hovers: its bottom at the same height in every frame.",
+      charge: "flame shrunk small and bright",
+      attack: "flame stretched forward in a tongue to the LEFT",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 무리에 나오지 않는 나는 몬스터라 머리 위 판에 묶이지 않아 옛 그림 키의 1.22배로 넣었습니다(전투 1/3, 박쥐와 같은 배율).",
+    }),
     foe(
       styled("goblin", {
         ...MONSTER,
