@@ -542,6 +542,9 @@ export class TitleScene extends Phaser.Scene {
       // by keyCode: under a Korean input source e.key is "ㅛ" for Y, and a
       // Y/N's YES backed out
       const key = keyLetter(e);
+      // Cmd and Alt chords are the browser's (Cmd+D, its bookmark, asked to
+      // delete the save), and CTRL is M's and O's chord alone
+      if (e.metaKey || e.altKey || (e.ctrlKey && key !== "m" && key !== "o")) return;
       // as in the field and in battle; before the Y/N check so it doesn't back out
       if (key === "m" && e.ctrlKey) {
         showToast(this, Sfx.toggleMuted() ? "SOUND: OFF" : "SOUND: ON");

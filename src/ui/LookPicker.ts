@@ -118,7 +118,8 @@ export class LookPicker {
     scene.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
       if (!this.active || e.repeat || e.timeStamp <= this.openedAt) return;
       // by keyCode (keyLetter): e.key is the input source's, "ㅗ" for H under a
-      // Korean one
+      // Korean one. Cmd and Alt chords are the browser's
+      if (e.metaKey || e.altKey) return;
       const key = keyLetter(e);
       if (key === "arrowleft" || key === "h") this.step -= 1;
       else if (key === "arrowright" || key === "l") this.step += 1;

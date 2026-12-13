@@ -1797,9 +1797,15 @@ export class FieldKeys {
     holdCtrlChords();
     const kb = scene.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
+    // A Key's DOWN comes under any modifier, so a Mac's Cmd+S (its browser's
+    // "save page") flipped the HUD and Cmd+A opened the feats: Cmd and Alt
+    // chords are the browser's and the OS's, never these keys. A bare letter
+    // (a FieldKey given as is) skips CTRL too, which is S, M and O's chord
+    // (CTRL+A is select all on Windows).
     const on = (code: number, key: FieldKey | ((e: KeyboardEvent) => FieldKey | null)): void => {
       kb.addKey(code).on(Phaser.Input.Keyboard.Events.DOWN, (_k: Phaser.Input.Keyboard.Key, e: KeyboardEvent) => {
-        const taken = typeof key === "function" ? key(e) : key;
+        if (e.metaKey || e.altKey) return;
+        const taken = typeof key === "function" ? key(e) : e.ctrlKey ? null : key;
         if (taken && !e.repeat) this.queued.add(taken);
       });
     };
@@ -1815,7 +1821,7 @@ export class FieldKeys {
     kb.addKey(K.Q);
     let colon = false;
     const q = (e: KeyboardEvent): void => {
-      if (keyLetter(e) === "q" && !e.repeat) this.queued.add(colon ? ":q" : "Q");
+      if (keyLetter(e) === "q" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) this.queued.add(colon ? ":q" : "Q");
       if (e.key !== "Shift") colon = e.key === ":";
     };
     kb.on("keydown", q);
