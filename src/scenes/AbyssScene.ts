@@ -505,6 +505,7 @@ export class AbyssScene extends Phaser.Scene {
         ["M", "MAP"],
         ["S", "HUD STATUS"],
         ["CTRL+M", "MUTE"],
+        ["ESC", "SKIP"],
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],
         [":q", "QUIT"],

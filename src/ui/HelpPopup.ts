@@ -5,12 +5,12 @@ import { bindKeyHint, keyHint, padButtons, usingPad } from "./Gamepad";
 import { isTouchDevice } from "./TouchControls";
 
 const PANEL_W = 900;
-// Sized for the Town's keyboard list, 8 rows at a 36px pitch from y 84 of the
-// panel (bodyStyle(33)'s 39px lines 3px into each other, which only the empty
-// tops of the glyph cells share: caps from y 92, 32px under the title's, the
-// last row's descenders ending at 373): the goal line (PANEL_H - 70, glyphs
-// 390..406) sits 17px under them and the hint (PANEL_H - 30, 432..446) 26px
-// under it. At 440 the 8th row ran into the goal line.
+// Sized for the Town's and the fields' keyboard lists, 8 rows at a 36px pitch
+// from y 84 of the panel (bodyStyle(33)'s 39px lines 3px into each other, which
+// only the empty tops of the glyph cells share: caps from y 92, 32px under the
+// title's, the last row's descenders ending at 373): the goal line (PANEL_H -
+// 70, glyphs 390..406) sits 17px under them and the hint (PANEL_H - 30,
+// 432..446) 26px under it. At 440 the 8th row ran into the goal line.
 const PANEL_H = 470;
 const PANEL_TOP = GAME_HEIGHT / 2 - PANEL_H / 2;
 const KEY_W = 7;
@@ -29,10 +29,11 @@ const COL_W = 19;
 // (bodyStyle(33), 21px a glyph; the panel's sides less 20px leave 860px): the
 // Town's keyboard list, 15 keys in 8 rows, is 19 + "S      HUD STATUS" = 36
 // glyphs (756px, x 262..1018); its touch list, 10 in 5 rows, 19 +
-// "O      SETUP/QUIT" = 36 too. The fields' keyboard lists, 12~14 keys in
-// 6~7 rows, are 19 + "S      HUD STATUS" = 36 as well. With a pad the keys
-// are its buttons (Gamepad.ts), and those no button sends (F2, CTRL+S) drop
-// out: the Town's 13 in 7 rows, at most 19 + "LT     HUD STATUS" = 36.
+// "O      SETUP/QUIT" = 36 too. The fields' keyboard lists, 13~15 keys in 7~8
+// rows (ESC SKIP is theirs too, the same DialogueBox), are 19 +
+// "S      HUD STATUS" = 36 as well. With a pad the keys are its buttons
+// (Gamepad.ts), and those no button sends (F2, CTRL+S) drop out: the Town's 13
+// in 7 rows, at most 19 + "LT     HUD STATUS" = 36.
 const TOUCH_KEYS: Record<string, [string, string] | null> = {
   HJKL: ["D-PAD", "MOVE"],
   "CTRL+O": ["O", "SETUP/QUIT"],
