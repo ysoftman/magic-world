@@ -186,6 +186,69 @@ WASP_BATTLE = (10, 29)
 # of the 397 white texels of its fangs and its hurt's ticks, nor of its eyes'
 # 155 yellow, by over 4 levels of 255.
 WOLF_BATTLE = (5, 13)
+# The SPIDER's battle frames, by its mass and not its height, and short of
+# the others' 1.18 a side for the packs it stands in. Its 64-cell grid was a
+# spider with its legs arched up over its back (104px a side in battle), the
+# sheet's sits low with its legs spread (334 sheet px wide, 226 tall), so by
+# its height (1.18: 0.54) it would be 182px wide. By its drawn texels at 5/11
+# it is the 1.41 times its grid's the others are (1.19 a side, the WOLF's
+# 1.42): 152px wide and 103 tall, and in a pack of five (FOE_XS, 108px apart)
+# two of them 44px into each other's legs. At 5/12 it is 139px and 94 (1.34
+# and 0.91 times its grid's), its texels 1.18 times the grid's and 0.96
+# times the ORC's beside it (the two grids' 1.03), and two are 31px into
+# each other's legs at five, every body clear of the next (in a pack of
+# four, 140px apart, none). Its outline 11 sheet px by the median
+# run, 4.6px (the GOBLIN's and the WOLF's at 5/13 4.6 and 3.8). The tallest
+# it gets is its front legs raised at its blow's cue (charge, 106px; 111 in
+# its rage, which no ordinary species wears): its top about y 340 as it
+# rears (BattleScene FOE_REAR_SHAPE), far under the foe window (to y 202).
+# `flat`, every frame centred on its span: on the feet in a frame's lowest
+# eighth its body went 17px toward the hero as it raised its front legs
+# (charge) and 28 as it reared in its rage, its legs to the back left on
+# the ground, and its cell was 220px wide (160 with it); on its span the
+# body keeps within 4px of the idle's, the charge's 4 back from the hero.
+# `despill`: of the 36207 opaque texels within two of the empty, 7460 kept
+# the sheet's green by over 0.1; none with it, and nothing further in moves.
+SPIDER_BATTLE = (5, 12)
+# The ORC's battle frames, at 1.18-1.19 times its 64-cell grid's height as
+# the SLIME's and the GOBLIN's: 119px tall and 114 wide (its grid 100 and
+# 100), its texels 1.27 times the grid's. The steps either side: 5/14 is
+# 117px (1.17), 10/27 121 (1.21). Its outline 11 sheet px, 4.0px. The
+# tallest it gets is its club raised at its blow's cue (charge: 396 sheet px,
+# 144px, about 158 as it rears, BattleScene FOE_REAR_SHAPE): its top at
+# about y 306 in a pack's front row, under the foe window (to y 202); in a
+# pack it crosses its own plate for that cue, as the GOBLIN's club does.
+# Every frame on its feet: its body keeps within 4px of the idle's (the club
+# to the left), its back 13px right of it with the club in the other hand.
+# `despill`: its outline is a navy next to black (3, 3, 16), the GOBLIN's
+# blue's twin: of the 32647 texels within two of the empty, 12953 kept the
+# sheet's blue by over 0.1, none with it, the outer two sheet px of that navy
+# going to black; the 3136 further in that are bluer than that are its own
+# outline's (1, 1, 30), as the GOBLIN's.
+ORC_BATTLE = (4, 11)
+# The NIGHT WISP's battle frames, a flier's, at 1.22 times its 64-cell
+# grid's height (88px; 108 at rest), 0.97 times its width (84; 82) and 1.06
+# times its texels: its flame is drawn slimmer than the grid's, so 10/31 (1.18
+# a side by height) is 0.99 times its texels. Never in a pack (a rare, the
+# town's at night), so no plate holds its top, as the WASP's is held: at rest
+# it hangs from y 392 (BattleScene FLY_LIFT) to 284, 276 at the top of its
+# hover, its rage's 3 higher. Its outline 9 sheet px, 3px; a screen px is 3
+# sheet px a side, whole (6 on a map, 12 in its icon), as the BAT's.
+# `flat`, every frame centred on its whole span, its embers included: its
+# dart (attack), a tongue of flame trailed out behind it, leads 6px toward
+# the hero. `ground`, a row's frames on one line: the sheet draws a row's
+# flames at one height, each frame's lowest pixel an ember's or a flame's
+# tip (the wind-up's 7 sheet px over the idle's, the dart's 11). Its side,
+# on the lower row, floats 5px over that line on a map, which keeps its face
+# within 2px of the front's as it turns; on its own lowest row it was 3px
+# under.
+# Every ember is kept: none is under 40 sheet px or over 48 from its flame
+# (frames_of), so nothing of the sheet is left out.
+# `despill`: of the 34346 texels within two of the empty, 4081 kept the
+# sheet's green by over 0.1; none with it. Its blues and white never have
+# green over blue, so none of them moves: the 6028 texels that do are in that
+# rim, a green-tinged navy, (0, 108, 40) to (0, 40, 40) at the median.
+WISP_BATTLE = (1, 3)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -331,6 +394,33 @@ SHEETS: dict[str, dict] = {
         "scale": WOLF_BATTLE,
         "despill": True,
     },
+    "spider": {
+        "file": "spider.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "flat": BOSS,
+        "scale": SPIDER_BATTLE,
+        "despill": True,
+    },
+    "orc": {
+        "file": "orc.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": ORC_BATTLE,
+        "despill": True,
+    },
+    "wisp": {
+        "file": "wisp.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "flat": BOSS,
+        "scale": WISP_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -383,7 +473,22 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake"):
 # under where the grid's legs ended and the wing's tip 20px over the middle,
 # where the grid's antennae were (20px under the "!"). Its side, level with
 # them (`ground`), ends 22px under the middle.
-MONSTER_FEET = {"slime": 32, "goblin": 28, "bat": 6, "wasp": 28, "wolf": 24}
+# The SPIDER's and the ORC's as their grids' (26, the bottom row of either;
+# 25 at the SPIDER's 5/24, whole sheet px): the spider 70px wide and 47 tall
+# on a map (its grid 52 and 52), the orc 57 and 59 (50 and 50).
+# The NIGHT WISP's as its grid's, a flier's (its grid hung from its texture's
+# bottom row, y 20..64 of 64): 32 at its 1/6, the flame 54px tall over it
+# (its grid 44).
+MONSTER_FEET = {
+    "slime": 32,
+    "goblin": 28,
+    "bat": 6,
+    "wasp": 28,
+    "wolf": 24,
+    "spider": 26,
+    "orc": 26,
+    "wisp": 32,
+}
 
 
 def off_battle(monster: str, feet: int) -> dict[str, dict]:

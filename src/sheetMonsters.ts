@@ -9,13 +9,19 @@ import kingFieldUrl from "./assets/sheets/kingField.png";
 import kingIconUrl from "./assets/sheets/kingIcon.png";
 import mossGolemFieldUrl from "./assets/sheets/mossGolemField.png";
 import mossGolemIconUrl from "./assets/sheets/mossGolemIcon.png";
+import orcFieldUrl from "./assets/sheets/orcField.png";
+import orcIconUrl from "./assets/sheets/orcIcon.png";
 import packed from "./assets/sheets/sheets.json";
 import slimeFieldUrl from "./assets/sheets/slimeField.png";
 import slimeIconUrl from "./assets/sheets/slimeIcon.png";
+import spiderFieldUrl from "./assets/sheets/spiderField.png";
+import spiderIconUrl from "./assets/sheets/spiderIcon.png";
 import trollFieldUrl from "./assets/sheets/trollField.png";
 import trollIconUrl from "./assets/sheets/trollIcon.png";
 import waspFieldUrl from "./assets/sheets/waspField.png";
 import waspIconUrl from "./assets/sheets/waspIcon.png";
+import wispFieldUrl from "./assets/sheets/wispField.png";
+import wispIconUrl from "./assets/sheets/wispIcon.png";
 import wolfFieldUrl from "./assets/sheets/wolfField.png";
 import wolfIconUrl from "./assets/sheets/wolfIcon.png";
 import { ENEMIES } from "./monsters";
@@ -63,6 +69,9 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   bat: batFieldUrl,
   wasp: waspFieldUrl,
   wolf: wolfFieldUrl,
+  spider: spiderFieldUrl,
+  orc: orcFieldUrl,
+  wisp: wispFieldUrl,
 };
 const ICON_URLS: Readonly<Record<string, string>> = {
   king: kingIconUrl,
@@ -74,6 +83,9 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   bat: batIconUrl,
   wasp: waspIconUrl,
   wolf: wolfIconUrl,
+  spider: spiderIconUrl,
+  orc: orcIconUrl,
+  wisp: wispIconUrl,
 };
 const fieldSheet = (monster: string): string => `${monster}Field`;
 const iconSheet = (monster: string): string => `${monster}Icon`;

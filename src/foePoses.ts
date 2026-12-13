@@ -81,6 +81,12 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   wasp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // crouched low as it draws back, leaping jaws first as it goes
   wolf: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // its front legs raised as it draws back, pouncing fangs first as it goes
+  spider: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // its club over its head as it runs in, swung down in front as it lands
+  orc: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
+  // shrunk small and bright as it draws back, a tongue of flame as it darts in
+  wisp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
 };
 
 /**

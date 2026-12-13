@@ -52,7 +52,8 @@ describe("pose keys", () => {
   });
 
   test("only what enrages is drawn in its rage: a boss or a giant, no ordinary species", () => {
-    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf"]) expect(POSED_FOES[kind]?.poses).not.toContain("rage");
+    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf", "spider", "orc", "wisp"])
+      expect(POSED_FOES[kind]?.poses).not.toContain("rage");
   });
 });
 
@@ -95,9 +96,27 @@ describe("blowPoses", () => {
     expect(blowPoses("bat")).toEqual(blowPoses("slime"));
   });
 
+  test("the SPIDER as the SLIME: its front legs raised for the draw-back alone, its pounce from the dash on", () => {
+    expect(POSED_FOES.spider?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.spider?.blow).toBe("leap");
+    expect(blowPoses("spider")).toEqual(blowPoses("slime"));
+  });
+
+  test("the ORC's club as the GOBLIN's: raised through the dash, down on contact", () => {
+    expect(POSED_FOES.orc?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.orc?.blow).toBe("contact");
+    expect(blowPoses("orc")).toEqual(blowPoses("goblin"));
+  });
+
+  test("the NIGHT WISP as the SLIME: shrunk for the draw-back alone, its tongue of flame from the dash on", () => {
+    expect(POSED_FOES.wisp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.wisp?.blow).toBe("leap");
+    expect(blowPoses("wisp")).toEqual(blowPoses("slime"));
+  });
+
   test("a species with no poses as the default (holdPose does nothing for it)", () => {
-    expect(POSED_FOES.spider).toBeUndefined();
-    expect(blowPoses("spider")).toEqual(blowPoses("king"));
+    expect(POSED_FOES.yeti).toBeUndefined();
+    expect(blowPoses("yeti")).toEqual(blowPoses("king"));
   });
 });
 

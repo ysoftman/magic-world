@@ -1669,6 +1669,9 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "wolf",
   "bat",
   "wasp",
+  "spider",
+  "orc",
+  "wisp",
   "mossGolem",
   "iceGolem",
   "flameDrake",
@@ -1709,8 +1712,13 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "wasp@body", WASP_32, WASP_PALETTE, ART_PX);
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
+  // the field art again under the battle's body key, as the WASP's, for the
+  // SPIDER, the ORC and the NIGHT WISP: their map sheets draw over "<key>"
+  makeTexture(this, "spider@body", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
+  makeTexture(this, "orc@body", ORC_32, ORC_PALETTE, ART_PX);
   makeTexture(this, "wisp", WISP_32, WISP_PALETTE, ART_PX);
+  makeTexture(this, "wisp@body", WISP_32, WISP_PALETTE, ART_PX);
   makeTexture(this, "wisp-down", WISP_DOWN_32, WISP_PALETTE, ART_PX);
   makeTexture(this, "wisp-up", WISP_UP_32, WISP_PALETTE, ART_PX);
   makeTexture(this, "frostMoth", FROST_MOTH_32, FROST_MOTH_PALETTE, ART_PX);

@@ -7,10 +7,13 @@ import heroFieldUrl from "./assets/sheets/heroField.png";
 import heroWalkUrl from "./assets/sheets/heroWalk.png";
 import kingUrl from "./assets/sheets/king.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
+import orcUrl from "./assets/sheets/orc.png";
 import packed from "./assets/sheets/sheets.json";
 import slimeUrl from "./assets/sheets/slime.png";
+import spiderUrl from "./assets/sheets/spider.png";
 import trollUrl from "./assets/sheets/troll.png";
 import waspUrl from "./assets/sheets/wasp.png";
+import wispUrl from "./assets/sheets/wisp.png";
 import wolfUrl from "./assets/sheets/wolf.png";
 import { ART_PX, readableCanvas } from "./pixelart";
 
@@ -52,6 +55,9 @@ const URLS: Readonly<Record<string, string>> = {
   bat: batUrl,
   wasp: waspUrl,
   wolf: wolfUrl,
+  spider: spiderUrl,
+  orc: orcUrl,
+  wisp: wispUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 
