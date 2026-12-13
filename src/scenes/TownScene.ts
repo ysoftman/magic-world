@@ -887,7 +887,7 @@ export class TownScene extends Phaser.Scene {
         ["Q", "QUEST"],
         ["CTRL+O", "SETTINGS"],
         ["M", "MAP"],
-        ["S", "HUD"],
+        ["S", "HUD STATUS"],
         ["CTRL+M", "MUTE"],
         ["ESC", "SKIP"],
         ["F2", "MAP EDIT"],

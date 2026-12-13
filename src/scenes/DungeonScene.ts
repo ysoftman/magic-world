@@ -377,7 +377,7 @@ export class DungeonScene extends Phaser.Scene {
         ["Q", "QUEST"],
         ["CTRL+O", "SETTINGS"],
         ["M", "MAP"],
-        ["S", "HUD"],
+        ["S", "HUD STATUS"],
         ["CTRL+M", "MUTE"],
         ["CTRL+S", "SAVE"],
         ["W", "WARP HOME"],

@@ -14,9 +14,9 @@ const PANEL_W = 900;
 const PANEL_H = 470;
 const PANEL_TOP = GAME_HEIGHT / 2 - PANEL_H / 2;
 const KEY_W = 7;
-// The longest cells, "O      SETUP/QUIT" (touch) and the snow pass's
-// "Z      FISH/CHECK", are 17 glyphs: at 18 a single space parted one from
-// the right column's key and the row read as one run.
+// The longest cells, "O      SETUP/QUIT" (touch), the snow pass's
+// "Z      FISH/CHECK" and "S      HUD STATUS", are 17 glyphs: at 18 a single
+// space parted one from the right column's key and the row read as one run.
 const COL_W = 19;
 
 // On touch the list names the on-screen buttons instead of keys: the d-pad
@@ -27,12 +27,12 @@ const COL_W = 19;
 // SETTINGS" is 15.
 // The columns are padEnd()ed, so the body needs a monospace font. Widest rows
 // (bodyStyle(33), 21px a glyph; the panel's sides less 20px leave 860px): the
-// Town's keyboard list, 15 keys in 8 rows, is 19 + "F2     MAP EDIT" = 34
-// glyphs (714px); its touch list, 10 in 5 rows, 19 + "O      SETUP/QUIT" =
-// 36 (756px, x 262..1018). The fields' keyboard lists, 14 keys in 7 rows,
-// are 19 + "W      WARP HOME" = 35 (735px). With a pad the keys are its
-// buttons (Gamepad.ts), and those no button sends (F2, CTRL+S) drop out:
-// the Town's 13 in 7 rows, at most 19 + "START  SETTINGS" = 34.
+// Town's keyboard list, 15 keys in 8 rows, is 19 + "S      HUD STATUS" = 36
+// glyphs (756px, x 262..1018); its touch list, 10 in 5 rows, 19 +
+// "O      SETUP/QUIT" = 36 too. The fields' keyboard lists, 12~14 keys in
+// 6~7 rows, are 19 + "S      HUD STATUS" = 36 as well. With a pad the keys
+// are its buttons (Gamepad.ts), and those no button sends (F2, CTRL+S) drop
+// out: the Town's 13 in 7 rows, at most 19 + "LT     HUD STATUS" = 36.
 const TOUCH_KEYS: Record<string, [string, string] | null> = {
   HJKL: ["D-PAD", "MOVE"],
   "CTRL+O": ["O", "SETUP/QUIT"],
