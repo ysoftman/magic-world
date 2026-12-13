@@ -8,6 +8,7 @@ import { GAME_WIDTH } from "./config";
 import { type EliteKind, rollElite } from "./elite";
 import { playFx, warmFx } from "./fx";
 import { econDay, GameState, onSaved } from "./gameState";
+import { keyLetter } from "./keyLetter";
 import {
   type MonsterZone,
   OBJECT_TILES,
@@ -1814,7 +1815,7 @@ export class FieldKeys {
     kb.addKey(K.Q);
     let colon = false;
     const q = (e: KeyboardEvent): void => {
-      if (e.key.toLowerCase() === "q" && !e.repeat) this.queued.add(colon ? ":q" : "Q");
+      if (keyLetter(e) === "q" && !e.repeat) this.queued.add(colon ? ":q" : "Q");
       if (e.key !== "Shift") colon = e.key === ":";
     };
     kb.on("keydown", q);

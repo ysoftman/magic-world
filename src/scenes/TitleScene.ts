@@ -14,6 +14,7 @@ import {
   readSaveSummary,
   SAVE_SLOTS,
 } from "../gameState";
+import { keyLetter } from "../keyLetter";
 import { DIM_TEXT, gridOutline, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { holdCtrlChords } from "../sceneCommon";
@@ -538,7 +539,9 @@ export class TitleScene extends Phaser.Scene {
       if (this.started) return;
       Sfx.ensure();
       if (settings.isActive() || picker.isActive() || nameEntry.isActive()) return;
-      const key = e.key.toLowerCase();
+      // by keyCode: under a Korean input source e.key is "ㅛ" for Y, and a
+      // Y/N's YES backed out
+      const key = keyLetter(e);
       // as in the field and in battle; before the Y/N check so it doesn't back out
       if (key === "m" && e.ctrlKey) {
         showToast(this, Sfx.toggleMuted() ? "SOUND: OFF" : "SOUND: ON");

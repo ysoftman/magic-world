@@ -3,6 +3,7 @@ import { earnedCount, lookNeeds, lookUnlocked } from "../achievements";
 import { sheetLookPicture } from "../art/hero";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
+import { keyLetter } from "../keyLetter";
 import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { HERO_LOOKS } from "../scenes/BootScene";
@@ -116,7 +117,9 @@ export class LookPicker {
 
     scene.input.keyboard?.on("keydown", (e: KeyboardEvent) => {
       if (!this.active || e.repeat || e.timeStamp <= this.openedAt) return;
-      const key = e.key.toLowerCase();
+      // by keyCode (keyLetter): e.key is the input source's, "ㅗ" for H under a
+      // Korean one
+      const key = keyLetter(e);
       if (key === "arrowleft" || key === "h") this.step -= 1;
       else if (key === "arrowright" || key === "l") this.step += 1;
       else if (key === "arrowup" || key === "k") this.step -= COLS;

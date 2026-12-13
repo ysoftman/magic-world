@@ -165,7 +165,8 @@ export const sendsCtrl = (code: string): boolean => CTRL_CODES.has(code);
 // Replays one key into the window; the gamepad (Gamepad.ts) sends its
 // buttons through here too, so a letter outside KEY_CODES (a battle's E/F/H)
 // gets its keyCode from the letter. `key` is set along with `code`: the
-// title screen and the look picker read e.key, which a bare code leaves "".
+// title screen and the look picker read e.key for the keys past A-Z (Enter,
+// space, the digits; keyLetter), which a bare code leaves "".
 // Slash is sent as "?" (SHIFT+/), the help's key: a bare / opens nothing.
 export function sendKey(type: "keydown" | "keyup", code: string): void {
   const letter = code.startsWith("Key") ? code[3] : null;
