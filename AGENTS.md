@@ -770,10 +770,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   scripts/pack-sheets.py [--debug 폴더]`, numpy·opencv)가 프레임을 윤곽(연결 성분)으로 잘라 배경을 지우고 발을 한 줄에 세워
   `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(면적 필터) 색과 프레임은 줄이지 않는다. 격자로
   자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가 멈춘다).
-- 받은 시트는 열한 장이다(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING, MOSS GOLEM, FLAME DRAKE, SLIME, GOBLIN, BAT, WOLF,
-  WASP). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만 20/37), 일반 몬스터는
-  종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29, `WOLF_BATTLE` 5/13)다. 생성기가
-  시트마다 다른 크기로 그려서(SLIME 220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px) 예전 격자 전투 키(88px)의 약
+- 받은 시트는 열네 장이다(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING, MOSS GOLEM, FLAME DRAKE, SLIME, GOBLIN, BAT, WOLF,
+  WASP, SPIDER, ORC, NIGHT WISP). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만
+  20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29,
+  `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11, `WISP_BATTLE` 1/3)다. 생성기가 시트마다 다른 크기로 그려서(SLIME
+  220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC 327px, NIGHT WISP 323px) 예전 격자 전투 키(88~100px)의 약
   1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서 시트 px 정수)을 고른다. 필드·도감은 이 배율에서 나오니 그 `scale` 만
   고친다.
 - 1.18배의 예외(수치는 패커의 그 상수 위 주석). 격자와 몸 비율이 다르게 온 종은 키만으로 맞추지 않는다. WOLF 는 격자가 길고
@@ -783,6 +784,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   배율은 무리의 판(`FoePlates` 의 `STACK_TOP_MIN`)과 이웃 겹침이 정한다: 바닥이 y 392(BattleScene `FLY_LIFT`)에 고정이라 커지는
   만큼 위로만 가고, 머리가 y 294 보다 높으면 판이 내려와 그림에 얹힌다. WASP 은 판 밑에 날개가 들어가지 않는 가장 큰 20/n 인
   10/29 다(격자 키의 1.04배, 전투 키 100·폭 104px. 1.18배인 20/51 이면 판이 14px 내려와 날개에 얹히고 이웃과 11px 겹친다).
+  NIGHT WISP 은 무리에 나오지 않아(마을 밤의 희귀종) 판 제약이 없고 1/3 이다(키 1.22배·텍셀 1.06배: 시트의 불꽃이 가늘어 키
+  1.18배면 텍셀이 격자보다 적다). SPIDER 는 격자가 다리를 등 위로 세운 그림(104x104px)이고 시트는 다리를 벌리고 낮게 앉아(시트
+  334x226px) 키로 맞추면 폭 182px 다. 그려진 텍셀로 다른 종처럼 변 1.19배(5/11)면 폭 152px 라 다섯 마리 무리(108px 간격)에서
+  이웃 다리와 44px 겹쳐, 텍셀 1.18배(변 1.09배)인 5/12 다(139x94px, 이웃 다리와 31px, 몸통끼리는 떨어짐, 옆 ORC 텍셀의 0.96배).
 - 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름, 단색 배경이면 `despill`)과 `sheets.ts` 의 `URLS` 한 줄이다.
   적의 프레임 이름은 `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을
   넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
@@ -793,14 +798,18 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 나는 종은 모든 프레임을 `flat` 에 넣는다: 발을 찾는 아래 1/8 에 날개·침·다리가 들어와 발 기준으로 묶으면 몸통이 튄다(BAT 은
   전투 여섯 프레임 중 넷이 날개라 숨마다 6px·피격 때 16px 옆으로, WASP 은 찌를 때 7px 뒤로). 지면선은 시트가 그린 대로 고른다:
   BAT 은 `ground` 없이 프레임마다 제 가장 낮은 줄에 서고(전투가 나는 종을 그 줄로 매단다, BattleScene `FLY_LIFT`), WASP 은 한
-  줄의 몸이 한 높이로 그려져 `"ground": "row"` 다(없으면 찌를 때 몸이 7px 가라앉고 맵의 옆 그림 머리가 8px 내려간다).
+  줄의 몸이 한 높이로 그려져 `"ground": "row"` 다(없으면 찌를 때 몸이 7px 가라앉고 맵의 옆 그림 머리가 8px 내려간다). NIGHT
+  WISP 도 `"ground": "row"` 이고 옆 그림도 제 줄 지면선에 둔다(맵에서 5px 뜨지만 얼굴이 앞 그림과 2px 안, `own` 이면 3px 아래).
+- 다리를 벌린 SPIDER 도 모든 프레임을 `flat` 에 넣는다: 발 기준이면 앞다리를 든 `charge` 가 땅에 남은 뒷다리에 맞춰져 몸이
+  영웅 쪽으로 17px 가고(격노 `rage` 는 28px) 칸이 220px 폭이었다(지금 160, 몸은 4px 안).
 - 단색 배경 시트는 `"despill": True`(또는 0..1 몫)를 켠다: 키로 지우면 외곽선과 배경이 섞인 테두리에 배경색이 남는다(SLIME
   테두리 텍셀의 33% 가 자홍, GOBLIN 49% 가 파랑, 걷기 시트는 눈 바닥에서 초록 테). 켜면 `load()` 가 빈 곳에서 받은 시트 2px
   안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
-  `heroWalk`·`slime`·`goblin`·`bat`·`wasp`·`wolf` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을 안 거친다). 배경과 같은 계열의
-  외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN 은
-  바깥 외곽선만 바뀌었다. 초록 배경의 BAT 은 테두리 8873 텍셀 중 506 → 2, WASP 은 12443 중 662 → 5, WOLF 는 12204 중 2030 → 2
-  이고 송곳니·눈·날개 색은 그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트 10텍셀,
+  `heroWalk`·`slime`·`goblin`·`bat`·`wasp`·`wolf`·`spider`·`orc`·`wisp` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을 안
+  거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와
+  몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었다. 초록 배경의 BAT 은 테두리 8873 텍셀 중 506 → 2, WASP 은 12443 중
+  662 → 5, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중 4081 → 0 이고 송곳니·눈·날개·불꽃
+  색은 그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트 10텍셀,
   WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14). 걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시
   돌린다(`drawn()` 이 같은 값으로 읽는다).
 - 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
@@ -808,7 +817,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   (`<키>@body`·`@body-<자세>`)도 프레임에서 같이 구워 `footingOf` 와 statusFx 가 읽는다. 새 일반 몬스터 시트를 넣을 때 그 종이
   `art/monsters.ts` 의 `BATTLE_BODIES` 에 없으면 격자의 `<키>@body` 굽기 한 줄(`bakeMonsters`)과 함께 그 목록에 넣는다: 시트가
   불리면 `putFighter` 가 덮고, 전투 시트만 실패해도(맵 시트는 불려 `<키>` 가 크기·배율이 다른 맵 칸일 때) 격자 그림과 몸이
-  맞는다. 지금 시트 종은 모두 그 목록에 있다(WASP 은 `WASP_32` 를 `wasp@body` 로 한 번 더 굽는다. 없을 때 전투에서 10px 떴다).
+  맞는다. 지금 시트 종은 모두 그 목록에 있다(WASP·SPIDER·ORC·NIGHT WISP 은 맵 격자를 `<키>@body` 로 한 번 더 굽는다. WASP 은
+  없을 때 전투에서 10px 떴다).
   `sheets.ts` 의 `sheetBody`(`<키>@hd` 와 `<키>@body` 가 둘 다 시트로 구워진 키만 참)는 그 줄이 빠진 종이 시트를 받았을 때
   `battleHd.ts` 의 `battleSource` 가 시트 몸을 읽게 하는 보조다. 전투원 텍스처의 크기는 `frame.cutWidth` 가 아니라
   `realWidth`·`sprite.width` 로 읽는다(실제 사례: 처치 시트가 몸보다 130px 위에 떴다).
@@ -827,17 +837,18 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
-  (SLIME 32, GOBLIN 28, BAT 6, WASP 28, WOLF 24)를 시트 px 정수로 맞춘 줄(SLIME·GOBLIN·WASP 30px, WOLF 25px 아래)·아이콘은 맵
-  배율의 절반에 가장 가까운 1/n 이다(BAT 맵 1/6·아이콘 1/12, WASP 맵 5/29·아이콘 1/12, WOLF 맵 5/26·아이콘 1/10).
+  (SLIME 32, GOBLIN 28, BAT 6, WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT WISP 32)를 시트 px 정수로 맞춘 줄(SLIME·GOBLIN·WASP
+  30px, WOLF·SPIDER 25px 아래)·아이콘은 맵 배율의 절반에 가장 가까운 1/n 이다(BAT 맵 1/6·아이콘 1/12, WASP 맵 5/29·아이콘 1/12,
+  WOLF 맵 5/26·아이콘 1/10, SPIDER 맵 5/24·아이콘 1/10, ORC 맵 2/11·아이콘 1/11, NIGHT WISP 맵 1/6·아이콘 1/12).
   `MONSTER_FEET` 는 대신한 격자 그림의 발 줄에서 정한다(로머 히트박스가 칸 가운데 기준이라 발에서 끝난다). `idle`·`back` 은
   격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고 `faceRoamer` 가 걷는 방향으로 고른다(옆은 뒤집음). 격자의
   `<키>-down` 은 시트가 들어갈 때 지운다. 칸이 격자 크기(64·96px)가 아니니 텍스처 크기로 재던 곳(로머 히트박스, 동료 그림자,
   압도 연기)은 `fieldStance`(대신한 격자의 변과 발 줄)로 잰다. 나는 종(`monsters.ts` 의 `flying`)은 칸이 그림의 가장 낮은 줄에
   맞춰 묶이는데 그 줄은 땅이 아니다: `bakeMonsterSheets` 가 `fieldStance().feet` 를 대신한 격자의 아래 줄(변의 절반, 32px)로
   두어 동료 그림자·압도 연기가 격자 때 자리에 남는다(로머 히트박스와 `!` 는 `feet` 를 읽지 않는다). 새로 나는 종의
-  `MONSTER_FEET` 에는 격자 그림의 아래 끝만 적는다(BAT 6: 칸 가운데에서 6px 아래, WASP 28: `WASP_32` 의 다리 끝). 도감은
-  `<키>@icon` 을 1배로 그린다(보스 48px, 일반 32px 자리 안. BAT 은 30x18px, WASP 은 26x24px, WOLF 는 34x28px 라 폭이 2px 넘고
-  커서와 14px 떨어진다). 새 일반 몬스터 시트는 `MONSTER_FEET` 한 줄과 `FIELD_URLS`·`ICON_URLS` 한 줄씩이다. 격자를 나눠 쓰던
+  `MONSTER_FEET` 에는 격자 그림의 아래 끝만 적는다(BAT 6: 칸 가운데에서 6px 아래, WASP 28: `WASP_32` 의 다리 끝, NIGHT WISP
+  32: 텍스처 맨 아래 줄). 도감은 `<키>@icon` 을 1배로 그린다(보스 48px, 일반 32px 자리 안. BAT 은 30x18px, WASP 은 26x24px, ORC
+  는 28x30px, NIGHT WISP 은 20x26px, WOLF 는 34x28px·SPIDER 는 34x23px 라 폭이 2px 넘고 커서와 14px 떨어진다). 새 일반 몬스터 시트는 `MONSTER_FEET` 한 줄과 `FIELD_URLS`·`ICON_URLS` 한 줄씩이다. 격자를 나눠 쓰던
   변종(GOLDEN·MAGMA SLIME, CURSED GOBLIN, SILVER WASP)은 제 시트가 올 때까지 격자다.
 - 시트가 안 불리면(`heroSheetOn`·`fieldHeroOn` 이 거짓) 격자 그림과 예전 동작으로 돈다. 주인공 그림을 쓰는 새 코드는 두 길을
   다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다(dev 서버는 `/_bun/asset/<해시>.png` 로 내보내니 파일 이름이
@@ -850,7 +861,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   자세·시트를 더하면 프레임 꼭대기를 다시 잰다(적 창은 테두리까지 y 202, 영웅 머리 y 308 둘레). 숨쉬기 4px 위에서 CHG 박동(1.08)·
   격노 박동(1.15)과 일격의 PARRY 큐(`FOE_REAR_SHAPE` 세로 1.1배, 14도 젖힘. 돌진 큐가 `charge` 인 종은 이때가 가장 높다)를 넣는다.
   TROLL KING 은 5/8 에서 큐의 곤봉이 38px 들어가 전투 시트만 20/37 이다(패커 `TROLL_BATTLE`, 수치는 그 위 주석). 일반 종은 적
-  창에 닿지 않는다. 무리에서 PARRY 큐 동안 치켜든 것이 제 판을 가로지르는 것은 알고 둔다: GOBLIN 의 곤봉, BAT 의 날개 끝(y 288
+  창에 닿지 않는다. 무리에서 PARRY 큐 동안 치켜든 것이 제 판을 가로지르는 것은 알고 둔다: GOBLIN·ORC 의 곤봉, BAT 의 날개 끝(y 288
   까지, 판은 y 286..310. 쉴 때 귀는 y 312..323 으로 판 아래), WASP 의 든 날개(무리 y 267·1마리 271, 계산상 260 까지).
 
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
@@ -947,8 +958,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
 - 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
-  내리치는 종, TROLL KING·GOBLIN)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
-  `"leap"`(몸을 모았다 던지는 종, SLIME·BAT·WASP·WOLF)은 PARRY 큐에만 `charge` 이고 돌진부터 `attack` 이다(WASP 의 STINGS
+  내리치는 종, TROLL KING·GOBLIN·ORC)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다).
+  `"leap"`(몸을 모았다 던지는 종, SLIME·BAT·WASP·WOLF·SPIDER·NIGHT WISP)은 PARRY 큐에만 `charge` 이고 돌진부터 `attack` 이다(WASP 의 STINGS
   연타도 대마다 같은 순서다). 일반 종은 CHG·격노가 없어 `rage` 를 `poses` 에 넣지 않고(WOLF 의 `rage` 프레임은 포효 그림이지만
   HOWL 턴에도 쓰지 않는다), `charge` 는 `blow` 가 `"contact"`·`"leap"` 일 때만 쓰인다.
 - 쥔 자세는 몸이 정지에서 벗어날 때(`letGoOnMove`) 풀고, 행동 끝 안전망(`letGoAfterTail`)은 꼬리 뒤다. `"contact"` 종의 접촉

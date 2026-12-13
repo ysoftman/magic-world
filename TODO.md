@@ -4,11 +4,11 @@
 
 ## 진행 중
 
-- 스프라이트 시트 전환(AGENTS.md "스프라이트 시트" 절). 받은 열한 장(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING,
-  MOSS GOLEM, FLAME DRAKE, SLIME, GOBLIN, BAT, WOLF, WASP)은 전투, 필드의 주인공·보스, 보스 도감 아이콘과 SLIME·GOBLIN·BAT·
-  WOLF·WASP 의 전투·맵·도감에 들어갔다. 남은 것:
-  - 시트가 없는 캐릭터는 격자 그림이라 한 화면에 섞인다: GLACIER GOLEM, 남은 일반 몬스터(SPIDER, ORC, NIGHT WISP, FROST MOTH,
-    YETI, FIRE IMP, SALAMANDER)와 희귀 변종(GOLDEN·MAGMA SLIME, CURSED GOBLIN 포함: 한 무리에서 시트 종과 키 약 1.18배·그림체가
+- 스프라이트 시트 전환(AGENTS.md "스프라이트 시트" 절). 받은 열네 장(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING,
+  MOSS GOLEM, FLAME DRAKE, SLIME, GOBLIN, BAT, WOLF, WASP, SPIDER, ORC, NIGHT WISP)은 전투, 필드의 주인공·보스, 보스 도감
+  아이콘과 일반 몬스터 여덟 종의 전투·맵·도감에 들어갔다. 남은 것:
+  - 시트가 없는 캐릭터는 격자 그림이라 한 화면에 섞인다: GLACIER GOLEM, 남은 일반 몬스터(FROST MOTH, YETI, FIRE IMP,
+    SALAMANDER)와 희귀 변종(GOLDEN·MAGMA SLIME, CURSED GOBLIN 포함: 한 무리에서 시트 종과 키 약 1.18배·그림체가
     다르다), 거인, 동료, NPC·마을 사람. 시트를 받으면 `scripts/pack-sheets.py` 의 `SHEETS` 한 줄과 `sheets.ts`(일반 몬스터는
     `sheetMonsters.ts` 도)로 넣는다.
   - SILVER WASP 은 WASP 의 격자를 제 팔레트로 그린 그대로라(`WASP_32`·`WASP_64`) 숲에서 시트 WASP 과 그림체가 섞인다.
@@ -25,7 +25,9 @@
   - HARDEN 동안 SLIME 이 `charge` 자세를 쥐게 한다(`enemyMove` 의 harden 분기).
   - HOWL 턴에 WOLF 가 `rage`(포효) 자세를 쥐게 한다(`enemyMove` 의 howl 분기). 프레임은 시트에 있고 `POSED_FOES.wolf` 의
     `poses` 에는 없다: 일반 종에 `rage` 가 없다는 `foePoses.test.ts` 의 기대를 같이 고친다.
-  - `foePoses.test.ts` 의 "자세 없는 종" 예가 `spider` 다. SPIDER 시트를 `POSED_FOES` 에 넣으면 시트 없는 다른 종으로 바꾼다.
+  - `foePoses.test.ts` 의 "자세 없는 종" 예가 `yeti` 다. YETI 시트를 `POSED_FOES` 에 넣으면 시트 없는 다른 종으로 바꾼다.
+  - BattleScene `FOE_XS` 위 주석의 무리 폭(그림 128px, 몸 100..124px, 다섯 마리 때 뒷줄이 앞줄 몸 뒤로 0..8px)은 격자 때
+    값이다. 시트 종(SPIDER 는 다리까지 139px 로 다섯 마리면 이웃과 31px 겹침)으로 다시 재고 `FoePlates` 의 판 폭 근거도 본다.
   - 맵의 동료가 걷는 방향으로 옆·뒤 그림을 쓰게 한다(지금은 앞 그림을 좌우로만 뒤집는다. `faceRoamer` 를 같이 쓴다).
   - 전투의 동료는 맵 그림(`<키>`, 시트의 `idle`) 하나를 1배로 그린다. 시트 종 동료가 행동할 때 `charge`·`attack` 을 쓰게 한다.
   - 패커 `despill` 은 빈 곳에서 2px 안만 내린다. 그보다 안쪽에 남은 초록이 WOLF 에 81 sheet px(12곳, 가장 큰 것 26px. 전투
