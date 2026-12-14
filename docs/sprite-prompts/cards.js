@@ -13,7 +13,7 @@
 // (the outline's blend into it) is the packer's to take out too (its
 // `despill`), so a card asks only for a colour the character has none of.
 //
-// What a generator keeps of a card, by the eleven received sheets: the layout,
+// What a generator keeps of a card, by the received sheets: the layout,
 // the frames' order, the background, the gaps, the feet line, and how fine
 // the figure is drawn (the art pixels it is tall). Not its px: it draws the
 // figures to fill the canvas's cells. The first five came about 4 sheet px
@@ -44,7 +44,10 @@
 // Beside the WASP's sheet, the SPIDER came 226 tall for the 310 asked and
 // 334 wide, sat low with its legs spread where its old grid's spider arched
 // them over its back, and the ORC 327 for the 300; beside the SLIME's, the
-// NIGHT WISP 323 for the 220 asked (1.47 times).
+// NIGHT WISP 323 for the 220 asked (1.47 times). Beside the GOBLIN's, the
+// FROST MOTH came 284 tall for the 290 asked and the FIRE IMP 279 for the
+// 340, its wings spread wide where its old grid's imp folded them behind
+// it; the GLACIER GOLEM, asked as the MOSS GOLEM's twin, 334 for its 330.
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -107,6 +110,14 @@ window.SPRITE_CARDS = (() => {
   // the NIGHT WISP's (pack-sheets.py WISP_BATTLE): a flier never in a pack,
   // so no plate holds it; 1.22 times its old grid's height, 108px tall.
   const WISP_BATTLE = 1 / 3;
+  // the FROST MOTH's (pack-sheets.py FROST_MOTH_BATTLE), the WASP's ratio
+  // and for its reason, a flier of the snow field's packs: 1.02 times its old
+  // grid's height, 98px tall and 100 across.
+  const FROST_MOTH_BATTLE = 10 / 29;
+  // the FIRE IMP's (pack-sheets.py FIRE_IMP_BATTLE): by what it draws, as
+  // the WOLF's, its wings spread where its old grid's were folded: 1.43
+  // times its old grid's texels, 141px across and 124 tall.
+  const FIRE_IMP_BATTLE = 4 / 9;
   const CANVAS = "1536x1024";
   const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
@@ -149,6 +160,19 @@ window.SPRITE_CARDS = (() => {
       name: "MOSS GOLEM",
       h: 330,
       k: BATTLE,
+    },
+    // The AURORA MOTH's and the GILDED IMP's bodies (twins)
+    moth: {
+      src: `${SHEETS}frost-moth.png`,
+      name: "FROST MOTH",
+      h: 280,
+      k: FROST_MOTH_BATTLE,
+    },
+    imp: {
+      src: `${SHEETS}fire-imp.png`,
+      name: "FIRE IMP",
+      h: 280,
+      k: FIRE_IMP_BATTLE,
     },
     walk: {
       src: HERO_WALK_SHEET,
@@ -219,7 +243,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all twelve sheets that have one (pack-sheets.py
+  // the background came on all fifteen sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -547,11 +571,9 @@ window.SPRITE_CARDS = (() => {
   const styled = (key, c) => ({ like: LIKE[key], ...c });
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
-  const baseNote = (base) =>
-    `${base} 시트를 먼저 받았으면 그림 2 대신 그 시트를 첨부합니다. 같은 몸에 색만 다른 시트가 나옵니다.`;
   // A variant whose kind's sheet is here: that sheet its IMAGE 2, the same
-  // body and poses in its own colours (as the GLACIER GOLEM is the MOSS
-  // GOLEM's).
+  // body and poses in its own colours (as the GLACIER GOLEM was asked as the
+  // MOSS GOLEM's).
   const recoloured = (key, thing, c) => ({
     ...VARIANT,
     like: LIKE[key],
@@ -610,22 +632,23 @@ window.SPRITE_CARDS = (() => {
       attack: "a straight punch, stone fist thrust forward to the LEFT",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     }),
-    foe(
-      styled("golem", {
-        id: "iceGolem",
-        group: "보스·거인",
-        ko: "글레이셔 골렘 (설원 보스)",
-        en: "GLACIER GOLEM",
-        boss: true,
-        twin: { thing: "golem", how: "in ice as IMAGE 1 shows it" },
-        bg: "#FF00FF",
-        look: "the MOSS GOLEM's twin in ice: a golem of rounded pale-blue ice boulders, glowing cyan crystal growing over the head, shoulders and arms where the moss golem has moss, dark deep-set eyes, huge fists, short thick legs, hunched forward",
-        plan: "Made only of stacked ice boulders and crystal: no skin, no clothes, no weapon.",
-        charge: "fist drawn far back, body twisted",
-        attack: "a straight punch, ice fist thrust forward to the LEFT",
-        note: "지금은 모스 골렘 그림을 색만 바꿔 씁니다. 그림 2 로 받은 MOSS GOLEM 시트를 첨부해 같은 몸·자세를 얼음으로 그리게 합니다.",
-      }),
-    ),
+    // Asked as the MOSS GOLEM's twin in ice (that sheet its IMAGE 2), so
+    // drawn again from its own sheet as the MOSS GOLEM is
+    foe({
+      id: "iceGolem",
+      group: "보스·거인",
+      ko: "글레이셔 골렘 (설원 보스)",
+      en: "GLACIER GOLEM",
+      boss: true,
+      have: `${SHEETS}glacier-golem.png`,
+      h: 330,
+      bg: "#FF00FF",
+      look: "the MOSS GOLEM's twin in ice: a golem of rounded pale-blue ice boulders, glowing cyan crystal growing over the head, shoulders and arms where the moss golem has moss, dark deep-set eyes, huge fists, short thick legs, hunched forward",
+      plan: "Made only of stacked ice boulders and crystal: no skin, no clothes, no weapon.",
+      charge: "fist drawn far back, body twisted",
+      attack: "a straight punch, ice fist thrust forward to the LEFT",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 숨결은 눈 아래 가면에서 나오게 맞췄으니 다시 받으면 그 자리를 다시 잽니다.",
+    }),
     foe({
       id: "flameDrake",
       group: "보스·거인",
@@ -784,22 +807,25 @@ window.SPRITE_CARDS = (() => {
       attack: "flame stretched forward in a tongue to the LEFT",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 무리에 나오지 않는 나는 몬스터라 머리 위 판에 묶이지 않아 옛 그림 키의 1.22배로 넣었습니다(전투 1/3, 박쥐와 같은 배율).",
     }),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "frostMoth",
-        ko: "서리 나방 (설원)",
-        en: "FROST MOTH",
-        art: 48,
-        bg: "#00FF00",
-        move: "flying",
-        look: "an icy moth: pale blue frosted wings with dark-blue eyespots, a grey segmented body, red eyes, feathery antennae",
-        plan: "A moth: a small segmented body between four broad wings; no human body. It hovers: its body at the same height in every frame.",
-        charge: "wings swept back",
-        attack: "wings beating forward, body thrust ahead",
-        note: "AURORA MOTH 는 '변종' 카드로 따로 뽑습니다.",
-      }),
-    ),
+    // Its frames are packed about their whole spans, a row's on one line
+    // (pack-sheets.py `flat` and `ground`), as the WASP's.
+    foe({
+      ...MONSTER,
+      id: "frostMoth",
+      ko: "서리 나방 (설원)",
+      en: "FROST MOTH",
+      have: LIKE.moth.src,
+      h: LIKE.moth.h,
+      battle: FROST_MOTH_BATTLE,
+      map: FROST_MOTH_BATTLE / 2,
+      bg: "#00FF00",
+      move: "flying",
+      look: "an icy moth: pale blue frosted wings with dark-blue eyespots, a grey segmented body, red eyes, feathery antennae",
+      plan: "A moth: a small segmented body between four broad wings; no human body. It hovers: its body at the same height in every frame.",
+      charge: "wings swept back",
+      attack: "wings beating forward, body thrust ahead",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 말벌처럼 무리의 머리 위 판에 닿지 않게 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.02배). AURORA MOTH 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+    }),
     foe(
       styled("goblin", {
         ...MONSTER,
@@ -814,21 +840,24 @@ window.SPRITE_CARDS = (() => {
         attack: "both arms slammed down forward",
       }),
     ),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "fireImp",
-        ko: "파이어 임프 (화산)",
-        en: "FIRE IMP",
-        art: 56,
-        bg: "#00FF00",
-        look: "a small chubby red imp: curled ivory horns, red bat wings, a pointed tail, yellow eyes, a mischievous grin",
-        plan: "A tiny chubby imp with small arms and legs, wings and a tail; no clothes.",
-        charge: "arms raised, wings spread",
-        attack: "swooping forward, claws out",
-        note: "GILDED IMP 는 '변종' 카드로 따로 뽑습니다.",
-      }),
-    ),
+    // Its swoop is packed about its whole span (pack-sheets.py `flat`): drawn
+    // low with its feet trailing, it went 43px ahead on them.
+    foe({
+      ...MONSTER,
+      id: "fireImp",
+      ko: "파이어 임프 (화산)",
+      en: "FIRE IMP",
+      have: LIKE.imp.src,
+      h: LIKE.imp.h,
+      battle: FIRE_IMP_BATTLE,
+      map: FIRE_IMP_BATTLE / 2,
+      bg: "#00FF00",
+      look: "a small chubby red imp: curled ivory horns, red bat wings, a pointed tail, yellow eyes, a mischievous grin",
+      plan: "A tiny chubby imp with small arms and legs, wings and a tail; no clothes.",
+      charge: "arms raised, wings spread",
+      attack: "swooping forward, claws out",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 날개를 접었던 옛 그림과 달리 날개를 펼쳐 와서 게임 안 크기는 키가 아니라 그려진 면적으로 맞췄습니다(전투 4/9, 늑대와 같은 방식). GILDED IMP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+    }),
     foe(
       styled("goblin", {
         ...MONSTER,
@@ -895,34 +924,28 @@ window.SPRITE_CARDS = (() => {
       }),
     ),
     foe(
-      styled("goblin", {
-        ...VARIANT,
+      recoloured("moth", "moth", {
         id: "auroraMoth",
         ko: "오로라 나방 (설원 희귀종)",
         en: "AURORA MOTH",
-        art: 48,
         bg: "#00FF00",
         move: "flying",
         look: "the snow field's rare aurora moth: broad wings in northern-lights colours (deep violet at the edges through mint green to a pale pink), a lilac segmented body, gold eyes, feathery antennae, a deep violet outline",
         plan: "The FROST MOTH in aurora colours: the same moth (a small segmented body between four broad wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
         charge: "wings swept back",
         attack: "wings beating forward, body thrust ahead",
-        note: baseNote("FROST MOTH"),
       }),
     ),
     foe(
-      styled("goblin", {
-        ...VARIANT,
+      recoloured("imp", "imp", {
         id: "gildedImp",
         ko: "길디드 임프 (화산 희귀종)",
         en: "GILDED IMP",
-        art: 56,
         bg: "#0000FF",
         look: "the volcano's rare gilded imp: a small chubby imp cast in gold, amber shading and amber bat wings, curled ivory horns, a pointed tail, a mischievous grin, pale aquamarine glints",
         plan: "The FIRE IMP in gold: the same tiny chubby imp with small arms and legs, wings and a tail, and the same poses; only its colours differ; no clothes.",
         charge: "arms raised, wings spread",
         attack: "swooping forward, claws out",
-        note: baseNote("FIRE IMP"),
       }),
     ),
     npc({
