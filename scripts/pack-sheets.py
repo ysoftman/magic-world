@@ -249,6 +249,38 @@ ORC_BATTLE = (4, 11)
 # green over blue, so none of them moves: the 6028 texels that do are in that
 # rim, a green-tinged navy, (0, 108, 40) to (0, 40, 40) at the median.
 WISP_BATTLE = (1, 3)
+# The FROST MOTH's battle frames, a flier in the snow field's packs, held
+# under its plate at the WASP's ratio: 1.02 times its 64-cell grid's height
+# (96px; 98 at rest), 0.83 times its width (120; 100) and 0.89 times its
+# texels (8144; 7234). The sheet's moth folds its wings closer than the
+# grid's spread them, so it is as tall and narrower, and at the 1.18 it
+# would be 113px tall, its plate 14px down on its wings. At rest it hangs
+# from y 392 (BattleScene FLY_LIFT) to 294, its plate's band to y 286 (the
+# head read off its body grid, 296), which the top of its hover (8px) meets
+# and does not cross. At 20/57, the next 20/n, it is 99px tall and its top
+# row (11 texels) went under that band at the hover's top. 100px wide at
+# rest, 8px clear of each neighbour in a pack of five (FOE_XS, 108px apart).
+# The tallest it gets is its swept wings at its blow's cue (charge, 100px,
+# drawn up x1.1 and leant back, BattleScene FOE_REAR_SHAPE): their top about
+# y 274 at the hover's top, under the foe window (to y 202); in a pack they
+# cross its own plate for that cue, as the WASP's do. Its rage (112px) no
+# ordinary species wears.
+# `flat`, every frame centred on its whole span: on the feet in a frame's
+# lowest eighth (its abdomen's tip, a hind wing's) its head went 56 sheet px
+# (19px) toward the hero in its wind-up (charge) where on its span it goes
+# 26; its dart (attack) leads 38 (13px). `ground`, a row's frames on one
+# line: the sheet draws a row's bodies at one height, the eyes of the
+# idle2, the wind-up and the dart within 2 sheet px of each other, the
+# idle's 22 higher as it beats its wings up (8px a breath). On its own
+# lowest row the four spread 40, and on a map its side's face was 45 sheet
+# px under the front's for the 16 on the line.
+# `despill`: of the 32874 opaque texels within two of the empty, 6839 kept
+# the sheet's green by over 0.1; none with it. 10298 move by over 4 levels
+# of 255, every one in that rim: its pale blues and white never have green
+# over blue, so none of the wings moves. The 195 that stay green, further
+# in than the rim, are the sheet's own: a wisp of it drawn between the
+# wind-up's wings (76) and between the dart's wings and antennae (76).
+FROST_MOTH_BATTLE = (10, 29)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -421,6 +453,16 @@ SHEETS: dict[str, dict] = {
         "scale": WISP_BATTLE,
         "despill": True,
     },
+    "frostMoth": {
+        "file": "frost-moth.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "flat": BOSS,
+        "scale": FROST_MOTH_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -479,6 +521,9 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake"):
 # The NIGHT WISP's as its grid's, a flier's (its grid hung from its texture's
 # bottom row, y 20..64 of 64): 32 at its 1/6, the flame 54px tall over it
 # (its grid 44).
+# The FROST MOTH's as its grid's, a flier's (its grid hung over its texture's
+# bottom row, y 4..52 of 64: its abdomen's tip 20px under the middle): 20 at
+# its 5/29, its wings' tips 29px over the middle (11px under the "!").
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
@@ -488,6 +533,7 @@ MONSTER_FEET = {
     "spider": 26,
     "orc": 26,
     "wisp": 32,
+    "frostMoth": 20,
 }
 
 

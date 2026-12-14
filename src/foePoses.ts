@@ -87,6 +87,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   orc: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
   // shrunk small and bright as it draws back, a tongue of flame as it darts in
   wisp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // its wings swept back as it draws back, beating forward as it darts in
+  frostMoth: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
 };
 
 /**
