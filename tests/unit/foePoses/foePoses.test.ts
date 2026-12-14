@@ -68,6 +68,12 @@ describe("blowPoses", () => {
     expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack" });
   });
 
+  test("the GLACIER GOLEM's punch as the MOSS GOLEM's, its twin: its fist back through the dash, thrown on contact", () => {
+    expect(POSED_FOES.iceGolem?.poses).toEqual(ALL);
+    expect(POSED_FOES.iceGolem?.blow).toBe("contact");
+    expect(blowPoses("iceGolem")).toEqual(blowPoses("mossGolem"));
+  });
+
   test("the SLIME gathers itself for the draw-back alone, thrown from the dash on", () => {
     expect(POSED_FOES.slime?.blow).toBe("leap");
     expect(blowPoses("slime")).toEqual({ cue: "charge", dash: "attack", contact: "attack" });

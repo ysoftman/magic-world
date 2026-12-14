@@ -380,6 +380,21 @@ SHEETS: dict[str, dict] = {
     },
     "mossGolem": {"file": "moss-golem.png", "cols": 4, "rows": 2, "names": BOSS},
     "flameDrake": {"file": "flame-drake.png", "cols": 4, "rows": 2, "names": BOSS},
+    # The GLACIER GOLEM, the MOSS GOLEM's twin in ice, drawn at its size (334
+    # sheet px tall at rest for the moss golem's 327, its wound-up fist 354
+    # for 359) and set as it is: at 5/8, on its feet.
+    # `despill`: of the 34879 opaque texels within two of the empty, 11000
+    # kept the sheet's magenta by over 0.1; none with it. 24486 move by over
+    # 4 levels of 255, every one in that rim: its ice and stone never have
+    # red and blue over green. The 192 that stay magenta, further in, are
+    # the sheet's own specks (under its arm at rest, in its rage's crystals).
+    "iceGolem": {
+        "file": "glacier-golem.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "despill": True,
+    },
     "slime": {
         "file": "slime.png",
         "cols": 4,
@@ -476,7 +491,7 @@ BOSS_FIELD = ["idle", "side", "back"]
 # Its bestiary icon (ui/BestiaryUI.ts): the idle at 1/8, centred on its body,
 # 38-48px a side: no more than the grids' 96px at the panel's half (48px).
 BOSS_ICON = ["idle"]
-for _boss in ("king", "troll", "mossGolem", "flameDrake"):
+for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
     SHEETS[f"{_boss}Field"] = {
         **SHEETS[_boss],
         "scale": (5, 16),

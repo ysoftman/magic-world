@@ -6,6 +6,7 @@ import goblinUrl from "./assets/sheets/goblin.png";
 import heroUrl from "./assets/sheets/hero.png";
 import heroFieldUrl from "./assets/sheets/heroField.png";
 import heroWalkUrl from "./assets/sheets/heroWalk.png";
+import iceGolemUrl from "./assets/sheets/iceGolem.png";
 import kingUrl from "./assets/sheets/king.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import orcUrl from "./assets/sheets/orc.png";
@@ -51,6 +52,7 @@ const URLS: Readonly<Record<string, string>> = {
   troll: trollUrl,
   mossGolem: mossGolemUrl,
   flameDrake: flameDrakeUrl,
+  iceGolem: iceGolemUrl,
   slime: slimeUrl,
   goblin: goblinUrl,
   bat: batUrl,

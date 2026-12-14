@@ -70,6 +70,12 @@
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
+  "iceGolem": {
+    "cell": [320, 260],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
   "slime": {
     "cell": [180, 140],
     "foot": 20,
@@ -168,6 +174,18 @@
   },
   "flameDrakeIcon": {
     "cell": [48, 42],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "iceGolemField": {
+    "cell": [120, 120],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "iceGolemIcon": {
+    "cell": [44, 46],
     "foot": 2,
     "cols": 8,
     "frames": ["idle"]

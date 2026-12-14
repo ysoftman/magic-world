@@ -7,6 +7,8 @@ import frostMothFieldUrl from "./assets/sheets/frostMothField.png";
 import frostMothIconUrl from "./assets/sheets/frostMothIcon.png";
 import goblinFieldUrl from "./assets/sheets/goblinField.png";
 import goblinIconUrl from "./assets/sheets/goblinIcon.png";
+import iceGolemFieldUrl from "./assets/sheets/iceGolemField.png";
+import iceGolemIconUrl from "./assets/sheets/iceGolemIcon.png";
 import kingFieldUrl from "./assets/sheets/kingField.png";
 import kingIconUrl from "./assets/sheets/kingIcon.png";
 import mossGolemFieldUrl from "./assets/sheets/mossGolemField.png";
@@ -67,6 +69,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   troll: trollFieldUrl,
   mossGolem: mossGolemFieldUrl,
   flameDrake: flameDrakeFieldUrl,
+  iceGolem: iceGolemFieldUrl,
   slime: slimeFieldUrl,
   goblin: goblinFieldUrl,
   bat: batFieldUrl,
@@ -82,6 +85,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   troll: trollIconUrl,
   mossGolem: mossGolemIconUrl,
   flameDrake: flameDrakeIconUrl,
+  iceGolem: iceGolemIconUrl,
   slime: slimeIconUrl,
   goblin: goblinIconUrl,
   bat: batIconUrl,

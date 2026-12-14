@@ -330,15 +330,18 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
   // (directional). The sheet's anchor is the mouth and `focus` puts it on the
   // foe's art, off its middle (the mouth at cell (24 + fx, 24 - fy) of 48):
   // the FLAME DRAKE's open jaws, side-on, low at its left at (4, 32), y 396;
-  // the GLACIER GOLEM's mouth, head-on, at (18, 18), y 340. The streams are
-  // loops, so BattleScene fades them in and out, and tilts the frost down
-  // toward the hero (BREATHS); the drake's mouth is level with the hero's
-  // middle (y 400), so its fire is not tilted. The crops keep each cone under
-  // y 224 (the stat windows end at 200) and over y 488 (the menu rows) all
-  // along it, and soften dithers the cut edges so flames thin out instead of
-  // ending on a line. Speed 400 (320 by default) stretches the fire to about
-  // 125 cells (500px), from the mouth to the hero's side across the 560px
-  // between them. 18 frames of the loop's first 1.2s, 15fps.
+  // the GLACIER GOLEM's, under the dark mask its eyes glow in (its sheet's
+  // idle draws no mouth), 40px left of its picture's middle and 4 over, y
+  // 342 (its grid's mouth was 24 and 24, which on the sheet's golem is the
+  // crystals on its brow). The streams are loops, so BattleScene fades them
+  // in and out, and tilts the frost down toward the hero (BREATHS); the
+  // drake's mouth is level with the hero's middle (y 400), so its fire is not
+  // tilted. The crops keep each cone under y 224 (the stat windows end at
+  // 200) and over y 488 (the menu rows) all along it, and soften dithers the
+  // cut edges so flames thin out instead of ending on a line. Speed 400 (320
+  // by default) stretches the fire to about 125 cells (500px), from the mouth
+  // to the hero's side across the 560px between them. 18 frames of the
+  // loop's first 1.2s, 15fps.
   "fx-breath-fire": {
     fx: soften(fireBreath),
     opts: { speed: 400 },
@@ -365,14 +368,14 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
   },
   // GLACIER GOLEM's FROST BREATH: a cone of icy wind, frost puffs and
   // crystals; it sags as it slows, so it is cropped 28 under the mouth and 24
-  // over (the mouth at about y 340: y 244 and, the 0.06 tilt adding 32px at
-  // the far end, y 484). It reaches 150 cells of its 184; cut at 135 cells
+  // over (the mouth at about y 342: y 246 and, the 0.06 tilt adding 32px at
+  // the far end, y 486). It reaches 150 cells of its 184; cut at 135 cells
   // (540px) it ends at the hero.
   "fx-breath-frost": {
     fx: soften(frostBreath),
     span: [0, 1.2],
     frames: 18,
-    focus: [-6, 6],
+    focus: [-10, 1],
     directional: true,
     crop: [0, 26, 147, 78],
   },

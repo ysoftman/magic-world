@@ -71,6 +71,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   // its fist drawn back as it runs in, thrown as it lands
   mossGolem: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
   flameDrake: { poses: ["idle2", "charge", "attack", "hurt", "rage"] },
+  // its twin in ice, the same punch: its fist back as it runs in, thrown as it lands
+  iceGolem: { poses: ["idle2", "charge", "attack", "hurt", "rage"], blow: "contact" },
   // flat on the ground as it draws back, long and thrown forward as it goes
   slime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // its club over its head as it runs in, brought down as it lands
