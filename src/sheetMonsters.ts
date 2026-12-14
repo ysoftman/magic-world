@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import batFieldUrl from "./assets/sheets/batField.png";
 import batIconUrl from "./assets/sheets/batIcon.png";
+import fireImpFieldUrl from "./assets/sheets/fireImpField.png";
+import fireImpIconUrl from "./assets/sheets/fireImpIcon.png";
 import flameDrakeFieldUrl from "./assets/sheets/flameDrakeField.png";
 import flameDrakeIconUrl from "./assets/sheets/flameDrakeIcon.png";
 import frostMothFieldUrl from "./assets/sheets/frostMothField.png";
@@ -61,8 +63,8 @@ import { frameOf, put, sourceKey } from "./sheets";
 // Nothing is baked where a sheet did not load or lacks a frame: the grids'
 // pictures stay, and the monster walks and shows as it always did. The
 // variants that share a grid with one (the golden and the magma slime, the
-// cursed goblin, the silver wasp, the aurora moth) have no sheet and keep
-// the grid's.
+// cursed goblin, the silver wasp, the aurora moth, the gilded imp) have no
+// sheet and keep the grid's.
 
 const FIELD_URLS: Readonly<Record<string, string>> = {
   king: kingFieldUrl,
@@ -79,6 +81,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   orc: orcFieldUrl,
   wisp: wispFieldUrl,
   frostMoth: frostMothFieldUrl,
+  fireImp: fireImpFieldUrl,
 };
 const ICON_URLS: Readonly<Record<string, string>> = {
   king: kingIconUrl,
@@ -95,6 +98,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   orc: orcIconUrl,
   wisp: wispIconUrl,
   frostMoth: frostMothIconUrl,
+  fireImp: fireImpIconUrl,
 };
 const fieldSheet = (monster: string): string => `${monster}Field`;
 const iconSheet = (monster: string): string => `${monster}Icon`;

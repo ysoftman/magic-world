@@ -281,6 +281,30 @@ WISP_BATTLE = (1, 3)
 # in than the rim, are the sheet's own: a wisp of it drawn between the
 # wind-up's wings (76) and between the dart's wings and antennae (76).
 FROST_MOTH_BATTLE = (10, 29)
+# The FIRE IMP's battle frames, by its mass and not its height, as the WOLF's
+# and the SPIDER's: its 64-cell grid was an imp with its wings folded up
+# behind it (112px tall and 100 wide in battle), the sheet's spreads them
+# (278 sheet px tall at rest, 316 wide), so at 1.18 times the grid's height
+# (10/21: 133px) it would be 152px wide and 1.64 times its texels. At 4/9 it
+# stands 124px tall and 141 wide, 1.11 and 1.41 times the grid's, its
+# texels 1.43 times the grid's (7608; 10904), 1.2 a side, the WOLF's 1.42.
+# In a pack of five (FOE_XS, 108px apart) its wings are 33px into each
+# neighbour's, every back row a step behind, and the bodies under them
+# (from 48px left of its middle to 34 right, its tail's curl to 65) keep
+# apart. Its head at rest at y 332 in the front row (FRONT_ROW_DROP), 316
+# in the back; the tallest it gets is its arms raised at its blow's cue
+# (charge, 132px, drawn up x1.1 and leant back, BattleScene
+# FOE_REAR_SHAPE), its top about y 306, under the foe window (to y 202); in
+# a pack it crosses its own plate for that cue, as the GOBLIN's club does.
+# On its feet but for its swoop (attack, `flat`): set on its trailing feet,
+# the lowest eighth of it, its head went 96 sheet px (43px) toward the hero
+# from the idle's; centred on its span it leads by 26 (12px).
+# `despill`: of the 40105 opaque texels within two of the empty, 9316 kept
+# the sheet's green by over 0.1; none with it. 16385 move by over 4 levels
+# of 255, every one in that rim: its reds, its horns' bone and its eyes'
+# yellow never have green over red. The 104 that stay green, further in,
+# are the sheet's own specks (between the idle2's wing and arm, 39).
+FIRE_IMP_BATTLE = (4, 9)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -478,6 +502,15 @@ SHEETS: dict[str, dict] = {
         "scale": FROST_MOTH_BATTLE,
         "despill": True,
     },
+    "fireImp": {
+        "file": "fire-imp.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "flat": ["attack"],
+        "scale": FIRE_IMP_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -539,6 +572,11 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # The FROST MOTH's as its grid's, a flier's (its grid hung over its texture's
 # bottom row, y 4..52 of 64: its abdomen's tip 20px under the middle): 20 at
 # its 5/29, its wings' tips 29px over the middle (11px under the "!").
+# The FIRE IMP's 4px under its grid's (26), as the GOBLIN's: the sheet's side
+# and back stand 9 and 10px taller than its front (their horns up), and on
+# the grid's line their horns went 6px into the "!" (its foot 40px over the
+# middle, its ink 3px over that); here they end under the ink. 62px tall on
+# a map at 2/9 and 71 wide with its wings (its grid 56 and 52).
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
@@ -549,6 +587,7 @@ MONSTER_FEET = {
     "orc": 26,
     "wisp": 32,
     "frostMoth": 20,
+    "fireImp": 30,
 }
 
 

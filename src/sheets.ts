@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import batUrl from "./assets/sheets/bat.png";
+import fireImpUrl from "./assets/sheets/fireImp.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import frostMothUrl from "./assets/sheets/frostMoth.png";
 import goblinUrl from "./assets/sheets/goblin.png";
@@ -62,6 +63,7 @@ const URLS: Readonly<Record<string, string>> = {
   orc: orcUrl,
   wisp: wispUrl,
   frostMoth: frostMothUrl,
+  fireImp: fireImpUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 
