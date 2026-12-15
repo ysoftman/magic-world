@@ -48,6 +48,10 @@
 // FROST MOTH came 284 tall for the 290 asked and the FIRE IMP 279 for the
 // 340, its wings spread wide where its old grid's imp folded them behind
 // it; the GLACIER GOLEM, asked as the MOSS GOLEM's twin, 334 for its 330.
+// Beside the GOBLIN's again, the YETI came 282 tall for the 320 asked and
+// the SALAMANDER 233 for the 310, long and low (338 wide) where its old
+// grid's lizard stood as tall as it was long; the GOLDEN SLIME, asked as the
+// SLIME's twin, 231 for its 220.
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -118,6 +122,13 @@ window.SPRITE_CARDS = (() => {
   // the WOLF's, its wings spread where its old grid's were folded: 1.43
   // times its old grid's texels, 141px across and 124 tall.
   const FIRE_IMP_BATTLE = 4 / 9;
+  // the YETI's (pack-sheets.py YETI_BATTLE): 1.18 times its old grid's
+  // height, 123px tall.
+  const YETI_BATTLE = 10 / 23;
+  // the SALAMANDER's (pack-sheets.py SALAMANDER_BATTLE): by what it draws,
+  // and held to the SPIDER's room in a pack of five: 1.2 times its old
+  // grid's texels, 141px long and 97 tall.
+  const SALAMANDER_BATTLE = 5 / 12;
   const CANVAS = "1536x1024";
   const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
@@ -243,7 +254,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all fifteen sheets that have one (pack-sheets.py
+  // the background came on all eighteen sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -679,7 +690,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A jelly blob only: no arms, no legs, no body, no clothes.",
       charge: "squashed flat, about to spring",
       attack: "leaping to the LEFT, body stretched long",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. GOLDEN SLIME, MAGMA SLIME 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. MAGMA SLIME 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
     foe({
       ...MONSTER,
@@ -826,20 +837,22 @@ window.SPRITE_CARDS = (() => {
       attack: "wings beating forward, body thrust ahead",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 말벌처럼 무리의 머리 위 판에 닿지 않게 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.02배). AURORA MOTH 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "yeti",
-        ko: "예티 (설원)",
-        en: "YETI",
-        art: 52,
-        bg: "#00FF00",
-        look: "a round white furry yeti: layered shaggy white fur, a light blue face under shaggy bangs, round eyes, a grumpy mouth, short arms, stubby legs",
-        plan: "A round ball of fur with short arms and stubby legs; no clothes.",
-        charge: "both arms raised high",
-        attack: "both arms slammed down forward",
-      }),
-    ),
+    foe({
+      ...MONSTER,
+      id: "yeti",
+      ko: "예티 (설원)",
+      en: "YETI",
+      have: `${SHEETS}yeti.png`,
+      h: 280,
+      battle: YETI_BATTLE,
+      map: YETI_BATTLE / 2,
+      bg: "#00FF00",
+      look: "a round white furry yeti: layered shaggy white fur, a light blue face under shaggy bangs, round eyes, a grumpy mouth, short arms, stubby legs",
+      plan: "A round ball of fur with short arms and stubby legs; no clothes.",
+      charge: "both arms raised high",
+      attack: "both arms slammed down forward",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옛 그림 키의 1.18배로 넣었습니다(전투 10/23). 두 주먹을 든 charge 는 일격 돌진과 MAUL 예고(CHG)에 쓰고, 주먹은 닿는 순간 뻗습니다.",
+    }),
     // Its swoop is packed about its whole span (pack-sheets.py `flat`): drawn
     // low with its feet trailing, it went 43px ahead on them.
     foe({
@@ -858,33 +871,41 @@ window.SPRITE_CARDS = (() => {
       attack: "swooping forward, claws out",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 날개를 접었던 옛 그림과 달리 날개를 펼쳐 와서 게임 안 크기는 키가 아니라 그려진 면적으로 맞췄습니다(전투 4/9, 늑대와 같은 방식). GILDED IMP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
     }),
-    foe(
-      styled("goblin", {
-        ...MONSTER,
-        id: "salamander",
-        ko: "샐러맨더 (화산)",
-        en: "SALAMANDER",
-        art: 50,
-        bg: "#00FF00",
-        look: "a fire salamander: a red-orange lizard with a jagged flame-shaped crest down its back, an orange belly, small clawed legs, a curled tail, a toothy mouth",
-        plan: "A lizard on four short legs: no wings, no human body.",
-        charge: "reared back, mouth shut",
-        attack: "lunging forward, jaws wide; draw NO fire",
-      }),
-    ),
-    foe(
-      recoloured("slime", "slime", {
-        id: "goldSlime",
-        ko: "골든 슬라임 (동굴 희귀종)",
-        en: "GOLDEN SLIME",
-        bg: "#0000FF",
-        move: "hopping",
-        look: "the cave's rare golden slime: a jelly slime shaped like a drop with a pointed tip, in shining gold with deep amber shading and a cream-white shine, two big dark oval eyes",
-        plan: "The SLIME in gold: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
-        charge: "squashed flat, about to spring",
-        attack: "leaping to the LEFT, body stretched long",
-      }),
-    ),
+    foe({
+      ...MONSTER,
+      id: "salamander",
+      ko: "샐러맨더 (화산)",
+      en: "SALAMANDER",
+      have: `${SHEETS}salamander.png`,
+      h: 230,
+      battle: SALAMANDER_BATTLE,
+      map: SALAMANDER_BATTLE / 2,
+      bg: "#00FF00",
+      look: "a fire salamander: a red-orange lizard with a jagged flame-shaped crest down its back, an orange belly, small clawed legs, a curled tail, a toothy mouth",
+      plan: "A lizard on four short legs: no wings, no human body.",
+      charge: "reared back, mouth shut",
+      attack: "lunging forward, jaws wide; draw NO fire",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 키와 길이가 같던 옛 그림과 달리 길고 낮게 와서 게임 안 크기는 그려진 면적으로 맞추되, 다섯 마리 무리에서 꼬리가 너무 겹치지 않게 거미처럼 조금 작게 넣었습니다(전투 5/12). FLAME SPIT 은 idle 의 주둥이 끝에서 나가게 맞췄으니 다시 받으면 그 자리를 다시 잽니다.",
+    }),
+    // Asked as the SLIME's twin in gold (that sheet its IMAGE 2), so drawn
+    // again from its own sheet as the SLIME is
+    foe({
+      ...VARIANT,
+      id: "goldSlime",
+      ko: "골든 슬라임 (동굴 희귀종)",
+      en: "GOLDEN SLIME",
+      have: `${SHEETS}golden-slime.png`,
+      h: 230,
+      battle: SLIME_BATTLE,
+      map: SLIME_BATTLE / 2,
+      bg: "#0000FF",
+      move: "hopping",
+      look: "the cave's rare golden slime: a jelly slime shaped like a drop with a pointed tip, in shining gold with deep amber shading and a cream-white shine, two big dark oval eyes",
+      plan: "The SLIME in gold: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
+      charge: "squashed flat, about to spring",
+      attack: "leaping to the LEFT, body stretched long",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 슬라임 시트와 같은 크기로 와서 같은 배율로 넣었습니다(전투 10/21). side 는 뛰어오른 채 아래에 착지 표시를 그려 와서, 맵에서는 표시를 떼고 땅에 세웁니다.",
+    }),
     foe(
       recoloured("slime", "slime", {
         id: "magmaSlime",
