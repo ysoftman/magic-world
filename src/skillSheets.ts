@@ -33,6 +33,7 @@ const BEAM_L = 168;
 // the beam's middle squeezed so its end lands this far from the hand: 576px
 export const BEAM_REACH = 144;
 const BEAM_CUT = BEAM_L - BEAM_REACH;
+export const ICE_SPIKES_REACH = 190;
 
 export const SKILL_SHEETS: Record<string, PixelSheet> = {
   // whole frames: skillFx.ts shows the beam a share of its frame's width at a
@@ -70,7 +71,7 @@ export const SKILL_SHEETS: Record<string, PixelSheet> = {
   },
   "fx-sk-spikes": {
     fx: soften(iceSpikes),
-    opts: { reach: 190, height: 44 },
+    opts: { reach: ICE_SPIKES_REACH, height: 44 },
     span: [0, 2.1],
     frames: 21,
     crop: [16, 38, 220, 104],

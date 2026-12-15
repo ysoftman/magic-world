@@ -6,7 +6,8 @@
 // on the frame it shows in, at any BATTLE SPEED.
 import Phaser from "phaser";
 import { flash, loopFx, playFx, shake, spanOf } from "./fx";
-import { SKILL_SHEETS } from "./skillSheets";
+import { ART_PX } from "./pixelart";
+import { BEAM_REACH, ICE_SPIKES_REACH, SKILL_SHEETS } from "./skillSheets";
 
 export type SkillName =
   | "ARCANE BEAM"
@@ -102,6 +103,18 @@ export const SKILL_SHEET_KEYS: Record<SkillName, string[]> = {
 // too: thorns, spikes, a pillar or a quake come up out of the ground under
 // it, a meteor or a star or a smite comes down onto it.
 const CELL = 2;
+const PIXELFX_PIXEL = CELL * ART_PX;
+const TARGET_INSET = 24;
+// Keep ICE SPIKES' old default impact 44px into its target at x=960.
+const ICE_SPIKES_HIT_AHEAD = 44;
+// pixelfx/fx/arcane-missiles uses HX=15 and TX=152 for its fixed hand-to-target path.
+const MISSILE_REACH = 152 - 15;
+// pixelfx/fx/shadow/soul-drain's source band ends at x=160 from its vessel.
+const SOUL_DRAIN_REACH = 160;
+// pixelfx/fx/ice/ice-spikes front(t): START + RUN * (1 - (1 - x/reach)^(1/1.7)).
+const ICE_SPIKES_START = 0.04;
+const ICE_SPIKES_RUN = 0.44;
+const ICE_SPIKES_EASE = 1.7;
 // where the hero's spells leave the hand, as BattleScene castProjectile's
 // shots: 40 right of its middle, 20 up
 const HAND_X = 40;
@@ -112,6 +125,15 @@ const HAND_Y = -20;
 const TOP = 224;
 const FLIER_TOP = 204;
 const FLOOR = 488;
+
+function scaleXToTarget(fromX: number, targetX: number, reach: number): number {
+  return (targetX - fromX) / (reach * ART_PX);
+}
+
+function iceSpikesReachAt(distance: number): number {
+  const progress = Phaser.Math.Clamp(distance / ICE_SPIKES_REACH, 0, 1);
+  return ICE_SPIKES_START + ICE_SPIKES_RUN * (1 - (1 - progress) ** (1 / ICE_SPIKES_EASE));
+}
 
 const wait = (scene: Phaser.Scene, ms: number): Promise<void> => new Promise((resolve) => scene.time.delayedCall(Math.max(0, ms), resolve));
 
@@ -175,6 +197,7 @@ const PLAYS: Record<SkillName, Play> = {
     const { anim } = stage;
     const [x, y] = handOf(stage);
     const beam = loopFx(scene, "fx-sk-beam", x, y, anim(55), CELL);
+    beam.setScale(scaleXToTarget(x, stage.foe.x - TARGET_INSET, BEAM_REACH), beam.scaleY);
     const { width: w, height: h } = beam.frame;
     // the part of the frame shown, [x0, x1) of its width, as p goes 0..1
     const sweep = (ms: number, part: (p: number) => [number, number]): Promise<void> =>
@@ -228,11 +251,13 @@ const PLAYS: Record<SkillName, Play> = {
       onHit(i);
       shake(cam(scene), hard ? 160 : 80, hard ? 0.008 : 0.004);
     };
-    await sheet(scene, "fx-sk-missiles", x, y, anim(1300), [
+    const { sprite, done } = sheet(scene, "fx-sk-missiles", x, y, anim(1300), [
       [0.783, blow(0, false)],
       [0.967, blow(1, false)],
       [1.217, blow(2, true)],
-    ]).done;
+    ]);
+    sprite.setScale(scaleXToTarget(x, stage.foe.x - TARGET_INSET, MISSILE_REACH), sprite.scaleY);
+    await done;
   },
 
   // FLAME PILLAR: cracks glow out across the floor under the foe, then a
@@ -285,14 +310,15 @@ const PLAYS: Record<SkillName, Play> = {
 
   // ICE SPIKES: a frost line runs out from in front of the hero along the
   // floor, ice blades bursting up behind it, highest round the foe; they
-  // shiver, flash white together and shatter, the frost melting off. Its
-  // blow, as the blades reach the foe: its middle is 148 cells along the
-  // line of 190 (0.3s), its blades up 0.012s after.
+  // shiver, flash white together and shatter, the frost melting off. Its blow
+  // lands as the front reaches the target, at its own eased run speed.
   "ICE SPIKES": async (scene, stage, onHit) => {
     const { anim, hero, groundY } = stage;
+    const startX = hero.x + 48;
+    const distance = (stage.foe.x + ICE_SPIKES_HIT_AHEAD - startX) / PIXELFX_PIXEL;
     await sheet(scene, "fx-sk-spikes", hero.x + 48, groundY, anim(1400), [
       [
-        0.33,
+        iceSpikesReachAt(distance),
         () => {
           onHit(0);
           shake(cam(scene), 140, 0.006);
@@ -347,6 +373,10 @@ const PLAYS: Record<SkillName, Play> = {
         },
       ],
     ]);
+    const targetX = stage.foe.x - TARGET_INSET;
+    const fromX = hero.x + 64;
+    const scaleX = Math.max(CELL, scaleXToTarget(fromX, targetX, SOUL_DRAIN_REACH));
+    sprite.setScale(scaleX, sprite.scaleY);
     fadeEnds(scene, sprite, ms, anim(120), anim(160));
     await done;
   },
