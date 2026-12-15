@@ -52,7 +52,21 @@ describe("pose keys", () => {
   });
 
   test("only what enrages is drawn in its rage: a boss or a giant, no ordinary species", () => {
-    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf", "spider", "orc", "wisp", "frostMoth", "fireImp", "goldSlime", "yeti"])
+    for (const kind of [
+      "slime",
+      "goblin",
+      "bat",
+      "wasp",
+      "wolf",
+      "spider",
+      "orc",
+      "wisp",
+      "frostMoth",
+      "fireImp",
+      "goldSlime",
+      "yeti",
+      "salamander",
+    ])
       expect(POSED_FOES[kind]?.poses).not.toContain("rage");
   });
 });
@@ -142,6 +156,12 @@ describe("blowPoses", () => {
     expect(POSED_FOES.yeti?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.yeti?.blow).toBe("contact");
     expect(blowPoses("yeti")).toEqual(blowPoses("mossGolem"));
+  });
+
+  test("the SALAMANDER as the WOLF: reared for the draw-back alone, its lunge from the dash on", () => {
+    expect(POSED_FOES.salamander?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.salamander?.blow).toBe("leap");
+    expect(blowPoses("salamander")).toEqual(blowPoses("wolf"));
   });
 
   test("a species with no poses as the default (holdPose does nothing for it)", () => {

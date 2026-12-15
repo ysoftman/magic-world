@@ -12,6 +12,7 @@ import iceGolemUrl from "./assets/sheets/iceGolem.png";
 import kingUrl from "./assets/sheets/king.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import orcUrl from "./assets/sheets/orc.png";
+import salamanderUrl from "./assets/sheets/salamander.png";
 import packed from "./assets/sheets/sheets.json";
 import slimeUrl from "./assets/sheets/slime.png";
 import spiderUrl from "./assets/sheets/spider.png";
@@ -68,6 +69,7 @@ const URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpUrl,
   goldSlime: goldSlimeUrl,
   yeti: yetiUrl,
+  salamander: salamanderUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 

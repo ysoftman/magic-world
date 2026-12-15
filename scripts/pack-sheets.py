@@ -326,6 +326,28 @@ FIRE_IMP_BATTLE = (4, 9)
 # The 23 that stay green, further in, are the sheet's own specks (13 in its
 # idle, 10 in its wind-up).
 YETI_BATTLE = (10, 23)
+# The SALAMANDER's battle frames, by its mass and not its height, and held
+# to the SPIDER's room in a pack: its 64-cell grid was a lizard as tall as
+# it was long (100px a side in battle), the sheet's lies long and low (338
+# sheet px wide at rest, 233 tall), so by its height (1.18: 1/2) it would be
+# 169px wide. At 5/11 it is the 1.43 times its grid's texels the WOLF and
+# the FIRE IMP are, 154px long and 106 tall, and in a pack of five (FOE_XS,
+# 108px apart) each is 46px into its neighbours, a tail's curl over a head.
+# At 5/12 it lies 141px long and 97 tall (1.41 and 0.97 times the grid's),
+# its texels 1.2 times the grid's (6384; 7650), the SPIDER's 1.18, and 33px
+# into each neighbour at five, where the FIRE IMP's wings are 33 and the
+# SPIDER's legs 31. The tallest it gets is its rearing for a CHG's wind-up
+# and its blow's cue (charge, 109px, about 120 drawn up at the cue): its
+# top about y 340, far under the foe window (to y 202); in a pack it crosses
+# its own plate for that cue, as the GOBLIN's club does.
+# Every frame on its feet: its tail's curl ends 84px behind its middle at
+# rest, its snout 57px ahead, where its FLAME SPIT leaves (fx.ts).
+# `despill`: of the 32417 opaque texels within two of the empty, 7553 kept
+# the sheet's green by over 0.1; none with it. 13673 move by over 4 levels
+# of 255, every one in that rim, (4, 49, 4) to (4, 6, 4) on average: its
+# reds, its flames' yellow and its belly's tan never have green over red.
+# The 41 that stay green, further in, are the sheet's own specks.
+SALAMANDER_BATTLE = (5, 12)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -569,6 +591,14 @@ SHEETS: dict[str, dict] = {
         "scale": YETI_BATTLE,
         "despill": True,
     },
+    "salamander": {
+        "file": "salamander.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": SALAMANDER_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -636,9 +666,10 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # middle, its ink 3px over that); here they end under the ink. 62px tall on
 # a map at 2/9 and 71 wide with its wings (its grid 56 and 52).
 # The GOLDEN SLIME's as the SLIME's, its grid's (30 at its 5/21).
-# The YETI's as its grid's (28, its feet 4px over its texture's bottom, 30
-# at its 5/23, whole sheet px): 61px tall on a map and its side 63, 7px
-# under the "!".
+# The YETI's and the SALAMANDER's as their grids' (28, the YETI's feet 4px
+# over its texture's bottom, 30 at its 5/23, whole sheet px; 20, the
+# SALAMANDER's, 12px over): the yeti 61px tall on a map and its side 63, 7px
+# under the "!", the salamander 70 long and 48 tall (its grid 50 and 50).
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
@@ -652,6 +683,7 @@ MONSTER_FEET = {
     "fireImp": 30,
     "goldSlime": 32,
     "yeti": 28,
+    "salamander": 20,
 }
 
 

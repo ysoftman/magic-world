@@ -1675,6 +1675,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "frostMoth",
   "yeti",
   "fireImp",
+  "salamander",
   "mossGolem",
   "iceGolem",
   "flameDrake",
@@ -1716,8 +1717,8 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   // the field art again under the battle's body key, as the WASP's, for the
-  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI and the FIRE
-  // IMP: their map sheets draw over "<key>"
+  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI, the FIRE IMP
+  // and the SALAMANDER: their map sheets draw over "<key>"
   makeTexture(this, "spider@body", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
   makeTexture(this, "orc@body", ORC_32, ORC_PALETTE, ART_PX);
@@ -1741,6 +1742,7 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "gildedImp", FIRE_IMP_32, GILDED_IMP_PALETTE, ART_PX);
   makeTexture(this, "salamander", SALAMANDER_32, SALAMANDER_PALETTE, ART_PX);
   makeTexture(this, "salamander-down", SALAMANDER_DOWN_32, SALAMANDER_PALETTE, ART_PX);
+  makeTexture(this, "salamander@body", SALAMANDER_32, SALAMANDER_PALETTE, ART_PX);
   makeTexture(this, "flameDrake", FLAME_DRAKE_48, FLAME_DRAKE_PALETTE, ART_PX);
   makeTexture(this, "flameDrake-up", FLAME_DRAKE_UP_48, FLAME_DRAKE_PALETTE, ART_PX);
   makeTexture(this, "flameDrake@body", FLAME_DRAKE_BODY_48, FLAME_DRAKE_PALETTE, ART_PX);

@@ -353,16 +353,17 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
     crop: [0, 32, 160, 94],
   },
   // FLAME SPIT (SALAMANDER), a thinner, shorter jet of the same fire: speed
-  // 340 and spread 0.17 keep it to about 110 cells (440px) from its open
-  // jaws, 3 cells in from the foe's left edge and a cell over its middle on
-  // the 32-cell grid, (3, 15). Its hero is level with the mouth (y 412), so
-  // it is not tilted: 19 under the mouth is y 488.
+  // 340 and spread 0.17 keep it to about 110 cells (440px) from its jaws, at
+  // the tip of its sheet's snout as it stands at rest: 48px left of its
+  // picture's middle and level with it, y 406 (its grid's open jaws were 52
+  // and 4 over). Its hero is level with the mouth, so it is not tilted: 19
+  // under the mouth is y 482.
   "fx-spit-fire": {
     fx: soften(fireBreath),
     opts: { speed: 340, spread: 0.17 },
     span: [0, 1.2],
     frames: 18,
-    focus: [-13, 1],
+    focus: [-12, 0],
     directional: true,
     crop: [0, 32, 160, 91],
   },

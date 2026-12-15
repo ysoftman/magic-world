@@ -19,6 +19,8 @@ import mossGolemFieldUrl from "./assets/sheets/mossGolemField.png";
 import mossGolemIconUrl from "./assets/sheets/mossGolemIcon.png";
 import orcFieldUrl from "./assets/sheets/orcField.png";
 import orcIconUrl from "./assets/sheets/orcIcon.png";
+import salamanderFieldUrl from "./assets/sheets/salamanderField.png";
+import salamanderIconUrl from "./assets/sheets/salamanderIcon.png";
 import packed from "./assets/sheets/sheets.json";
 import slimeFieldUrl from "./assets/sheets/slimeField.png";
 import slimeIconUrl from "./assets/sheets/slimeIcon.png";
@@ -88,6 +90,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpFieldUrl,
   goldSlime: goldSlimeFieldUrl,
   yeti: yetiFieldUrl,
+  salamander: salamanderFieldUrl,
 };
 const ICON_URLS: Readonly<Record<string, string>> = {
   king: kingIconUrl,
@@ -107,6 +110,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpIconUrl,
   goldSlime: goldSlimeIconUrl,
   yeti: yetiIconUrl,
+  salamander: salamanderIconUrl,
 };
 const fieldSheet = (monster: string): string => `${monster}Field`;
 const iconSheet = (monster: string): string => `${monster}Icon`;

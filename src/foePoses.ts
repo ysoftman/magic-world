@@ -98,6 +98,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   goldSlime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // both fists over its head as it runs in (and for its MAUL's wind-up), its punch as it lands
   yeti: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
+  // reared up as it draws back (and for its FLAME SPIT's wind-up), lunging jaws first as it goes
+  salamander: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
 };
 
 /**
