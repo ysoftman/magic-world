@@ -93,6 +93,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   frostMoth: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // its arms and wings up as it draws back, swooping claws first as it goes
   fireImp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // the SLIME's jackpot twin, its squash and its stretch
+  goldSlime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
 };
 
 /**

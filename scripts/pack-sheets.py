@@ -352,7 +352,8 @@ WALK = [f"down{i}" for i in range(5)] + [f"up{i}" for i in range(5)]
 # multiples of, where not NUM/DEN and CELL_STEP. `only`: the frames packed.
 # `feet`: the feet line this many px under the cell's middle.
 # `despill`: the background's colour taken out of the figures' rim too
-# (load()): True, or a share of it (0..1).
+# (load()): True, or a share of it (0..1). `bare`: frames packed without the
+# specks drawn next to them (frames_of), their figure alone.
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -511,6 +512,34 @@ SHEETS: dict[str, dict] = {
         "scale": FIRE_IMP_BATTLE,
         "despill": True,
     },
+    # The GOLDEN SLIME, the SLIME's jackpot twin, drawn at its size (its
+    # texels 8246 at rest at one ratio, the SLIME's 8355) and set at its
+    # ratio: 110px tall, its drop's point 5px over the SLIME's head, and 109
+    # wide. A rare is fought alone (pack.ts rollPack), so it meets no
+    # neighbour.
+    # `bare`: its side is drawn mid-hop, 30 sheet px over its row with two
+    # ticks under it for the landing. A map holds that picture as long as it
+    # walks to a side, so it is packed without the ticks and on its own
+    # lowest row, on the ground as the SLIME's side is.
+    # `flat` for its lunge (attack): set on the feet in its lowest eighth,
+    # the tail it trails, its front went 65px further ahead than at rest;
+    # centred on its span, the beads behind it included, 23.
+    # `despill`: of the 16993 opaque texels within two of the empty, 4127
+    # kept the sheet's blue by over 0.1; none with it. 8020 move by over 4
+    # levels of 255, every one in that rim, its outline's (7, 2, 48) to (7,
+    # 2, 7) on average: its golds never have blue over red and green. The 60
+    # that stay blue, further in, are the sheet's own specks (22 in its
+    # lunge, 17 in its hurt).
+    "goldSlime": {
+        "file": "golden-slime.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "bare": ["side"],
+        "flat": ["attack"],
+        "scale": SLIME_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -577,6 +606,7 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # the grid's line their horns went 6px into the "!" (its foot 40px over the
 # middle, its ink 3px over that); here they end under the ink. 62px tall on
 # a map at 2/9 and 71 wide with its wings (its grid 56 and 52).
+# The GOLDEN SLIME's as the SLIME's, its grid's (30 at its 5/21).
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
@@ -588,6 +618,7 @@ MONSTER_FEET = {
     "wisp": 32,
     "frostMoth": 20,
     "fireImp": 30,
+    "goldSlime": 32,
 }
 
 
@@ -666,8 +697,10 @@ def load(path: Path, despill: float = 0) -> np.ndarray:
     return np.dstack([rgb, alpha])
 
 
-def frames_of(rgba: np.ndarray, count: int, cols: int) -> list[np.ndarray]:
-    """A mask a frame, in reading order: the `count` largest bodies, each with the specks next to it (a hurt's ticks, a splash)."""
+def frames_of(
+    rgba: np.ndarray, count: int, cols: int, bare: frozenset[int] = frozenset()
+) -> list[np.ndarray]:
+    """A mask a frame, in reading order: the `count` largest bodies, each with the specks next to it (a hurt's ticks, a splash), but those at `bare` (their places in that order) with none."""
     solid = (rgba[..., 3] >= 0.5).astype(np.uint8)
     joined = cv2.dilate(solid, np.ones((7, 7), np.uint8))
     n, labels, stats, centroids = cv2.connectedComponentsWithStats(
@@ -707,14 +740,18 @@ def frames_of(rgba: np.ndarray, count: int, cols: int) -> list[np.ndarray]:
     ordered: list[int] = []
     for r in range(0, count, cols):
         ordered += sorted(by_y[r : r + cols], key=lambda i: centroids[i][0])
-    return [np.isin(labels, owner[i]) & (rgba[..., 3] > 0) for i in ordered]
+    return [
+        np.isin(labels, [i] if k in bare else owner[i]) & (rgba[..., 3] > 0)
+        for k, i in enumerate(ordered)
+    ]
 
 
 def pack(key: str, spec: dict, debug: Path | None) -> dict:
     rgba = load(SRC / spec["file"], spec.get("despill", 0))
     names: list[str] = spec["names"]
     cols: int = spec["cols"]
-    masks = frames_of(rgba, len(names), cols)
+    bare = frozenset(names.index(n) for n in spec.get("bare", []))
+    masks = frames_of(rgba, len(names), cols, bare)
     solid = rgba[..., 3] >= 0.5
 
     boxes = []

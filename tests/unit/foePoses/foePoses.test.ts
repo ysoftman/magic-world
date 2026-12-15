@@ -52,7 +52,7 @@ describe("pose keys", () => {
   });
 
   test("only what enrages is drawn in its rage: a boss or a giant, no ordinary species", () => {
-    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf", "spider", "orc", "wisp", "frostMoth", "fireImp"])
+    for (const kind of ["slime", "goblin", "bat", "wasp", "wolf", "spider", "orc", "wisp", "frostMoth", "fireImp", "goldSlime"])
       expect(POSED_FOES[kind]?.poses).not.toContain("rage");
   });
 });
@@ -130,6 +130,12 @@ describe("blowPoses", () => {
     expect(POSED_FOES.fireImp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.fireImp?.blow).toBe("leap");
     expect(blowPoses("fireImp")).toEqual(blowPoses("slime"));
+  });
+
+  test("the GOLDEN SLIME as the SLIME: squashed for the draw-back alone, stretched from the dash on", () => {
+    expect(POSED_FOES.goldSlime?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.goldSlime?.blow).toBe("leap");
+    expect(blowPoses("goldSlime")).toEqual(blowPoses("slime"));
   });
 
   test("a species with no poses as the default (holdPose does nothing for it)", () => {

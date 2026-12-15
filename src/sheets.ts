@@ -4,6 +4,7 @@ import fireImpUrl from "./assets/sheets/fireImp.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import frostMothUrl from "./assets/sheets/frostMoth.png";
 import goblinUrl from "./assets/sheets/goblin.png";
+import goldSlimeUrl from "./assets/sheets/goldSlime.png";
 import heroUrl from "./assets/sheets/hero.png";
 import heroFieldUrl from "./assets/sheets/heroField.png";
 import heroWalkUrl from "./assets/sheets/heroWalk.png";
@@ -64,6 +65,7 @@ const URLS: Readonly<Record<string, string>> = {
   wisp: wispUrl,
   frostMoth: frostMothUrl,
   fireImp: fireImpUrl,
+  goldSlime: goldSlimeUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 
