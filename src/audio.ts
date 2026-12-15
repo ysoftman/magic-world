@@ -8,45 +8,59 @@ interface Note {
 
 // Looping chiptune backgrounds. Each keeps its own melody; the scheduler adds
 // a quiet diatonic answer and a sparse octave bass under it.
-// A-A'-B-A form in C major, ~12s per loop
+// A-A'-B-C-A form in C major, with stepwise pickups joining the chord tones.
 export const TITLE_THEME: Note[] = [
-  // A
+  // A — a rising call with a descending answer
   { freq: 262, dur: 0.3 },
+  { freq: 294, dur: 0.15 },
   { freq: 330, dur: 0.3 },
   { freq: 392, dur: 0.3 },
+  { freq: 440, dur: 0.15 },
   { freq: 523, dur: 0.45 },
+  { freq: 494, dur: 0.15 },
+  { freq: 440, dur: 0.15 },
   { freq: 392, dur: 0.3 },
   { freq: 330, dur: 0.3 },
   { freq: 294, dur: 0.3 },
-  { freq: null, dur: 0.3 },
-  // A' — same rise, falls through A instead
+  { freq: null, dur: 0.15 },
+  // A' — same motif opens toward D, then settles through A
   { freq: 262, dur: 0.3 },
+  { freq: 294, dur: 0.15 },
   { freq: 330, dur: 0.3 },
   { freq: 392, dur: 0.3 },
+  { freq: 440, dur: 0.15 },
   { freq: 523, dur: 0.45 },
+  { freq: 587, dur: 0.15 },
+  { freq: 523, dur: 0.3 },
   { freq: 440, dur: 0.3 },
   { freq: 392, dur: 0.3 },
   { freq: 330, dur: 0.3 },
-  { freq: null, dur: 0.3 },
-  // B — lifts to the subdominant
+  { freq: 294, dur: 0.45 },
+  { freq: null, dur: 0.15 },
+  // B — climbs to D, then walks back down through the subdominant
   { freq: 349, dur: 0.3 },
+  { freq: 392, dur: 0.15 },
   { freq: 440, dur: 0.3 },
   { freq: 523, dur: 0.3 },
   { freq: 587, dur: 0.45 },
   { freq: 523, dur: 0.3 },
+  { freq: 494, dur: 0.15 },
   { freq: 440, dur: 0.3 },
   { freq: 392, dur: 0.3 },
-  { freq: null, dur: 0.3 },
+  { freq: 349, dur: 0.45 },
+  { freq: null, dur: 0.15 },
   // C — a quieter, wider phrase before the last time through
   { freq: 220, dur: 0.45 },
+  { freq: 262, dur: 0.15 },
   { freq: 330, dur: 0.3 },
   { freq: 440, dur: 0.3 },
   { freq: 392, dur: 0.45 },
   { freq: 330, dur: 0.3 },
-  { freq: 294, dur: 0.3 },
+  { freq: 294, dur: 0.15 },
   { freq: 247, dur: 0.6 },
-  { freq: null, dur: 0.3 },
+  { freq: null, dur: 0.15 },
   { freq: 294, dur: 0.3 },
+  { freq: 330, dur: 0.15 },
   { freq: 392, dur: 0.3 },
   { freq: 494, dur: 0.3 },
   { freq: 587, dur: 0.45 },
@@ -54,86 +68,99 @@ export const TITLE_THEME: Note[] = [
   { freq: 440, dur: 0.3 },
   { freq: 392, dur: 0.6 },
   { freq: null, dur: 0.3 },
-  // A — cadence home
+  // A — varied cadence home
   { freq: 262, dur: 0.3 },
+  { freq: 294, dur: 0.15 },
   { freq: 330, dur: 0.3 },
   { freq: 392, dur: 0.3 },
+  { freq: 440, dur: 0.15 },
   { freq: 523, dur: 0.45 },
   { freq: 392, dur: 0.3 },
   { freq: 330, dur: 0.3 },
+  { freq: 294, dur: 0.15 },
   { freq: 262, dur: 0.6 },
   { freq: null, dur: 0.45 },
 ];
 
-// Four skipping phrases climbing then settling, ~6s per loop
+// Bright, stepwise travel phrases climb to a high answer, then turn through
+// the relative minor before walking back to the opening.
 export const OVERWORLD_THEME: Note[] = [
+  // A — rise in two steps, then settle through a short descending answer
+  { freq: 523, dur: 0.22 },
+  { freq: 587, dur: 0.16 },
+  { freq: 659, dur: 0.22 },
+  { freq: 784, dur: 0.22 },
+  { freq: 880, dur: 0.16 },
+  { freq: 784, dur: 0.22 },
+  { freq: 698, dur: 0.22 },
+  { freq: 659, dur: 0.16 },
+  { freq: 587, dur: 0.22 },
+  { freq: 523, dur: 0.42 },
+  // A' — the same walk starts one step higher and opens toward the peak
+  { freq: 587, dur: 0.22 },
+  { freq: 659, dur: 0.16 },
+  { freq: 698, dur: 0.22 },
+  { freq: 880, dur: 0.22 },
+  { freq: 784, dur: 0.16 },
+  { freq: 698, dur: 0.22 },
+  { freq: 659, dur: 0.16 },
+  { freq: 587, dur: 0.42 },
+  // B — the high C answers with a descending line instead of another arpeggio
+  { freq: 659, dur: 0.22 },
+  { freq: 784, dur: 0.16 },
+  { freq: 880, dur: 0.22 },
+  { freq: 1047, dur: 0.28 },
+  { freq: 988, dur: 0.16 },
+  { freq: 880, dur: 0.22 },
+  { freq: 784, dur: 0.22 },
+  { freq: 659, dur: 0.16 },
+  { freq: 587, dur: 0.42 },
+  // C — a gentler cadence hands off to the relative-minor answer
+  { freq: 523, dur: 0.16 },
+  { freq: 587, dur: 0.16 },
+  { freq: 659, dur: 0.22 },
+  { freq: 784, dur: 0.22 },
+  { freq: 698, dur: 0.16 },
+  { freq: 659, dur: 0.22 },
+  { freq: 587, dur: 0.22 },
+  { freq: 523, dur: 0.46 },
+  { freq: null, dur: 0.18 },
+  // D — relative minor, with a longer question-and-answer phrase
+  { freq: 440, dur: 0.24 },
   { freq: 523, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 587, dur: 0.18 },
-  { freq: 698, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 523, dur: 0.3 },
-  { freq: 587, dur: 0.18 },
-  { freq: 698, dur: 0.18 },
-  { freq: 880, dur: 0.18 },
-  { freq: 698, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 698, dur: 0.18 },
-  { freq: 587, dur: 0.3 },
-  { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 1047, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 698, dur: 0.18 },
-  { freq: 880, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
   { freq: 659, dur: 0.3 },
   { freq: 523, dur: 0.18 },
-  { freq: 587, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 659, dur: 0.18 },
-  { freq: 587, dur: 0.18 },
-  { freq: 523, dur: 0.36 },
-  { freq: null, dur: 0.24 },
-  // B — leans on the relative minor in longer strides, so the loop stops
-  // sounding like the same eight bars over and over
-  { freq: 440, dur: 0.24 },
-  { freq: 523, dur: 0.24 },
-  { freq: 659, dur: 0.24 },
-  { freq: 523, dur: 0.24 },
   { freq: 494, dur: 0.24 },
-  { freq: 587, dur: 0.24 },
-  { freq: 494, dur: 0.36 },
-  { freq: null, dur: 0.18 },
+  { freq: 587, dur: 0.18 },
+  { freq: 659, dur: 0.36 },
+  { freq: null, dur: 0.16 },
   { freq: 392, dur: 0.24 },
-  { freq: 494, dur: 0.24 },
-  { freq: 587, dur: 0.24 },
-  { freq: 494, dur: 0.24 },
+  { freq: 494, dur: 0.18 },
+  { freq: 587, dur: 0.3 },
+  { freq: 494, dur: 0.18 },
   { freq: 440, dur: 0.24 },
-  { freq: 523, dur: 0.24 },
-  { freq: 440, dur: 0.36 },
-  { freq: null, dur: 0.18 },
-  // C — climbs back up and hands the loop to the opening phrase
+  { freq: 523, dur: 0.18 },
+  { freq: 659, dur: 0.36 },
+  { freq: null, dur: 0.16 },
+  // E — a stepwise climb and falling tail lead cleanly back to the opening
   { freq: 349, dur: 0.18 },
   { freq: 440, dur: 0.18 },
-  { freq: 523, dur: 0.18 },
+  { freq: 523, dur: 0.24 },
   { freq: 659, dur: 0.18 },
-  { freq: 587, dur: 0.18 },
+  { freq: 587, dur: 0.22 },
   { freq: 523, dur: 0.18 },
   { freq: 494, dur: 0.3 },
   { freq: null, dur: 0.12 },
-  { freq: 523, dur: 0.18 },
+  { freq: 523, dur: 0.16 },
+  { freq: 587, dur: 0.16 },
   { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.18 },
-  { freq: 880, dur: 0.24 },
-  { freq: 784, dur: 0.18 },
+  { freq: 784, dur: 0.24 },
+  { freq: 880, dur: 0.18 },
+  { freq: 784, dur: 0.22 },
   { freq: 659, dur: 0.18 },
-  { freq: 523, dur: 0.42 },
-  { freq: null, dur: 0.36 },
+  { freq: 587, dur: 0.2 },
+  { freq: 523, dur: 0.48 },
+  { freq: null, dur: 0.3 },
 ];
 
 // Sparse minor phrases drifting lower each time, ~13s per loop
@@ -597,7 +624,7 @@ const MASTER_VOLUME = 2.8;
 // BGM sits under the effects on purpose, but not as far under as it did
 const BGM_VOLUME = 0.055;
 // Quiet secondary voices add body and motion without lifting the music over
-// effects: the bass doubles a melodic pitch two octaves down every fourth
+// effects: the bass doubles a melodic pitch lower every fourth
 // note, while a low square-wave third answers every other in-scale note.
 const BGM_HARMONY_VOLUME = 0.009;
 const BGM_BASS_VOLUME = 0.012;
@@ -774,8 +801,26 @@ export class Sfx {
   }
 
   private static bookBgmTone(freq: number, dur: number, wave: OscillatorType, volume: number, delay: number, at: number): void {
-    const osc = Sfx.tone(freq, dur, wave, volume, delay, Sfx.bgmBus);
-    if (osc) Sfx.bgmBooked.push({ osc, at });
+    const ctx = Sfx.ctx;
+    const bus = Sfx.bgmBus;
+    if (GameState.soundMuted || ctx?.state !== "running" || !bus) return;
+
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const attack = Math.min(0.012, dur * 0.15);
+    const release = Math.min(0.055, dur * 0.28);
+    const sustainEnd = Math.max(t + attack, t + dur - release);
+    osc.type = wave;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(volume, t + attack);
+    gain.gain.setValueAtTime(volume, sustainEnd);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain).connect(bus);
+    osc.start(t);
+    osc.stop(t + dur + 0.005);
+    Sfx.bgmBooked.push({ osc, at });
   }
 
   private static bookBgm(): void {
@@ -798,11 +843,12 @@ export class Sfx {
     while (Sfx.bgmNext < now + BGM_LOOKAHEAD) {
       const index = Sfx.bgmIndex;
       const note = track[Sfx.bgmIndex];
-      // Muted, the notes still go by (tone() returns null), so unmuting comes
-      // back in time. All voices share the note's exact start and BGM bus.
+      // Muted, the notes still go by without creating oscillators, so unmuting
+      // comes back in time. All voices share the note's exact start and BGM bus.
       if (note.freq) {
         const delay = Sfx.bgmNext - now;
-        Sfx.bookBgmTone(note.freq, note.dur * 0.9, "triangle", BGM_VOLUME, delay, Sfx.bgmNext);
+        const leadDur = note.dur + Math.min(0.045, note.dur * 0.15);
+        Sfx.bookBgmTone(note.freq, leadDur, "triangle", BGM_VOLUME, delay, Sfx.bgmNext);
 
         if (scale && index % 2 === 0) {
           const harmony = thirdBelow(note.freq, scale);
