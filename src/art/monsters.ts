@@ -1673,6 +1673,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "orc",
   "wisp",
   "frostMoth",
+  "yeti",
   "fireImp",
   "mossGolem",
   "iceGolem",
@@ -1715,8 +1716,8 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   // the field art again under the battle's body key, as the WASP's, for the
-  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH and the FIRE IMP: their
-  // map sheets draw over "<key>"
+  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI and the FIRE
+  // IMP: their map sheets draw over "<key>"
   makeTexture(this, "spider@body", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
   makeTexture(this, "orc@body", ORC_32, ORC_PALETTE, ART_PX);
@@ -1728,6 +1729,7 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "frostMoth@body", FROST_MOTH_32, FROST_MOTH_PALETTE, ART_PX);
   makeTexture(this, "auroraMoth", FROST_MOTH_32, AURORA_MOTH_PALETTE, ART_PX);
   makeTexture(this, "yeti", YETI_32, YETI_PALETTE, ART_PX);
+  makeTexture(this, "yeti@body", YETI_32, YETI_PALETTE, ART_PX);
   makeTexture(this, "iceGolem", MOSS_GOLEM_48, ICE_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "iceGolem-up", MOSS_GOLEM_UP_48, ICE_GOLEM_PALETTE, ART_PX);
   makeTexture(this, "iceGolem@body", MOSS_GOLEM_BODY_48, ICE_GOLEM_PALETTE, ART_PX);

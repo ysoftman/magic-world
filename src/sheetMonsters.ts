@@ -32,6 +32,8 @@ import wispFieldUrl from "./assets/sheets/wispField.png";
 import wispIconUrl from "./assets/sheets/wispIcon.png";
 import wolfFieldUrl from "./assets/sheets/wolfField.png";
 import wolfIconUrl from "./assets/sheets/wolfIcon.png";
+import yetiFieldUrl from "./assets/sheets/yetiField.png";
+import yetiIconUrl from "./assets/sheets/yetiIcon.png";
 import { ENEMIES } from "./monsters";
 import { frameOf, put, sourceKey } from "./sheets";
 
@@ -85,6 +87,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothFieldUrl,
   fireImp: fireImpFieldUrl,
   goldSlime: goldSlimeFieldUrl,
+  yeti: yetiFieldUrl,
 };
 const ICON_URLS: Readonly<Record<string, string>> = {
   king: kingIconUrl,
@@ -103,6 +106,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothIconUrl,
   fireImp: fireImpIconUrl,
   goldSlime: goldSlimeIconUrl,
+  yeti: yetiIconUrl,
 };
 const fieldSheet = (monster: string): string => `${monster}Field`;
 const iconSheet = (monster: string): string => `${monster}Icon`;

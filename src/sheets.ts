@@ -19,6 +19,7 @@ import trollUrl from "./assets/sheets/troll.png";
 import waspUrl from "./assets/sheets/wasp.png";
 import wispUrl from "./assets/sheets/wisp.png";
 import wolfUrl from "./assets/sheets/wolf.png";
+import yetiUrl from "./assets/sheets/yeti.png";
 import { ART_PX, readableCanvas } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
@@ -66,6 +67,7 @@ const URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothUrl,
   fireImp: fireImpUrl,
   goldSlime: goldSlimeUrl,
+  yeti: yetiUrl,
 };
 const SHEETS = packed as Readonly<Record<string, PackedSheet>>;
 

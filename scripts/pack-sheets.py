@@ -305,6 +305,27 @@ FROST_MOTH_BATTLE = (10, 29)
 # yellow never have green over red. The 104 that stay green, further in,
 # are the sheet's own specks (between the idle2's wing and arm, 39).
 FIRE_IMP_BATTLE = (4, 9)
+# The YETI's battle frames, at 1.18 times its 64-cell grid's height as the
+# SLIME's, the GOBLIN's and the ORC's: 123px tall and 122 wide (its grid 104
+# and 104), its texels 1.21 times the grid's (8656; 10470). The sheet's yeti
+# is drawn as squat as the grid's, so its height is its mass too. The steps
+# either side: 5/12 is 118px (1.13), 4/9 125 (1.21). In a pack of five
+# (FOE_XS, 108px apart) it is 14px into each neighbour; its head at rest at
+# y 341 in the front row (FRONT_ROW_DROP), 317 in the back, a pixel under
+# the FIRE IMP's. The tallest it gets is its fists raised over its head for
+# a CHG's wind-up and its blow's cue (charge, 127px; x1.08 at a CHG's throb,
+# drawn up x1.1 and leant back at the cue, BattleScene FOE_REAR_SHAPE): its
+# top about y 320, under the foe window (to y 202); in a pack it crosses its
+# own plate for that cue, as the GOBLIN's club does.
+# Every frame on its feet: its punch (attack) throws its fist 49px further
+# ahead than its front at rest, its feet where they stood.
+# `despill`: of the 23886 opaque texels within two of the empty, 3680 kept
+# the sheet's green by over 0.1; none with it. 5846 move by over 4 levels
+# of 255, every one in that rim, (3, 71, 29) to (3, 29, 29) on average: its
+# white and pale blue fur and its navy hands never have green over blue.
+# The 23 that stay green, further in, are the sheet's own specks (13 in its
+# idle, 10 in its wind-up).
+YETI_BATTLE = (10, 23)
 # a cell's sides in screen px: whole sheet px at NUM/DEN (5), and the halves
 # and quarters the battle reads (sheets.ts: 4)
 CELL_STEP = 20
@@ -540,6 +561,14 @@ SHEETS: dict[str, dict] = {
         "scale": SLIME_BATTLE,
         "despill": True,
     },
+    "yeti": {
+        "file": "yeti.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": YETI_BATTLE,
+        "despill": True,
+    },
 }
 
 # A boss roaming a map (src/sheetMonsters.ts): its front, side and back at the
@@ -607,6 +636,9 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # middle, its ink 3px over that); here they end under the ink. 62px tall on
 # a map at 2/9 and 71 wide with its wings (its grid 56 and 52).
 # The GOLDEN SLIME's as the SLIME's, its grid's (30 at its 5/21).
+# The YETI's as its grid's (28, its feet 4px over its texture's bottom, 30
+# at its 5/23, whole sheet px): 61px tall on a map and its side 63, 7px
+# under the "!".
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
@@ -619,6 +651,7 @@ MONSTER_FEET = {
     "frostMoth": 20,
     "fireImp": 30,
     "goldSlime": 32,
+    "yeti": 28,
 }
 
 

@@ -39,8 +39,9 @@ export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
  * - charge: wound up for a CHG strike (bossTell) until it lunges
  *   (bossStrike), and drawing itself up for a blast (foeRear); a "contact"
  *   blow's draw-back and dash too, and a "leap" blow's draw-back. That last
- *   use is all an ordinary species has for it (none of them winds up a CHG
- *   or blasts), so one drawn in it is given such a blow.
+ *   use is all most ordinary species have for it (none of them blasts, and
+ *   only the YETI and the SALAMANDER wind up a CHG: battleRules
+ *   BOSS_TELLS), so one drawn in it is given such a blow.
  * - attack: a blow's (enemyLunge, at its `blow`) through its freeze on
  *   contact, a blast's throw (foeRear), each till the body leaves it
  *   (letGoOnMove); the walk home is in the plain picture.
@@ -95,6 +96,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   fireImp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // the SLIME's jackpot twin, its squash and its stretch
   goldSlime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // both fists over its head as it runs in (and for its MAUL's wind-up), its punch as it lands
+  yeti: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
 };
 
 /**
