@@ -6,8 +6,12 @@ interface Note {
   dur: number; // seconds
 }
 
+function midiFrequency(midi: number): number {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
 // Looping chiptune backgrounds. Each keeps its own melody; the scheduler adds
-// a quiet diatonic answer and a sparse octave bass under it.
+// a quiet diatonic answer and sparse low support under it.
 // A-A'-B-C-A form in C major, with stepwise pickups joining the chord tones.
 export const TITLE_THEME: Note[] = [
   // A — a rising call with a descending answer
@@ -82,85 +86,92 @@ export const TITLE_THEME: Note[] = [
   { freq: null, dur: 0.45 },
 ];
 
-// Bright, stepwise travel phrases climb to a high answer, then turn through
-// the relative minor before walking back to the opening.
+// An original 8-bar field theme: a rising hook returns in varied shapes, then
+// the middle phrase leans into A minor before resolving back to C.
+const OVERWORLD_BEAT = 60 / 108;
+const OVERWORLD_MIDI = {
+  A4: 69,
+  B4: 71,
+  C5: 72,
+  D5: 74,
+  E5: 76,
+  F4: 65,
+  G4: 67,
+  G5: 79,
+  A5: 81,
+} as const;
+type OverworldPitch = keyof typeof OVERWORLD_MIDI;
+const overworldNote = (pitch: OverworldPitch, beats: number): Note => ({
+  freq: Math.round(midiFrequency(OVERWORLD_MIDI[pitch])),
+  dur: beats * OVERWORLD_BEAT,
+});
+
 export const OVERWORLD_THEME: Note[] = [
-  // A — rise in two steps, then settle through a short descending answer
-  { freq: 523, dur: 0.22 },
-  { freq: 587, dur: 0.16 },
-  { freq: 659, dur: 0.22 },
-  { freq: 784, dur: 0.22 },
-  { freq: 880, dur: 0.16 },
-  { freq: 784, dur: 0.22 },
-  { freq: 698, dur: 0.22 },
-  { freq: 659, dur: 0.16 },
-  { freq: 587, dur: 0.22 },
-  { freq: 523, dur: 0.42 },
-  // A' — the same walk starts one step higher and opens toward the peak
-  { freq: 587, dur: 0.22 },
-  { freq: 659, dur: 0.16 },
-  { freq: 698, dur: 0.22 },
-  { freq: 880, dur: 0.22 },
-  { freq: 784, dur: 0.16 },
-  { freq: 698, dur: 0.22 },
-  { freq: 659, dur: 0.16 },
-  { freq: 587, dur: 0.42 },
-  // B — the high C answers with a descending line instead of another arpeggio
-  { freq: 659, dur: 0.22 },
-  { freq: 784, dur: 0.16 },
-  { freq: 880, dur: 0.22 },
-  { freq: 1047, dur: 0.28 },
-  { freq: 988, dur: 0.16 },
-  { freq: 880, dur: 0.22 },
-  { freq: 784, dur: 0.22 },
-  { freq: 659, dur: 0.16 },
-  { freq: 587, dur: 0.42 },
-  // C — a gentler cadence hands off to the relative-minor answer
-  { freq: 523, dur: 0.16 },
-  { freq: 587, dur: 0.16 },
-  { freq: 659, dur: 0.22 },
-  { freq: 784, dur: 0.22 },
-  { freq: 698, dur: 0.16 },
-  { freq: 659, dur: 0.22 },
-  { freq: 587, dur: 0.22 },
-  { freq: 523, dur: 0.46 },
-  { freq: null, dur: 0.18 },
-  // D — relative minor, with a longer question-and-answer phrase
-  { freq: 440, dur: 0.24 },
-  { freq: 523, dur: 0.18 },
-  { freq: 659, dur: 0.3 },
-  { freq: 523, dur: 0.18 },
-  { freq: 494, dur: 0.24 },
-  { freq: 587, dur: 0.18 },
-  { freq: 659, dur: 0.36 },
-  { freq: null, dur: 0.16 },
-  { freq: 392, dur: 0.24 },
-  { freq: 494, dur: 0.18 },
-  { freq: 587, dur: 0.3 },
-  { freq: 494, dur: 0.18 },
-  { freq: 440, dur: 0.24 },
-  { freq: 523, dur: 0.18 },
-  { freq: 659, dur: 0.36 },
-  { freq: null, dur: 0.16 },
-  // E — a stepwise climb and falling tail lead cleanly back to the opening
-  { freq: 349, dur: 0.18 },
-  { freq: 440, dur: 0.18 },
-  { freq: 523, dur: 0.24 },
-  { freq: 659, dur: 0.18 },
-  { freq: 587, dur: 0.22 },
-  { freq: 523, dur: 0.18 },
-  { freq: 494, dur: 0.3 },
-  { freq: null, dur: 0.12 },
-  { freq: 523, dur: 0.16 },
-  { freq: 587, dur: 0.16 },
-  { freq: 659, dur: 0.18 },
-  { freq: 784, dur: 0.24 },
-  { freq: 880, dur: 0.18 },
-  { freq: 784, dur: 0.22 },
-  { freq: 659, dur: 0.18 },
-  { freq: 587, dur: 0.2 },
-  { freq: 523, dur: 0.48 },
-  { freq: null, dur: 0.3 },
+  // A1 — a pickup hook, with a longer answer on the home note
+  overworldNote("G4", 0.5),
+  overworldNote("C5", 1),
+  overworldNote("D5", 0.5),
+  overworldNote("E5", 0.75),
+  overworldNote("G5", 0.75),
+  overworldNote("E5", 0.5),
+  // A2 — repeat the hook higher, then turn back down by step
+  overworldNote("D5", 0.5),
+  overworldNote("E5", 0.5),
+  overworldNote("G5", 1),
+  overworldNote("A5", 0.75),
+  overworldNote("G5", 0.25),
+  overworldNote("E5", 1),
+  // A3 — lift the motif to its peak, then descend without a pause
+  overworldNote("C5", 0.75),
+  overworldNote("D5", 0.25),
+  overworldNote("E5", 1),
+  overworldNote("G5", 0.5),
+  overworldNote("A5", 0.5),
+  overworldNote("G5", 1),
+  // A4 — a short turn resolves the opening phrase
+  overworldNote("E5", 0.5),
+  overworldNote("D5", 0.5),
+  overworldNote("C5", 1),
+  overworldNote("D5", 0.75),
+  overworldNote("E5", 0.25),
+  overworldNote("G5", 1),
+  // B1 — relative minor changes the color without losing the main motif
+  overworldNote("A4", 0.5),
+  overworldNote("C5", 0.5),
+  overworldNote("E5", 1),
+  overworldNote("D5", 0.75),
+  overworldNote("C5", 0.25),
+  overworldNote("B4", 1),
+  // B2 — climb, then answer the opening phrase in a softer register
+  overworldNote("C5", 0.25),
+  overworldNote("D5", 0.75),
+  overworldNote("E5", 1),
+  overworldNote("G5", 0.5),
+  overworldNote("E5", 0.5),
+  overworldNote("D5", 1),
+  // C1 — open the range and walk back toward the cadence
+  overworldNote("F4", 0.5),
+  overworldNote("A4", 0.5),
+  overworldNote("C5", 1),
+  overworldNote("D5", 0.5),
+  overworldNote("E5", 0.5),
+  overworldNote("C5", 1),
+  // C2 — a clear cadence leaves room for the hook to return
+  overworldNote("G4", 0.5),
+  overworldNote("B4", 0.5),
+  overworldNote("D5", 1),
+  overworldNote("C5", 2),
+];
+// One four-beat chord per bar: C, G, Am, G, Am, F, Dm, G.
+const OVERWORLD_CHORDS = [
+  [48, 52, 55],
+  [43, 47, 50],
+  [45, 48, 52],
+  [43, 47, 50],
+  [45, 48, 52],
+  [41, 45, 48],
+  [38, 41, 45],
+  [43, 47, 50],
 ];
 
 // Sparse minor phrases drifting lower each time, ~13s per loop
@@ -587,9 +598,9 @@ const BGM_SCALES = new Map<Note[], readonly number[]>([
   [SNOW_BATTLE_THEME, MAJOR_SCALE],
   [VOLCANO_BATTLE_THEME, HARMONIC_MINOR_SCALE],
 ]);
-// These already repeat a low pedal in the melody, so another bass voice would
-// muddy the arrangement instead of filling it out.
-const BGM_PEDAL_THEMES = new Set<Note[]>([VOLCANO_THEME, BOSS_THEME]);
+// These already have low support: a chord bed in the field theme and repeated
+// pedal tones in the volcano and boss themes.
+const BGM_LOW_BACKING_THEMES = new Set<Note[]>([OVERWORLD_THEME, VOLCANO_THEME, BOSS_THEME]);
 
 function thirdBelow(freq: number, scale: readonly number[]): number | null {
   const midi = Math.round(69 + 12 * Math.log2(freq / 440));
@@ -628,6 +639,7 @@ const BGM_VOLUME = 0.055;
 // note, while a low square-wave third answers every other in-scale note.
 const BGM_HARMONY_VOLUME = 0.009;
 const BGM_BASS_VOLUME = 0.012;
+const BGM_CHORD_VOLUME = 0.003;
 // Weather beds at full strength (a storm's rain, a blizzard's hardest gust).
 // They play for minutes at a time, so they sit well under a single blip.
 // Rain is broadband hiss, which sounds louder than its RMS: at 0.035 a storm
@@ -854,7 +866,15 @@ export class Sfx {
           const harmony = thirdBelow(note.freq, scale);
           if (harmony !== null) Sfx.bookBgmTone(harmony, note.dur * 0.82, "square", BGM_HARMONY_VOLUME, delay, Sfx.bgmNext);
         }
-        if (index % 4 === 0 && !BGM_PEDAL_THEMES.has(track)) {
+        if (track === OVERWORLD_THEME && index % 6 === 0) {
+          const chord = OVERWORLD_CHORDS[Math.floor(index / 6)];
+          if (chord) {
+            for (const pitch of chord) {
+              Sfx.bookBgmTone(midiFrequency(pitch), OVERWORLD_BEAT * 4, "sine", BGM_CHORD_VOLUME, delay, Sfx.bgmNext);
+            }
+          }
+        }
+        if (index % 4 === 0 && !BGM_LOW_BACKING_THEMES.has(track)) {
           const bass = note.freq / (note.freq >= 400 ? 4 : 2);
           Sfx.bookBgmTone(bass, Math.min(note.dur * 1.6, 0.42), "triangle", BGM_BASS_VOLUME, delay, Sfx.bgmNext);
         }
