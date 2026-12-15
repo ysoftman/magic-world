@@ -15,9 +15,8 @@ import type { Rect } from "./Villagers";
 // The field's critters: butterflies, a passing bird, a frog by the water and
 // the ABYSS's will-o'-the-wisps, all pixelfx critters (github:patch-gg/pixelfx, MIT) baked
 // into looping sheets like the battle's effects (fx.ts). Only to look at: no
-// body, no talk, no fight. One pixelfx pixel to an art cell at ART_PX, the
-// hero's own 2px cell, so a butterfly is drawn as finely as the hero it
-// passes.
+// body, no talk, no fight. Butterflies, birds and frogs use one game pixel per
+// pixelfx pixel, half the hero's 2px art cell; the ABYSS wisps keep ART_PX.
 
 export type CritterRegion = "town" | "forest" | "snow" | "abyss";
 
@@ -116,6 +115,11 @@ export const CRITTER_SHEETS = {
 
 type CritterKey = keyof typeof CRITTER_SHEETS;
 const SHEETS: Record<CritterKey, CritterSheet> = CRITTER_SHEETS;
+const SMALL_CRITTER_SCALE = ART_PX / 2;
+
+function critterScale(key: CritterKey): number {
+  return key === "critter-wisp-abyss" ? ART_PX : SMALL_CRITTER_SCALE;
+}
 
 // Under the NightOverlay (90), so the night darkens it with the ground; over
 // the terrain and objects (2..3), the footprints (4) and the treasure glint
@@ -180,7 +184,7 @@ function critter(scene: Phaser.Scene, key: CritterKey, x: number, y: number, dep
   return scene.add
     .sprite(x, y, key, 0)
     .setOrigin(...sheetInfo(SHEETS[key]).origin)
-    .setScale(ART_PX)
+    .setScale(critterScale(key))
     .setDepth(depth)
     .play({ key, randomFrame: true });
 }
@@ -343,7 +347,7 @@ function flyBy(scene: Phaser.Scene, key: CritterKey): void {
   const left = Math.random() < 0.5;
   const sprite = critter(scene, key, 0, 0, AMBIENT_DEPTH);
   // drawn facing right; a negative scaleX turns it round its origin
-  if (left) sprite.setScale(-ART_PX, ART_PX);
+  if (left) sprite.setScale(-critterScale(key), critterScale(key));
   const hw = sprite.displayWidth / 2;
   const [x0, x1] = left ? [view.right + hw, view.x - hw] : [view.x - hw, view.right + hw];
   // both ends under the HUD band at the top and over the touch buttons at
@@ -368,11 +372,12 @@ function flyBy(scene: Phaser.Scene, key: CritterKey): void {
 function frogSpots(level: number[][], avoid: ReadonlyArray<{ x: number; y: number }>, labels: readonly Rect[]): Array<[number, number]> {
   const water = (tx: number, ty: number): boolean => level[ty]?.[tx] === T_WATER_A || level[ty]?.[tx] === T_WATER_B;
   const [x0, y0, x1, y1] = FROG_BOX;
+  const scale = critterScale("critter-frog");
   const box = (tx: number, ty: number): Rect => ({
-    x: (tx + 0.5) * TILE + x0 * ART_PX,
-    y: (ty + 0.75) * TILE + y0 * ART_PX,
-    w: (x1 - x0) * ART_PX,
-    h: (y1 - y0) * ART_PX,
+    x: (tx + 0.5) * TILE + x0 * scale,
+    y: (ty + 0.75) * TILE + y0 * scale,
+    w: (x1 - x0) * scale,
+    h: (y1 - y0) * scale,
   });
   const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const spots: Array<[number, number]> = [];
