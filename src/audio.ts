@@ -6,8 +6,8 @@ interface Note {
   dur: number; // seconds
 }
 
-// Looping chiptune backgrounds, one melodic line each (no separate bass) to
-// keep the single-oscillator-per-note engine simple.
+// Looping chiptune backgrounds. Each keeps its own melody; the scheduler adds
+// a quiet diatonic answer and a sparse octave bass under it.
 // A-A'-B-A form in C major, ~12s per loop
 export const TITLE_THEME: Note[] = [
   // A
@@ -540,6 +540,44 @@ export const SNOW_BATTLE_THEME = battleVariant(-2);
 // stays the darker of the two, so the FLAME DRAKE's fight still escalates.
 export const VOLCANO_BATTLE_THEME = battleVariant(1, { 11: -1, 0: 1 }, 0.5);
 
+// The backing follows each theme's scale, not a fixed transposition: a third
+// below a note is consonant in major, minor, the regional modes, and the
+// boss's deliberately flattened fifth. Chromatic passing notes stay solo.
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
+const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10];
+const HARMONIC_MINOR_SCALE = [1, 2, 4, 5, 7, 9, 10];
+const PHRYGIAN_FLAT_FIVE_SCALE = [0, 2, 4, 5, 7, 9, 10];
+const BGM_SCALES = new Map<Note[], readonly number[]>([
+  [TITLE_THEME, MAJOR_SCALE],
+  [OVERWORLD_THEME, MAJOR_SCALE],
+  [DUNGEON_THEME, MINOR_SCALE],
+  [SNOW_THEME, MAJOR_SCALE],
+  [FOREST_THEME, MAJOR_SCALE],
+  [VOLCANO_THEME, HARMONIC_MINOR_SCALE],
+  [BATTLE_THEME, MAJOR_SCALE],
+  [BOSS_THEME, PHRYGIAN_FLAT_FIVE_SCALE],
+  [FOREST_BATTLE_THEME, MAJOR_SCALE],
+  [SNOW_BATTLE_THEME, MAJOR_SCALE],
+  [VOLCANO_BATTLE_THEME, HARMONIC_MINOR_SCALE],
+]);
+// These already repeat a low pedal in the melody, so another bass voice would
+// muddy the arrangement instead of filling it out.
+const BGM_PEDAL_THEMES = new Set<Note[]>([VOLCANO_THEME, BOSS_THEME]);
+
+function thirdBelow(freq: number, scale: readonly number[]): number | null {
+  const midi = Math.round(69 + 12 * Math.log2(freq / 440));
+  const pitchClass = (note: number): number => ((note % 12) + 12) % 12;
+  if (!scale.includes(pitchClass(midi))) return null;
+
+  let below = midi;
+  let steps = 0;
+  while (steps < 2 && below > midi - 12) {
+    below -= 1;
+    if (scale.includes(pitchClass(below))) steps += 1;
+  }
+  return steps === 2 ? 440 * 2 ** ((below - 69) / 12) : null;
+}
+
 // The effect kit's "key" programs sit on C major's white keys, and the minor
 // tracks below never play the kit's E and B (the cave) or C and B (the
 // volcano), which rubbed a semitone against their Eb, Bb and C#. While one of
@@ -558,6 +596,11 @@ const SFX_KEY_SHIFT = new Map<Note[], number>([
 const MASTER_VOLUME = 2.8;
 // BGM sits under the effects on purpose, but not as far under as it did
 const BGM_VOLUME = 0.055;
+// Quiet secondary voices add body and motion without lifting the music over
+// effects: the bass doubles a melodic pitch two octaves down every fourth
+// note, while a low square-wave third answers every other in-scale note.
+const BGM_HARMONY_VOLUME = 0.009;
+const BGM_BASS_VOLUME = 0.012;
 // Weather beds at full strength (a storm's rain, a blizzard's hardest gust).
 // They play for minutes at a time, so they sit well under a single blip.
 // Rain is broadband hiss, which sounds louder than its RMS: at 0.035 a storm
@@ -730,6 +773,11 @@ export class Sfx {
     Sfx.bgmBooked = [];
   }
 
+  private static bookBgmTone(freq: number, dur: number, wave: OscillatorType, volume: number, delay: number, at: number): void {
+    const osc = Sfx.tone(freq, dur, wave, volume, delay, Sfx.bgmBus);
+    if (osc) Sfx.bgmBooked.push({ osc, at });
+  }
+
   private static bookBgm(): void {
     const track = Sfx.bgmTrack;
     if (!track) return;
@@ -743,16 +791,27 @@ export class Sfx {
       return;
     }
     const now = ctx.currentTime;
+    const scale = BGM_SCALES.get(track);
     Sfx.bgmBooked = Sfx.bgmBooked.filter((b) => b.at > now);
     // a fresh start, or a stall that left the next note in the past
     if (Sfx.bgmNext === null || Sfx.bgmNext < now) Sfx.bgmNext = now + BGM_LEAD;
     while (Sfx.bgmNext < now + BGM_LOOKAHEAD) {
+      const index = Sfx.bgmIndex;
       const note = track[Sfx.bgmIndex];
-      // muted, the notes still go by (tone() returns null), so unmuting
-      // comes back in time
+      // Muted, the notes still go by (tone() returns null), so unmuting comes
+      // back in time. All voices share the note's exact start and BGM bus.
       if (note.freq) {
-        const osc = Sfx.tone(note.freq, note.dur * 0.9, "triangle", BGM_VOLUME, Sfx.bgmNext - now, Sfx.bgmBus);
-        if (osc) Sfx.bgmBooked.push({ osc, at: Sfx.bgmNext });
+        const delay = Sfx.bgmNext - now;
+        Sfx.bookBgmTone(note.freq, note.dur * 0.9, "triangle", BGM_VOLUME, delay, Sfx.bgmNext);
+
+        if (scale && index % 2 === 0) {
+          const harmony = thirdBelow(note.freq, scale);
+          if (harmony !== null) Sfx.bookBgmTone(harmony, note.dur * 0.82, "square", BGM_HARMONY_VOLUME, delay, Sfx.bgmNext);
+        }
+        if (index % 4 === 0 && !BGM_PEDAL_THEMES.has(track)) {
+          const bass = note.freq / (note.freq >= 400 ? 4 : 2);
+          Sfx.bookBgmTone(bass, Math.min(note.dur * 1.6, 0.42), "triangle", BGM_BASS_VOLUME, delay, Sfx.bgmNext);
+        }
       }
       Sfx.bgmIndex = (Sfx.bgmIndex + 1) % track.length;
       Sfx.bgmNext += note.dur;
