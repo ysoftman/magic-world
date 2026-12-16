@@ -11,7 +11,8 @@ import { ART_PX, makeTexture } from "../pixelart";
 // The standing NPCs face front. The walking villagers (ui/Villagers.ts) have a
 // front, a back and a side (to the right; the left is the sprite flipped),
 // each a head and torso (rows 0..23) over one of three legs grids (rows
-// 24..31): standing, and a walk's two steps.
+// 24..31): standing, and a walk's two steps. They walk on these only where
+// their walk sheets did not load (villagerSheets.ts: all of a sheet or none).
 
 // FARMER: the village boy (r1c1-4), shaggy brown hair, a green tunic laced
 // orange at the neck, olive trousers and brown boots. The fallback "npc"
@@ -984,7 +985,8 @@ export function bakeNpcs(this: Phaser.Scene): void {
   makeTexture(this, "npc-guard", NPC_GUARD_32, NPC_GUARD_PALETTE, ART_PX);
   makeTexture(this, "npc-hunter", NPC_HUNTER_32, NPC_HUNTER_PALETTE, ART_PX);
   makeTexture(this, "npc-gambler", NPC_GAMBLER_32, NPC_GAMBLER_PALETTE, ART_PX);
-  // villagers: villager-<who>-<down|up|side>-<idle|0|1> (src/ui/Villagers.ts)
+  // villagers: villager-<who>-<down|up|side>-<idle|0|1> (src/ui/Villagers.ts), what one walks in
+  // when its walk sheet did not load (villagerSheets.ts gridWalk)
   makeTexture(this, "villager-farmer-down-idle", [...FARMER_TOP_32, ...VILLAGER_LEGS_32], FARMER_PALETTE, ART_PX);
   makeTexture(this, "villager-farmer-down-0", [...FARMER_TOP_32, ...VILLAGER_STEP_A_32], FARMER_PALETTE, ART_PX);
   makeTexture(this, "villager-farmer-down-1", [...FARMER_TOP_32, ...VILLAGER_STEP_B_32], FARMER_PALETTE, ART_PX);

@@ -61,7 +61,10 @@
 // hero.png at its 225, came smaller, its stands 199 to 202, and took the
 // first walk sheet's place; on no lattice found, it is drawn as fine as that
 // one: its height and its outline (5 to 6 sheet px for 8 to 11) both about
-// 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall.
+// 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall. Beside
+// that walk sheet, the townsfolk's walks (the walker cards), asked as tall
+// as its hero, came as tall: the FARMER 204 for its 200, the FISHER 196 for
+// its 190 and the TRAVELER 204 for its 200.
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -94,6 +97,11 @@ window.SPRITE_CARDS = (() => {
   // the hero's walk sheet's (pack-sheets.py heroWalk), which came smaller
   // than hero.png: its stands 71 to 72px on a map, as heroField's are at 5/16
   const HERO_WALK_MAP = 5 / 14;
+  // the townsfolk's walk sheets' (pack-sheets.py farmerWalk, fisherWalk and
+  // travelerWalk): they came as tall as the hero's walk sheet, so at its 5/14
+  // they would stand as tall as the hero; at 2/7 they stand 56 to 58px on a
+  // map, their old grids' height, 0.79 to 0.82 times the hero's 71
+  const VILLAGER_MAP = 2 / 7;
   // the WOLF's (pack-sheets.py WOLF_BATTLE), the GOBLIN's ratio: set by its
   // area and not its height. Its old grid's wolf was long and low (122px by
   // 78 in battle) and the sheet's stands 332 sheet px by 277, so 1.18 times
@@ -266,7 +274,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all twenty-three sheets that have one (pack-sheets.py
+  // the background came on all twenty-six sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -438,20 +446,38 @@ window.SPRITE_CARDS = (() => {
     `MOTION: a calm, even walk: not a run (one foot is always on the ground), not a march, the body upright. In columns 2 to 7 each frame differs from the one before it in the legs and the arms, never the same legs redrawn. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. ${sway} sway a little with the step, a frame behind the body. Nothing else changes: the head, the face, the body and ${kept} keep one size and shape in every frame of a row, and the body stays over the middle of its frame (it walks in place and does not travel along the row).`;
 
   // A villager walks about the town as the hero does: IMAGE 2's layout, its
-  // rows and its steps.
+  // rows and its steps. The three came so (the head comment) and are drawn
+  // again from their own sheets now (`have`, packed at VILLAGER_MAP, a side
+  // row that came unlike the front and back left out and the other mirrored
+  // for it); a new one is asked this way.
   function walker(c) {
     const like = LIKE.walk;
-    const h = sized(c.art * 2, like);
+    const h = c.h ?? sized(c.art * 2, like);
+    // a received sheet is its own IMAGE 1 and keeps its own pixels
+    const images = c.have
+      ? [
+          image1Sheet(
+            "Draw it again in the same design, drawing style, pixel density, size and layout (7 columns x 4 rows); it holds only standing and walking.",
+          ),
+        ]
+      : [
+          IMAGE1_GAME,
+          `${HERO_STYLE} Lay this sheet out as IMAGE 2 is: walk this character through the same rows and the same steps.`,
+          pixelsLine(fineness(c.art * 2, like)),
+        ];
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (walking villager), ${c.look}.`,
-      IMAGE1_GAME,
-      `${HERO_STYLE} Lay this sheet out as IMAGE 2 is: walk this character through the same rows and the same steps.`,
-      pixelsLine(fineness(c.art * 2, like)),
-      bodyPlan(CHIBI),
+      ...images,
+      bodyPlan(c.have ? HERO_PLAN : CHIBI),
       ROW_VIEW,
       "",
       sheetLine("7 columns x 4 rows of frames, one direction in each row"),
-      sizeLine(h, `${times((c.art * 2) / like.art)} the hero in IMAGE 2`),
+      sizeLine(
+        h,
+        c.have
+          ? AS_IMAGE1
+          : `${times((c.art * 2) / like.art)} the hero in IMAGE 2`,
+      ),
       WALK_FEET,
       SPACING,
       background(c.bg),
@@ -468,14 +494,18 @@ window.SPRITE_CARDS = (() => {
       group: "마을 사람",
       ko: c.ko,
       en: c.en,
-      style: like.src,
+      ref: c.have,
+      style: c.have ? undefined : like.src,
+      have: c.have,
       note: c.note ?? "",
       frames: ["down0-6", "up0-6", "right0-6", "left0-6"],
       smeta: {
         canvas: CANVAS,
         grid: "7x4",
         height: `${h}px`,
-        game: `맵 ${shown(c.art * 2, like)}`,
+        game: c.have
+          ? `맵 ${onScreen(h, VILLAGER_MAP)}`
+          : `맵 ${shown(c.art * 2, like)}`,
         bg: c.bg,
       },
       sheet,
@@ -1079,29 +1109,45 @@ window.SPRITE_CARDS = (() => {
       held: "pack and the potion bottle",
       look: "the travelling peddler, a boy: a red bandana knotted at the side, brown hair, a brown tunic, a big pack on his back, a small potion bottle in his left hand",
     }),
+    // Its right row came squat (193 sheet px where the others stand 196 to
+    // 205), so the game packs the left and mirrors it for the right
     walker({
       id: "farmer",
       ko: "농부 소년",
       en: "FARMER",
       art: 29,
+      have: `${SHEETS}farmer-walk.png`,
+      h: 204,
       bg: "#FF00FF",
       look: "the village farm boy: shaggy brown hair, a green tunic laced orange at the neck, olive trousers, brown boots",
+      note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(행마다 서 있기 1칸 + 걷기 6칸). 주인공 걷기 시트만 하게 와서(서 있는 키 약 204px) 주인공 배율(5/14)이면 주인공만큼 커지므로 옛 그림 키가 되는 맵 2/7 로 넣었습니다(맵 58px, 주인공의 0.82배). 3행(오른쪽)만 땅딸막하게 와서(193px, 나머지 196~205px) 옆으로 돌 때마다 키가 줄어 쓰지 않고 4행(왼쪽)을 뒤집어 씁니다. 다시 뽑으면 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다·행마다 같은지를 봅니다.",
     }),
+    // Its left row came 4.5% taller than the right, so the game packs the
+    // right and mirrors it for the left
     walker({
       id: "fisher",
       ko: "어부 요리사",
       en: "FISHER",
       art: 28,
+      have: `${SHEETS}fisher-walk.png`,
+      h: 196,
       bg: "#00FF00",
       look: "a fisherman cook: a yellow sou'wester hat with its back brim over the neck, short dark hair, a white moustache, a white jacket, a red neckerchief, navy trousers",
+      note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(행마다 서 있기 1칸 + 걷기 6칸). 주인공 걷기 시트만 하게 와서(서 있는 키 약 196px) 옛 그림 키가 되는 맵 2/7 로 넣었습니다(맵 56px, 주인공의 0.79배). 4행(왼쪽)은 3행처럼 돌아 있지만 4.5% 크게 와서 옆으로 돌 때 키가 튀므로 쓰지 않고 3행을 뒤집어 씁니다. 다시 뽑으면 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다·행마다 같은지를 봅니다.",
     }),
+    // Its left row came 2% taller than the right, so the game packs the right
+    // and mirrors it for the left; the right is set on its body's box, as its
+    // swinging hem carried the head on the feet
     walker({
       id: "traveler",
       ko: "순례자 수녀",
       en: "TRAVELER",
       art: 29,
+      have: `${SHEETS}traveler-walk.png`,
+      h: 204,
       bg: "#00FF00",
       look: "a travelling nun: a charcoal veil edged in white over light-brown hair, a white wimple and front with a gold cross, a charcoal habit down to the ankles",
+      note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(행마다 서 있기 1칸 + 걷기 6칸). 주인공 걷기 시트만 하게 와서(서 있는 키 약 204px) 옛 그림 키가 되는 맵 2/7 로 넣었습니다(맵 58px, 주인공의 0.82배). 4행(왼쪽)은 2% 크게 와서 쓰지 않고 3행을 뒤집어 씁니다. 수도복 자락이 걸음마다 흔들려 옆걸음은 발이 아니라 몸 전체의 가운데에 맞춥니다. 다시 뽑으면 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다·행마다 같은지를 봅니다.",
     }),
   ];
   return cards.map((c, i) => ({ ...c, n: i + 1 }));

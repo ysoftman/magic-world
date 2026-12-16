@@ -749,8 +749,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 16칸 그리드는 `makeTexture` 가 Scale2x 로 2px 칸으로 굽는다. 결과를 아틀라스로 눈으로 본다. 뜻이 바뀌는 격자(얼굴·1칸 점·
   가로 잔물결)는 `keepBlocky(...)` 를 격자 정의 뒤 파일 최상위에 둔다(앞에 두면 TDZ 로 부팅이 죽는다).
 - 32칸(보스·거인 48칸) 격자와 지형·소품·랜드마크는 Scale2x 없이 ART_PX 로 굽는다. 2px 라고 바닥 무늬를 촘촘히 하지 않는다.
-- 영웅은 2등신 치비이고 이동 시트에서 다시 뽑았다(2026-12-04: 머리를 눌러 52%, 옆걸음은 시트의 달리기, 칼은 그림에 없음).
-  NPC·마을 사람은 아직 예전 몸 설계(2026-11-27)라 머리카락 폭·몸 폭·3/4 얼굴이 다르다. 장비 쥠점은 `GEAR_LAYOUT` 이다.
+- 영웅은 2등신 치비이고 이동 시트에서 다시 뽑았다(2026-12-04: 머리를 눌러 52%, 옆걸음은 시트의 달리기, 칼은 그림에 없음). NPC 와
+  마을 사람의 격자(마을 사람은 걷기 시트가 안 불릴 때만 쓴다)는 아직 예전 몸 설계(2026-11-27)라 머리카락 폭·몸 폭·3/4 얼굴이
+  다르다. 장비 쥠점은 `GEAR_LAYOUT` 이다.
 - 공유 격자(`SLIME_32`·`GOBLIN_32`)에 문자를 더하면 쓰는 팔레트 전부에 키를 넣는다. 희귀 변종은 tint 대신 전용 팔레트,
   보스·거인은 전용 격자다(키운 고블린 격자는 '큰 고블린'으로 읽혔다). 크게 그릴 때는 배율이 아니라 칸 수를 늘리고, 64px
   텍스처를 가정하던 곳(`addRoamer` 히트박스, `BestiaryUI` 아이콘 배율)은 텍스처 폭에 맞춘다. 시트 칸은 격자 크기가 아니라
@@ -777,15 +778,16 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - `--only 키[,키...]` 는 그 키와 `<키>Field`·`<키>Icon` 만 묶어 `sheets.json` 에 합친다(다른 키는 그대로, 합치기는 잠금 아래
   한 번에 하나, 그때 `SHEETS` 를 파일에서 다시 읽는다). 여럿이 동시에 시트를 넣을 때는 모두 `--only` 로 제 키만 묶는다:
   `--only` 없이 돌리면 잠금 없이 모든 시트를 다시 묶어 `sheets.json` 을 통째로 쓰니, 그 사이 다른 실행이 넣은 키가 빠진다.
-- 받은 시트는 스물다섯 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
+- 받은 시트는 스물여덟 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
   SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH,
-  AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드
-  5/16(TROLL KING 전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3,
-  `WASP_BATTLE` 10/29, `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11, `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29,
-  `YETI_BATTLE` 10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, 변종 여섯은 원종의 상수)다. 생성기가 시트마다 다른
-  크기로 그려서(SLIME 220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC 327px, NIGHT WISP 323px, FROST MOTH 282px, YETI
-  282px, FIRE IMP 278px, SALAMANDER 233px) 예전 격자 전투 키(88~112px)의 약 1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서
-  시트 px 정수)을 고른다. 필드·도감은 이 배율에서 나오니 그 `scale` 만 고친다.
+  AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER, 마을 사람 FARMER·FISHER·TRAVELER 의 걷기). 배율은 시트마다 `SHEETS` 의
+  `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21,
+  `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29, `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11,
+  `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29, `YETI_BATTLE` 10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, 변종
+  여섯은 원종의 상수)다. 생성기가 시트마다 다른 크기로 그려서(SLIME 220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC
+  327px, NIGHT WISP 323px, FROST MOTH 282px, YETI 282px, FIRE IMP 278px, SALAMANDER 233px) 예전 격자 전투 키(88~112px)의 약
+  1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서 시트 px 정수)을 고른다. 필드·도감은 이 배율에서 나오니 그 `scale` 만
+  고친다.
 - 1.18배의 예외(수치는 패커의 그 상수 위 주석). 격자와 몸 비율이 다르게 온 종은 키만으로 맞추지 않는다. WOLF 는 격자가 길고
   낮아(전투 122x78px) 키 1.18배(1/3)면 폭 0.91배·면적 1.06배라, 면적 1.42배(변 1.19배)인 5/13 이다(키 107·폭 128px). BAT 은
   시트의 몸통이 통통해(머리·몸이 날개폭의 2/5, 격자는 1/3 미만) 키 1.18배(20/63)면 날개폭이 격자의 0.92배라, 맵 그림(키 36·폭
@@ -814,7 +816,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름, 단색 배경이면 `despill`)과 `sheets.ts` 의 `URLS` 한 줄이다.
   적의 프레임 이름은 `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을
   넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다. 받은 프레임 중 일부만 쓰면 `only` 에 쓸 프레임을
-  적는다(주인공 걷기의 왼쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를, 이것은 프레임을 고른다).
+  적는다(주인공·FISHER·TRAVELER 걷기의 왼쪽 행, FARMER 걷기의 오른쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를,
+  이것은 프레임을 고른다).
 - 프레임을 세우는 기준은 기본이 발(아래 1/8 에서 불투명한 폭의 가운데)이고, `flat` 은 몸 상자 가운데, `head` 는 몸 위 40% 의
   불투명 x 평균이다. `head` 는 발도 몸 상자도 프레임마다 흔들리는 그림에 쓴다(주인공 걷기의 아래·위: 망토가 프레임마다 달리
   펼쳐진다).
@@ -840,21 +843,24 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 다리를 벌린 SPIDER 도 모든 프레임을 `flat` 에 넣는다: 발 기준이면 앞다리를 든 `charge` 가 땅에 남은 뒷다리에 맞춰져 몸이
   영웅 쪽으로 17px 가고(격노 `rage` 는 28px) 칸이 220px 폭이었다(지금 160, 몸은 4px 안).
 - 단색 배경 시트는 `"despill": True`(또는 0..1 몫)를 켠다: 키로 지우면 외곽선과 배경이 섞인 테두리에 배경색이 남는다(SLIME
-  테두리 텍셀의 33% 가 자홍, GOBLIN 49% 가 파랑, 걷기 시트는 눈 바닥에서 초록 테). 켜면 `load()` 가 빈 곳에서 받은 시트 2px
-  안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
-  `heroWalk`·`slime`·`goldSlime`·`magmaSlime`·`goblin`·`cursedGoblin`·`bat`·`wasp`·`silverWasp`·`wolf`·`spider`·`orc`·`wisp`·
-  `iceGolem`·`frostMoth`·`auroraMoth`·`yeti`·`fireImp`·`gildedImp`·`salamander` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을
-  안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와
-  몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9), GILDED IMP 은
-  (1, 1, 39) → (1, 1, 1) 이다. 초록 배경의 걷기 시트는 테두리 7227 텍셀 중 763 → 0, BAT 은 8873 중 506 → 2, WASP 은 12443 중
-  662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중
-  4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0, YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중
-  9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0, 자홍 배경의 GLACIER GOLEM 은 34879 중
-  11000 → 0, 파랑 배경의 GOLDEN SLIME 은 16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP 은 36077 중 11248 → 0
-  이고 송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색은 그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81
-  sheet px·전투 시트 10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge`
-  의 턱 밑·앞다리 사이 14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점).
-  걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
+  테두리 텍셀의 33% 가 자홍, GOBLIN 49% 가 파랑, 주인공 걷기 시트는 눈 바닥에서 초록 테). 켜면 `load()` 가 빈 곳에서 받은 시트
+  2px 안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
+  `heroWalk`·`farmerWalk`·`fisherWalk`·`travelerWalk`·`slime`·`goldSlime`·`magmaSlime`·`goblin`·`cursedGoblin`·`bat`·`wasp`·
+  `silverWasp`·`wolf`·`spider`·`orc`·`wisp`·`iceGolem`·`frostMoth`·`auroraMoth`·`yeti`·`fireImp`·`gildedImp`·
+  `salamander` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가
+  검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA
+  SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9), GILDED IMP 은 (1, 1, 39) → (1, 1, 1), FARMER 걷기는 (61, 7, 57) → (13, 7, 10),
+  FISHER 걷기는 (6, 31, 3) → (6, 5, 3), TRAVELER 걷기는 (3, 29, 2) → (3, 3, 2) 이다. 초록 배경의 주인공 걷기 시트는 테두리 7227
+  텍셀 중 763 → 0, FISHER 걷기는 9095 → 0(묶인 시트 1510 → 0), TRAVELER 걷기는 43369 중 8225 → 0, BAT 은 8873 중 506 → 2,
+  WASP 은 12443 중 662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT
+  WISP 은 34346 중 4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0, YETI 는 23886 중 3680 → 0, FIRE
+  IMP 은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0, 자홍 배경의 GLACIER GOLEM 은
+  34879 중 11000 → 0, FARMER 걷기는 49614 중 14234 → 0, 파랑 배경의 GOLDEN SLIME 은 16993 중 4127 → 0, MAGMA SLIME 은 17580 중
+  4387 → 0, GILDED IMP 은 36077 중 11248 → 0 이고 송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색과 마을 사람의 옷·모자·십자가
+  색은 그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트 10텍셀, WASP 전투 시트 23텍셀:
+  `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge` 의 턱 밑·앞다리 사이 14, CURSED GOBLIN 전투 시트
+  8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점. FARMER 걷기 안쪽의 와인색 99 sheet px 는 배경이 아니라 시트
+  색이다). 주인공 걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
 - 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
   `source.resolution` 2 와 절반 크기의 프레임)라 2배로 그리는 전투 코드가 손대지 않고 1텍셀을 1px 로 그린다. 몸 격자
   (`<키>@body`·`@body-<자세>`)도 프레임에서 같이 구워 `footingOf` 와 statusFx 가 읽는다. 새 일반 몬스터 시트를 넣을 때 그 종이
@@ -887,6 +893,34 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   분류해 패커의 줄이기대로 내리고(5/14 면 14 sheet px 를 5텍셀로), 더 노랗게 온 머리 색(`MATCHED`, `regions.json` 의
   `heroWalk.colours`: OKLab hue 46 대 전투 24, 0.035 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도). 망토는 0.013 차이라 그대로다.
   타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
+- 마을 사람(`src/villagerSheets.ts`, `ui/Villagers.ts`): FARMER·FISHER·TRAVELER 는 걷기 시트(`farmer-walk.png` 자홍 배경,
+  `fisher-walk.png`·`traveler-walk.png` 초록)를 주인공 걷기 시트와 같은 배치(7x4, 행은 아래·위·오른쪽·왼쪽, 열은 서 있기와
+  6걸음, 패커 `WALK`)로 받아 프레임마다 텍스처 `<who>Walk-<프레임>` 으로 굽는다(`bakeVillagerSheets`). 방향마다 서 있기와
+  6걸음을 초당 12장(`SHEET_FRAME_MS`)으로 돌린다: 48px/s 에서 한 걸음(세 장)이 12px 이고, 옆걸음의 디딤발이 한 걸음에 FISHER
+  11.6·12.9px, FARMER 14.6·12.4px 뒤로 쓸린다. 10장이면 FISHER 의 발이 2px 앞으로, 8장이면 6px 미끄러지고, 16장이면 3px 뒤로
+  가며 한 장 62.5ms 가 60Hz 프레임 수로 안 나뉜다.
+- 셋 다 2/7 로 묶는다: 주인공 걷기 시트만 하게 와서(서 있는 키 FARMER 204·FISHER 196·TRAVELER 204 sheet px) 주인공의 5/14 면
+  주인공만큼 커지니, 격자 그림의 키(카드의 `art` x 2)가 되는 배율이다. 맵에서 FARMER 앞 58·뒤 56·옆 59px, FISHER 56·57·55px,
+  TRAVELER 58·59·58px 로 주인공 71px 의 0.79~0.82배다. 칸은 FARMER 42x68·FISHER 50x80·TRAVELER 48x72(`step` 2·10·4)이고 발 줄은
+  셋 다 칸 가운데에서 28px 아래(`feet` 28, 격자 마을 사람의 발 줄·그림자 자리 `VILLAGER_FEET`)다. `step` 10 이면 칸 높이가
+  90 이라 그 줄이 반 sheet px 어긋나 패커가 멈춰서 FARMER·TRAVELER 는 `step` 을 줄였다. 게임은 sprite 의 originY 를 칸 높이와
+  `foot` 으로 정해(`sheetWalk`) 칸이 달라도 발이 그 줄에 선다.
+- 세우는 기준은 FISHER·TRAVELER 가 주인공처럼 아래·위 `head`·오른쪽 `flat` 이고(TRAVELER 를 발로 세우면 수도복 자락에 머리가 한
+  행에서 1.5~3.4px 흔들렸다), FARMER 는 세 행 모두 `flat` 이다(망토가 없어 몸 상자가 가장 덜 흔들린다). 두 옆 행이 서로 다르게
+  오면 앞·뒤와 같은 키로 선 행만 묶고(`only`) 게임이 그것을 뒤집어 다른 쪽에 쓴다(`sheetWalk`: 묶인 옆 행은 제 쪽에, 없는 쪽은
+  뒤집어서). FISHER·TRAVELER 는 왼쪽이 4.5%·2% 크게 와서(돌 때 키가 튄다) 오른쪽을 쓴다. FARMER 는 거꾸로 오른쪽만 땅딸막하게
+  와서(193 sheet px, 나머지 196~205, 목이 발 위 81~83 대 92~99) 그대로면 옆으로 돌 때마다 3px 줄고 머리가 내려앉아 왼쪽을
+  쓴다(덜 흔들리고 보폭도 모자라지 않는다). 표는 패커의 각 항목 위 주석이다.
+- 시트가 안 불리거나 걷는 프레임이 하나라도 모자란 사람은 격자 그림(`art/npcs.ts` 의 `villager-<who>-<down|up|side>-<idle|0|1>`,
+  두 걸음 200ms) 전부로 돈다(`villagerWalk`: 시트 프레임과 격자를 섞으면 돌 때마다 크기·그림체가 바뀐다). 확인은 아래 주인공과
+  같은 하네스 방법으로 그 시트의 `.png` 를 막는다. 겹침을 재는 몸 상자(`Villagers.ts` 의 `BODY_H`)는 시트의 흐린
+  가장자리(y −32..+30)까지 넣어 58 → 64 다(TRAVELER 구역에서 이름표 곁 두 칸이 빠져 갈 수 있는 칸이 64 → 62). 이름표 `LABEL_DY`
+  48 은 그대로다(이름표 아래 끝 −35, 그림 꼭대기 −32). 새 마을 사람의 걷기 시트는 패커 `SHEETS` 한 줄과 `villagerSheets.ts` 의
+  `URLS` 한 줄(키는 `VillagerKey`)이다.
+- 마을 사람 시트의 외곽 링 소실("외곽 링 소실" 절의 정의, 낮의 마을 바닥): 봄 최악 FARMER 3.1%(2px 1.2%)·FISHER 3.2%(0.7%), 가을
+  최악 FISHER 4.8%(0.7%, 풀 `#445828`), 겨울은 0.6% 이하다(격자 0.8%, 주인공 0). FISHER 의 외곽선은 검정이 아니라 짙은
+  황토·갈색으로 왔다. TRAVELER 는 마을 길의 가장 어두운 무늬 점(`0x40331f`)에서만 1% 를 넘고 밤에 가장 높다(수치는 패커
+  `travelerWalk` 위 주석).
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
   (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT

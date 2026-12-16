@@ -4,12 +4,15 @@
 
 ## 진행 중
 
-- 스프라이트 시트 전환(AGENTS.md "스프라이트 시트" 절). 받은 스물다섯 장(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING,
+- 스프라이트 시트 전환(AGENTS.md "스프라이트 시트" 절). 받은 스물여덟 장(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING,
   MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE, SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP,
-  SPIDER, ORC, NIGHT WISP, FROST MOTH, AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER)은 전투, 필드의 주인공·보스, 보스
-  도감 아이콘과 일반 몬스터 열두 종·변종 여섯의 전투·맵·도감에 들어갔다. 남은 것:
-  - 시트가 없는 캐릭터는 격자 그림이라 한 화면에 섞인다: NPC·마을 사람(몬스터는 변종까지 모두 시트를 받아 동료도 시트 그림이다).
-    시트를 받으면 `scripts/pack-sheets.py` 의 `SHEETS` 한 줄과 `sheets.ts`(몬스터는 `sheetMonsters.ts` 도)로 넣는다.
+  SPIDER, ORC, NIGHT WISP, FROST MOTH, AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER, 마을 사람 FARMER·FISHER·TRAVELER 의
+  걷기)은 전투, 필드의 주인공·보스, 보스 도감 아이콘과 일반 몬스터 열두 종·변종 여섯의 전투·맵·도감, 마을을 걷는 세 사람에
+  들어갔다. 남은 것:
+  - 시트가 없는 캐릭터는 격자 그림이라 한 화면에 섞인다: 서 있는 마을 NPC 여덟(ELDER·SHOP·GUARD·HUNTER·GAMBLER·ARENA·BLACKSMITH·
+    PEDDLER, `docs/sprite-prompts` 의 `npc` 카드). 몬스터는 변종까지 모두 시트를 받아 동료도 시트 그림이고, 마을을 걷는 세
+    사람도 시트를 받았다. 받으면 `scripts/pack-sheets.py` 의 `SHEETS` 한 줄과 불러 굽는 코드로 넣는다(서 있는 NPC 의 4x1
+    프레임을 읽는 코드는 아직 없다. 걷는 사람은 `villagerSheets.ts`).
   - 러너(`src/ui/Runner.ts` 의 `turn`·`picture`)가 가는 방향의 그림을 고르는 판정은 `sceneCommon` 의 `faceRoamer`·`roamerPicture`
     와 같은 것을 따로 둔 것이다(그때 `sceneCommon.ts` 를 다른 작업이 고치고 있었다). 하나로 합쳐 러너도 그것을 부르게 한다.
   - WASP·FROST MOTH 는 전투 키가 격자의 1.04·1.02배라 다른 종의 1.18배에 못 미친다(둘 다 10/29). 더 키우려면 나는 종의

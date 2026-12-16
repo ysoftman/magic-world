@@ -5,7 +5,8 @@ import { lookPicture, paintHeroSheets, sheetLooksOn } from "../sheetLooks";
 import { EQUIP_SHIELD_64, EQUIP_SWORD_64, HERO_HEAD_64, HERO_LEGS_64, HERO_TORSO_64 } from "./hdHero";
 
 // The hero: its 32-cell frames, the looks it can wear (HERO_LOOKS, bakeHero)
-// and the gear in its hands. The villagers (npcs.ts) have bodies of their own.
+// and the gear in its hands. The villagers have bodies of their own (their
+// walk sheets, villagerSheets.ts, and npcs.ts where those did not load).
 
 // The hero's colours. Fixed in every look: the outline (k), the skin and its
 // shade (s, S), the iris (i), the white of the chest plate and the glints
