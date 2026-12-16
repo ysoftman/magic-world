@@ -379,18 +379,34 @@ FIELD = (
     + [f"run{i}" for i in range(7)]
     + ["atk0"]
 )
-# The map hero's walks toward the camera and away from it (sheets.ts
-# FIELD_WALKS), a sheet of their own: a row each, a stand and four steps
-# (hero.png's barely move the legs). Its hero is drawn 1.56 times the size of
-# hero.png's (the stands 356 and 354 sheet px tall where that one's are 228
-# and 232, the outline 8-9 px thick for 5-6; laid over each other the stands'
-# outlines agree best at 0.65), so it packs at 1/5 where "heroField" is at
-# 5/16: the stands 71px tall on a map in both, the outline 1.7px. Every frame
-# centred on its whole body (`flat`): the feet of a walk seen from the front
-# step to either side of it, and set on them the head went 8px from side to
-# side on a map, where on the body's box it keeps within 1px. A row's frames
-# on one ground line: a foot lifted toward the camera hangs under it.
-WALK = [f"down{i}" for i in range(5)] + [f"up{i}" for i in range(5)]
+# The map hero's walks (sheets.ts FIELD_WALKS), a sheet of their own: a row
+# a way (toward the camera, away from it, to the right, to the left), each a
+# stand and six steps (hero.png's down and up barely move the legs). Its hero
+# is drawn smaller than hero.png's (the stands 199, 200 and 202 sheet px tall
+# where that one's are 228 and 232, the outline 5 px for 7), so it packs at
+# 5/14 where "heroField" is at 5/16: the stands 71, 71 and 72px tall on a
+# map, the outline 1.8px for 2.2. Its cells, 70x100, are under heroField's
+# 80x100, the size sheets.ts bakes every map frame to.
+# Its left row is not packed (`only`; sheets.ts mirrors the right): it is
+# drawn in profile, where the right is turned three quarters to the camera
+# with the chest's silver showing, and stands 2% taller (205.6 sheet px on
+# average for 201.1), where the two rows' feet lines and strides agree (a
+# step's legs 12-25% and 16-25% apart from the next's).
+# What a frame is centred on, from how far the head, the face and the chest
+# go from side to side over a row's seven frames on a map (px):
+#            body's box (`flat`)  the feet       the head (`head`)
+#   down     5.2  4.8  2.3        5.7 5.9 7.4    0.7 0.7 3.0
+#   up       3.9  3.2  1.2        3.6 3.3 3.7    0.5  -  3.3
+#   right    1.1  1.9  2.9        4.5 5.3 5.9    0.2 0.8 2.1
+# (up's face is its ears.) Down and up on the head, whose feet then stay
+# within 2px of the cell's middle column (5 and 4 in mid-stride), where on
+# the body's box they were 3-7px off it. The right on its body's box: on the
+# head its feet were 7-12px behind the middle, where the shadow is (40px
+# wide), for 2-6. A row's frames on one ground line: a foot lifted toward the
+# camera hangs under it.
+WALK = [f"{way}{i}" for way in ("down", "up", "right", "left") for i in range(7)]
+WALK_HEAD = [name for name in WALK if name.startswith(("down", "up"))]
+WALK_SIDE = [f"right{i}" for i in range(7)]
 
 # key: the file, its frames across and down, their names in reading order.
 # `ground: "row"`: the frames of a row of the sheet share a ground line (a
@@ -403,6 +419,7 @@ WALK = [f"down{i}" for i in range(5)] + [f"up{i}" for i in range(5)]
 # `despill`: the background's colour taken out of the figures' rim too
 # (load()): True, or a share of it (0..1). `bare`: frames packed without the
 # specks drawn next to them (frames_of), their figure alone.
+# `head`: frames centred on the top 40% of their body (a head), not their feet.
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -428,12 +445,14 @@ SHEETS: dict[str, dict] = {
     },
     "heroWalk": {
         "file": "hero-walk.png",
-        "cols": 5,
-        "rows": 2,
+        "cols": 7,
+        "rows": 4,
         "names": WALK,
         "ground": "row",
-        "flat": WALK,
-        "scale": (1, 5),
+        "head": WALK_HEAD,
+        "flat": WALK_SIDE,
+        "only": WALK_HEAD + WALK_SIDE,
+        "scale": (5, 14),
         "step": 10,
         "feet": 30,
         "despill": True,
@@ -1049,6 +1068,8 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         body = m & solid
         if name in spec.get("flat", []):
             ax = (b[0] + b[2]) / 2
+        elif name in spec.get("head", []):
+            ax = float(np.where(body[b[1] : b[1] + int(height * 0.4)])[1].mean())
         else:
             # the feet: what stands in the lowest eighth of a figure's height
             band = body[

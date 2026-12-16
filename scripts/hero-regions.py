@@ -14,8 +14,8 @@ src/assets/heroRegions/regions.json  the parts, each part's colour in the
     darkest and lightest, which keep a look's shades in range), and each
     sheet's size, hash and each frame's alpha summed (the game leaves a frame
     of another packing of the sheet as it is); for the walk sheet, the
-    colours its hair and cape are drawn in (MATCHED), which the game brings
-    to the battle sheet's
+    colours its hair is drawn in (MATCHED), which the game brings to the
+    battle sheet's
 
 A sheet frame is a painting cut to a cell and resized once, every colour
 kept, so a part has no colours of its own to swap: its texels are the part's
@@ -35,12 +35,12 @@ that share of the way.
 The map sheet is the battle sheet at half its size (pack-sheets.py), so each
 of its frames takes its parts from the battle frame of its name, halved.
 
-The walk sheet (the map hero's walks toward the camera and away from it) is
-a sheet of its own, packed only at the maps' size: no battle frame has its
-poses. Its frames are sorted where they were drawn, on the supplied sheet at
-its full size (keyed and cut as pack-sheets.py does, by the same rules), and
-their parts brought down to the packed frames' texels, so many sheet px a
-side to each.
+The walk sheet (the map hero's walks, a row a way) is a sheet of its own,
+packed only at the maps' size: no battle frame has its poses. Its frames
+are sorted where they were drawn, on the supplied sheet at its full size
+(keyed and cut as pack-sheets.py does, by the same rules), and their parts
+brought down to the packed frames' texels as the packer's resize weighs
+the sheet px under each (at 5/14, 14 px a side to 5 texels).
 
 After writing, format regions.json with biome (bunx biome check --write);
 --check compares its values, not its text.
@@ -80,15 +80,17 @@ LYING = {"ko0", "ko1", "ko2"}
 OUTLINE, SKIN, WHITE, GOLD, KEPT = range(10, 15)
 
 # The parts whose colours a sheet drawn apart from the battle sheet is
-# brought to it by (sheetLooks.ts): the walk sheet's hair is lighter and
-# warmer than the first sheet's (OKLab L 0.54, C 0.109, hue 30 for 0.48,
-# 0.075, 24) and its cape brighter (L 0.57, C 0.195 for 0.51, 0.167), 0.06
-# to 0.07 apart, which showed as the hero turned from a side to the camera.
-# Each is one stuff over a large area, so its middle colour is a like for
-# like measure of two sheets. The armour's, the trousers' and the leather's
-# go by what of them a frame shows (the cape's lining, the chest's silver, a
-# boot's sole), and are within 0.03 where they can be compared.
-MATCHED = ["hair", "cape"]
+# brought to it by (sheetLooks.ts): the walk sheet's hair is a yellower
+# brown than the battle sheet's (OKLab L 0.46, C 0.067, hue 46 for 0.48,
+# 0.075, 24; 0.035 apart), which showed as the map's hero went into a battle
+# and in a look's colours beside the battle's hero. It is one stuff over a
+# large area, so its middle colour is a like for like measure of two sheets.
+# Its cape is the battle sheet's already (L 0.50, C 0.164, hue 24 for 0.51,
+# 0.167, 21; 0.013 apart), left as drawn. The armour's, the trousers' and
+# the leather's go by what of them a frame shows (the cape's lining, which
+# this sheet shows far more of, so its armour's middle is L 0.29 for 0.36;
+# the chest's silver, a boot's sole), and are no like for like measure.
+MATCHED = ["hair"]
 
 
 def srgb_to_linear(c: np.ndarray) -> np.ndarray:
@@ -226,21 +228,52 @@ def classify(
         else:
             cls[comp] = LEATHER
 
-    # In a sheet whose hair is drawn lighter and warmer than the battle
-    # sheet's (the walk sheet's), inside the hair, all that lies round it
-    # hair: its glints, a brown lighter than the browns above (the middle of
-    # one, too far in for shares(), stayed brown in a white-haired look), and
-    # the specks of its warmest shade that sorted as the cape's red. Not in
-    # the battle sheet, where a speck moved the hair's middle and with it a
+    # In a sheet whose hair is drawn apart from the battle sheet's (the walk
+    # sheet's, warmer), inside the hair, all that lies round it hair: its
+    # glints, a brown lighter than the browns above (the middle of one, too
+    # far in for shares(), stayed brown in a white-haired look), the specks
+    # of its warmest shade that sorted as the cape's red, and its lightest,
+    # an orange as light as the skin or as yellow as the gold: 1 to 9
+    # texels (L 0.49 to 0.76, hue 48 to 68) in every frame of the walk
+    # sheet, which stayed orange in a white-haired look. A blot of skin with
+    # hair all round it and more than 20 * area texels is the skin itself,
+    # the neck or an ear seen through the hair (46 to 94 texels). Not in the
+    # battle sheet, where a speck moved the hair's middle and with it a
     # texel of one frame between the armour and the trousers.
     if apart:
         light = op & (cls == 0) & (L >= 0.60) & ((H < 75) | (H > 330)) & (C >= 0.018)
-        for blots, most in ((light, hair.sum()), (cls == CAPE, 90 * area)):
+        lit = (cls == SKIN) | (cls == GOLD)
+        for blots, most in (
+            (light, hair.sum()),
+            (cls == CAPE, 90 * area),
+            (lit, 20 * area),
+        ):
             n, lab_g = components(blots)
             for i in range(1, n):
                 comp = lab_g == i
                 if comp.sum() <= most and share(ring(comp, wide), cls, HAIR) >= 0.95:
                     cls[comp] = HAIR
+
+    # (apart: the face, the largest blot of skin where one is face-sized, as
+    # a box. The walk sheet's eyes sit in it with 0.76 to 0.96 of skin
+    # round them, the rest the bangs, and 1 to 8 texels of blue speck its
+    # rims; by the share alone one eye in four frames and the specks took
+    # the armour's colour in a look. No other blue of it lies in that box:
+    # the eyes, 31 to 88 texels, are the largest there. A back view's skin,
+    # an ear or the neck, is under 40 texels, no face.)
+    face = None
+    if apart:
+        n, lab_s = components(cls == SKIN)
+        sizes = [(lab_s == i).sum() for i in range(1, n)]
+        if sizes and max(sizes) >= 150 * area:
+            fy, fx = np.nonzero(lab_s == int(np.argmax(sizes)) + 1)
+            face = (fy.min(), fy.max(), fx.min(), fx.max())
+
+    def in_face(comp: np.ndarray) -> bool:
+        if face is None:
+            return False
+        cy, cx = np.argwhere(comp).mean(0)
+        return face[0] <= cy <= face[1] and face[2] <= cx <= face[3]
 
     # blue: an eye in the face, the cape's lining behind the body, the rest
     # the body: armour, and past the belt the trousers
@@ -251,14 +284,20 @@ def classify(
         around = ring(comp, wide)
         size = comp.sum()
         # (apart: a sleeve between a shoulder drawn white and the hand is
-        # no eye. The walk sheet's eyes have the face all round them, 0.97
-        # and more; its sleeves, cut from the body by an outline, 0.63 at
-        # most. The battle sheet's eyes sit under the hair in some frames,
-        # so its share stays where its maps were made with it.)
-        if size <= 220 * area and share(around, cls, SKIN, WHITE) >= (
-            0.8 if apart else 0.45
+        # no eye. The first walk sheet's eyes had the face all round them,
+        # 0.97 and more; its sleeves, cut from the body by an outline, 0.63
+        # at most. What else passes it now is a speck of blue shading in
+        # the chest's silver, 8 texels at most, kept as the silver is. The
+        # battle sheet's eyes sit under the hair in some frames, so its
+        # share stays where its maps were made with it.)
+        if size <= 220 * area and (
+            in_face(comp) or share(around, cls, SKIN, WHITE) >= (0.8 if apart else 0.45)
         ):
             cls[comp] = KEPT
+        # (apart: a speck of blue in the hair, hair all round it, is the
+        # hair's: 1 or 2 texels in four of the walk sheet's frames.)
+        elif apart and size <= 20 * area and share(around, cls, HAIR) >= 0.95:
+            cls[comp] = HAIR
         elif share(around, cls, CAPE) >= 0.35 and np.median(L[comp]) < 0.33:
             cls[comp] = ARMOUR
         else:
@@ -511,21 +550,46 @@ def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
 
 
 def reduced(
-    cell: np.ndarray, part: np.ndarray, m: np.ndarray, k: int, oy: int, ox: int
+    cell: np.ndarray,
+    part: np.ndarray,
+    m: np.ndarray,
+    ratio: tuple[int, int],
+    oy: int,
+    ox: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """a frame at 1/k its size from texel (oy, ox): its picture and, a texel
-    each k x k, the part with the most of them and how much of the k x k that is"""
-    h, w = (cell.shape[0] - oy) // k, (cell.shape[1] - ox) // k
-    crop = lambda a: a[oy : oy + k * h, ox : ox + k * w]
-    small = cv2.resize(
-        crop(cell).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
+    """a frame at `ratio` (num/den) its size from px (oy, ox): its picture
+    and, a texel each, the part with the most of what it covers and how much
+    of it that is. At 1/k a texel is a k x k block; at another ratio (the
+    walk sheet's 5/14) den px a side make num texels, each covering parts of
+    px as the packer's area resize weighs them (its cv2.INTER_AREA)."""
+    num, den = ratio
+    if num == 1:
+        k = den
+        h, w = (cell.shape[0] - oy) // k, (cell.shape[1] - ox) // k
+        crop = lambda a: a[oy : oy + k * h, ox : ox + k * w]
+        small = cv2.resize(
+            crop(cell).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
+        )
+        blocks = lambda a: (
+            a.reshape(h, k, w, k).transpose(0, 2, 1, 3).reshape(h, w, k * k)
+        )
+        pb, mb = blocks(crop(part)), blocks(crop(m))
+        sums = np.stack([(mb * (pb == i)).sum(-1) for i in range(len(REGIONS) + 1)], -1)
+        sums[..., 0] = 0
+        best = sums.argmax(-1).astype(np.uint8)
+        return small, best, sums.max(-1) / (k * k)
+    h, w = (cell.shape[0] - oy) // den * num, (cell.shape[1] - ox) // den * num
+    crop = lambda a: a[oy : oy + h * den // num, ox : ox + w * den // num]
+    area = lambda a: cv2.resize(
+        crop(a).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
     )
-    blocks = lambda a: a.reshape(h, k, w, k).transpose(0, 2, 1, 3).reshape(h, w, k * k)
-    pb, mb = blocks(crop(part)), blocks(crop(m))
-    sums = np.stack([(mb * (pb == i)).sum(-1) for i in range(len(REGIONS) + 1)], -1)
-    sums[..., 0] = 0
-    best = sums.argmax(-1).astype(np.uint8)
-    return small, best, sums.max(-1) / (k * k)
+    small = area(cell)
+    shares_ = np.stack(
+        [area(m * (part == i)) for i in range(len(REGIONS) + 1)], -1
+    ).astype(np.float64)
+    shares_[..., 0] = 0
+    best = shares_.argmax(-1).astype(np.uint8)
+    return small, best, np.clip(shares_.max(-1), 0, 1)
 
 
 def packer():
@@ -539,35 +603,36 @@ def packer():
     return module
 
 
-def drawn(key: str, debug: Path | None) -> tuple[dict, int]:
-    """A sheet's frames as they were drawn, each with its parts and shares,
-    and how many sheet px a side go to a packed texel. For a sheet packed
-    only at the maps' size: sorted at the supplied sheet's own size, where a
-    belt is rows high, by the battle's rules at the size the sheet's hero is
-    to the battle's (the map's hero is half the battle's, so a sheet k times
-    its map size is k/2 the battle's)."""
+def drawn(key: str, debug: Path | None) -> tuple[dict, tuple[int, int]]:
+    """A sheet's frames as they were drawn (those it packs), each with its
+    parts and shares, and its ratio (texels to sheet px, num/den). For a
+    sheet packed only at the maps' size: sorted at the supplied sheet's own
+    size, where a belt is rows high, by the battle's rules at the size the
+    sheet's hero is to the battle's (the map's hero is half the battle's, so
+    a sheet den/num times its map size is den/num/2 the battle's)."""
     pack = packer()
     spec = pack.SHEETS[key]
     num, den = spec["scale"]
-    if den % num:
-        sys.exit(f"{key}: packed at {num}/{den}, not whole sheet px to a texel")
-    k = den // num
-    s = k / 2
+    s = den / num / 2
     rgba = pack.load(pack.SRC / spec["file"], spec.get("despill", 0))
     masks = pack.frames_of(rgba, len(spec["names"]), spec["cols"])
+    packed = set(spec.get("only", spec["names"]))
     frames = {}
     for name, mask in zip(spec["names"], masks):
+        if name not in packed:
+            continue
         ys, xs = np.where(mask)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         cut = rgba[y0:y1, x0:x1].copy()
         cut[..., 3] *= mask[y0:y1, x0:x1]
         # no colour where it is empty, as a packed cell has none
         cut[cut[..., 3] == 0] = 0
-        # with a margin of a packed texel, as a cell has round its frame
-        cell = np.zeros((cut.shape[0] + 2 * k, cut.shape[1] + 2 * k, 4), np.uint8)
-        cell[k:-k, k:-k] = (np.clip(cut[..., [2, 1, 0, 3]], 0, 1) * 255 + 0.5).astype(
-            np.uint8
-        )
+        # with a margin of den px (a packed texel at 1/k), as a cell has
+        # round its frame, and room for every phase reduced() is tried at
+        cell = np.zeros((cut.shape[0] + 2 * den, cut.shape[1] + 2 * den, 4), np.uint8)
+        cell[den:-den, den:-den] = (
+            np.clip(cut[..., [2, 1, 0, 3]], 0, 1) * 255 + 0.5
+        ).astype(np.uint8)
         # the two px next to the keyed-out ground are its blend into the
         # outline, opaque where the key took them for the figure's, in the
         # ground's colour: the rim, no part's (as classify() keeps what is
@@ -583,25 +648,28 @@ def drawn(key: str, debug: Path | None) -> tuple[dict, int]:
             cv2.imwrite(
                 str(debug / f"{key}-drawn-{name}.png"), picture(cell, part, m, cls)
             )
-    return frames, k
+    return frames, (num, den)
 
 
-def field(key: str, frames: dict, k: int, debug: Path | None) -> np.ndarray:
-    """A map sheet's map: art drawn k times its size, so each frame takes its
-    parts from the larger frame of its name (the battle's at twice the size,
-    or the frame as it was drawn, drawn()), laid over it where the two
-    pictures agree best (the cells set them on their feet each in its own
-    way). Its texels are too few for the battle's rules (a belt a texel
-    high)."""
+def field(
+    key: str, frames: dict, ratio: tuple[int, int], debug: Path | None
+) -> np.ndarray:
+    """A map sheet's map: art drawn den/num times its size (`ratio`, the
+    map's to the art's), so each frame takes its parts from the larger frame
+    of its name (the battle's at twice the size, or the frame as it was
+    drawn, drawn()), laid over it where the two pictures agree best (the
+    cells set them on their feet each in its own way), at every phase of
+    the art's px to the map's texels (den a side). Its texels are too few
+    for the battle's rules (a belt a texel high)."""
     sheet, at = cells(key)
     out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
     out[..., 3] = 255
     for name, x, y, cw, ch in at:
         cell = sheet[y : y + ch, x : x + cw].astype(np.float32)
         best = None
-        for oy in range(k):
-            for ox in range(k):
-                small, part, m = reduced(*frames[name], k, oy, ox)
+        for oy in range(ratio[1]):
+            for ox in range(ratio[1]):
+                small, part, m = reduced(*frames[name], ratio, oy, ox)
                 sh, sw = small.shape[:2]
                 pad = np.zeros((ch + 2 * sh, cw + 2 * sw, 4), np.float32)
                 pad[sh : sh + ch, sw : sw + cw] = cell
@@ -650,11 +718,11 @@ def main() -> None:
     if debug:
         debug.mkdir(parents=True, exist_ok=True)
     hero, colours, frames = battle(debug)
-    walk, k = drawn("heroWalk", debug)
+    walk, ratio = drawn("heroWalk", debug)
     maps = {
         "hero": hero,
-        "heroField": field("heroField", frames, 2, debug),
-        "heroWalk": field("heroWalk", walk, k, debug),
+        "heroField": field("heroField", frames, (1, 2), debug),
+        "heroWalk": field("heroWalk", walk, ratio, debug),
     }
     meta: dict = {"parts": REGIONS, "step": STEP, "colours": colours}
     for key in maps:

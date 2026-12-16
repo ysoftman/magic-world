@@ -29,13 +29,12 @@ import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint, set
 // their own keys, drawn over in place (sheets.ts put): what shows the hero,
 // and the walks' frames, need nothing else. BLUE is the sheet as it is.
 //
-// But the walk sheet (the map hero's walks down and up), which was drawn
-// apart from the first: its hair is lighter and warmer and its cape
-// brighter (0.06 to 0.07 apart in OKLab), which showed each time the hero
-// turned from a side to the camera. The parts the maps list its own colours
-// for (hero-regions.py MATCHED) are brought to the battle sheet's the same
-// way, their darkest, middle and lightest laid on the battle sheet's, in
-// BLUE too, and a look moves them from there.
+// But the walk sheet (the map hero's walks), which was drawn apart from the
+// battle sheet: its hair is a yellower brown (hue 46 for 24 in OKLab, 0.035
+// apart), which showed as the map's hero went into a battle. The parts the
+// maps list its own colours for (hero-regions.py MATCHED) are brought to
+// the battle sheet's the same way, their darkest, middle and lightest laid
+// on the battle sheet's, in BLUE too, and a look moves them from there.
 
 /** A look's five colours (art/hero.ts HERO_LOOKS): hair, armour, leather, trousers, cape. */
 export interface LookColours {
@@ -72,7 +71,7 @@ interface SheetMap {
   /** the parts this sheet draws in colours of its own, not the battle sheet's */
   colours?: Readonly<Partial<Record<Part, PartColour>>>;
 }
-// the hero's sheets (sheets.ts): the battle's, the maps', and the maps' walks down and up
+// the hero's sheets (sheets.ts): the battle's, the maps' (where the walk sheet did not load), and the maps' walks
 type LookSheet = "hero" | "heroField" | "heroWalk";
 const META = regions as unknown as {
   parts: readonly string[];
