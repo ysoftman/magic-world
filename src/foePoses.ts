@@ -78,6 +78,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   slime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // its club over its head as it runs in, brought down as it lands
   goblin: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
+  // the GOBLIN's jackpot twin: its club over its head as it runs in, swung low in front as it lands
+  cursedGoblin: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
   // its wings thrown up as it draws back, folded behind it as it dives in jaws first
   bat: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // drawn up with its wings high as it draws back, flat and jaws first as it darts in

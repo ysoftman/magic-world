@@ -3,6 +3,8 @@ import auroraMothFieldUrl from "./assets/sheets/auroraMothField.png";
 import auroraMothIconUrl from "./assets/sheets/auroraMothIcon.png";
 import batFieldUrl from "./assets/sheets/batField.png";
 import batIconUrl from "./assets/sheets/batIcon.png";
+import cursedGoblinFieldUrl from "./assets/sheets/cursedGoblinField.png";
+import cursedGoblinIconUrl from "./assets/sheets/cursedGoblinIcon.png";
 import fireImpFieldUrl from "./assets/sheets/fireImpField.png";
 import fireImpIconUrl from "./assets/sheets/fireImpIcon.png";
 import flameDrakeFieldUrl from "./assets/sheets/flameDrakeField.png";
@@ -86,6 +88,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   iceGolem: iceGolemFieldUrl,
   slime: slimeFieldUrl,
   goblin: goblinFieldUrl,
+  cursedGoblin: cursedGoblinFieldUrl,
   bat: batFieldUrl,
   wasp: waspFieldUrl,
   silverWasp: silverWaspFieldUrl,
@@ -109,6 +112,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   iceGolem: iceGolemIconUrl,
   slime: slimeIconUrl,
   goblin: goblinIconUrl,
+  cursedGoblin: cursedGoblinIconUrl,
   bat: batIconUrl,
   wasp: waspIconUrl,
   silverWasp: silverWaspIconUrl,

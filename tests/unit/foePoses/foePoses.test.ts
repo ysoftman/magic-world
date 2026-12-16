@@ -98,6 +98,13 @@ describe("blowPoses", () => {
     expect(blowPoses("goblin")).toEqual(blowPoses("troll"));
   });
 
+  test("the CURSED GOBLIN's club as the GOBLIN's: raised through the dash, swung on contact, no rage", () => {
+    expect(POSED_FOES.cursedGoblin?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.cursedGoblin?.poses).not.toContain("rage");
+    expect(POSED_FOES.cursedGoblin?.blow).toBe("contact");
+    expect(blowPoses("cursedGoblin")).toEqual(blowPoses("goblin"));
+  });
+
   test("the WASP as the SLIME: drawn up for the draw-back alone, flat and jaws first from the dash on", () => {
     expect(POSED_FOES.wasp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.wasp?.blow).toBe("leap");

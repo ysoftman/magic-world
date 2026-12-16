@@ -88,6 +88,12 @@
     "cols": 8,
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
+  "cursedGoblin": {
+    "cell": [200, 160],
+    "foot": 20,
+    "cols": 8,
+    "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
+  },
   "bat": {
     "cell": [140, 120],
     "foot": 20,
@@ -252,6 +258,18 @@
   },
   "goblinIcon": {
     "cell": [30, 30],
+    "foot": 2,
+    "cols": 8,
+    "frames": ["idle"]
+  },
+  "cursedGoblinField": {
+    "cell": [70, 80],
+    "foot": 10,
+    "cols": 8,
+    "frames": ["idle", "side", "back"]
+  },
+  "cursedGoblinIcon": {
+    "cell": [28, 30],
     "foot": 2,
     "cols": 8,
     "frames": ["idle"]

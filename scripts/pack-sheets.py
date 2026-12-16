@@ -485,6 +485,33 @@ SHEETS: dict[str, dict] = {
         "scale": GOBLIN_BATTLE,
         "despill": True,
     },
+    # The CURSED GOBLIN, the GOBLIN's jackpot twin in the cave, drawn at its
+    # size (its eyes 172 sheet px over its feet at rest, the GOBLIN's 173;
+    # 264 tall, 269) and set at its ratio: 102px tall at rest, its eyes 67
+    # over the ground as the GOBLIN's, and 103 wide with its club (110). Its
+    # limbs, club and outline are drawn thinner, 0.8 times the GOBLIN's
+    # texels (6110; 7657). A rare one and a seal's keeper are fought alone
+    # (pack.ts rollPack), so it meets no neighbour and no plate. The tallest
+    # it gets is its raised club (charge, 324 sheet px, 125px; the GOBLIN's
+    # 339 and 131), 6px under the GOBLIN's for its blow's cue.
+    # On its feet, as the GOBLIN: its low swing (attack) brings its eyes 20px
+    # toward the hero and 13 down at contact (the GOBLIN's 16 and 2), the
+    # club's head 94px ahead of its feet (88).
+    # `despill`: of the 30204 opaque texels within two of the empty, 6208
+    # kept the sheet's green by over 0.1; none with it. 10859 move by over 4
+    # levels of 255, every one in that rim, (3, 53, 11) to (3, 11, 11) on
+    # average: its violets, its greys and its hurt's gold ticks never have
+    # green over red and blue. The 59 that stay green, further in, are the
+    # sheet's own (gaps between an arm and its body: 8 texels of the battle
+    # sheet, none on a map).
+    "cursedGoblin": {
+        "file": "cursed-goblin.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "scale": GOBLIN_BATTLE,
+        "despill": True,
+    },
     "bat": {
         "file": "bat.png",
         "cols": 4,
@@ -754,6 +781,13 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # hero stands 40px over it. The SLIME's as its grid's, on the bottom row;
 # the GOBLIN's 4px under its grid's (24), which keeps the sheet's taller back
 # as far under the "!" as the grid's head was.
+# The CURSED GOBLIN's as the GOBLIN's (30 at the same 5/26): the two share a
+# grid and a hit box, and its side and back, 53px tall (the GOBLIN's 54 and
+# 56), end 20px under the "!"'s ink. Its rim on the cave's floor reads as
+# the BAT's (AGENTS.md's measure): 12% of its outer texels within 40 of the
+# zones' 0x312d2a, 3-6% two deep, and 21-24% of the floor's darkest speck
+# 0x26231f (the BAT's 22-24). Its dark tunic and club blend with its
+# outline there, where the GOBLIN's brown loses 2-5% and 10%.
 # The WOLF's as its grid's (24, the bottom of its paws; 25 at its 5/26, whole
 # sheet px): the hit box ends on its paws as it did, and its ears stand 28-29px
 # over the middle where the grid's front and back had them at 32 and 30.
@@ -802,6 +836,7 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 MONSTER_FEET = {
     "slime": 32,
     "goblin": 28,
+    "cursedGoblin": 28,
     "bat": 6,
     "wasp": 28,
     "silverWasp": 28,

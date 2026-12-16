@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import auroraMothUrl from "./assets/sheets/auroraMoth.png";
 import batUrl from "./assets/sheets/bat.png";
+import cursedGoblinUrl from "./assets/sheets/cursedGoblin.png";
 import fireImpUrl from "./assets/sheets/fireImp.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import frostMothUrl from "./assets/sheets/frostMoth.png";
@@ -62,6 +63,7 @@ const URLS: Readonly<Record<string, string>> = {
   iceGolem: iceGolemUrl,
   slime: slimeUrl,
   goblin: goblinUrl,
+  cursedGoblin: cursedGoblinUrl,
   bat: batUrl,
   wasp: waspUrl,
   silverWasp: silverWaspUrl,
