@@ -501,6 +501,9 @@ Battle data 의 `opening: "hero" | "foe"` 로 넘긴다.
   구역(한 타일 여유)에 안 들어간다. 쫓는 동안(`fleeing()`) 무작위 조우는 없고 로머는 그대로다(결정: 지름길의 위험).
 - 속도(`RUNNER_FIELDS[].speed`)는 영웅(`WALK_SPEED`)의 가로·세로보다 빠르고 대각선보다 느리다. 직진 봇이 절반쯤 잡는 값이고 길이
   적은 화산만 더 빠르다. `WALK_SPEED` 를 바꾸면 다시 잰다.
+- 움직이는 동안 가는 방향의 그림을 쓴다(`turn`·`picture`): 아래 `<키>-down`, 위 `<키>-up`, 옆 `<키>-side`(없으면 `<키>`)이고
+  오른쪽이면 뒤집는다(그림이 왼쪽을 본다). 없거나 `<키>` 와 크기가 다른 그림은 `<키>` 를 쓰고(히트박스·hop 이 그 크기다) 서
+  있으면 그대로다. 판정은 `sceneCommon` 의 `faceRoamer` 와 같은 것을 `Runner.ts` 에 따로 두었으니 하나를 고치면 다른 쪽도 고친다.
 - 새 필드 씬: `spawnMonsters()` 뒤 `this.runner = FieldRunner.roll(this, this.player, level, 텍스처, { region, back, walls, exits, zones,
   paused, caught })`, `checkEncounter` 의 `if (!moving) return;` 뒤 `if (this.runner?.fleeing()) return;`. `paused` 는 `uiBlocking() ||
   quitting || fieldKeys.leaving()`, `caught` 는 `encounterCooldown = 0` 뒤 `return this.startBattle(희귀 몬스터)`. 타일 아닌 벽은 `walls`.
@@ -771,15 +774,18 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   scripts/pack-sheets.py [--debug 폴더]`, numpy·opencv)가 프레임을 윤곽(연결 성분)으로 잘라 배경을 지우고 발을 한 줄에 세워
   `src/assets/sheets/<키>.png`·`sheets.json` 을 낸다. 줄이기는 한 번뿐이고(면적 필터) 색과 프레임은 줄이지 않는다. 격자로
   자르지 않는 이유: 생성기 시트는 그림이 칸 경계를 넘는다(그림끼리 닿으면 패커가 멈춘다).
-- 받은 시트는 스무 장이다(주인공, 주인공 앞·뒤 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE, SLIME,
-  GOLDEN SLIME, GOBLIN, BAT, WOLF, WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH, YETI, FIRE IMP, SALAMANDER). 배율은 시트마다
-  `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE`
-  10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29, `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11,
-  `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29, `YETI_BATTLE` 10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, GOLDEN SLIME
-  은 `SLIME_BATTLE`)다. 생성기가 시트마다 다른 크기로 그려서(SLIME 220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC
-  327px, NIGHT WISP 323px, FROST MOTH 282px, YETI 282px, FIRE IMP 278px, SALAMANDER 233px) 예전 격자 전투 키(88~112px)의 약
-  1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서 시트 px 정수)을 고른다. 필드·도감은 이 배율에서 나오니 그 `scale` 만
-  고친다.
+- `--only 키[,키...]` 는 그 키와 `<키>Field`·`<키>Icon` 만 묶어 `sheets.json` 에 합친다(다른 키는 그대로, 합치기는 잠금 아래
+  한 번에 하나, 그때 `SHEETS` 를 파일에서 다시 읽는다). 여럿이 동시에 시트를 넣을 때는 모두 `--only` 로 제 키만 묶는다:
+  `--only` 없이 돌리면 잠금 없이 모든 시트를 다시 묶어 `sheets.json` 을 통째로 쓰니, 그 사이 다른 실행이 넣은 키가 빠진다.
+- 받은 시트는 스물다섯 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
+  SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH,
+  AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드
+  5/16(TROLL KING 전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3,
+  `WASP_BATTLE` 10/29, `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11, `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29,
+  `YETI_BATTLE` 10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, 변종 여섯은 원종의 상수)다. 생성기가 시트마다 다른
+  크기로 그려서(SLIME 220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC 327px, NIGHT WISP 323px, FROST MOTH 282px, YETI
+  282px, FIRE IMP 278px, SALAMANDER 233px) 예전 격자 전투 키(88~112px)의 약 1.18배가 되는 20/n 꼴(칸 변이 `CELL_STEP` 배수이면서
+  시트 px 정수)을 고른다. 필드·도감은 이 배율에서 나오니 그 `scale` 만 고친다.
 - 1.18배의 예외(수치는 패커의 그 상수 위 주석). 격자와 몸 비율이 다르게 온 종은 키만으로 맞추지 않는다. WOLF 는 격자가 길고
   낮아(전투 122x78px) 키 1.18배(1/3)면 폭 0.91배·면적 1.06배라, 면적 1.42배(변 1.19배)인 5/13 이다(키 107·폭 128px). BAT 은
   시트의 몸통이 통통해(머리·몸이 날개폭의 2/5, 격자는 1/3 미만) 키 1.18배(20/63)면 날개폭이 격자의 0.92배라, 맵 그림(키 36·폭
@@ -798,72 +804,101 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   SALAMANDER 는 격자가 키와 길이가 같은 도마뱀(100x100px)이고 시트는 길고 낮게 엎드려(시트 338x233px) 키 1.18배(1/2)면 폭
   169px 다. 텍셀 1.43배(5/11)면 폭 154px 라 다섯 마리 무리에서 이웃과 46px 겹쳐(꼬리 말림이 옆의 머리 위), SPIDER 처럼 텍셀
   1.2배인 5/12 다(141x97px, 이웃과 33px). GOLDEN SLIME 은 SLIME 시트와 같은 크기로 그려져(같은 배율에서 텍셀 0.99배) SLIME 과
-  같은 10/21 이다(키 110px: 물방울 끝이 SLIME 머리보다 5px 위).
+  같은 10/21 이다(키 110px: 물방울 끝이 SLIME 머리보다 5px 위). 나머지 변종 다섯도 원종 시트를 첨부해 같은 크기로 받아 원종의
+  배율이다(맵에서 원종 로머와 같은 크기). MAGMA SLIME 은 쉬는 그림 텍셀이 SLIME 과 같아(8366 대 8355) 10/21(키 107·폭 113px,
+  SLIME 105·115)이고, 화산 무리에 나와 다섯 마리에서 이웃과 5px 겹치며(SLIME 7) 머리가 y 349(앞줄 357, 뒷줄 333)로 판 한계
+  294 아래다. CURSED GOBLIN 은 눈 높이가 같고(172 대 173 sheet px) 팔다리·곤봉이 가늘어 텍셀 0.8배로 5/13(키 102·폭 103px,
+  GOBLIN 104·110), SILVER WASP 은 텍셀 0.98배로 10/29(쉴 때 108x106px, WASP 99x103: 날개를 23 sheet px 높이 그림), AURORA
+  MOTH 는 텍셀 0.96배로 10/29(키 100·폭 102px, FROST MOTH 98·100), GILDED IMP 은 텍셀 0.97배로 4/9(키 126·폭 139px, FIRE IMP
+  124·141)다. 이 넷은 혼자 싸우는 희귀종(`rollPack`, 봉인 강적도)이라 무리의 판·이웃 제약이 없다.
 - 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름, 단색 배경이면 `despill`)과 `sheets.ts` 의 `URLS` 한 줄이다.
   적의 프레임 이름은 `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을
-  넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다.
+  넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다. 받은 프레임 중 일부만 쓰면 `only` 에 쓸 프레임을
+  적는다(주인공 걷기의 왼쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를, 이것은 프레임을 고른다).
+- 프레임을 세우는 기준은 기본이 발(아래 1/8 에서 불투명한 폭의 가운데)이고, `flat` 은 몸 상자 가운데, `head` 는 몸 위 40% 의
+  불투명 x 평균이다. `head` 는 발도 몸 상자도 프레임마다 흔들리는 그림에 쓴다(주인공 걷기의 아래·위: 망토가 프레임마다 달리
+  펼쳐진다).
 - 땅에서 뜬 채 그려진 도약 공격은 그 줄을 `"ground": "row"`(한 줄의 프레임이 한 지면선)로 두고 그 프레임을 `flat`(발이 아니라 몸
   상자 가운데)에 넣는다. WOLF 의 `attack` 은 그려진 대로 10px 뜬다: `ground` 가 없으면 제 가장 낮은 줄(뒷발 하나)에 서서 10px
   내려앉고, `flat` 이 없으면 그 뒷발에 맞춰져 43px 앞으로 밀리고 칸이 240px 폭이 된다(지금 160). 한 지면선을 쓰지 않을
-  프레임(WOLF 의 아랫줄 `hurt`·`rage`·`side`·`back`)은 `own` 에 넣는다. 땅에 거의 붙어 그려진 덮치기(FIRE IMP 의 `attack`)는
-  `ground` 없이 `flat` 만 넣는다(발 기준이면 끌리는 발에 맞춰져 머리가 43px 앞으로 갔다). GOLDEN SLIME 의 `attack` 도 `flat`
-  이다(아래 1/8 이 끌리는 꼬리 끝이라 발 기준이면 몸 앞이 쉴 때보다 65px 앞, 지금 23px).
+  프레임(WOLF 의 아랫줄 `hurt`·`rage`·`side`·`back`)은 `own` 에 넣는다. 땅에 거의 붙어 그려진 덮치기(FIRE IMP·GILDED IMP 의
+  `attack`)는 `ground` 없이 `flat` 만 넣는다(발 기준이면 끌리는 발에 맞춰져 머리가 43px 앞으로 갔다). GOLDEN·MAGMA SLIME 의
+  `attack` 도 `flat` 이다(아래 1/8 이 끌리는 꼬리 끝이라 발 기준이면 몸 앞이 쉴 때보다 65·64px 앞, 지금 23·25px. MAGMA SLIME 은
+  칸도 260 → 180px).
 - 프레임 곁 작은 조각(피격의 땀 표시, 튀는 물방울)은 48px 안이면 그 프레임에 붙는다(`frames_of`). 맵에서 오래 쥐는 그림에 붙은
-  연출 표시는 `bare` 로 뗀다: GOLDEN SLIME 의 `side` 는 뛰어오른 채(줄보다 30 sheet px 위) 아래에 착지 표시 둘을 그렸는데, 옆으로
-  걷는 내내 표시가 발밑에 매달려 보여 표시 없이 제 가장 낮은 줄(땅)에 세운다.
+  연출 표시는 `bare` 로 뗀다: GOLDEN·MAGMA SLIME 의 `side` 는 뛰어오른 채(줄보다 30·41 sheet px 위) 아래에 착지 표시 둘을
+  그렸는데, 옆으로 걷는 내내 표시가 발밑에 매달려 보여 표시 없이 제 가장 낮은 줄(땅)에 세운다.
 - 나는 종은 모든 프레임을 `flat` 에 넣는다: 발을 찾는 아래 1/8 에 날개·침·다리가 들어와 발 기준으로 묶으면 몸통이 튄다(BAT 은
   전투 여섯 프레임 중 넷이 날개라 숨마다 6px·피격 때 16px 옆으로, WASP 은 찌를 때 7px 뒤로). 지면선은 시트가 그린 대로 고른다:
   BAT 은 `ground` 없이 프레임마다 제 가장 낮은 줄에 서고(전투가 나는 종을 그 줄로 매단다, BattleScene `FLY_LIFT`), WASP 은 한
   줄의 몸이 한 높이로 그려져 `"ground": "row"` 다(없으면 찌를 때 몸이 7px 가라앉고 맵의 옆 그림 머리가 8px 내려간다). NIGHT
   WISP 도 `"ground": "row"` 이고 옆 그림도 제 줄 지면선에 둔다(맵에서 5px 뜨지만 얼굴이 앞 그림과 2px 안, `own` 이면 3px 아래).
   FROST MOTH 도 `"ground": "row"` 다(그 줄에서 `idle2`·`charge`·`attack` 의 눈이 2 sheet px 안이고, 날개를 든 `idle` 은 22 위라
-  숨마다 8px 오르내린다. 제 줄이면 넷이 40 갈리고 맵의 옆 얼굴이 앞보다 45 아래였다).
+  숨마다 8px 오르내린다. 제 줄이면 넷이 40 갈리고 맵의 옆 얼굴이 앞보다 45 아래였다). SILVER WASP·AURORA MOTH 도 원종처럼 모든
+  프레임 `flat` 에 `"ground": "row"` 다(SILVER WASP 은 발 기준이면 숨마다 눈이 17px 옆으로 갔고, AURORA MOTH 는 제 줄이면 맵의
+  옆 얼굴이 앞보다 46 아래였다. 그 줄에서는 8 위).
 - 다리를 벌린 SPIDER 도 모든 프레임을 `flat` 에 넣는다: 발 기준이면 앞다리를 든 `charge` 가 땅에 남은 뒷다리에 맞춰져 몸이
   영웅 쪽으로 17px 가고(격노 `rage` 는 28px) 칸이 220px 폭이었다(지금 160, 몸은 4px 안).
 - 단색 배경 시트는 `"despill": True`(또는 0..1 몫)를 켠다: 키로 지우면 외곽선과 배경이 섞인 테두리에 배경색이 남는다(SLIME
   테두리 텍셀의 33% 가 자홍, GOBLIN 49% 가 파랑, 걷기 시트는 눈 바닥에서 초록 테). 켜면 `load()` 가 빈 곳에서 받은 시트 2px
   안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
-  `heroWalk`·`slime`·`goldSlime`·`goblin`·`bat`·`wasp`·`wolf`·`spider`·`orc`·`wisp`·`iceGolem`·`frostMoth`·`yeti`·`fireImp`·
-  `salamander` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와
-  몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었다. 초록 배경의 BAT 은 테두리 8873 텍셀 중 506 → 2, WASP 은 12443 중
-  662 → 5, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중 4081 → 0, FROST MOTH 는 32874 중
-  6839 → 0, YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, 자홍 배경의 GLACIER
-  GOLEM 은 34879 중 11000 → 0, 파랑 배경의 GOLDEN SLIME 은 16993 중 4127 → 0 이고 송곳니·눈·날개·불꽃·얼음·털·금빛 색은
-  그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트 10텍셀,
-  WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14). 걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시
-  돌린다(`drawn()` 이 같은 값으로 읽는다).
+  `heroWalk`·`slime`·`goldSlime`·`magmaSlime`·`goblin`·`cursedGoblin`·`bat`·`wasp`·`silverWasp`·`wolf`·`spider`·`orc`·`wisp`·
+  `iceGolem`·`frostMoth`·`auroraMoth`·`yeti`·`fireImp`·`gildedImp`·`salamander` 다(주인공·KING SLIME 은 제 알파가 있어 키잉을
+  안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀 수와
+  몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9), GILDED IMP 은
+  (1, 1, 39) → (1, 1, 1) 이다. 초록 배경의 걷기 시트는 테두리 7227 텍셀 중 763 → 0, BAT 은 8873 중 506 → 2, WASP 은 12443 중
+  662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중
+  4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0, YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중
+  9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0, 자홍 배경의 GLACIER GOLEM 은 34879 중
+  11000 → 0, 파랑 배경의 GOLDEN SLIME 은 16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP 은 36077 중 11248 → 0
+  이고 송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색은 그대로다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81
+  sheet px·전투 시트 10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge`
+  의 턱 밑·앞다리 사이 14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점).
+  걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
 - 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
   `source.resolution` 2 와 절반 크기의 프레임)라 2배로 그리는 전투 코드가 손대지 않고 1텍셀을 1px 로 그린다. 몸 격자
   (`<키>@body`·`@body-<자세>`)도 프레임에서 같이 구워 `footingOf` 와 statusFx 가 읽는다. 새 일반 몬스터 시트를 넣을 때 그 종이
   `art/monsters.ts` 의 `BATTLE_BODIES` 에 없으면 격자의 `<키>@body` 굽기 한 줄(`bakeMonsters`)과 함께 그 목록에 넣는다: 시트가
   불리면 `putFighter` 가 덮고, 전투 시트만 실패해도(맵 시트는 불려 `<키>` 가 크기·배율이 다른 맵 칸일 때) 격자 그림과 몸이
-  맞는다. 지금 시트 종은 모두 그 목록에 있다(WASP·SPIDER·ORC·NIGHT WISP·FROST MOTH·YETI·FIRE IMP·SALAMANDER 는 맵 격자를
-  `<키>@body` 로 한 번 더 굽는다. WASP 은 없을 때 전투에서 10px 떴다).
+  맞는다. 지금 시트 종은 모두 그 목록에 있다(WASP·SILVER WASP·SPIDER·ORC·NIGHT WISP·FROST MOTH·AURORA MOTH·YETI·FIRE IMP·
+  GILDED IMP·SALAMANDER 는 맵 격자를 `<키>@body` 로 한 번 더 굽는다. WASP 은 없을 때 전투에서 10px 떴다).
   `sheets.ts` 의 `sheetBody`(`<키>@hd` 와 `<키>@body` 가 둘 다 시트로 구워진 키만 참)는 그 줄이 빠진 종이 시트를 받았을 때
   `battleHd.ts` 의 `battleSource` 가 시트 몸을 읽게 하는 보조다. 전투원 텍스처의 크기는 `frame.cutWidth` 가 아니라
   `realWidth`·`sprite.width` 로 읽는다(실제 사례: 처치 시트가 몸보다 130px 위에 떴다).
-- 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroField`
-  (옆걸음·옆 서 있기)와 `heroWalk`(아래·위 서 있기 `down0`·`up0` 과 걷기 1~4, 8fps)다(`sheets.ts` 의 `FIELD_WALKS`, `sceneCommon`
-  의 `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 걷기 시트는 hero.png 의 1.56배로 와서
-  1/5 로 묶는다(둘 다 맵 71px. 같은 크기로 다시 받으면 5/16). 맵 주인공 텍스처는 모두 한 크기(두 시트 칸의 큰 변, 지금 80x100)로
-  굽는다(프레임 폭이 다르면 걷는 중 히트박스가 어긋난다). `heroWalk` 가 안 불리거나 영역 지도가 없으면 `heroField` 의 예전
-  down/up 으로 돈다. 시트 주인공에는 장비 겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를 쓰지 않고(프레임이 곧 자세다), 상태
-  시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
+- 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroWalk`
+  (네 방향 걷기 시트, 방향마다 서 있기 `down0`·`up0`·`right0` 과 걷기 1~6, 12fps)다(`sheets.ts` 의 `FIELD_WALKS`, `sceneCommon` 의
+  `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 12fps 는 두 걸음 0.5초로 예전 4걸음
+  8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다).
+- 걷기 시트는 7x4(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기와 6걸음)로 왔다. 패커는 아래·위·오른쪽만 묶고(`only`) 왼쪽은
+  오른쪽을 뒤집는다: 받은 왼쪽 행은 옆모습이고 오른쪽은 3/4 로 돌아 가슴 은색이 보여 그림체가 다르며 키도 2% 크다(평균 205.6 대
+  201.1 sheet px). 서 있는 키가 199~202 sheet px 로 hero.png(228·232)보다 작게 와서 5/14 로 묶는다(맵 71~72px, `heroField` 5/16
+  도 71px, 외곽선 1.8 대 2.2px). 아래·위는 `head`, 오른쪽은 `flat` 이다: 한 행 일곱 프레임에서 머리가 좌우로 아래 0.7·위 0.5·
+  오른쪽 1.1px 움직인다(발 기준이면 5.7·3.6·4.5px). 오른쪽을 `head` 로 세우면 발이 그림자 가운데에서 7~12px 뒤로 갔다(표는 패커
+  `WALK` 위 주석).
+- 맵 주인공 텍스처는 모두 한 크기(불린 시트 칸의 큰 변, 둘 다면 80x100, 걷기 시트만이면 70x100)로 굽는다(프레임 폭이 다르면
+  걷는 중 히트박스가 어긋난다). 걷기 시트가 안 불리거나, 외형을 입힐 수 없거나(영역 지도가 없음), 묶인 프레임이 `FIELD_WALKS`
+  가 부르는 것을 다 갖지 않으면 `heroField`(첫 시트를 맵 크기로: 아래·위 걷기, 옆은 달리기 `run`, 옆 서 있기 `atk0`)로 돈다.
+  `heroField` 만 막히면 걷기 시트만, 둘 다 막히면 격자다. 시트 주인공에는 장비 겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를
+  쓰지 않고(프레임이 곧 자세다), 상태 시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
 - 주인공 외형(`src/sheetLooks.ts`): `bakeHero` 가 `frameOf` 로 자른 프레임을 다시 칠해 같은 키에 제자리로 굽는다(`put`). 칠할 곳은
   영역 지도(`src/assets/heroRegions/`: 머리·갑옷·가죽·바지·망토와 그 몫)이고, BLUE 와 외형 색의 차이만큼 OKLab 에서 옮겨 명암을
   지킨다. 주인공 시트(걷기 시트 포함)를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check`
   는 값으로 견준다. 어긋난 프레임은 원래 색이고 dev 는 console.error). `heroWalk` 는 전투 짝 프레임이 없어 받은 원본에서 직접
-  분류하고, 더 밝게 온 머리·망토 색(`MATCHED`, `regions.json` 의 `heroWalk.colours`)을 전투 시트 색으로 옮긴다(BLUE 에서도).
+  분류해 패커의 줄이기대로 내리고(5/14 면 14 sheet px 를 5텍셀로), 더 노랗게 온 머리 색(`MATCHED`, `regions.json` 의
+  `heroWalk.colours`: OKLab hue 46 대 전투 24, 0.035 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도). 망토는 0.013 차이라 그대로다.
   타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
-  (SLIME·GOLDEN SLIME 32, GOBLIN 28, BAT 6, WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT WISP 32, FROST MOTH 20, YETI 28, FIRE IMP
-  30, SALAMANDER 20)를 시트 px 정수로 맞춘 줄(SLIME·GOLDEN SLIME·GOBLIN·WASP·YETI 30px, WOLF·SPIDER 25px 아래)·아이콘은 맵
-  배율의 절반에 가장 가까운 1/n 이다(GOLDEN SLIME 맵 5/21·아이콘 1/8, BAT 맵 1/6·아이콘 1/12, WASP·FROST MOTH 맵 5/29·아이콘
-  1/12, WOLF 맵 5/26·아이콘 1/10, SPIDER·SALAMANDER 맵 5/24·아이콘 1/10, ORC 맵 2/11·아이콘 1/11, NIGHT WISP 맵 1/6·아이콘 1/12,
-  YETI 맵 5/23·아이콘 1/9, FIRE IMP 맵 2/9·아이콘 1/9). `MONSTER_FEET` 는 대신한 격자 그림의 발 줄에서 정한다(로머
-  히트박스가 칸 가운데 기준이라 발에서 끝난다). 예외는 시트의 옆·뒤가 앞보다 키가 커 `!`(칸 가운데에서 40px 위가 발, 잉크는
-  그 3px 위)에 닿는 종으로, 격자보다 4px 아래에 둔다(GOBLIN 24 → 28, FIRE IMP 26 → 30: 뿔이 잉크 밑에서 끝난다). `idle`·`back` 은
+  (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT
+  WISP 32, FROST MOTH·AURORA MOTH 20, YETI 28, FIRE IMP·GILDED IMP 30, SALAMANDER 20)를 시트 px 정수로 맞춘 줄(SLIME·GOLDEN·MAGMA
+  SLIME·GOBLIN·CURSED GOBLIN·WASP·SILVER WASP·YETI 30px, WOLF·SPIDER 25px 아래)·아이콘은 맵 배율의 절반에 가장 가까운 1/n
+  이다(GOLDEN·MAGMA SLIME 맵 5/21·아이콘 1/8, BAT 맵 1/6·아이콘 1/12, WASP·SILVER WASP·FROST MOTH·AURORA MOTH 맵 5/29·아이콘
+  1/12, WOLF·CURSED GOBLIN 맵 5/26·아이콘 1/10, SPIDER·SALAMANDER 맵 5/24·아이콘 1/10, ORC 맵 2/11·아이콘 1/11, NIGHT WISP 맵
+  1/6·아이콘 1/12, YETI 맵 5/23·아이콘 1/9, FIRE IMP·GILDED IMP 맵 2/9·아이콘 1/9). `MONSTER_FEET` 는 대신한 격자 그림의 발
+  줄에서 정한다(로머 히트박스가 칸 가운데 기준이라 발에서 끝난다). 예외는 시트의 옆·뒤가 앞보다 키가 커 `!`(칸 가운데에서 40px
+  위가 발, 잉크는 그 3px 위)에 닿는 종으로, 격자보다 4px 아래에 둔다(GOBLIN 24 → 28, FIRE IMP 26 → 30: 뿔이 잉크 밑에서
+  끝난다). 변종은 원종 값을 써서 원종과 같이 서고 닿는다(GILDED IMP 은 옆·뒤가 앞보다 크지 않아 뿔이 잉크 9px 아래, hop
+  꼭대기에서 5px. CURSED GOBLIN 의 옆·뒤는 잉크 20px 아래에서 끝난다). `idle`·`back` 은
   격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고 `faceRoamer` 가 걷는 방향으로 고른다(옆은 뒤집음). 격자의
   `<키>-down` 은 시트가 들어갈 때 지운다. 칸이 격자 크기(64·96px)가 아니니 텍스처 크기로 재던 곳(로머 히트박스, 동료 그림자,
   압도 연기)은 `fieldStance`(대신한 격자의 변과 발 줄)로 잰다. 나는 종(`monsters.ts` 의 `flying`)은 칸이 그림의 가장 낮은 줄에
@@ -871,10 +906,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   두어 동료 그림자·압도 연기가 격자 때 자리에 남는다(로머 히트박스와 `!` 는 `feet` 를 읽지 않는다). 새로 나는 종의
   `MONSTER_FEET` 에는 격자 그림의 아래 끝만 적는다(BAT 6: 칸 가운데에서 6px 아래, WASP 28: `WASP_32` 의 다리 끝, NIGHT WISP
   32: 텍스처 맨 아래 줄, FROST MOTH 20: 배 끝). 도감은 `<키>@icon` 을 1배로 그린다(보스 48px, 일반 32px 자리 안. BAT 은
-  30x18px, WASP 은 26x24px, FROST MOTH 는 24x25px, GOLDEN SLIME 은 28x29px, YETI 는 32x31px, ORC 는 28x30px, NIGHT WISP 은
-  20x26px, WOLF 는 34x28px·SPIDER·SALAMANDER 는 34x23px·FIRE IMP 은 36x31px 라 폭이 2~4px 넘고 커서와 13~14px 떨어진다). 새 일반
-  몬스터 시트는 `MONSTER_FEET` 한 줄과 `FIELD_URLS`·`ICON_URLS` 한 줄씩이다. 격자를 나눠 쓰던 변종(MAGMA SLIME, CURSED GOBLIN,
-  SILVER WASP, AURORA MOTH, GILDED IMP)은 제 시트가 올 때까지 격자다(GOLDEN SLIME 은 제 시트를 받았다).
+  30x18px, WASP 은 26x24px, SILVER WASP 은 26x26px, FROST MOTH 는 24x25px, AURORA MOTH 는 25x24px, GOLDEN SLIME 은 28x29px,
+  MAGMA SLIME 은 30x28px, CURSED GOBLIN 은 28x27px, YETI 는 32x31px, ORC 는 28x30px, NIGHT WISP 은 20x26px, WOLF 는
+  34x28px·SPIDER·SALAMANDER 는 34x23px·FIRE IMP 은 36x31px·GILDED IMP 은 36x32px 라 폭이 2~4px 넘고 커서와 13~14px 떨어진다).
+  새 일반 몬스터 시트는 `MONSTER_FEET` 한 줄과 `FIELD_URLS`·`ICON_URLS` 한 줄씩이다. 격자를 나눠 쓰던 변종(GOLDEN·MAGMA SLIME,
+  CURSED GOBLIN, SILVER WASP, AURORA MOTH, GILDED IMP)도 모두 제 시트를 받아 시트 없는 몬스터는 없다(격자는 시트가 안 불릴
+  때의 그림이다).
 - 시트가 안 불리면(`heroSheetOn`·`fieldHeroOn` 이 거짓) 격자 그림과 예전 동작으로 돈다. 주인공 그림을 쓰는 새 코드는 두 길을
   다 본다. 확인은 하네스에서 `ctx.route` 로 `.png` 를 막아 본다(dev 서버는 `/_bun/asset/<해시>.png` 로 내보내니 파일 이름이
   아니라 응답 바이트를 `src/assets/sheets/` 의 파일과 견줘 고른다).
@@ -886,11 +923,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   자세·시트를 더하면 프레임 꼭대기를 다시 잰다(적 창은 테두리까지 y 202, 영웅 머리 y 308 둘레). 숨쉬기 4px 위에서 CHG 박동(1.08)·
   격노 박동(1.15)과 일격의 PARRY 큐(`FOE_REAR_SHAPE` 세로 1.1배, 14도 젖힘. 돌진 큐가 `charge` 인 종은 이때가 가장 높다)를 넣는다.
   TROLL KING 은 5/8 에서 큐의 곤봉이 38px 들어가 전투 시트만 20/37 이다(패커 `TROLL_BATTLE`, 수치는 그 위 주석). 일반 종은 적
-  창에 닿지 않는다. 무리에서 PARRY 큐 동안 치켜든 것이 제 판을 가로지르는 것은 알고 둔다: GOBLIN·ORC 의 곤봉, BAT 의 날개 끝(y 288
-  까지, 판은 y 286..310. 쉴 때 귀는 y 312..323 으로 판 아래), WASP 의 든 날개(무리 y 267·1마리 271, 계산상 260 까지), FROST
-  MOTH 의 젖힌 날개(계산상 y 274 까지), FIRE IMP 의 든 팔(계산상 y 306 까지), YETI 의 머리 위 두 주먹(계산상 y 320 안팎),
-  SALAMANDER 의 일어선 몸(계산상 y 340 안팎). GLACIER GOLEM 은 5/8 그대로 가장 높은 것이 격노
-  박동의 `rage`(y 206.5)이고 큐의 `charge` 는 211.7 이다(MOSS GOLEM 큐는 같은 계산으로 201.5, 패커 주석의 200.9).
+  창에 닿지 않는다(변종의 가장 높은 꼭대기는 SILVER WASP 떠오름 y 275, AURORA MOTH 떠오름 284, GILDED IMP PARRY 큐 314 이고,
+  CURSED GOBLIN 의 큐에서 치켜든 곤봉은 GOBLIN 보다 6px 아래다). 무리에서 PARRY 큐 동안 치켜든 것이 제 판을 가로지르는 것은
+  알고 둔다: GOBLIN·ORC 의 곤봉, BAT 의 날개 끝(y 288 까지, 판은 y 286..310. 쉴 때 귀는 y 312..323 으로 판 아래), WASP 의 든
+  날개(무리 y 267·1마리 271, 계산상 260 까지), FROST MOTH 의 젖힌 날개(계산상 y 274 까지), FIRE IMP 의 든 팔(계산상 y 306 까지),
+  YETI 의 머리 위 두 주먹(계산상 y 320 안팎), SALAMANDER 의 일어선 몸(계산상 y 340 안팎). GLACIER GOLEM 은 5/8 그대로 가장 높은
+  것이 격노 박동의 `rage`(y 206.5)이고 큐의 `charge` 는 211.7 이다(MOSS GOLEM 큐는 같은 계산으로 201.5, 패커 주석의 200.9).
 
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
 
@@ -988,11 +1026,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
 - 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
-  내리치는 종, TROLL KING·GOBLIN·ORC, 주먹을 뻗는 MOSS·GLACIER GOLEM·YETI)는 PARRY 큐·돌진에 `charge` 이고 접촉부터 `attack`
-  이다(돌진부터면 내리친 채 미끄러져 온다). `"leap"`(몸을 모았다 던지는 종, SLIME·GOLDEN SLIME·BAT·WASP·WOLF·SPIDER·NIGHT WISP·
-  FROST MOTH·FIRE IMP·SALAMANDER)은 PARRY 큐에만 `charge` 이고 돌진부터 `attack` 이다(WASP 의 STINGS 연타도 대마다 같은
-  순서다). 일반 종은 격노가 없어 `rage` 를 `poses` 에 넣지 않고(WOLF 의 `rage` 프레임은 포효 그림이지만 HOWL 턴에도 쓰지
-  않는다), `charge` 는 `blow` 가 `"contact"`·`"leap"` 일 때와 일반 종 중 YETI·SALAMANDER 의 CHG 예고(`BOSS_TELLS`)에 쓰인다.
+  휘두르는 종, TROLL KING·GOBLIN·CURSED GOBLIN·ORC, 주먹을 뻗는 MOSS·GLACIER GOLEM·YETI)는 PARRY 큐·돌진에 `charge` 이고
+  접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다). `"leap"`(몸을 모았다 던지는 종, SLIME·GOLDEN SLIME·MAGMA SLIME·
+  BAT·WASP·SILVER WASP·WOLF·SPIDER·NIGHT WISP·FROST MOTH·AURORA MOTH·FIRE IMP·GILDED IMP·SALAMANDER)은 PARRY 큐에만 `charge`
+  이고 돌진부터 `attack` 이다(WASP 의 STINGS 연타도 대마다 같은 순서다). 일반 종은 격노가 없어 `rage` 를 `poses` 에 넣지
+  않고(WOLF 의 `rage` 프레임은 포효 그림이지만 HOWL 턴에도 쓰지 않는다), `charge` 는 `blow` 가 `"contact"`·`"leap"` 일 때와
+  일반 종 중 YETI·SALAMANDER 의 CHG 예고(`BOSS_TELLS`)에 쓰인다.
 - 쥔 자세는 몸이 정지에서 벗어날 때(`letGoOnMove`) 풀고, 행동 끝 안전망(`letGoAfterTail`)은 꼬리 뒤다. `"contact"` 종의 접촉
   정지는 `CONTACT_STOP_*`(BATTLE SPEED 하한 포함)이고 귀가 때 키 큰 그림은 `riseFrom` 이 눌렀다 세운다(그냥 바꾸면 18px 튐).
 - 순간 자세는 자기 행동의 자세까지 이어 쥐고(`flashKept`), `idle2` 는 숨이 바뀌는 순간에만 켠다(`breathShows`. 둘 다 사이에

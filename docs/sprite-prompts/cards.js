@@ -20,7 +20,8 @@
 // tall to an art px of the character's old battle grid (the hero 221/58, KING
 // SLIME 280/76, MOSS GOLEM 327/85, TROLL KING 357/84, FLAME DRAKE 309/72).
 // The three asked for at that 4 came at 5 to 6 (the SLIME 220/44 for the 180
-// asked, the GOBLIN 269/44 for 180, the hero's walk 355/58 for 225), their
+// asked, the GOBLIN 269/44 for 180, the hero's first walk sheet, down and
+// up, 355/58 for 225), their
 // art pixels larger with them (5.5, 6.2 and 5.5 sheet px for the 4 to 5
 // asked), so the figures as fine as asked or finer (40, 43 and 64 art pixels
 // tall for the 36 to 50 asked). So a card states its sizes by its IMAGE 2, a
@@ -51,7 +52,16 @@
 // Beside the GOBLIN's again, the YETI came 282 tall for the 320 asked and
 // the SALAMANDER 233 for the 310, long and low (338 wide) where its old
 // grid's lizard stood as tall as it was long; the GOLDEN SLIME, asked as the
-// SLIME's twin, 231 for its 220.
+// SLIME's twin, 231 for its 220. The other five variants, asked as twins of
+// their kinds' sheets, came at their kinds' sizes too: the MAGMA SLIME 224
+// tall for its 220, the CURSED GOBLIN 264 for 270 (its limbs and club drawn
+// thinner), the SILVER WASP 311 for 290 (its wings drawn higher, its texels
+// 0.98 times the WASP's), the AURORA MOTH 287 for 280 and the GILDED IMP 284
+// for 280. The hero's walk four ways (the hero-walk card), asked beside
+// hero.png at its 225, came smaller, its stands 199 to 202, and took the
+// first walk sheet's place; on no lattice found, it is drawn as fine as that
+// one: its height and its outline (5 to 6 sheet px for 8 to 11) both about
+// 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall.
 //
 // A card is one prompt for one image: `sheet`, the prompt (an image generator
 // that takes attached pictures and follows a layout draws the whole sheet,
@@ -76,13 +86,14 @@ window.SPRITE_CARDS = (() => {
   // the TROLL KING's battle frames (pack-sheets.py TROLL_BATTLE): at 5/8 its
   // raised club went under the foe's window
   const TROLL_BATTLE = 20 / 37;
-  // the three that came larger than asked (pack-sheets.py SLIME_BATTLE,
-  // GOBLIN_BATTLE and heroWalk's scale): the two monsters 1.18 times their
-  // old grids' 88px in battle, the walk as tall on a map as heroField's hero.
+  // the two that came larger than asked (pack-sheets.py SLIME_BATTLE and
+  // GOBLIN_BATTLE): 1.18 times their old grids' 88px in battle.
   // An ordinary monster's map frames are at half its battle's (off_battle).
   const SLIME_BATTLE = 10 / 21;
   const GOBLIN_BATTLE = 5 / 13;
-  const HERO_WALK_MAP = 1 / 5;
+  // the hero's walk sheet's (pack-sheets.py heroWalk), which came smaller
+  // than hero.png: its stands 71 to 72px on a map, as heroField's are at 5/16
+  const HERO_WALK_MAP = 5 / 14;
   // the WOLF's (pack-sheets.py WOLF_BATTLE), the GOBLIN's ratio: set by its
   // area and not its height. Its old grid's wolf was long and low (122px by
   // 78 in battle) and the sheet's stands 332 sheet px by 277, so 1.18 times
@@ -155,8 +166,8 @@ window.SPRITE_CARDS = (() => {
       fine: 43,
       k: GOBLIN_BATTLE,
     },
-    // The SILVER WASP's body (a twin). On no lattice, so its `fine` is the 47
-    // it was asked for (its outline as wide as the GOBLIN's, the head
+    // The SILVER WASP was asked as its twin. On no lattice, so its `fine` is
+    // the 47 it was asked for (its outline as wide as the GOBLIN's, the head
     // comment).
     wasp: {
       src: `${SHEETS}wasp.png`,
@@ -172,7 +183,7 @@ window.SPRITE_CARDS = (() => {
       h: 330,
       k: BATTLE,
     },
-    // The AURORA MOTH's and the GILDED IMP's bodies (twins)
+    // The AURORA MOTH and the GILDED IMP were asked as their twins
     moth: {
       src: `${SHEETS}frost-moth.png`,
       name: "FROST MOTH",
@@ -185,10 +196,12 @@ window.SPRITE_CARDS = (() => {
       h: 280,
       k: FIRE_IMP_BATTLE,
     },
+    // the hero's walk four ways: its stands 199 to 202, as fine as the first
+    // walk sheet (the head comment)
     walk: {
       src: HERO_WALK_SHEET,
       name: "hero",
-      h: 355,
+      h: 200,
       art: 58,
       fine: 64,
       k: HERO_WALK_MAP,
@@ -196,11 +209,10 @@ window.SPRITE_CARDS = (() => {
   };
   // A character beside its IMAGE 2's figure, by their old heights (`art`: art
   // px of the battle grid, the figure in ref/<id>.png; a map grid's px are two
-  // of them): its height on the sheet to the nearest 10 (`part`: of a sheet
-  // whose rows are lower than IMAGE 2's), the art pixels it is drawn tall, its
-  // height on the screen at that sheet's ratio, and the words for it.
-  const sized = (art, like, part = 1) =>
-    round10((art / like.art) * like.h * part);
+  // of them): its height on the sheet to the nearest 10, the art pixels it is
+  // drawn tall, its height on the screen at that sheet's ratio, and the words
+  // for it.
+  const sized = (art, like) => round10((art / like.art) * like.h);
   const fineness = (art, like) => Math.round((art / like.art) * like.fine);
   const shown = (art, like) =>
     `약 ${Math.round((art / like.art) * like.h * like.k)}px`;
@@ -220,8 +232,8 @@ window.SPRITE_CARDS = (() => {
     "IMAGE 1 (attached) shows its colours: the game's small low-resolution picture of it, its main colours as swatches under it (no limit, only its colour identity).";
   const twinSheet = (like, twin) =>
     `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Draw the very same ${twin.thing}, its body, poses, layout, size, drawing style and pixel density, only ${twin.how}.`;
-  // An art pixel in sheet px: the hero's 4.5 to 5, the BAT's 5.4, the hero's
-  // walk's and the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
+  // An art pixel in sheet px: the hero's walk's about 3, the hero's 4.5 to 5,
+  // the BAT's 5.4, the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
   // the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10 (the
   // WOLF's and the WASP's sheets keep to none). A generator sets the px (the
   // head comment), so a card names the art pixels its standing figure is tall
@@ -254,7 +266,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all eighteen sheets that have one (pack-sheets.py
+  // the background came on all twenty-three sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -344,9 +356,9 @@ window.SPRITE_CARDS = (() => {
   }
 
   // ---- people: the hero's walking sheet sets the body plan, the height and
-  // the style. It is the map hero's front and back, which a villager stands
+  // the style. It is the map hero's walk four ways, which a villager stands
   // beside, drawn finer than the first sheet (64 art pixels tall to its 48),
-  // and its two rows are a walker's first two.
+  // and a walker's sheet is laid out as it is.
   const CHIBI =
     "A two-head-tall chibi like the hero in IMAGE 2: the head about half the height, short body and legs.";
   const HERO_STYLE =
@@ -393,48 +405,63 @@ window.SPRITE_CARDS = (() => {
     };
   }
 
-  // A walk: a stand, then four steps whose legs show (the hero's first sheet
-  // barely moved them toward and away from the camera; hero-walk.png came of
-  // these lines).
+  // A walk on a map: a row a way, each a stand and one walk cycle of six,
+  // the same step in the same column of every row so that a turn keeps the
+  // stride. On each foot the six are a stride, the frame where the weight
+  // comes down on the front foot (without it a walk snaps from a stride to
+  // its passing step) and the passing step. The hero's walk sheet came of
+  // these lines (the hero-walk card) and a villager's follows it. Its left
+  // row came in profile, where the right is turned three quarters, so the
+  // game mirrors the right; row 4 asks for the turn.
   const WALK_FEET =
     "FEET: in every frame of a row the planted foot (the lowest point) sits on one level line, the character centred over it; a lifted knee or heel stays above it.";
-  const WALK_INTRO =
-    "FRAMES, left to right. Each row is a stand, then a walk cycle of four steps in which the legs clearly move (a long stride or a lifted knee, never the same legs redrawn):";
-  const WALK_TOWARD =
-    "Row 1, facing the camera, walking toward the viewer: standing, feet together | left foot forward | passing (left foot planted, right knee lifted) | right foot forward | passing (right foot planted, left knee lifted)";
-  const WALK_AWAY =
-    "Row 2, seen from behind, walking away: standing, feet together | left foot forward | passing (left foot planted, right knee lifted) | right foot forward | passing (right foot planted, left knee lifted)";
-  const WALK_SIDE =
-    "Row 3, side view facing RIGHT: standing | stride, left leg forward | passing (left leg planted, right knee lifted) | stride, right leg forward | passing (right leg planted, left knee lifted)";
+  const WALK_ROWS = [
+    "ROWS, top to bottom: the same walk seen from four sides.",
+    "Row 1: facing the camera, walking toward the viewer.",
+    "Row 2: seen from behind, walking away from the viewer.",
+    "Row 3: side view facing RIGHT, walking to the right.",
+    "Row 4: side view facing LEFT, walking to the left: row 3 as in a mirror, column by column (so its left and right swap), turned to the camera as much as row 3 is, never a flat profile.",
+  ];
+  const walkColumns = (who) => [
+    `COLUMNS, left to right, the same step in the same column of every row: ${who} standing, then ONE walk cycle of six frames that loops (column 7 leads back into column 2).`,
+    "Column 1: standing still, feet together, arms at the sides.",
+    "Column 2: stride: the left foot forward with its heel down, the right foot back on its toes, the legs at their widest; the right arm forward, the left arm back.",
+    "Column 3: weight: the body comes down on the left foot (its knee bent, the body at its lowest) as the right foot leaves the ground.",
+    "Column 4: passing: the left leg straight under the body (the body at its highest), the right knee lifted and passing it; the arms by the sides.",
+    "Column 5: stride: the right foot forward with its heel down, the left foot back on its toes, the legs at their widest; the left arm forward, the right arm back.",
+    "Column 6: weight: the body comes down on the right foot (its knee bent, the body at its lowest) as the left foot leaves the ground.",
+    "Column 7: passing: the right leg straight under the body (the body at its highest), the left knee lifted and passing it; the arms by the sides.",
+  ];
+  // `sway`: what swings a frame behind the body; `kept`: what keeps its
+  // shape with the head, the face and the body
+  const walkMotion = (sway, kept) =>
+    `MOTION: a calm, even walk: not a run (one foot is always on the ground), not a march, the body upright. In columns 2 to 7 each frame differs from the one before it in the legs and the arms, never the same legs redrawn. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. ${sway} sway a little with the step, a frame behind the body. Nothing else changes: the head, the face, the body and ${kept} keep one size and shape in every frame of a row, and the body stays over the middle of its frame (it walks in place and does not travel along the row).`;
 
-  // A villager walks about the town: IMAGE 2's two rows and a third, so on
-  // the same canvas its figures are three quarters of that sheet's.
-  const WALKER_PART = 0.75;
+  // A villager walks about the town as the hero does: IMAGE 2's layout, its
+  // rows and its steps.
   function walker(c) {
     const like = LIKE.walk;
-    const h = sized(c.art * 2, like, WALKER_PART);
+    const h = sized(c.art * 2, like);
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (walking villager), ${c.look}.`,
       IMAGE1_GAME,
-      `${HERO_STYLE} Its two rows are rows 1 and 2 of this sheet: walk this character through the same steps.`,
+      `${HERO_STYLE} Lay this sheet out as IMAGE 2 is: walk this character through the same rows and the same steps.`,
       pixelsLine(fineness(c.art * 2, like)),
       bodyPlan(CHIBI),
       ROW_VIEW,
       "",
-      sheetLine("5 columns x 3 rows of frames"),
-      sizeLine(
-        h,
-        "about three quarters as tall as the hero in IMAGE 2 (three rows on this canvas for its two)",
-      ),
+      sheetLine("7 columns x 4 rows of frames, one direction in each row"),
+      sizeLine(h, `${times((c.art * 2) / like.art)} the hero in IMAGE 2`),
       WALK_FEET,
       SPACING,
       background(c.bg),
       NO_EFFECTS,
       "",
-      WALK_INTRO,
-      WALK_TOWARD,
-      WALK_AWAY,
-      WALK_SIDE,
+      ...WALK_ROWS,
+      "",
+      ...walkColumns("the character"),
+      "",
+      walkMotion("The hair and any loose clothes", "the clothes"),
     ].join("\n");
     return {
       id: c.id,
@@ -443,10 +470,10 @@ window.SPRITE_CARDS = (() => {
       en: c.en,
       style: like.src,
       note: c.note ?? "",
-      frames: ["down0-4", "up0-4", "side0-4"],
+      frames: ["down0-6", "up0-6", "right0-6", "left0-6"],
       smeta: {
         canvas: CANVAS,
-        grid: "5x3",
+        grid: "7x4",
         height: `${h}px`,
         game: `맵 ${shown(c.art * 2, like)}`,
         bg: c.bg,
@@ -469,7 +496,7 @@ window.SPRITE_CARDS = (() => {
     en: "HERO",
     ref: HERO_SHEET,
     have: HERO_SHEET,
-    note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있고, 맵은 2행의 달리기를 옆걸음으로 쓰며 왼쪽은 뒤집어 씁니다(1행의 걷기는 다리가 거의 안 움직여 쓰지 않습니다). 맵에서 네 방향으로 걷는 그림은 다음 카드로 따로 받습니다.",
+    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트가 안 불릴 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 걷기(다리가 거의 안 움직임)와 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -500,74 +527,52 @@ window.SPRITE_CARDS = (() => {
       "Row 4: struck (flinching back, eyes shut, mouth open) | knocked down (sitting hard on the ground) | falling back | getting up (crouched, one hand down) | lying face down | lying face down, slumped | lying still",
     ].join("\n"),
   };
-  // The hero on a map, one sheet for the four ways it walks. What the game
-  // has now is of two sheets and reads as two drawings: down and up are
-  // hero-walk.png's stand and four steps (its hero 1.56 times the first
-  // sheet's, its outline 8 to 17% thinner once packed), a side is hero.png's
-  // run of seven with the battle's ready stance to stand in, and the left is
-  // the right mirrored. So this card asks for all four on one sheet in
-  // hero.png's own grid (7x4, on which its figures came about 225 px tall):
-  // a row a way, a stand and one walk cycle of six. The six are the four
-  // steps hero-walk.png came of (WALK_TOWARD) and, after each stride, the
-  // frame where the weight comes down on the front foot: without it a walk
-  // snaps from a stride to its passing step.
-  // When it comes: pack-sheets.py's heroWalk takes its grid and names (at
-  // heroField's 5/16 if its stand is about 230 px), sheets.ts FIELD_WALKS a
-  // row of it for every way (the left its own row, or the right's mirrored
-  // should that row come out of step with it), hero-regions.py maps it again
-  // and LIKE.walk above becomes this sheet.
-  // the art pixels hero.png draws its hero tall (225 px at 4.5 to 5 a pixel)
-  const HERO_FINE = 48;
+  // The hero on a map, one sheet for the four ways it walks, asked on
+  // hero.png's own grid (7x4) at its 225 px with the first walk sheet, down
+  // and up in four steps, as its IMAGE 2. It came smaller, its stands 199 to
+  // 202 sheet px (LIKE.walk), so it packs at 5/14 (HERO_WALK_MAP) to stand
+  // 71px on a map as heroField's hero does, and took the first walk sheet's
+  // place. Its left row came in profile, where the right is turned three
+  // quarters with the chest's silver showing, and 2% taller, so the game
+  // packs down, up and the right and mirrors the right for the left
+  // (pack-sheets.py WALK); a redraw asks for the turn (WALK_ROWS).
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
     ko: "주인공 (맵 걷기 4방향)",
     en: "HERO",
-    ref: HERO_SHEET,
-    style: HERO_WALK_SHEET,
-    styleLabel: "지금의 앞·뒤 걷기 시트",
-    note: "맵에서 아래·위·오른쪽·왼쪽으로 걷는 그림을 한 장에 받는 카드입니다(행마다 서 있기 1칸 + 걷기 6칸). 지금 게임은 앞·뒤를 그림 2 의 4걸음으로, 옆은 그림 1 의 달리기와 전투 자세로 그리고 왼쪽은 오른쪽을 뒤집어 써서 두 시트의 그림이 섞입니다. 받은 뒤에는 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다 같은지를 봅니다. 왼쪽 행만 어긋났으면 1~3행으로도 쓸 수 있고(왼쪽은 오른쪽을 뒤집음), 결과가 그림 2 의 크기나 4걸음을 따라가면 그림 1 만 첨부해 다시 뽑습니다.",
+    ref: HERO_WALK_SHEET,
+    have: HERO_WALK_SHEET,
+    note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(행마다 서 있기 1칸 + 걷기 6칸). 전체 시트보다 작게 와서(서 있는 키 약 200px) 맵 5/14 로 넣었습니다(맵 71px, 전체 시트의 맵 그림과 같은 키). 4행(왼쪽)은 옆모습으로 와서 3/4 로 돈 3행과 그림체가 달라 쓰지 않고 3행을 뒤집어 씁니다. 다시 뽑으면 같은 열의 네 방향이 같은 걸음인지, 머리·몸 크기가 칸마다 같은지, 4행이 3행처럼 돌아 있는지를 봅니다.",
     frames: ["down0-6", "up0-6", "right0-6", "left0-6"],
     smeta: {
       canvas: CANVAS,
       grid: "7x4",
-      height: `${HERO_H}px`,
-      game: `맵 ${onScreen(HERO_H, MAP)}`,
+      height: `${LIKE.walk.h}px`,
+      game: `맵 ${onScreen(LIKE.walk.h, HERO_WALK_MAP)}`,
       bg: "#00FF00",
     },
     sheet: [
       `Pixel-art sprite sheet of ONE game character: the HERO walking on a map in its four directions, ${HERO_LOOK}.`,
       image1Sheet(
-        "Keep its hero exactly: the design, the proportions, the colours, the drawing style, the outline, the pixel density and the size its figures are. This sheet is laid out as that one is (7 columns x 4 rows) and holds only standing and walking.",
+        "Draw it again in the same design, drawing style, pixel density, size and layout (7 columns x 4 rows); it holds only standing and walking.",
       ),
-      "IMAGE 2 (attached) is the same hero's walk toward the camera and away from it as the game has it now, drawn larger and in four steps. Take from it how the legs step and how the cape and the back look in those two views; not its size, its thinner outline or its number of frames.",
-      `PIXELS: crisp pixel art as fine as IMAGE 1, never chunkier: the standing hero about ${HERO_FINE} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
+      `PIXELS: crisp pixel art as fine as IMAGE 1, never chunkier: the standing hero about ${LIKE.walk.fine} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
       bodyPlan(HERO_PLAN),
       ROW_VIEW,
       "",
       sheetLine("7 columns x 4 rows of frames, one direction in each row"),
-      sizeLine(HERO_H, AS_IMAGE1),
+      sizeLine(LIKE.walk.h, AS_IMAGE1),
       WALK_FEET,
       SPACING,
       background("#00FF00"),
       NO_EFFECTS,
       "",
-      "ROWS, top to bottom: the same walk seen from four sides.",
-      "Row 1: facing the camera, walking toward the viewer.",
-      "Row 2: seen from behind, walking away from the viewer.",
-      "Row 3: side view facing RIGHT, walking to the right.",
-      "Row 4: side view facing LEFT, walking to the left: row 3 as in a mirror, column by column (so its left and right swap).",
+      ...WALK_ROWS,
       "",
-      "COLUMNS, left to right, the same step in the same column of every row: the hero standing, then ONE walk cycle of six frames that loops (column 7 leads back into column 2).",
-      "Column 1: standing still, feet together, arms at the sides.",
-      "Column 2: stride: the left foot forward with its heel down, the right foot back on its toes, the legs at their widest; the right arm forward, the left arm back.",
-      "Column 3: weight: the body comes down on the left foot (its knee bent, the body at its lowest) as the right foot leaves the ground.",
-      "Column 4: passing: the left leg straight under the body (the body at its highest), the right knee lifted and passing it; the arms by the sides.",
-      "Column 5: stride: the right foot forward with its heel down, the left foot back on its toes, the legs at their widest; the left arm forward, the right arm back.",
-      "Column 6: weight: the body comes down on the right foot (its knee bent, the body at its lowest) as the left foot leaves the ground.",
-      "Column 7: passing: the right leg straight under the body (the body at its highest), the left knee lifted and passing it; the arms by the sides.",
+      ...walkColumns("the hero"),
       "",
-      "MOTION: a calm, even walk: not a run (one foot is always on the ground), not a march, the body upright. In columns 2 to 7 each frame differs from the one before it in the legs and the arms, never the same legs redrawn. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. The hair, the scarf's tail and the cape sway a little with the step, a frame behind the body. Nothing else changes: the head, the face, the body and the armour keep one size and shape in every frame of a row, and the body stays over the middle of its frame (it walks in place and does not travel along the row).",
+      walkMotion("The hair, the scarf's tail and the cape", "the armour"),
     ].join("\n"),
   };
 
@@ -584,7 +589,8 @@ window.SPRITE_CARDS = (() => {
   const VARIANT = { group: "변종" };
   // A variant whose kind's sheet is here: that sheet its IMAGE 2, the same
   // body and poses in its own colours (as the GLACIER GOLEM was asked as the
-  // MOSS GOLEM's).
+  // MOSS GOLEM's). The six variants came so and are drawn again from their
+  // own sheets now; a new one is asked this way.
   const recoloured = (key, thing, c) => ({
     ...VARIANT,
     like: LIKE[key],
@@ -690,7 +696,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A jelly blob only: no arms, no legs, no body, no clothes.",
       charge: "squashed flat, about to spring",
       attack: "leaping to the LEFT, body stretched long",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. MAGMA SLIME 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     }),
     foe({
       ...MONSTER,
@@ -706,7 +712,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A small hunched humanoid, shorter than a child.",
       charge: "club raised behind the head",
       attack: "club swung down in front",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. CURSED GOBLIN 은 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.",
     }),
     // A flier's frames are packed about their whole spans, each on its own
     // lowest row (pack-sheets.py `flat`): a wing's tip is no foot.
@@ -762,7 +768,7 @@ window.SPRITE_CARDS = (() => {
       plan: "An insect: head, thorax and striped abdomen, six thin legs, two wings; no human body. It hovers: its body at the same height in every frame.",
       charge: "abdomen curled under, stinger pulled back",
       attack: "stinger thrust forward",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 나는 몬스터는 커지는 만큼 위로만 자라 무리의 머리 위 판에 닿으므로 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.04배). SILVER WASP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 나는 몬스터는 커지는 만큼 위로만 자라 무리의 머리 위 판에 닿으므로 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.04배).",
     }),
     // Its frames are packed about their whole spans (pack-sheets.py `flat`):
     // its raised front legs leave the back ones alone on the ground.
@@ -835,7 +841,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A moth: a small segmented body between four broad wings; no human body. It hovers: its body at the same height in every frame.",
       charge: "wings swept back",
       attack: "wings beating forward, body thrust ahead",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 말벌처럼 무리의 머리 위 판에 닿지 않게 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.02배). AURORA MOTH 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 말벌처럼 무리의 머리 위 판에 닿지 않게 다른 몬스터보다 작게 넣었습니다(전투 10/29, 옛 그림의 1.02배).",
     }),
     foe({
       ...MONSTER,
@@ -869,7 +875,7 @@ window.SPRITE_CARDS = (() => {
       plan: "A tiny chubby imp with small arms and legs, wings and a tail; no clothes.",
       charge: "arms raised, wings spread",
       attack: "swooping forward, claws out",
-      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 날개를 접었던 옛 그림과 달리 날개를 펼쳐 와서 게임 안 크기는 키가 아니라 그려진 면적으로 맞췄습니다(전투 4/9, 늑대와 같은 방식). GILDED IMP 는 '변종' 카드로 이 시트를 첨부해 뽑습니다.",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 날개를 접었던 옛 그림과 달리 날개를 펼쳐 와서 게임 안 크기는 키가 아니라 그려진 면적으로 맞췄습니다(전투 4/9, 늑대와 같은 방식).",
     }),
     foe({
       ...MONSTER,
@@ -906,69 +912,103 @@ window.SPRITE_CARDS = (() => {
       attack: "leaping to the LEFT, body stretched long",
       note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 슬라임 시트와 같은 크기로 와서 같은 배율로 넣었습니다(전투 10/21). side 는 뛰어오른 채 아래에 착지 표시를 그려 와서, 맵에서는 표시를 떼고 땅에 세웁니다.",
     }),
-    foe(
-      recoloured("slime", "slime", {
-        id: "magmaSlime",
-        ko: "마그마 슬라임 (화산)",
-        en: "MAGMA SLIME",
-        bg: "#0000FF",
-        move: "hopping",
-        look: "the volcano's slime: a jelly slime shaped like a drop with a pointed tip, in molten orange with dark red-brown shading and a pale yellow shine, two big dark oval eyes",
-        plan: "The SLIME in molten colours: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
-        charge: "squashed flat, about to spring",
-        attack: "leaping to the LEFT, body stretched long",
-      }),
-    ),
-    foe(
-      recoloured("goblin", "goblin", {
-        id: "cursedGoblin",
-        ko: "저주받은 고블린 (동굴 희귀종)",
-        en: "CURSED GOBLIN",
-        bg: "#00FF00",
-        look: "the cave's rare cursed goblin: a small violet-skinned goblin with big pointed ears, glowing gold eyes under angry brows, a smirk, a dark purple-grey leather tunic and belt, bare feet, an ashen grey-violet club in one hand",
-        plan: "The GOBLIN in cursed colours: the same small hunched humanoid, shorter than a child, and the same poses; only its colours differ.",
-        charge: "club raised behind the head",
-        attack: "club swung down in front",
-      }),
-    ),
-    foe(
-      recoloured("wasp", "wasp", {
-        id: "silverWasp",
-        ko: "실버 말벌 (숲 희귀종)",
-        en: "SILVER WASP",
-        bg: "#00FF00",
-        move: "flying",
-        look: "the forest's rare silver wasp: a chubby wasp in polished steel silver with near-black bands, big black visor eyes with a shine, short antennae, a stinger, pale blue glassy wings drawn fully opaque",
-        plan: "The WASP in silver: the same insect (head, thorax and striped abdomen, six thin legs, two wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
-        charge: "abdomen curled under, stinger pulled back",
-        attack: "stinger thrust forward",
-      }),
-    ),
-    foe(
-      recoloured("moth", "moth", {
-        id: "auroraMoth",
-        ko: "오로라 나방 (설원 희귀종)",
-        en: "AURORA MOTH",
-        bg: "#00FF00",
-        move: "flying",
-        look: "the snow field's rare aurora moth: broad wings in northern-lights colours (deep violet at the edges through mint green to a pale pink), a lilac segmented body, gold eyes, feathery antennae, a deep violet outline",
-        plan: "The FROST MOTH in aurora colours: the same moth (a small segmented body between four broad wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
-        charge: "wings swept back",
-        attack: "wings beating forward, body thrust ahead",
-      }),
-    ),
-    foe(
-      recoloured("imp", "imp", {
-        id: "gildedImp",
-        ko: "길디드 임프 (화산 희귀종)",
-        en: "GILDED IMP",
-        bg: "#0000FF",
-        look: "the volcano's rare gilded imp: a small chubby imp cast in gold, amber shading and amber bat wings, curled ivory horns, a pointed tail, a mischievous grin, pale aquamarine glints",
-        plan: "The FIRE IMP in gold: the same tiny chubby imp with small arms and legs, wings and a tail, and the same poses; only its colours differ; no clothes.",
-        charge: "arms raised, wings spread",
-        attack: "swooping forward, claws out",
-      }),
-    ),
+    // Asked as the SLIME's twin in lava (that sheet its IMAGE 2), so drawn
+    // again from its own sheet as the GOLDEN SLIME is; its hopping side came
+    // over two landing ticks, packed without them (pack-sheets.py `bare`)
+    foe({
+      ...VARIANT,
+      id: "magmaSlime",
+      ko: "마그마 슬라임 (화산)",
+      en: "MAGMA SLIME",
+      have: `${SHEETS}magma-slime.png`,
+      h: 220,
+      battle: SLIME_BATTLE,
+      map: SLIME_BATTLE / 2,
+      bg: "#0000FF",
+      move: "hopping",
+      look: "the volcano's slime: a jelly slime shaped like a drop with a pointed tip, in molten orange with dark red-brown shading and a pale yellow shine, two big dark oval eyes",
+      plan: "The SLIME in molten colours: the same jelly blob and poses, only its colours differ. A jelly blob only: no arms, no legs, no body, no clothes.",
+      charge: "squashed flat, about to spring",
+      attack: "leaping to the LEFT, body stretched long",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 슬라임 시트와 같은 크기로 와서 같은 배율로 넣었습니다(전투 10/21). 골든 슬라임처럼 side 는 뛰어오른 채 아래에 착지 표시를 그려 와서, 맵에서는 표시를 떼고 땅에 세웁니다.",
+    }),
+    // Asked as the GOBLIN's twin (that sheet its IMAGE 2), so drawn again
+    // from its own sheet as the GOBLIN is, set on its feet as the GOBLIN's
+    foe({
+      ...VARIANT,
+      id: "cursedGoblin",
+      ko: "저주받은 고블린 (동굴 희귀종)",
+      en: "CURSED GOBLIN",
+      have: `${SHEETS}cursed-goblin.png`,
+      h: 260,
+      battle: GOBLIN_BATTLE,
+      map: GOBLIN_BATTLE / 2,
+      bg: "#00FF00",
+      look: "the cave's rare cursed goblin: a small violet-skinned goblin with big pointed ears, glowing gold eyes under angry brows, a smirk, a dark purple-grey leather tunic and belt, bare feet, an ashen grey-violet club in one hand",
+      plan: "The GOBLIN in cursed colours: the same small hunched humanoid, shorter than a child, and the same poses; only its colours differ.",
+      charge: "club raised behind the head",
+      attack: "club swung down in front",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 고블린 시트와 같은 크기로 와서(눈 높이가 같고 팔다리·곤봉은 더 가늘게) 같은 배율로 넣었습니다(전투 5/13). 곤봉은 고블린처럼 돌진하는 동안 치켜들고 닿는 순간 휘두릅니다.",
+    }),
+    // Asked as the WASP's twin in steel (that sheet its IMAGE 2), so drawn
+    // again from its own sheet, its frames packed as the WASP's (pack-sheets.py
+    // `flat` and `ground`)
+    foe({
+      ...VARIANT,
+      id: "silverWasp",
+      ko: "실버 말벌 (숲 희귀종)",
+      en: "SILVER WASP",
+      have: `${SHEETS}silver-wasp.png`,
+      h: 310,
+      battle: WASP_BATTLE,
+      map: WASP_BATTLE / 2,
+      bg: "#00FF00",
+      move: "flying",
+      look: "the forest's rare silver wasp: a chubby wasp in polished steel silver with near-black bands, big black visor eyes with a shine, short antennae, a stinger, pale blue glassy wings drawn fully opaque",
+      plan: "The WASP in silver: the same insect (head, thorax and striped abdomen, six thin legs, two wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
+      charge: "abdomen curled under, stinger pulled back",
+      attack: "stinger thrust forward",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 말벌 시트와 같은 크기로 와서(날개만 조금 높게) 같은 배율로 넣었습니다(전투 10/29). 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만 맵에서 말벌과 같은 크기가 되게 두었습니다.",
+    }),
+    // Asked as the FROST MOTH's twin (that sheet its IMAGE 2), so drawn again
+    // from its own sheet, its frames packed as the FROST MOTH's
+    // (pack-sheets.py `flat` and `ground`)
+    foe({
+      ...VARIANT,
+      id: "auroraMoth",
+      ko: "오로라 나방 (설원 희귀종)",
+      en: "AURORA MOTH",
+      have: `${SHEETS}aurora-moth.png`,
+      h: 290,
+      battle: FROST_MOTH_BATTLE,
+      map: FROST_MOTH_BATTLE / 2,
+      bg: "#00FF00",
+      move: "flying",
+      look: "the snow field's rare aurora moth: broad wings in northern-lights colours (deep violet at the edges through mint green to a pale pink), a lilac segmented body, gold eyes, feathery antennae, a deep violet outline",
+      plan: "The FROST MOTH in aurora colours: the same moth (a small segmented body between four broad wings) and poses, only its colours differ; no human body. It hovers: its body at the same height in every frame.",
+      charge: "wings swept back",
+      attack: "wings beating forward, body thrust ahead",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 서리 나방 시트와 같은 크기로 와서 같은 배율로 넣었습니다(전투 10/29). 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만 맵에서 서리 나방과 같은 크기가 되게 두었습니다.",
+    }),
+    // Asked as the FIRE IMP's twin in gold (that sheet its IMAGE 2), so drawn
+    // again from its own sheet, its swoop packed about its whole span as the
+    // FIRE IMP's (pack-sheets.py `flat`)
+    foe({
+      ...VARIANT,
+      id: "gildedImp",
+      ko: "길디드 임프 (화산 희귀종)",
+      en: "GILDED IMP",
+      have: `${SHEETS}gilded-imp.png`,
+      h: 280,
+      battle: FIRE_IMP_BATTLE,
+      map: FIRE_IMP_BATTLE / 2,
+      bg: "#0000FF",
+      look: "the volcano's rare gilded imp: a small chubby imp cast in gold, amber shading and amber bat wings, curled ivory horns, a pointed tail, a mischievous grin, pale aquamarine glints",
+      plan: "The FIRE IMP in gold: the same tiny chubby imp with small arms and legs, wings and a tail, and the same poses; only its colours differ; no clothes.",
+      charge: "arms raised, wings spread",
+      attack: "swooping forward, claws out",
+      note: "받은 시트가 전투와 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 파이어 임프 시트와 같은 크기로 와서 같은 배율로 넣었습니다(전투 4/9). 땅에 붙어 그려진 덮치기(attack)는 파이어 임프처럼 발이 아니라 그림 전체의 가운데에 맞춥니다.",
+    }),
     npc({
       id: "elder",
       ko: "장로",
