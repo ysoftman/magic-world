@@ -1,4 +1,6 @@
 import type Phaser from "phaser";
+import auroraMothFieldUrl from "./assets/sheets/auroraMothField.png";
+import auroraMothIconUrl from "./assets/sheets/auroraMothIcon.png";
 import batFieldUrl from "./assets/sheets/batField.png";
 import batIconUrl from "./assets/sheets/batIcon.png";
 import fireImpFieldUrl from "./assets/sheets/fireImpField.png";
@@ -90,6 +92,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   orc: orcFieldUrl,
   wisp: wispFieldUrl,
   frostMoth: frostMothFieldUrl,
+  auroraMoth: auroraMothFieldUrl,
   fireImp: fireImpFieldUrl,
   goldSlime: goldSlimeFieldUrl,
   yeti: yetiFieldUrl,
@@ -111,6 +114,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   orc: orcIconUrl,
   wisp: wispIconUrl,
   frostMoth: frostMothIconUrl,
+  auroraMoth: auroraMothIconUrl,
   fireImp: fireImpIconUrl,
   goldSlime: goldSlimeIconUrl,
   yeti: yetiIconUrl,

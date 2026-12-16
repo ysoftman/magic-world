@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import auroraMothUrl from "./assets/sheets/auroraMoth.png";
 import batUrl from "./assets/sheets/bat.png";
 import fireImpUrl from "./assets/sheets/fireImp.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
@@ -68,6 +69,7 @@ const URLS: Readonly<Record<string, string>> = {
   orc: orcUrl,
   wisp: wispUrl,
   frostMoth: frostMothUrl,
+  auroraMoth: auroraMothUrl,
   fireImp: fireImpUrl,
   goldSlime: goldSlimeUrl,
   yeti: yetiUrl,

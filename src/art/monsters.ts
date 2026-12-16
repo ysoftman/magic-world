@@ -1674,6 +1674,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "orc",
   "wisp",
   "frostMoth",
+  "auroraMoth",
   "yeti",
   "fireImp",
   "salamander",
@@ -1732,6 +1733,8 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "frostMoth", FROST_MOTH_32, FROST_MOTH_PALETTE, ART_PX);
   makeTexture(this, "frostMoth@body", FROST_MOTH_32, FROST_MOTH_PALETTE, ART_PX);
   makeTexture(this, "auroraMoth", FROST_MOTH_32, AURORA_MOTH_PALETTE, ART_PX);
+  // its twin's field art again under its body key, as the FROST MOTH's: its map sheet draws over "auroraMoth"
+  makeTexture(this, "auroraMoth@body", FROST_MOTH_32, AURORA_MOTH_PALETTE, ART_PX);
   makeTexture(this, "yeti", YETI_32, YETI_PALETTE, ART_PX);
   makeTexture(this, "yeti@body", YETI_32, YETI_PALETTE, ART_PX);
   makeTexture(this, "iceGolem", MOSS_GOLEM_48, ICE_GOLEM_PALETTE, ART_PX);

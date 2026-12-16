@@ -592,6 +592,47 @@ SHEETS: dict[str, dict] = {
         "scale": FROST_MOTH_BATTLE,
         "despill": True,
     },
+    # The AURORA MOTH, the FROST MOTH's jackpot twin, drawn at its size (287
+    # sheet px tall at rest for 282, 293 wide for 286, its texels 0.96 times
+    # the FROST MOTH's at rest at one ratio, 0.95 over the eight frames) and
+    # set at its ratio, as the GOLDEN SLIME is at the SLIME's: 100px tall and
+    # 102 wide at rest (the FROST MOTH 98 and 100), the same size beside the
+    # frost moths it roams among on a map. A rare is fought alone (pack.ts
+    # rollPack; its seal's keeper too), so no plate holds its top: at rest it
+    # hangs from y 392 (BattleScene FLY_LIFT) to 292, 284 at its hover's top.
+    # Its wind-up (charge) is drawn lower than its rest (92px), its top about
+    # y 287 at the blow's cue (drawn up x1.1 and leant back, BattleScene
+    # FOE_REAR_SHAPE) at the hover's top, far under the foe window (to y 202)
+    # and the bubble's band (from 208).
+    # `flat`, every frame centred on its whole span, as the FROST MOTH's: its
+    # eye draws back 10 sheet px (3px) in the wind-up and leads 7 (2px) in
+    # the dart (attack), 6 between idle and idle2. Its hurt's two ticks over
+    # its head pull that frame's span 25 toward the hero; set on its feet,
+    # the abdomen's tip and a hind wing in the lowest eighth, it went 41, and
+    # on a map its side's eye 18 from the front's (3 on its span).
+    # `ground`, a row's frames on one line, as the FROST MOTH's: the eye
+    # stands 124, 104, 93 and 99 sheet px over the top row's line (idle to
+    # attack, the idle's wings beaten up); on its own lowest row the
+    # wind-up's sank 8 more, and on a map its side's face went 46 under the
+    # front's (8 over on the line).
+    # `despill`: of the 28643 opaque texels within two of the empty, 5162
+    # kept the sheet's green by over 0.1; none with it. 8512 move by over 4
+    # levels of 255, every one in that rim, (2, 66, 24) to (2, 24, 24) on
+    # average: its violet outline never has green over red and blue. 60 of
+    # them are light, the sheet's green blended in the slits between an
+    # antenna and a wing (its rage, its wind-up), (53, 198, 128) in the sheet.
+    # The 25067 with green over red and blue by over 0.1 further in are its
+    # wings' own mint, (128, 232, 195) on average; 2 are the sheet's green.
+    "auroraMoth": {
+        "file": "aurora-moth.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "flat": BOSS,
+        "scale": FROST_MOTH_BATTLE,
+        "despill": True,
+    },
     "fireImp": {
         "file": "fire-imp.png",
         "cols": 4,
@@ -710,6 +751,10 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # The FROST MOTH's as its grid's, a flier's (its grid hung over its texture's
 # bottom row, y 4..52 of 64: its abdomen's tip 20px under the middle): 20 at
 # its 5/29, its wings' tips 29px over the middle (11px under the "!").
+# The AURORA MOTH's as the FROST MOTH's, its grid's (20 at its 5/29): its
+# front's and side's wings' tips 30px over the middle, its back's 27 (10
+# and 13px under the "!"); 52px wide and 50 tall on a map (the FROST
+# MOTH's 50 and 50).
 # The FIRE IMP's 4px under its grid's (26), as the GOBLIN's: the sheet's side
 # and back stand 9 and 10px taller than its front (their horns up), and on
 # the grid's line their horns went 6px into the "!" (its foot 40px over the
@@ -731,6 +776,7 @@ MONSTER_FEET = {
     "orc": 26,
     "wisp": 32,
     "frostMoth": 20,
+    "auroraMoth": 20,
     "fireImp": 30,
     "goldSlime": 32,
     "yeti": 28,

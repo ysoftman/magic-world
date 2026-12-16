@@ -147,6 +147,13 @@ describe("blowPoses", () => {
     expect(blowPoses("frostMoth")).toEqual(blowPoses("slime"));
   });
 
+  test("the AURORA MOTH as its twin the FROST MOTH, and never in a rage", () => {
+    expect(POSED_FOES.auroraMoth?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.auroraMoth?.poses).not.toContain("rage");
+    expect(POSED_FOES.auroraMoth?.blow).toBe("leap");
+    expect(blowPoses("auroraMoth")).toEqual(blowPoses("frostMoth"));
+  });
+
   test("the FIRE IMP as the SLIME: its arms and wings up for the draw-back alone, its swoop from the dash on", () => {
     expect(POSED_FOES.fireImp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.fireImp?.blow).toBe("leap");
