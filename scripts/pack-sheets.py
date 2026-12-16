@@ -588,6 +588,49 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The HUNTER (TownScene; its grid npcs.ts NPC_HUNTER_32), a row of four: a
+    # stand, its breath out, a blink and a word with a hand up. Its stand is
+    # 379 sheet px tall, hood to boots with the bow (the breath and the blink
+    # 376), so at 2/13 it stands 58.3px on a map (packed 59, 58, 58, 59), its
+    # grid's 29 cells and its card's art (29) at 2px. Its cells 52x64 at a
+    # step of 4 (any even side is whole sheet px at 2/13, a multiple of 4
+    # keeps the middle column on a whole one, 338 wide), the feet 28px under
+    # the middle, where the grid NPCs' are.
+    # What a frame is centred on, from how far the eyes' middle (the blink's
+    # are shut), the head and the boots go from side to side over the four
+    # frames on a map (px), and the boots' middle off the cell's middle column:
+    #                         eyes  head  boots   boots off the middle
+    #   the feet              0.49  0.33  0.37    2.0-2.4 to the left
+    #   body's box (`flat`)   0.34  0.20  0.26    0.9-1.1 to the right
+    #   the head (`head`)     0.18  0.09  0.13    0.6-0.7 to the left
+    # On the head: the feet's lowest eighth spans the bow's tip and the
+    # cloak's hem (110 to 359 sheet px across the stand, its boots 159-287),
+    # the body's box the bow. The eyes sit 2px left of the head's middle in
+    # every frame, the face turned a little to the bow, as drawn. Nothing is
+    # drawn beside a figure, so no `bare`.
+    # `despill`: of the 7706 opaque px with magenta over green by over 0.1,
+    # 7662 within two of the empty, 44 are left; 12730 move by over 4 levels,
+    # every one in that rim, (68, 7, 67) to (11, 7, 10) on average: none of
+    # the hair, skin and leather, the cloak's green or the fletching's white.
+    # Packed, 659 texels with magenta over 25 levels (230 outer) to none, the
+    # alpha as it was. The 44 further in (1-11 px each, by the bow and its
+    # string) are the sheet's own and go in the resize.
+    # Its ring (RGB 40) on the town's grass 0.0%, 1.0% at night (autumn's 0.9
+    # and 4.2%, snow 0.0). The road's darkest pebble (0x40331f) takes 13.4%,
+    # 26% at night (its 2px 1.3 and 9.6%): mostly the bow's rim, where the
+    # outline, a px here, blends with its brown.
+    "hunterNpc": {
+        "file": "npc-hunter.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "head": ["idle", "idle2", "blink", "talk"],
+        "scale": (2, 13),
+        "step": 4,
+        "feet": 28,
+        "despill": True,
+    },
     "king": {
         "file": "king-slime.png",
         "cols": 4,

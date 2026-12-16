@@ -152,6 +152,12 @@
       "right6"
     ]
   },
+  "hunterNpc": {
+    "cell": [52, 64],
+    "foot": 4,
+    "cols": 8,
+    "frames": ["idle", "idle2", "blink", "talk"]
+  },
   "king": {
     "cell": [240, 220],
     "foot": 20,
