@@ -78,6 +78,29 @@ const SPAWN_CLEAR = 6;
 const EXIT_CLEAR = 3;
 const ALARM_MS = 700;
 
+// Its picture for the way it goes, by the roamers' rule (sceneCommon's
+// faceRoamer, kept to that judgement here so the two can be made one):
+// `<key>-down` (its front) going down, `<key>-up` (its back) going up,
+// `<key>-side` or else `<key>` to the side, mirrored going right (the art
+// faces left). One drawn from its sprite sheet (sheetMonsters.ts) has a side
+// and a back and `<key>` is its front; a grid's has a `-down` at most
+// (the CURSED GOBLIN's), and what it lacks, or has at another size than
+// `<key>` (the hit box and the hop are set by it), stays `<key>`, mirrored by
+// its heading's sideways part. Between a side and a front or back the other
+// axis must lead by TURN; it changes only when it moves, and stood still
+// (idling, paused) it keeps what it has.
+type Face = "side" | "down" | "up";
+const TURN = 0.2;
+const FLIP_X = 0.2;
+
+// `<base>-<face>` if there is one the size of `base`, else `base`
+function picture(textures: Phaser.Textures.TextureManager, base: string, face: Face): string {
+  const key = `${base}-${face}`;
+  if (!textures.exists(key)) return base;
+  const [a, b] = [textures.getFrame(key), textures.getFrame(base)];
+  return a.realWidth === b.realWidth && a.realHeight === b.realHeight ? key : base;
+}
+
 type Point = { x: number; y: number };
 type Cell = [number, number];
 
@@ -124,6 +147,11 @@ export class FieldRunner {
   private fleeMs = 0;
   private gone = false;
   private tagged = false;
+  // its picture (turn): the texture it was made with, the way it faces, and
+  // whether that picture turns by mirroring
+  private base: string;
+  private face: Face | null = null;
+  private mirrors = true;
 
   /** A runner drawn as `texture`, by its field's odds and if the field has a place for one; else null. */
   static roll(
@@ -180,6 +208,7 @@ export class FieldRunner {
     this.paused = opts.paused;
     this.runSpeed = RUNNER_FIELDS[opts.region].speed;
     this.target = at;
+    this.base = texture;
     // a roamer in every way but where it goes: its depth, hit box and hop
     this.sprite = scene.physics.add.sprite(at.x, at.y, texture).setDepth(10);
     // about the texture's middle, as addRoamer sets it: 12, 32 on the 64px
@@ -200,7 +229,10 @@ export class FieldRunner {
       this.tagged = true;
       GameState.runnersCaught += 1;
     });
-    const onUpdate = (_time: number, delta: number): void => this.step(delta);
+    const onUpdate = (_time: number, delta: number): void => {
+      this.step(delta);
+      this.turn();
+    };
     scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate));
   }
@@ -208,6 +240,30 @@ export class FieldRunner {
   /** Running from the hero: the scene rolls no random fight meanwhile. */
   fleeing(): boolean {
     return this.alarmed && !this.gone;
+  }
+
+  // its picture for the way it is going this frame (the rule over `Face`)
+  private turn(): void {
+    const s = this.sprite;
+    const v = s.body?.velocity;
+    if (this.gone || !v) return;
+    const speed = Math.hypot(v.x, v.y);
+    if (speed === 0) return;
+    const [x, y] = [v.x / speed, v.y / speed];
+    // > 0: more up or down than sideways
+    const lead = Math.abs(y) - Math.abs(x);
+    const upright = this.face === "side" ? lead > TURN : this.face ? lead >= -TURN : lead > 0;
+    const face: Face = upright ? (y > 0 ? "down" : "up") : "side";
+    if (face !== this.face) {
+      this.face = face;
+      const key = picture(this.scene.textures, this.base, face);
+      // a side picture turns by mirroring, as `base` does whichever way it is
+      this.mirrors = key === this.base || face === "side";
+      // same size, so the display origin (and the hop's lift in it) stays put
+      if (s.texture.key !== key) s.setFrame(this.scene.textures.getFrame(key), true, false);
+      if (!this.mirrors) s.setFlipX(false);
+    }
+    if (this.mirrors && Math.abs(x) > FLIP_X) s.setFlipX(x > 0);
   }
 
   private step(delta: number): void {
