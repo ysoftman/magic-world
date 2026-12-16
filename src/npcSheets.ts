@@ -5,17 +5,19 @@ import elderNpcUrl from "./assets/sheets/elderNpc.png";
 import gamblerNpcUrl from "./assets/sheets/gamblerNpc.png";
 import guardNpcUrl from "./assets/sheets/guardNpc.png";
 import hunterNpcUrl from "./assets/sheets/hunterNpc.png";
+import peddlerNpcUrl from "./assets/sheets/peddlerNpc.png";
 import packed from "./assets/sheets/sheets.json";
 import shopNpcUrl from "./assets/sheets/shopNpc.png";
 import { frameOf, put, sourceKey } from "./sheets";
 
-// The town's fixed keepers (TownScene addNpc), from the sheets they were
-// handed over on: "<id>Npc", a row of four, `idle` (a stand), `idle2` (its
-// breath out), `blink` and `talk` (the mouth open, the free hand raised). A
-// frame a texture, "<id>Npc-<frame>", as the packer cut it
-// (scripts/pack-sheets.py): nothing is redrawn on a grid or cut to a palette.
-// A keeper with no sheet, or one whose sheet did not load or lacks a frame,
-// keeps its grid (art/npcs.ts npc-<id>), still: all of its sheet or none.
+// The town's fixed keepers (TownScene addNpc), and the PEDDLER who stands in
+// a field (ui/Peddler.ts), from the sheets they were handed over on:
+// "<id>Npc", a row of four, `idle` (a stand), `idle2` (its breath out),
+// `blink` and `talk` (the mouth open, the free hand raised). A frame a
+// texture, "<id>Npc-<frame>", as the packer cut it (scripts/pack-sheets.py):
+// nothing is redrawn on a grid or cut to a palette. A keeper with no sheet,
+// or one whose sheet did not load or lacks a frame, keeps its grid
+// (art/npcs.ts npc-<id>), still: all of its sheet or none.
 //
 // - Its feet stand where the grids' did, NPC_FEET under the sprite's middle
 //   (its shadow there, addGroundShadow's yOffset): the sprite's origin is set
@@ -28,8 +30,8 @@ import { frameOf, put, sourceKey } from "./sheets";
 //   but for that talk, as the battle's fighters keep still (BattleScene
 //   idleBob).
 
-/** A keeper of the town with a place of its own (its tag's label, lower case). */
-export type NpcId = "elder" | "shop" | "guard" | "hunter" | "gambler" | "arena" | "blacksmith";
+/** A keeper of the town with a place of its own, or the field's PEDDLER (its tag's label, lower case). */
+export type NpcId = "elder" | "shop" | "guard" | "hunter" | "gambler" | "arena" | "blacksmith" | "peddler";
 /** A keeper's frames, in the sheet's order. */
 export const NPC_FRAMES = ["idle", "idle2", "blink", "talk"] as const;
 export type NpcFrame = (typeof NPC_FRAMES)[number];
@@ -40,7 +42,7 @@ export type BreathPose = "idle" | "idle2";
 /** The px under a keeper's middle its feet stand on, and its shadow (the grids' bottom row, 29 of 32 cells). */
 export const NPC_FEET = 28;
 
-// every keeper's sheet (the PEDDLER, ui/Peddler.ts, has none and is no keeper of the town)
+// every keeper's sheet, and the PEDDLER's (ui/Peddler.ts, in a field, no keeper of the town)
 const URLS: Readonly<Record<NpcId, string>> = {
   elder: elderNpcUrl,
   shop: shopNpcUrl,
@@ -49,6 +51,7 @@ const URLS: Readonly<Record<NpcId, string>> = {
   gambler: gamblerNpcUrl,
   arena: arenaNpcUrl,
   blacksmith: blacksmithNpcUrl,
+  peddler: peddlerNpcUrl,
 };
 const PACKED = packed as Readonly<Record<string, { cell: number[]; foot: number; frames: string[] }>>;
 const IDS = Object.keys(URLS) as NpcId[];
@@ -76,12 +79,16 @@ export const npcTexture = (id: NpcId, frame: NpcFrame): string => `${npcSheet(id
 //   GAMBLER     0.04 /  0.00   (0.04)         either
 //   ARENA       0.03 /  0.00   (0.03)         either
 //   BLACKSMITH  1.03 / -0.25   (1.36)         idle2
+//   PEDDLER     0.51 / -0.10   (0.61)         idle2 (0.01 outside)
 // The BLACKSMITH's sheet draws the breath out and the blink crouched, the top
 // row 1px under idle's in both (4 to 5), so a blink in the idle half sank the
-// head 1px for 150ms. The face's skin centroid reads blinks low (a shut lid
-// is skin: the GAMBLER's 1.27 / 1.08 under, with the top row and head as
-// idle's), so not that. Measured off the packed pngs; a keeper's sheet packed
-// again is measured again.
+// head 1px for 150ms. The PEDDLER's top row stays (8 in all four), but his
+// breath out sinks his head half a px and his blink is drawn on it (0.10
+// from it, 0.51 from idle's: 0.01 past the line, so his is the first to
+// measure again if his sheet is packed again). The face's skin centroid
+// reads blinks low (a shut lid is skin: the GAMBLER's 1.27 / 1.08 under,
+// with the top row and head as idle's), so not that. Measured off the packed
+// pngs; a keeper's sheet packed again is measured again.
 export const BLINK_ON: Readonly<Record<NpcId, BreathPose | null>> = {
   elder: null,
   shop: null,
@@ -90,6 +97,7 @@ export const BLINK_ON: Readonly<Record<NpcId, BreathPose | null>> = {
   gambler: null,
   arena: null,
   blacksmith: "idle2",
+  peddler: "idle2",
 };
 
 /** How a keeper is drawn from its sheet: a texture a frame, the sprite's origin down its texture, and the half of its breath it blinks in (BLINK_ON). */
@@ -150,6 +158,8 @@ export const npcLook = (id: NpcId): NpcLook | null => baked.get(id) ?? null;
 export const BREATH_MIN_MS = 3600;
 export const BREATH_MAX_MS = 4400;
 const GOLDEN = 0.6180339887;
+/** The PEDDLER's place in that list (ui/Peddler.ts): after the town's seven, a breath of his own though he never stands among them. */
+export const PEDDLER_BREATH = 7;
 // a blink's eyes shut, 150ms (nine 60Hz frames), as people's 100-400; and the
 // time between two drawn from BLINK_GAP_MIN_MS..BLINK_GAP_MAX_MS, 4.25s on
 // average (14 a minute, people's 15-20 at rest; a little slower reads calm)

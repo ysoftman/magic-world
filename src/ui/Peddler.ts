@@ -1,8 +1,9 @@
 import Phaser from "phaser";
 import { Sfx } from "../audio";
 import { econDay, GameState } from "../gameState";
+import { NPC_FEET, NpcLife, npcLook, PEDDLER_BREATH } from "../npcSheets";
 import { buyFromPeddler, type PeddlerOffer, type PeddlerRegion, peddlerFits, peddlerRegion, peddlerSold, peddlerStock } from "../peddler";
-import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
+import { addGroundShadow, FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
 import { justBackFromFight } from "../sceneCommon";
 import type { DialogueBox } from "./DialogueBox";
 import { addReachCue } from "./reachCue";
@@ -13,12 +14,23 @@ const TALK_RADIUS = 96;
 // the tag over his head, in the map tags' look and at their depth (11):
 // "PEDDLER" at retroStyle(5) is 140x20
 const TAG_RISE = 40;
+// what the hero bumps into: his feet, 40x28 from 2px under where he stands
+// (the grid's 64px square's rows 34..62), whichever picture he stands in
+const BODY_W = 40;
+const BODY_H = 28;
+const BODY_TOP = 2;
 
 /**
  * The PEDDLER in the field that is his today (peddler.ts), and nothing on any
  * other day: `at` returns null then. He stands under his "PEDDLER" tag, solid
  * to the hero, and Z beside him asks which of the day's two offers — PIECES
  * or the DEAL — then YES or NO to its price; each sells once a day.
+ *
+ * He stands in his sheet's frames as the town's keepers do (npcSheets.ts):
+ * he breathes, blinks, and wears `talk` while his talk types, his feet
+ * NPC_FEET under `at` on their shadow; on his grid (npc-peddler), still,
+ * where his sheet did not load whole. As they do, he turns to the hero who
+ * talks to him, and stays so turned.
  *
  * The day is the one the field was built on: a midnight passed in the field
  * leaves him standing with that day's goods until the hero leaves.
@@ -37,6 +49,10 @@ export class Peddler {
   private stock: [PeddlerOffer, PeddlerOffer];
   private bought?: () => void;
   private zQueued = false;
+  private npc: Phaser.Physics.Arcade.Sprite;
+  // the way his picture looks unflipped: his sheet's figure is turned to the
+  // left (the pack on his back at the right), his grid's to the right
+  private facesLeft: boolean;
 
   /** Whether he stands in `region` today. */
   static here(region: PeddlerRegion): boolean {
@@ -58,9 +74,23 @@ export class Peddler {
     this.day = econDay();
     this.stock = peddlerStock(this.day, GameState.quest);
     // an NPC as the town's are: at the hero's depth, his feet the body
-    const npc = scene.physics.add.staticImage(at.x, at.y, "npc-peddler").setDepth(10);
-    (npc.body as Phaser.Physics.Arcade.StaticBody).setSize(40, 28, false).setOffset(12, 34);
+    const look = npcLook("peddler");
+    this.facesLeft = !!look;
+    const npc = scene.physics.add.staticSprite(at.x, at.y, look ? look.frames.idle : "npc-peddler").setDepth(10);
+    this.npc = npc;
+    // the sheet's cell stood on its feet line, the body moved there with it
+    if (look) npc.setOrigin(0.5, look.originY).refreshBody();
+    // the body off the picture's top left: under `at` whatever its cell and origin
+    (npc.body as Phaser.Physics.Arcade.StaticBody)
+      .setSize(BODY_W, BODY_H, false)
+      .setOffset(npc.displayOriginX - BODY_W / 2, npc.displayOriginY + BODY_TOP);
     scene.physics.add.collider(hero, npc);
+    // his shadow where his feet stand, as the town's keepers' (TownScene addNpc)
+    addGroundShadow(scene, at, { yOffset: NPC_FEET });
+    // alive on the scene's update, `talk` while the box names him (gone with the scene)
+    if (look) {
+      new NpcLife(scene, () => ({ name: dialogue.speaker(), typing: dialogue.isTyping() })).add(npc, "PEDDLER", look, PEDDLER_BREATH);
+    }
     const tag = scene.add
       .pixelText(at.x, at.y - TAG_RISE, "PEDDLER", retroStyle(5, "#4fd1c0"))
       .setOrigin(0.5, 1)
@@ -90,6 +120,9 @@ export class Peddler {
   tryTalk(): boolean {
     if (justBackFromFight(this.scene)) return false;
     if (Math.hypot(this.at.x - this.hero.x, this.at.y - this.hero.y) > TALK_RADIUS) return false;
+    // turned to the hero as a keeper in town is (TownScene talk), and left so;
+    // the flip alone: his body, tag and Z stay
+    this.npc.setFlipX(this.facesLeft ? this.hero.x > this.at.x : this.hero.x < this.at.x);
     const [pieces, deal] = this.stock;
     const sold = [peddlerSold(GameState, this.day, 0), peddlerSold(GameState, this.day, 1)];
     if (sold[0] && sold[1]) {

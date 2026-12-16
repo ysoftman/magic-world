@@ -20,11 +20,14 @@ import {
   npcIdOf,
   npcLook,
   npcSheet,
+  PEDDLER_BREATH,
   sheetLook,
 } from "../../../src/npcSheets";
 
-const IDS: NpcId[] = ["elder", "shop", "guard", "hunter", "gambler", "arena", "blacksmith"];
-const LABELS = ["ELDER", "SHOP", "GUARD", "HUNTER", "GAMBLER", "ARENA", "BLACKSMITH"];
+// the town's seven, in the town's order (their breaths' places), then the field's PEDDLER
+const TOWN: NpcId[] = ["elder", "shop", "guard", "hunter", "gambler", "arena", "blacksmith"];
+const IDS: NpcId[] = [...TOWN, "peddler"];
+const LABELS = ["ELDER", "SHOP", "GUARD", "HUNTER", "GAMBLER", "ARENA", "BLACKSMITH", "PEDDLER"];
 const PACKED = packed as Record<string, { cell: number[]; foot: number; frames: string[] }>;
 
 // where the feet line of a look's texture lands under the sprite's y
@@ -73,7 +76,6 @@ describe("a keeper's look", () => {
 
   test("a tag's label names its keeper", () => {
     expect(LABELS.map(npcIdOf)).toEqual(IDS);
-    expect(npcIdOf("PEDDLER")).toBeNull();
     expect(npcIdOf("FARMER")).toBeNull();
     expect(npcIdOf("")).toBeNull();
   });
@@ -92,7 +94,7 @@ describe("its breath", () => {
   });
 
   test("each keeper its own length and start, none breathing as another", () => {
-    const breaths = IDS.map((_, i) => breathOf(i));
+    const breaths = TOWN.map((_, i) => breathOf(i));
     for (const { periodMs, phaseMs } of breaths) {
       expect(periodMs).toBeGreaterThanOrEqual(BREATH_MIN_MS);
       expect(periodMs).toBeLessThanOrEqual(BREATH_MAX_MS);
@@ -112,7 +114,17 @@ describe("its breath", () => {
   });
 
   test("the same each time the town is built", () => {
-    expect(IDS.map((_, i) => breathOf(i))).toEqual(IDS.map((_, i) => breathOf(i)));
+    expect(TOWN.map((_, i) => breathOf(i))).toEqual(TOWN.map((_, i) => breathOf(i)));
+  });
+
+  test("the PEDDLER's after the seven's, a length none of theirs", () => {
+    expect(PEDDLER_BREATH).toBe(TOWN.length);
+    const { periodMs, phaseMs } = breathOf(PEDDLER_BREATH);
+    expect(periodMs).toBeGreaterThanOrEqual(BREATH_MIN_MS);
+    expect(periodMs).toBeLessThanOrEqual(BREATH_MAX_MS);
+    expect(phaseMs).toBeGreaterThanOrEqual(0);
+    expect(phaseMs).toBeLessThan(periodMs);
+    for (const [i] of TOWN.entries()) expect(Math.abs(breathOf(i).periodMs - periodMs)).toBeGreaterThanOrEqual(40);
   });
 });
 
@@ -186,7 +198,7 @@ describe("where a blink falls", () => {
   });
 
   test("never sooner than due, never near a turn of the breath", () => {
-    for (const [i] of IDS.entries()) {
+    for (const i of [...TOWN.keys(), PEDDLER_BREATH]) {
       const { periodMs, phaseMs } = breathOf(i);
       for (const on of ["idle", "idle2", null] as const) {
         for (let due = 0; due < 20000; due += 37) {
@@ -207,7 +219,7 @@ describe("where a blink falls", () => {
 });
 
 describe("the breath a keeper blinks in", () => {
-  test("the BLACKSMITH's breath out alone, the rest either", () => {
+  test("the BLACKSMITH's and the PEDDLER's breath out alone, the rest either", () => {
     expect(BLINK_ON).toEqual({
       elder: null,
       shop: null,
@@ -216,8 +228,10 @@ describe("the breath a keeper blinks in", () => {
       gambler: null,
       arena: null,
       blacksmith: "idle2",
+      peddler: "idle2",
     });
     expect(sheetLook("blacksmith", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBe("idle2");
+    expect(sheetLook("peddler", NPC_FRAMES, [48, 72], 8)?.blinkOn).toBe("idle2");
     expect(sheetLook("elder", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBeNull();
   });
 });
@@ -227,6 +241,7 @@ describe("the packed sheets", () => {
 
   test("every packed one has its four frames, its feet on the grids' line", () => {
     expect(sheets).toContain("elderNpc");
+    expect(sheets).toContain("peddlerNpc");
     for (const sheet of sheets) {
       const { cell, foot, frames } = PACKED[sheet];
       const id = IDS[IDS.map(npcSheet).indexOf(sheet)];
