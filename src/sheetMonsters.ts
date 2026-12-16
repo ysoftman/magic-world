@@ -78,9 +78,11 @@ import { frameOf, put, sourceKey } from "./sheets";
 //
 // Nothing is baked where a sheet did not load or lacks a frame: the grids'
 // pictures stay, and the monster walks and shows as it always did. The
-// variants that share a grid with one (the magma slime, the cursed goblin,
-// the silver wasp, the aurora moth, the gilded imp) have no sheet and keep
-// the grid's; the golden slime has one of its own.
+// variants that share a grid with one (the golden and magma slimes, the
+// cursed goblin, the silver wasp, the aurora moth, the gilded imp) have
+// sheets of their own too, drawn at their kind's size and packed at its
+// ratio; the shared grid, in each one's palette, is what stays where theirs
+// did not load.
 
 const FIELD_URLS: Readonly<Record<string, string>> = {
   king: kingFieldUrl,

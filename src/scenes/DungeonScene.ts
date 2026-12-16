@@ -102,7 +102,7 @@ const MAX_COOLDOWN_STEP = 50;
 const EXIT_SAFE_RADIUS_X = TILE * 2;
 const EXIT_SAFE_RADIUS_Y = TILE * 2.5;
 // same per-roll rarity as TownScene's GOLDEN_SLIME_CHANCE, applied to
-// goblin rolls only — a dungeon-exclusive jackpot, tint-only reskin
+// goblin rolls only — a dungeon-exclusive jackpot, the GOBLIN's twin (its own sheet)
 const CURSED_GOBLIN_CHANCE = 0.08;
 
 // A torch on each rock face of the way out (propFx.ts), its plate on the
@@ -687,7 +687,7 @@ export class DungeonScene extends Phaser.Scene {
             : Math.random() < 0.5
               ? "slime"
               : "goblin";
-        // rare palette reskin, same pattern as TownScene's GOLDEN SLIME: its
+        // the rare twin, same pattern as TownScene's GOLDEN SLIME: its
         // own texture plus the bookkeeping "kind" used for battle dispatch
         const cursed = kind === "goblin" && Math.random() < CURSED_GOBLIN_CHANCE;
         const roamerKind: CaveKind = cursed ? "cursedGoblin" : kind;

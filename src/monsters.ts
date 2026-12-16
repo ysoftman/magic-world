@@ -68,7 +68,7 @@ export interface EnemyDef {
   gold: number;
   boss?: boolean; // story boss (KING SLIME, MOSS GOLEM): quest flag, uncatchable, boss dialogue
   giant?: boolean; // just a bigger sprite + boss fanfare, no quest/story hooks
-  rare?: boolean; // rare world jackpot (GOLDEN SLIME): own palette, big payout, not required for collection
+  rare?: boolean; // rare world jackpot (GOLDEN SLIME): its own picture, big payout, not required for collection
   weakness?: Element; // attack spell element that deals bonus damage (bestiary shows the hint)
   flying?: boolean; // hovers over its shadow in battle; everything else stands on the ground (BattleScene)
   special?: EnemySpecial;
@@ -119,16 +119,16 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   cursedGoblin: {
     name: "CURSED GOBLIN",
-    // a light violet palette (art/monsters.ts CURSED_GOBLIN_PALETTE): an old
-    // darker purple took the goblin down to the cave floor's luma (mean 57 vs
-    // 54) and it vanished there
+    // its grid (where its sheet did not load) in a light violet palette
+    // (art/monsters.ts CURSED_GOBLIN_PALETTE): an old darker purple took the
+    // goblin down to the cave floor's luma (mean 57 vs 54) and it vanished there
     texture: "cursedGoblin",
     hp: 38,
     atk: 8,
     def: 2,
     exp: 70,
     gold: 108,
-    rare: true, // dungeon-exclusive jackpot: a palette reskin, as GOLDEN SLIME is
+    rare: true, // dungeon-exclusive jackpot: the GOBLIN's twin, drawn from its own sheet as GOLDEN SLIME is
     weakness: "bolt",
   },
   bat: {
@@ -213,8 +213,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
     move: { kind: "afflict", name: "POISON", chance: MOVE_CHANCE, status: "poison" },
     move2: { kind: "flurry", name: "STINGS", chance: MOVE_CHANCE },
   },
-  // The forest's jackpot, as the GOLDEN SLIME is the town's: a WASP in its
-  // own silver palette, 3.5% of the wasps (ForestScene), scaled as the other
+  // The forest's jackpot, as the GOLDEN SLIME is the town's: a WASP in steel
+  // silver (its own sheet), 3.5% of the wasps (ForestScene), scaled as the other
   // jackpots are off their kind (HP x1.7, ATK and DEF +1, EXP x5, gold x12)
   silverWasp: {
     name: "SILVER WASP",

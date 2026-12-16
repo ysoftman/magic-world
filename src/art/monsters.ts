@@ -1722,8 +1722,8 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "silverWasp@body", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   // the field art again under the battle's body key, as the WASP's, for the
-  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI, the FIRE IMP
-  // and the SALAMANDER: their map sheets draw over "<key>"
+  // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI, the FIRE IMP,
+  // the GILDED IMP and the SALAMANDER: their map sheets draw over "<key>"
   makeTexture(this, "spider@body", SPIDER_32, SPIDER_PALETTE, ART_PX);
   makeTexture(this, "orc", ORC_32, ORC_PALETTE, ART_PX);
   makeTexture(this, "orc@body", ORC_32, ORC_PALETTE, ART_PX);

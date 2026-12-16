@@ -145,16 +145,17 @@ export const FOREST_SKIN = { tiles: "tiles16-forest", shore: "shore16-forest", r
 // fills with T_PATH) and its walls and pillars are T_ROCK (26), so those two
 // carry the look: a warm grey stone floor (luma ~54) and cool grey boulders,
 // the volcano rock's lava crack (e) closed to a dark seam. The floor leans warm
-// on purpose. The cursed goblin's purple spans luma 8-226, right across any
-// dark floor, so it can only part from the floor by hue -- and a warm floor
-// stays the opposite hue to purple (256-280 deg against the floor's 38) even
-// under the night's blue wash, where a neutral one turned the same navy. It
+// on purpose. The cursed goblin's purple spans luma 8-226 (0-220 on its
+// sheet), right across any dark floor, so it can only part from the floor by
+// hue -- and a warm floor stays the opposite hue to purple (256-280 deg
+// against the floor's 38, its sheet's violets as well) even under the
+// night's blue wash, where a neutral one turned the same navy. It
 // is a yellower warm grey than the 0x3a3632 it was (hue 30, the same luma):
 // the yeti's slate outline (0x334155), which the ABYSS sets on this floor
 // from B9, lay 35 from that and lost 98% of its ring (AGENTS.md's measure,
 // 40), and lies 41 from this. Every other outline that stands here, in every
 // walking frame, the bosses' as GUARDIANS too, is 50 and more off it (the
-// cursed goblin's 75, the slime's 74).
+// cursed goblin's 75, its sheet's near-black about 83, the slime's 74).
 const CAVE_PATH_PALETTE = { p: 0x3c362c, h: 0x413a2f, D: 0x26231f, P: 0x312e2a, m: 0x46413b, S: 0x504a43 };
 const CAVE_ROCK_PALETTE = { b: 0x141518, S: 0x2a2c31, D: 0x3c3f45, c: 0x55585f, H: 0x737780, e: 0x1b1c20 };
 // dark underground pools with a faint glint on the crests
