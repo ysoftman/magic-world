@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Packs the supplied sprite sheets into the textures the game loads.
 
-    python3 scripts/pack-sheets.py [--debug DIR]
+    python3 scripts/pack-sheets.py [--debug DIR] [--only KEY[,KEY...]]
+
+--only packs those SHEETS keys and their <key>Field and <key>Icon alone and
+merges them into sheets.json, its other keys kept (locked: several may run).
 
 art-src/sheets/<name>.png  the sheets as they were handed over, never edited
 src/assets/sheets/<key>.png  every frame of one, in cells of one size
@@ -16,10 +19,13 @@ Needs numpy and opencv-python.
 
 from __future__ import annotations
 
+import fcntl
 import json
+import runpy
 import shutil
 import subprocess
 import sys
+import tempfile
 from math import gcd, lcm
 from pathlib import Path
 
@@ -958,12 +964,7 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
     }
 
 
-def main() -> None:
-    debug = (
-        Path(sys.argv[sys.argv.index("--debug") + 1]) if "--debug" in sys.argv else None
-    )
-    meta = {key: pack(key, spec, debug) for key, spec in SHEETS.items()}
-    path = OUT / "sheets.json"
+def write_meta(path: Path, meta: dict) -> None:
     path.write_text(json.dumps(meta, indent=2) + "\n")
     # as the repository's formatter lays JSON out (biome checks src/)
     if shutil.which("bunx"):
@@ -972,6 +973,57 @@ def main() -> None:
             cwd=ROOT,
             check=False,
             capture_output=True,
+        )
+
+
+def only_keys(arg: str) -> list[str]:
+    """The keys --only names and the map and bestiary sheets packed from
+    them (<key>Field, <key>Icon), in SHEETS order."""
+    asked = [k for k in arg.split(",") if k]
+    unknown = [k for k in asked if k not in SHEETS]
+    if not asked or unknown:
+        sys.exit(f"--only: no such sheet: {', '.join(unknown) or '(none given)'}")
+    wanted = {k + tail for k in asked for tail in ("", "Field", "Icon")}
+    return [k for k in SHEETS if k in wanted]
+
+
+def sheet_keys() -> list[str]:
+    """SHEETS's keys as this file has them now: another run may have added
+    and packed one since this one read it, and that entry must stay."""
+    try:
+        return list(runpy.run_path(__file__, run_name="pack_sheets")["SHEETS"])
+    # whatever a half-made edit of another's raises
+    except Exception as e:  # noqa: BLE001
+        print(f"re-reading SHEETS failed ({e}), keeping this run's keys")
+        return list(SHEETS)
+
+
+def main() -> None:
+    debug = (
+        Path(sys.argv[sys.argv.index("--debug") + 1]) if "--debug" in sys.argv else None
+    )
+    path = OUT / "sheets.json"
+    if "--only" not in sys.argv:
+        write_meta(path, {key: pack(key, spec, debug) for key, spec in SHEETS.items()})
+        return
+    at = sys.argv.index("--only") + 1
+    if at >= len(sys.argv):
+        sys.exit("--only needs KEY[,KEY...]")
+    fresh = {key: pack(key, SHEETS[key], debug) for key in only_keys(sys.argv[at])}
+    # the json's other keys kept as they are, read, merged and written (and
+    # formatted) by one run at a time, so runs packing other sheets at once
+    # lose none of each other's keys
+    lock = Path(tempfile.gettempdir()) / "magic-world-pack-sheets.lock"
+    with lock.open("a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        old = json.loads(path.read_text()) if path.exists() else {}
+        write_meta(
+            path,
+            {
+                key: fresh.get(key, old.get(key))
+                for key in sheet_keys()
+                if key in fresh or key in old
+            },
         )
 
 
