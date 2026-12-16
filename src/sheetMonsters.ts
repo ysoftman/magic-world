@@ -22,6 +22,8 @@ import orcIconUrl from "./assets/sheets/orcIcon.png";
 import salamanderFieldUrl from "./assets/sheets/salamanderField.png";
 import salamanderIconUrl from "./assets/sheets/salamanderIcon.png";
 import packed from "./assets/sheets/sheets.json";
+import silverWaspFieldUrl from "./assets/sheets/silverWaspField.png";
+import silverWaspIconUrl from "./assets/sheets/silverWaspIcon.png";
 import slimeFieldUrl from "./assets/sheets/slimeField.png";
 import slimeIconUrl from "./assets/sheets/slimeIcon.png";
 import spiderFieldUrl from "./assets/sheets/spiderField.png";
@@ -82,6 +84,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   goblin: goblinFieldUrl,
   bat: batFieldUrl,
   wasp: waspFieldUrl,
+  silverWasp: silverWaspFieldUrl,
   wolf: wolfFieldUrl,
   spider: spiderFieldUrl,
   orc: orcFieldUrl,
@@ -102,6 +105,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   goblin: goblinIconUrl,
   bat: batIconUrl,
   wasp: waspIconUrl,
+  silverWasp: silverWaspIconUrl,
   wolf: wolfIconUrl,
   spider: spiderIconUrl,
   orc: orcIconUrl,

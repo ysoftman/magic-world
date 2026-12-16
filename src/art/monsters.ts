@@ -1669,6 +1669,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "wolf",
   "bat",
   "wasp",
+  "silverWasp",
   "spider",
   "orc",
   "wisp",
@@ -1715,6 +1716,8 @@ export function bakeMonsters(this: Phaser.Scene): void {
   // with the battle's sheet not loaded "wasp@hd" is this grid's still
   makeTexture(this, "wasp@body", WASP_32, WASP_PALETTE, ART_PX);
   makeTexture(this, "silverWasp", WASP_32, SILVER_WASP_PALETTE, ART_PX);
+  // its twin's field art again under its body key, as the WASP's: its map sheet draws over "silverWasp"
+  makeTexture(this, "silverWasp@body", WASP_32, SILVER_WASP_PALETTE, ART_PX);
   makeTexture(this, "spider", SPIDER_32, SPIDER_PALETTE, ART_PX);
   // the field art again under the battle's body key, as the WASP's, for the
   // SPIDER, the ORC, the NIGHT WISP, the FROST MOTH, the YETI, the FIRE IMP

@@ -104,6 +104,13 @@ describe("blowPoses", () => {
     expect(blowPoses("wasp")).toEqual(blowPoses("slime"));
   });
 
+  test("the SILVER WASP as the WASP, its twin: drawn up for the draw-back alone, its dart from the dash on, no rage", () => {
+    expect(POSED_FOES.silverWasp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.silverWasp?.poses).not.toContain("rage");
+    expect(POSED_FOES.silverWasp?.blow).toBe("leap");
+    expect(blowPoses("silverWasp")).toEqual(blowPoses("wasp"));
+  });
+
   test("the WOLF as the SLIME: crouched for the draw-back alone, its leap from the dash on", () => {
     expect(POSED_FOES.wolf?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.wolf?.blow).toBe("leap");

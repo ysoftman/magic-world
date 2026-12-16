@@ -14,6 +14,7 @@ import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import orcUrl from "./assets/sheets/orc.png";
 import salamanderUrl from "./assets/sheets/salamander.png";
 import packed from "./assets/sheets/sheets.json";
+import silverWaspUrl from "./assets/sheets/silverWasp.png";
 import slimeUrl from "./assets/sheets/slime.png";
 import spiderUrl from "./assets/sheets/spider.png";
 import trollUrl from "./assets/sheets/troll.png";
@@ -61,6 +62,7 @@ const URLS: Readonly<Record<string, string>> = {
   goblin: goblinUrl,
   bat: batUrl,
   wasp: waspUrl,
+  silverWasp: silverWaspUrl,
   wolf: wolfUrl,
   spider: spiderUrl,
   orc: orcUrl,

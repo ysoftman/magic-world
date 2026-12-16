@@ -504,6 +504,46 @@ SHEETS: dict[str, dict] = {
         "scale": WASP_BATTLE,
         "despill": True,
     },
+    # The SILVER WASP, the WASP's jackpot twin in steel, drawn at its size
+    # (its texels 0.98 times the WASP's over the eight frames at one ratio,
+    # 1.01 at rest) and set at its ratio, as the GOLDEN SLIME is at the
+    # SLIME's: 108px tall and 106 wide at rest (the WASP 99 and 103; its
+    # wings are drawn 23 sheet px higher at rest and lower in its wind-up,
+    # 99px for the WASP's 112), the same size beside the WASP's roamers on
+    # a map. A rare is fought alone (pack.ts rollPack; its seal's keeper
+    # too), so no plate holds its top as the WASP's is held: at rest it
+    # hangs from y 392 (BattleScene FLY_LIFT) to 284, 275 at the top of its
+    # hover (the WASP's 283). That is the tallest it gets: its wind-up at
+    # its blow's cue (charge, drawn up x1.1 and leant back, BattleScene
+    # FOE_REAR_SHAPE) reaches y 282 where the WASP's raised wings reach 267,
+    # its dart 274 and its hurt 276, far under the foe window (to y 202).
+    # Its outline 8 sheet px by one measure where the WASP's is 10, 2.8px.
+    # `flat`, every frame centred on its whole span, as the WASP's: its eye
+    # keeps its place from idle to idle2, draws back 5px in the wind-up
+    # (charge) and leads 10 in the dart (attack). Set on what stands in its
+    # lowest eighth (a leg, the sting's tip) the eye went 17px from side to
+    # side every breath, and on a map its side's 5 from the front's.
+    # `ground`, a row's frames on one line, as the WASP's: the eye stands
+    # 52, 45, 44 and 36px over the top row's line (idle to attack); each on
+    # its own lowest row the dart's sank 3px more, and on a map its side's
+    # face went 3px under the front's (2 over on the line).
+    # `despill`: of the 12789 opaque texels within two of the empty, 505
+    # kept the sheet's green by over 0.1; 4 with it. 2927 move by over 4
+    # levels of 255, all but 19 in that rim, (2, 25, 11) to (2, 8, 11) on
+    # average; its wings' pale blue does not (138, 181, 223 on average
+    # before and after, 3 of 19374 texels at their very edge). The 17 that
+    # stay green are the sheet's own: under its jaw and between its front
+    # legs in the wind-up (14, at the cue), 2 in its dart, 1 in its rage.
+    "silverWasp": {
+        "file": "silver-wasp.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "ground": "row",
+        "flat": BOSS,
+        "scale": WASP_BATTLE,
+        "despill": True,
+    },
     "wolf": {
         "file": "wolf.png",
         "cols": 4,
@@ -657,6 +697,10 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # under where the grid's legs ended and the wing's tip 20px over the middle,
 # where the grid's antennae were (20px under the "!"). Its side, level with
 # them (`ground`), ends 22px under the middle.
+# The SILVER WASP's as its twin's (28, the grid it was drawn on; 30 at the
+# same 5/29), so the two hover and are touched alike: the sting's tip 30px
+# under the middle, the antennae 23 over it (17px under the "!"), its side
+# ending 25 under it. 53px tall on a map and 53 wide (the WASP 50 and 52).
 # The SPIDER's and the ORC's as their grids' (26, the bottom row of either;
 # 25 at the SPIDER's 5/24, whole sheet px): the spider 70px wide and 47 tall
 # on a map (its grid 52 and 52), the orc 57 and 59 (50 and 50).
@@ -681,6 +725,7 @@ MONSTER_FEET = {
     "goblin": 28,
     "bat": 6,
     "wasp": 28,
+    "silverWasp": 28,
     "wolf": 24,
     "spider": 26,
     "orc": 26,

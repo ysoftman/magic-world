@@ -82,6 +82,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   bat: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // drawn up with its wings high as it draws back, flat and jaws first as it darts in
   wasp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // the WASP's jackpot twin in steel, its draw-back and its dart
+  silverWasp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // crouched low as it draws back, leaping jaws first as it goes
   wolf: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // its front legs raised as it draws back, pouncing fangs first as it goes
