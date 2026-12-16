@@ -498,6 +498,52 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The TRAVELER's walks (ui/Villagers.ts), laid out as the hero's walk sheet
+    # (WALK). Its stand toward the camera is 204 sheet px tall (the back's 207,
+    # the right's 204), so at 2/7 it stands 58px on a map, as tall as its grid
+    # (29 cells), 0.82 of the hero's 71. Its cells 48x72, the feet 28px under
+    # the middle, where the grid villagers' are: at a step of 10 the cell is
+    # 90 tall and 28 under its middle is half a sheet px off (17px over the
+    # bottom); a step of 4 keeps both and the middle column on a whole sheet
+    # px (168 wide).
+    # Its left row is not packed (`only`; the game mirrors the right): turned
+    # and lit as the right is (the veil's light on its back in both), it
+    # stands 2% taller in every frame (205-209 sheet px for 200-204, 206.9 on
+    # average for 202.7), 1.4px on a map, on the same feet line.
+    # What a frame is centred on, from how far the head, the face, the body
+    # (45-80% of its height down) and the feet go from side to side over a
+    # row's seven frames on a map (px; up's face is not drawn):
+    #            body's box (`flat`)  the feet          the head (`head`)
+    #   down     0.8 0.6 0.5 1.4      1.5 1.7 1.8 0.3   0.2 0.5 0.6 1.4
+    #   up       0.4  -  0.8 3.3      3.1  -  2.7 0.3   0.3  -  0.7 2.7
+    #   right    0.6 1.1 1.4 2.7      3.4 2.7 2.2 0.3   0.2 1.3 1.7 3.3
+    # Down and up on the head as the hero's, the right on its body's box (its
+    # feet then 1-3px ahead of the middle). On the feet the habit's swinging
+    # hem carried the head 1.5-3.4px a row. The sheet draws nothing beside a
+    # figure, so no `bare`.
+    # `despill`: of the 43369 opaque px within two of the empty, 8225 kept the
+    # sheet's green by over 0.1, none with it; packed, 1348 texels with green
+    # over 25 levels (348 of them outer) to none. Only the near-black outline
+    # moves, (3, 29, 2) to (3, 3, 2) on average: none of the gold cross and
+    # trim, the white band and front, the skin, the hair or the charcoal veil
+    # and habit. That outline (2, 3, 2 by the median) loses 1.6% of its ring
+    # (RGB 40) on the town path's darkest speck (0x40331f), 5.2% at night
+    # (NIGHT_CAST), its 2px 0.1 and 1.0%; on every other town floor, autumn's
+    # and winter's too, day or night, 0.4% and under.
+    "travelerWalk": {
+        "file": "traveler-walk.png",
+        "cols": 7,
+        "rows": 4,
+        "names": WALK,
+        "ground": "row",
+        "head": WALK_HEAD,
+        "flat": WALK_SIDE,
+        "only": WALK_HEAD + WALK_SIDE,
+        "scale": (2, 7),
+        "step": 4,
+        "feet": 28,
+        "despill": True,
+    },
     "king": {
         "file": "king-slime.png",
         "cols": 4,
