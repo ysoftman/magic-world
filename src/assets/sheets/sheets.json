@@ -152,6 +152,12 @@
       "right6"
     ]
   },
+  "blacksmithNpc": {
+    "cell": [56, 64],
+    "foot": 4,
+    "cols": 8,
+    "frames": ["idle", "idle2", "blink", "talk"]
+  },
   "hunterNpc": {
     "cell": [52, 64],
     "foot": 4,

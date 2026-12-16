@@ -588,6 +588,55 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The BLACKSMITH (TownScene), a row of four: a stand, its breath out, a
+    # blink and a word (the gloved hand up). The stand is 408 sheet px tall,
+    # the hammer's head in it, so at 4/29 it stands 56px on a map (57 with its
+    # faintest edge), its grid's 28 cells and its card's 28 art px, where
+    # 1/7 (the villagers' 2/7 for a sheet drawn twice as big) stands 58 and
+    # 2/15 54. 4/29 leaves the feet line 28px under the middle, where the grid
+    # NPCs' is, on a whole sheet px (29) at a step of 4; 3/22 and 5/36, as
+    # near 56, cannot, and 7/51 does at a step of 14 with a cell 84 tall. Its
+    # cells 56x64.
+    # What a frame is centred on, from how far the face (brows to moustache),
+    # the chest (the bib's buckles), the boots and the cap go from side to
+    # side over the four frames on a map (px), and the boots' middle off the
+    # cell's middle column:
+    #                 face  chest  boots  cap   the boots off the middle
+    #   the feet      1.5   1.6    1.5    1.3   1.5-3.0
+    #   body's box    0.6   0.6    0.5    0.5   4.5-5.0
+    #   the head      0.2   0.1    0.1    0.2   0.0-0.1
+    # On the head: the hammer's handle ends in the lowest eighth, where the
+    # feet are looked for, and its head and the raised glove pull the body's
+    # box. The figure keeps its place on the sheet; idle2 and blink are drawn
+    # squat, the face 12 and 10 sheet px (1.7 and 1.4px) under the stand's
+    # (talk's 1 over), so a blink sits on a breath out, 0.3px over idle2's.
+    # The sheet draws nothing beside a figure, so no `bare`.
+    # `despill`: of the 18559 opaque px within two of the empty, 11943 kept
+    # the magenta by over 0.1, none with it; packed, 719 texels with it over
+    # 25 levels (682 outer) to none. 16662 move by over 4 levels, every one in
+    # that rim, (73, 6, 74) to (8, 6, 8) on average: of the beard's, the
+    # skin's and the leather's red (R over G and B by 30) one, a purple blend,
+    # (89, 45, 57) to (77, 45, 45), and none turns green. The 69 further in,
+    # in specks of 1-12 px under the ears and by the gloves, are the hair's
+    # own plum shade, (70, 17, 44) and about: none over 25 levels packed.
+    # That outline is 0.7px at 4/29, so its outer texels are a dark brown,
+    # (16, 10, 11) by the median. It loses none of its ring (RGB 40) on the
+    # town grass he stands on by day, 0.6% at night (NIGHT_CAST), 2.7 and
+    # 8.2% on autumn's (its 2px 0.0 and 0.7), none on snow; on the path's
+    # darkest speck (0x40331f) 20% and 37% at night (2px 4 and 15%), the cap
+    # and the beard the most, the boots 6 and 17% of theirs.
+    "blacksmithNpc": {
+        "file": "npc-blacksmith.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "head": ["idle", "idle2", "blink", "talk"],
+        "scale": (4, 29),
+        "step": 4,
+        "feet": 28,
+        "despill": True,
+    },
     # The HUNTER (TownScene; its grid npcs.ts NPC_HUNTER_32), a row of four: a
     # stand, its breath out, a blink and a word with a hand up. Its stand is
     # 379 sheet px tall, hood to boots with the bow (the breath and the blink
