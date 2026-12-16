@@ -176,6 +176,12 @@
     "cols": 8,
     "frames": ["idle", "idle2", "blink", "talk"]
   },
+  "guardNpc": {
+    "cell": [48, 72],
+    "foot": 8,
+    "cols": 8,
+    "frames": ["idle", "idle2", "blink", "talk"]
+  },
   "king": {
     "cell": [240, 220],
     "foot": 20,

@@ -420,6 +420,9 @@ WALK_SIDE = [f"right{i}" for i in range(7)]
 # (load()): True, or a share of it (0..1). `bare`: frames packed without the
 # specks drawn next to them (frames_of), their figure alone.
 # `head`: frames centred on the top 40% of their body (a head), not their feet.
+# `key_hue`: the smudges of the background's colour inside a figure erased
+# (smudges()), the share its key is over the others by: only for a sheet with
+# no colour of that hue of its own.
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -770,6 +773,62 @@ SHEETS: dict[str, dict] = {
         "step": 4,
         "feet": 28,
         "despill": True,
+    },
+    # The GUARD (TownScene addNpc; its grid npcs.ts NPC_GUARD_32), a row of
+    # four: a stand, its breath out, a blink and a word with a hand up. Each
+    # is 458 sheet px tall, the plume's top to the boots (the spear's tip 41
+    # under it), so at 8/61 it stands 60px on a map (packed 60 in every
+    # frame), its grid's 30 cells (crest to boots, the spear under the crest
+    # there too) and its card's art (30) at 2px; the helmet to the boots, the
+    # plume left out, is 54px for the grid's 56. Its face, 15px across, is
+    # the FARMER's and the TRAVELER's. 2/15 stands 61 and 4/31 59; 8/61 leaves
+    # the feet line 28px under the middle, where the grid NPCs' is, on a whole
+    # sheet px (61) at a step of 8, where 7/53 (60px) needs 14 and a cell 84
+    # tall. Its cells 48x72.
+    # What a frame is centred on, from how far the face, the eyes' middle (the
+    # blink's are shut), the belt's buckle and the boots go from side to side
+    # over the four frames on a map (px), and the boots off the middle column:
+    #                         face  eyes  buckle  boots   boots off the middle
+    #   the feet              0.0   0.35  0.5     0.0     2.0 to the right
+    #   body's box (`flat`)   1.0   1.43  1.5     0.0     1.0 to the right
+    #   the head (`head`)     0.0   0.68  0.5     0.5     0.0-0.5
+    # On the feet: the spear's butt stands in the lowest eighth beside the
+    # boots (111-138 and 144-315 sheet px across the stand) and keeps its
+    # place in every frame, so the face stays on the middle column (0.5px
+    # off it); the word's raised hand pulls the body's box.
+    # `bare: ["talk"]`: the word's yellow "!" beside the hand (46x55 sheet px,
+    # 1531 px), an effect the game does not draw (the cards' NO_EFFECTS). The
+    # hand and the spear keep every px.
+    # `despill`: of the 23718 opaque px within two of the empty, 9052 kept the
+    # green by over 0.1, none with it; 14621 move by over 4 levels, every one
+    # in that rim, (4, 54, 3) to (4, 5, 3) on average: none of the plume's
+    # red, the armour's steel blue, the gold, the skin or the spearhead's
+    # silver. Packed, 425 texels with green over 25 levels (337 outer) to 12,
+    # none outer: smudges the generator left inside the figure, 3-15 sheet px
+    # from the empty where the despill does not reach: 7 texels of dark olive
+    # on the helmet's right in the word (x 41-42, y 26-29 of its cell), 3
+    # between the breath out's legs and 2 by the spear under the blink's hand.
+    # `key_hue` erases them (smudges(): 2655 px, every one green over red and
+    # blue before the despill or under half alpha); none is left packed with
+    # green over 10 levels, and every frame keeps its extent, 1-12 texels of
+    # its 1783-1816 gone.
+    # The outline, 7 sheet px, is 0.9px at 8/61, so its outer texels are a
+    # dark grey-brown, (22, 16, 18) by the median. Its ring (RGB 40) on snow
+    # 0.0% (0.1 at night), on the town grass it stands on 0.8%, 10.8% at
+    # night (its 2px 0.0 and 0.1); on the path's darkest speck (0x40331f) 22%,
+    # 45% at night (2px 1.8 and 8.1%).
+    "guardNpc": {
+        "file": "npc-guard.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "bare": ["talk"],
+        "scale": (8, 61),
+        "step": 8,
+        "feet": 28,
+        "despill": True,
+        "key_hue": 0.1,
     },
     "king": {
         "file": "king-slime.png",
@@ -1260,10 +1319,39 @@ for _monster, _feet in MONSTER_FEET.items():
     SHEETS.update(off_battle(_monster, _feet))
 
 
-def load(path: Path, despill: float = 0) -> np.ndarray:
+# A sheet's `key_hue`: the smudges a generator left inside a figure in its
+# background's colour, deeper in than the rim the despill reaches, erased
+# whole. The guard's sheet has a blurred dark green blob on the helmet in its
+# word (308 px with the key over the others by 0.1, (29, 82, 15) on average)
+# and others by the spear under the hand and between the legs: 794 px over
+# 0.1, 3-15 px in from the empty, 12 texels of dark olive packed. Taking the
+# key out of them as the despill does leaves a dark grey bump, and erasing
+# those 794 alone leaves their darker middles (11-25 levels over) and their
+# own rim, despilled to a dark ring where they were. So a px over the share
+# seeds a smudge, the px over half of it joined to one are of it, and what in
+# the rim within 3 px of it had the key's hue (before the despill) or under
+# half alpha goes too. Only for a sheet none of whose own colours have the
+# key's hue (the guard's red, steel blue, gold, skin and silver have none):
+# 2655 px go there, none of those colours, and none is left packed.
+def smudges(
+    alpha: np.ndarray, rim: np.ndarray, spill: np.ndarray, share: float
+) -> np.ndarray:
+    """The px of the smudges in the background's hue inside the figures."""
+    inner = (alpha >= 0.5) & ~rim
+    seeds = inner & (spill > share)
+    joined = (inner & (spill > share / 2)).astype(np.uint8)
+    _, labels = cv2.connectedComponents(joined, connectivity=8)
+    body = np.isin(labels, np.unique(labels[seeds])) & (joined > 0)
+    near = cv2.dilate(body.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=3)
+    edge = (near > 0) & (alpha > 0) & ((alpha < 0.5) | (rim & (spill > 0)))
+    return body | edge
+
+
+def load(path: Path, despill: float = 0, key_hue: float = 0) -> np.ndarray:
     """The sheet as float RGBA (0..1), its flat background keyed out where it
     has no alpha of its own, and with `despill` (a sheet's option: all of it
-    at 1, or a share) the background's colour taken out of the rim it left."""
+    at 1, or a share) the background's colour taken out of the rim it left;
+    with `key_hue` (a share) the smudges of that colour inside it erased."""
     bgra = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     if bgra is None:
         sys.exit(f"cannot read {path}")
@@ -1293,11 +1381,15 @@ def load(path: Path, despill: float = 0) -> np.ndarray:
     # Asked for a sheet (`despill`): the rim of a figure that is the
     # background's hue itself (a navy outline on blue) would grey with it.
     key = bg > (bg.max() + bg.min()) / 2
-    if despill and key.any() and not key.all():
+    if (despill or key_hue) and key.any() and not key.all():
         empty = (alpha < 0.5).astype(np.uint8)
         rim = cv2.dilate(empty, np.ones((3, 3), np.uint8), iterations=2) > 0
         spill = rgb[..., key].min(axis=2) - rgb[..., ~key].max(axis=2)
-        rgb[..., key] -= (float(despill) * np.maximum(spill, 0) * rim)[..., None]
+        erase = smudges(alpha, rim, spill, float(key_hue)) if key_hue else None
+        if despill:
+            rgb[..., key] -= (float(despill) * np.maximum(spill, 0) * rim)[..., None]
+        if erase is not None:
+            alpha[erase] = 0
     return np.dstack([rgb, alpha])
 
 
@@ -1351,7 +1443,7 @@ def frames_of(
 
 
 def pack(key: str, spec: dict, debug: Path | None) -> dict:
-    rgba = load(SRC / spec["file"], spec.get("despill", 0))
+    rgba = load(SRC / spec["file"], spec.get("despill", 0), spec.get("key_hue", 0))
     names: list[str] = spec["names"]
     cols: int = spec["cols"]
     bare = frozenset(names.index(n) for n in spec.get("bare", []))
