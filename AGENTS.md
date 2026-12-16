@@ -984,10 +984,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   재는 곳은 없다(그림자는 고정 크기, 대화는 `talkSpots` 거리). 새 서 있는 NPC 시트는 패커 `SHEETS` 한 줄(4x1, `names` 넷,
   `ground: "row"`, `feet` 28, 세우는 기준)과 `npcSheets.ts` 의 `NpcId`·`URLS`·`BLINK_ON` 한 줄씩이다. PEDDLER 는 시트가 없어
   격자다(마을이 아니라 필드에 서는 `ui/Peddler.ts` 의 `staticImage`).
-- 마을 사람 시트의 외곽 링 소실("외곽 링 소실" 절의 정의, 낮의 마을 바닥): 봄 최악 FARMER 3.1%(2px 1.2%)·FISHER 3.2%(0.7%), 가을
-  최악 FISHER 4.8%(0.7%, 풀 `#445828`), 겨울은 0.6% 이하다(격자 0.8%, 주인공 0). FISHER 의 외곽선은 검정이 아니라 짙은
-  황토·갈색으로 왔다. TRAVELER 는 마을 길의 가장 어두운 무늬 점(`0x40331f`)에서만 1% 를 넘고 밤에 가장 높다(수치는 패커
-  `travelerWalk` 위 주석).
+- 마을 사람·서 있는 NPC 시트의 외곽 링 소실("외곽 링 소실" 절의 정의, 그려지는 마을 타일 색 위, 밤은 그림·바닥 모두
+  `NightOverlay` 의 곱, 램프·발밑 그림자 제외): 서는 자리는 낮 3% 이하, 밤은 가을 ARENA 21%(2px 1.5%)·봄 GUARD 11% 말고 8% 이하,
+  겨울 0.1% 이하이고, 마을 사람 셋은 걷는 칸에서 3.5% 이하다. 마을의 가장 나쁜 바닥은 낮 18%(길 바퀴자국 `0x5e4c33`)·밤 33%(가을
+  덤불 `0x42542a`, 둘 다 ARENA)·겨울 3% 이하다. 길 무늬 `0x40331f` 는 어느 타일에도 없다. FISHER 의 외곽선은 검정이 아니라 짙은
+  황토·갈색으로 왔다. 수치는 패커의 각 항목 위 주석, 재는 법은 `travelerWalk` 위 주석이다.
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
   (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT

@@ -639,11 +639,11 @@ export const TREE_TILE_4 = [
   "................................",
 ];
 
-// P/m/S/D are kept for the road transition overlays (ROAD_TILE_*) even though
-// the path terrain tiles themselves only use p and h. An unused palette entry
-// is harmless; removing one that a transition tile references turns its pixels
-// transparent instead of failing loudly. A mark is a pebble, three cells over
-// two with a cell for a crown.
+// P/m/S/D are drawn by no tile: the path terrain tiles use only p and h, and
+// the road transition overlays (ROAD_TILE_*) are baked with ROAD_PALETTE,
+// whose own P, S and m they draw (it has no D, so 0x40331f shows nowhere). An
+// unused palette entry is harmless. A mark is a pebble, three cells over two
+// with a cell for a crown.
 export const PATH_PALETTE = { p: 0x735f43, h: 0x796446, D: 0x40331f, P: 0x5e4c33, m: 0x8b7454, S: 0xa89275 };
 export const PATH_TILE = [
   "phppppppppppphppppppppppphpppppp",

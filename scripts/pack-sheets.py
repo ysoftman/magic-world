@@ -371,8 +371,9 @@ HERO = (
 )
 
 # The hero on a map: a field sprite is drawn a texel a screen pixel, and at
-# 5/16 the hero stands as tall as the townsfolk. Its feet 30px under the
-# cell's middle, where the maps' hero has them (its shadow, its body).
+# 5/16 the hero stands 71px, a fifth over the townsfolk (55-59px on their
+# walk sheets, the keepers 56-60). Its feet 30px under the cell's middle,
+# where the maps' hero has them (its shadow, its body).
 FIELD = (
     [f"down{i}" for i in range(4)]
     + [f"up{i}" for i in range(3)]
@@ -575,10 +576,19 @@ SHEETS: dict[str, dict] = {
     # over 25 levels (348 of them outer) to none. Only the near-black outline
     # moves, (3, 29, 2) to (3, 3, 2) on average: none of the gold cross and
     # trim, the white band and front, the skin, the hair or the charcoal veil
-    # and habit. That outline (2, 3, 2 by the median) loses 1.6% of its ring
-    # (RGB 40) on the town path's darkest speck (0x40331f), 5.2% at night
-    # (NIGHT_CAST), its 2px 0.1 and 1.0%; on every other town floor, autumn's
-    # and winter's too, day or night, 0.4% and under.
+    # and habit. That outline packs (2, 3, 2) by the median.
+    # The outline ring here and in the town's entries below is AGENTS.md's
+    # (an outer texel, alpha 128 and over beside one under, blended over the
+    # floor behind it and within RGB 40 of it; 2px, the texel one step in as
+    # well), a frame's share averaged over the frames. The floors are what the
+    # town's tiles draw in each season's skin (the soil only as a strip past
+    # the farm's field), at night both under NightOverlay's cast (the winter
+    # town's dimmed to 219/255); the lamps and the figure's own shadow left
+    # out. PATH_PALETTE's darkest speck, 0x40331f, is on no tile. On the cells
+    # it strolls it loses none by day, 0.1% at night (an upper bound: it walks
+    # home at dusk), autumn's 0.1 and 0.4, none under snow; the worst town
+    # floor 0.3% by day (the road's ruts, 0x5e4c33) and 2.8% at night (the
+    # scrub, 0x185137; 2px 0.1).
     "travelerWalk": {
         "file": "traveler-walk.png",
         "cols": 7,
@@ -625,11 +635,10 @@ SHEETS: dict[str, dict] = {
     # in specks of 1-12 px under the ears and by the gloves, are the hair's
     # own plum shade, (70, 17, 44) and about: none over 25 levels packed.
     # That outline is 0.7px at 4/29, so its outer texels are a dark brown,
-    # (16, 10, 11) by the median. It loses none of its ring (RGB 40) on the
-    # town grass he stands on by day, 0.6% at night (NIGHT_CAST), 2.7 and
-    # 8.2% on autumn's (its 2px 0.0 and 0.7), none on snow; on the path's
-    # darkest speck (0x40331f) 20% and 37% at night (2px 4 and 15%), the cap
-    # and the beard the most, the boots 6 and 17% of theirs.
+    # (16, 10, 11) by the median. Its ring (as the TRAVELER's) where it
+    # stands: none by day, 0.7% at night, autumn's 2.7 and 7.8 (2px 0.8),
+    # none under snow; the worst town floor 6.6% by day (the road's ruts,
+    # 0x5e4c33) and 18% at night (autumn's scrub, 0x42542a; 2px 4.9).
     "blacksmithNpc": {
         "file": "npc-blacksmith.png",
         "cols": 4,
@@ -671,12 +680,12 @@ SHEETS: dict[str, dict] = {
     # the 41990 white of the hair and beard or the 67457 purple of the robe
     # (none of either on the rim). The 133 that stay green further in, specks
     # of 1-22 px in the hair's gaps and by the staff hand, are the sheet's own.
-    # The outline packs near black (9, 8, 7 by the median) and loses 1.9% of
-    # its ring (RGB 40 off the ground right behind it, on screen) on the
-    # town's grass by day, 10.7% at night, 3.9 and 19.7% on autumn's, 0.5% on
-    # snow; its 2px 0.0, 3.9, 0.5, 10.6 and 0.0%. On its spot the hero loses
-    # 11.7, 19.8 and 26.2% by day, at night and on autumn's at night, its grid
-    # 0, 0 and 16.9%.
+    # The outline packs near black (9, 8, 7 by the median). Its ring (as the
+    # TRAVELER's) where it stands: none by day, 2.5% at night, autumn's 0.2
+    # and 3.6, none under snow; the worst town floor 2.5% by day (the road's
+    # ruts, 0x5e4c33) and 9.1% at night (the scrub, 0x185137; 2px 1.3). On its
+    # spot the hero's walk loses none by day, 0.4% at night (autumn's 0.1 and
+    # 0.5), its grid none.
     "elderNpc": {
         "file": "npc-elder.png",
         "cols": 4,
@@ -715,11 +724,11 @@ SHEETS: dict[str, dict] = {
     # drawn into the magenta (82-150 red and blue, 1-4 green); it goes dark as
     # the outline does.
     # Its hair's outline is 3-4 sheet px, half a texel at 8/57 (1/7 alike),
-    # so the hair's rim packs brown ((97, 63, 39) where it meets the ground):
-    # it loses 20% of its ring (RGB 40) on autumn's grass at night, 2.9% by
-    # day, 26% and 48% on the town path's darkest speck (0x40331f), its 2px
-    # 1.0, 4.5 and 10.8%; on the town's grass it stands on 0.4% and under, on
-    # snow none.
+    # so the hair's rim packs brown ((97, 63, 39) where it meets the ground).
+    # Its ring (as the TRAVELER's) where it stands: none by day, 1.2% at
+    # night, autumn's 2.9 and 21% (2px 1.5), none under snow; the worst town
+    # floor 18% by day (the road's ruts, 0x5e4c33) and 33% at night (autumn's
+    # scrub, 0x42542a; 2px 6.3).
     "arenaNpc": {
         "file": "npc-arena.png",
         "cols": 4,
@@ -758,10 +767,10 @@ SHEETS: dict[str, dict] = {
     # Packed, 659 texels with magenta over 25 levels (230 outer) to none, the
     # alpha as it was. The 44 further in (1-11 px each, by the bow and its
     # string) are the sheet's own and go in the resize.
-    # Its ring (RGB 40) on the town's grass 0.0%, 1.0% at night (autumn's 0.9
-    # and 4.2%, snow 0.0). The road's darkest pebble (0x40331f) takes 13.4%,
-    # 26% at night (its 2px 1.3 and 9.6%): mostly the bow's rim, where the
-    # outline, a px here, blends with its brown.
+    # Its ring (as the TRAVELER's) where it stands: 0.3% by day, 2.2 at
+    # night, autumn's 1.2 and 5.0 (2px 2.0), none under snow; the worst town
+    # floor 3.4% by day (autumn's scrub, 0x42542a) and 12% at night (the
+    # scrub, 0x185137; 2px 4.3).
     "hunterNpc": {
         "file": "npc-hunter.png",
         "cols": 4,
@@ -805,11 +814,10 @@ SHEETS: dict[str, dict] = {
     # green over 25 levels (243 outer) to none. The 12 px further in that stay
     # green (specks of 1-4 px by the hair's left and the shoes) are the sheet's
     # own and go in the resize.
-    # Her ring (RGB 40) on the town's grass 0.0%, 2.3% at night (NIGHT_CAST),
-    # autumn's 0.0 and 2.7, snow 0.0. The most a drawn town floor takes is the
-    # road's dark speck (0x5e4c33): 2.5%, 4.8 at night (its 2px 0.5 and 3.0),
-    # where the outline, thin at 2/15, blends with her brown hair. (The path's
-    # darkest, 0x40331f, is in PATH_PALETTE but on no tile: 14 and 37%.)
+    # Her ring (as the TRAVELER's) where she stands: none by day, 2.2% at
+    # night, autumn's 0.0 and 2.7, none under snow; the worst town floor 2.5%
+    # by day (the road's ruts, 0x5e4c33) and 7.5% at night (autumn's scrub,
+    # 0x42542a; 2px 2.7).
     "shopNpc": {
         "file": "npc-shop.png",
         "cols": 4,
@@ -862,10 +870,11 @@ SHEETS: dict[str, dict] = {
     # green over 10 levels, and every frame keeps its extent, 1-12 texels of
     # its 1783-1816 gone.
     # The outline, 7 sheet px, is 0.9px at 8/61, so its outer texels are a
-    # dark grey-brown, (22, 16, 18) by the median. Its ring (RGB 40) on snow
-    # 0.0% (0.1 at night), on the town grass it stands on 0.8%, 10.8% at
-    # night (its 2px 0.0 and 0.1); on the path's darkest speck (0x40331f) 22%,
-    # 45% at night (2px 1.8 and 8.1%).
+    # dark grey-brown, (22, 16, 18) by the median. Its ring (as the
+    # TRAVELER's) where it stands: 1.0% by day, 11% at night (2px 0.2),
+    # autumn's 0.4 and 7.1, under snow 0.1 at the most; the worst town floor
+    # 6.1% by day (autumn's scrub, 0x42542a) and 26% at night (the scrub,
+    # 0x185137; 2px 3.7).
     "guardNpc": {
         "file": "npc-guard.png",
         "cols": 4,
@@ -925,10 +934,10 @@ SHEETS: dict[str, dict] = {
     # outside 93% are the outline's blend, (63, 3, 62) to (8, 3, 7). Of the
     # hat's and the coat's purple (68217 px) 41 go grey, all by the outside,
     # of the pinks (17296) 56, 16 of them by the gaps in the hair.
-    # Its ring (RGB 40) on the town's grass it stands on 0.0%, day and night
-    # (NIGHT_CAST), autumn's 0.0 and 3.6% at night, snow 0.0; the soil
-    # (0x6b4a2f) 5.1 and 12.7%, the path's darkest speck (0x40331f) 24 and
-    # 54% (its 2px 7.3 and 23%).
+    # Its ring (as the TRAVELER's) where it stands: none by day, 0.5% at
+    # night, autumn's 0.0 and 5.6, none under snow; the worst town floor 5.3%
+    # by day (the road's ruts, 0x5e4c33) and 21% at night (autumn's scrub,
+    # 0x42542a; 2px 6.8), the ruts 16% (2px 10).
     "gamblerNpc": {
         "file": "npc-gambler.png",
         "cols": 4,
