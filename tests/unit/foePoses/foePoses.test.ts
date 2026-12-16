@@ -199,8 +199,8 @@ describe("blowPoses", () => {
     expect(blowPoses("salamander")).toEqual(blowPoses("wolf"));
   });
 
-  test("a species with no poses as the default (holdPose does nothing for it)", () => {
-    // every species has its sheet's poses now: a new one before its sheet comes
+  test("a key with no poses as the default (holdPose does nothing for it)", () => {
+    // every species has its sheet's poses now: a key that is none, as a new one is before its sheet comes
     expect(POSED_FOES.newFoe).toBeUndefined();
     expect(blowPoses("newFoe")).toEqual(blowPoses("king"));
   });
