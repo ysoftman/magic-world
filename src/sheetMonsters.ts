@@ -9,6 +9,8 @@ import flameDrakeFieldUrl from "./assets/sheets/flameDrakeField.png";
 import flameDrakeIconUrl from "./assets/sheets/flameDrakeIcon.png";
 import frostMothFieldUrl from "./assets/sheets/frostMothField.png";
 import frostMothIconUrl from "./assets/sheets/frostMothIcon.png";
+import gildedImpFieldUrl from "./assets/sheets/gildedImpField.png";
+import gildedImpIconUrl from "./assets/sheets/gildedImpIcon.png";
 import goblinFieldUrl from "./assets/sheets/goblinField.png";
 import goblinIconUrl from "./assets/sheets/goblinIcon.png";
 import goldSlimeFieldUrl from "./assets/sheets/goldSlimeField.png";
@@ -94,6 +96,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothFieldUrl,
   auroraMoth: auroraMothFieldUrl,
   fireImp: fireImpFieldUrl,
+  gildedImp: gildedImpFieldUrl,
   goldSlime: goldSlimeFieldUrl,
   yeti: yetiFieldUrl,
   salamander: salamanderFieldUrl,
@@ -116,6 +119,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothIconUrl,
   auroraMoth: auroraMothIconUrl,
   fireImp: fireImpIconUrl,
+  gildedImp: gildedImpIconUrl,
   goldSlime: goldSlimeIconUrl,
   yeti: yetiIconUrl,
   salamander: salamanderIconUrl,

@@ -1677,6 +1677,7 @@ export const BATTLE_BODIES: ReadonlySet<string> = new Set([
   "auroraMoth",
   "yeti",
   "fireImp",
+  "gildedImp",
   "salamander",
   "mossGolem",
   "iceGolem",
@@ -1746,6 +1747,7 @@ export function bakeMonsters(this: Phaser.Scene): void {
   makeTexture(this, "fireImp", FIRE_IMP_32, FIRE_IMP_PALETTE, ART_PX);
   makeTexture(this, "fireImp@body", FIRE_IMP_32, FIRE_IMP_PALETTE, ART_PX);
   makeTexture(this, "gildedImp", FIRE_IMP_32, GILDED_IMP_PALETTE, ART_PX);
+  makeTexture(this, "gildedImp@body", FIRE_IMP_32, GILDED_IMP_PALETTE, ART_PX);
   makeTexture(this, "salamander", SALAMANDER_32, SALAMANDER_PALETTE, ART_PX);
   makeTexture(this, "salamander-down", SALAMANDER_DOWN_32, SALAMANDER_PALETTE, ART_PX);
   makeTexture(this, "salamander@body", SALAMANDER_32, SALAMANDER_PALETTE, ART_PX);

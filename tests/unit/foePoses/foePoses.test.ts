@@ -160,6 +160,13 @@ describe("blowPoses", () => {
     expect(blowPoses("fireImp")).toEqual(blowPoses("slime"));
   });
 
+  test("the GILDED IMP as its twin the FIRE IMP: its fists up for the draw-back alone, its swoop from the dash on, never its rage", () => {
+    expect(POSED_FOES.gildedImp?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.gildedImp?.poses).not.toContain("rage");
+    expect(POSED_FOES.gildedImp?.blow).toBe("leap");
+    expect(blowPoses("gildedImp")).toEqual(blowPoses("fireImp"));
+  });
+
   test("the GOLDEN SLIME as the SLIME: squashed for the draw-back alone, stretched from the dash on", () => {
     expect(POSED_FOES.goldSlime?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.goldSlime?.blow).toBe("leap");

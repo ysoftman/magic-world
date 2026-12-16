@@ -4,6 +4,7 @@ import batUrl from "./assets/sheets/bat.png";
 import fireImpUrl from "./assets/sheets/fireImp.png";
 import flameDrakeUrl from "./assets/sheets/flameDrake.png";
 import frostMothUrl from "./assets/sheets/frostMoth.png";
+import gildedImpUrl from "./assets/sheets/gildedImp.png";
 import goblinUrl from "./assets/sheets/goblin.png";
 import goldSlimeUrl from "./assets/sheets/goldSlime.png";
 import heroUrl from "./assets/sheets/hero.png";
@@ -71,6 +72,7 @@ const URLS: Readonly<Record<string, string>> = {
   frostMoth: frostMothUrl,
   auroraMoth: auroraMothUrl,
   fireImp: fireImpUrl,
+  gildedImp: gildedImpUrl,
   goldSlime: goldSlimeUrl,
   yeti: yetiUrl,
   salamander: salamanderUrl,

@@ -642,6 +642,35 @@ SHEETS: dict[str, dict] = {
         "scale": FIRE_IMP_BATTLE,
         "despill": True,
     },
+    # The GILDED IMP, the FIRE IMP's jackpot twin, drawn at its size (its
+    # texels 51508 at rest at one ratio, the FIRE IMP's 53179; 284 sheet px
+    # tall for 278, 314 wide for 316) and set at its ratio: 126px tall and
+    # 139 wide, the FIRE IMP's 124 and 141. A rare is fought alone (a runner
+    # or a seal's keeper, pack.ts rollPack), so it meets no neighbour.
+    # `flat` for its swoop (attack), as its twin's: drawn off the ground (its
+    # lowest row 9-18 sheet px over the rest of its row's), its claws and its
+    # trailing foot both in its lowest eighth. Set on them it stood 2px back
+    # of its span; centred on that its eyes lead the idle's by 13px (28 sheet
+    # px), the FIRE IMP's head 12.
+    # `despill`: of the 36077 opaque texels within two of the empty, 11248
+    # kept the sheet's blue by over 0.1; none with it. 24771 move by over 4
+    # levels of 255, every one in that rim, its outline's (1, 1, 39) to
+    # (1, 1, 1) on average: its golds, its wings' orange and its horns' ivory
+    # never have blue over red and green, and none of its eyes' 2110 cyan
+    # texels is in the rim. The 414 that stay blue, further in, are the
+    # sheet's own: its eyes' cyan and teal rims (188) and specks of the blue
+    # drawn between a wing and an arm. Packed, 5222 of the battle sheet's
+    # texels were blue-rimmed without it and 22 with it (611 and 1 on the
+    # map's).
+    "gildedImp": {
+        "file": "gilded-imp.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "flat": ["attack"],
+        "scale": FIRE_IMP_BATTLE,
+        "despill": True,
+    },
     # The GOLDEN SLIME, the SLIME's jackpot twin, drawn at its size (its
     # texels 8246 at rest at one ratio, the SLIME's 8355) and set at its
     # ratio: 110px tall, its drop's point 5px over the SLIME's head, and 109
@@ -760,6 +789,11 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # the grid's line their horns went 6px into the "!" (its foot 40px over the
 # middle, its ink 3px over that); here they end under the ink. 62px tall on
 # a map at 2/9 and 71 wide with its wings (its grid 56 and 52).
+# The GILDED IMP's as its twin's (30), so the two stand and are touched alike
+# over their feet. Its side and back are no taller than its front (64 and 62px
+# over its feet for 63), so its horns end 9px under the "!"'s ink, 5 at the
+# top of its hop (its grid's 26 would leave them 5 and 1). 63px tall on a map
+# at 2/9 and 70 wide with its wings.
 # The GOLDEN SLIME's as the SLIME's, its grid's (30 at its 5/21).
 # The YETI's and the SALAMANDER's as their grids' (28, the YETI's feet 4px
 # over its texture's bottom, 30 at its 5/23, whole sheet px; 20, the
@@ -778,6 +812,7 @@ MONSTER_FEET = {
     "frostMoth": 20,
     "auroraMoth": 20,
     "fireImp": 30,
+    "gildedImp": 30,
     "goldSlime": 32,
     "yeti": 28,
     "salamander": 20,
