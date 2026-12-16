@@ -68,6 +68,7 @@ import {
   zoneSpots,
 } from "../levels";
 import { allSpeciesCaught, CATCHABLE } from "../monsters";
+import { NPC_FEET, NpcLife, npcIdOf, npcLook } from "../npcSheets";
 import { objectiveLine } from "../objective";
 import { PERKS, type PerkKey, perkDue } from "../perks";
 import { addGroundShadow, retroStyle, shadeTagsUnder, showToast, toastShowing } from "../pixelart";
@@ -338,6 +339,8 @@ export class TownScene extends Phaser.Scene {
   private fixedLabels: Rect[] = [];
   // the fixed NPCs' sprites, turned to face the hero who talks to them
   private npcSprites: Phaser.GameObjects.Sprite[] = [];
+  // their breath, blinks and talk where they stand in a sheet's frames (npcSheets.ts)
+  private npcLife!: NpcLife;
   // what the hero bumps into besides the tilemap: the SHOP's crate, the
   // anvil, the keepers' workplaces and the farm's fence (static bodies, see
   // addBlocker)
@@ -450,6 +453,9 @@ export class TownScene extends Phaser.Scene {
     this.fixedLabels = [];
     this.npcSprites = [];
     this.npcTags = [];
+    // the keepers drawn from their sheets kept alive (the talk box is made
+    // further down; it is read only on the updates after create)
+    this.npcLife = new NpcLife(this, () => ({ name: this.dialogue.speaker(), typing: this.dialogue.isTyping() }));
     this.signSpots = [];
     this.blockers = [];
     this.workplaceLights = [];
@@ -1056,15 +1062,22 @@ export class TownScene extends Phaser.Scene {
   }
 
   // sprite + shadow + name tag, the shape every town NPC shares. A role with
-  // art of its own (`npc-<label>`, e.g. npc-elder) is drawn as it is; the
+  // a sheet (npcSheets.ts) stands in its frames, alive (it breathes, blinks
+  // and talks: npcLife), its feet NPC_FEET under `pos` where its shadow is; one
+  // with art of its own (`npc-<label>`, e.g. npc-elder) is drawn as it is; the
   // rest share the plain "npc" figure (the farm boy's, pale), told apart by tint.
   private addNpc(landmark: string, pos: { x: number; y: number }, label: string, tint: number, labelColor?: string): void {
+    const id = npcIdOf(label);
+    const look = id && npcLook(id);
     const key = `npc-${label.toLowerCase()}`;
     const own = this.textures.exists(key);
-    const sprite = this.track(landmark, this.add.sprite(pos.x, pos.y, own ? key : "npc").setDepth(10));
-    if (!own) sprite.setTint(tint);
+    const sprite = this.track(landmark, this.add.sprite(pos.x, pos.y, look ? look.frames.idle : own ? key : "npc").setDepth(10));
+    if (look) {
+      sprite.setOrigin(0.5, look.originY);
+      this.npcLife.add(sprite, label, look, this.npcSprites.length);
+    } else if (!own) sprite.setTint(tint);
     this.npcSprites.push(sprite);
-    this.track(landmark, addGroundShadow(this, pos));
+    this.track(landmark, addGroundShadow(this, pos, { yOffset: NPC_FEET }));
     const at = this.tagAt(landmark, pos);
     const tag = this.track(
       landmark,

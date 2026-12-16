@@ -13,6 +13,7 @@ import { bakeTilesets } from "../art/tilesets";
 import { bakeTroll } from "../art/troll";
 import { bakeVolcanoDecor } from "../art/volcanoDecor";
 import { makeBattleBgs, makeTitleBg } from "../backdrops";
+import { bakeNpcSheets, preloadNpcSheets } from "../npcSheets";
 import { bakePixelFonts } from "../pixelText";
 import { preloadHeroLooks } from "../sheetLooks";
 import { bakeMonsterSheets, preloadMonsterSheets } from "../sheetMonsters";
@@ -47,6 +48,7 @@ export class BootScene extends Phaser.Scene {
     preloadSheets(this);
     preloadMonsterSheets(this);
     preloadVillagerSheets(this);
+    preloadNpcSheets(this);
     preloadHeroLooks(this);
   }
 
@@ -75,6 +77,8 @@ export class BootScene extends Phaser.Scene {
     bakeMonsterSheets(this);
     // and the townsfolk's walks, beside their grids'
     bakeVillagerSheets(this);
+    // and the town's keepers' stands, beside theirs
+    bakeNpcSheets(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);

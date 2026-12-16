@@ -229,6 +229,8 @@ export class DialogueBox {
   private charIndex = 0;
   private typing = false;
   private active = false;
+  // the name on the plate of the talk opened last (speaker)
+  private name = "";
   private pageSize = 1;
   private pageText = "";
   private touch = isTouchDevice();
@@ -418,7 +420,8 @@ export class DialogueBox {
     this.box.setVisible(true);
     this.text.setVisible(true);
     this.nameText.setVisible(Boolean(name));
-    this.nameText.setText(name ?? "");
+    this.name = name ?? "";
+    this.nameText.setText(this.name);
     this.namePlate.setSize(this.nameText.width + 2 * NAME_PAD_X, this.nameText.height + NAME_PAD_TOP).setVisible(this.nameText.visible);
     hideTouchButtons(this.scene, ["dpad"]);
 
@@ -629,6 +632,16 @@ export class DialogueBox {
 
   isActive(): boolean {
     return this.active;
+  }
+
+  /** The name on the open talk's plate ("" for none, or with the box shut): who speaks (npcSheets.ts NpcLife). */
+  speaker(): string {
+    return this.active ? this.name : "";
+  }
+
+  /** Whether the open talk's page is still typing. */
+  isTyping(): boolean {
+    return this.active && this.typing;
   }
 
   destroy(): void {
