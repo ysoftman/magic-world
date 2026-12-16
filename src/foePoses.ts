@@ -104,6 +104,8 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
   gildedImp: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // the SLIME's jackpot twin, its squash and its stretch
   goldSlime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
+  // its twin in lava, the same squash and stretch, its lunge a streak of flame
+  magmaSlime: { poses: ["idle2", "charge", "attack", "hurt"], blow: "leap" },
   // both fists over its head as it runs in (and for its MAUL's wind-up), its punch as it lands
   yeti: { poses: ["idle2", "charge", "attack", "hurt"], blow: "contact" },
   // reared up as it draws back (and for its FLAME SPIT's wind-up), lunging jaws first as it goes

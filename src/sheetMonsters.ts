@@ -21,6 +21,8 @@ import iceGolemFieldUrl from "./assets/sheets/iceGolemField.png";
 import iceGolemIconUrl from "./assets/sheets/iceGolemIcon.png";
 import kingFieldUrl from "./assets/sheets/kingField.png";
 import kingIconUrl from "./assets/sheets/kingIcon.png";
+import magmaSlimeFieldUrl from "./assets/sheets/magmaSlimeField.png";
+import magmaSlimeIconUrl from "./assets/sheets/magmaSlimeIcon.png";
 import mossGolemFieldUrl from "./assets/sheets/mossGolemField.png";
 import mossGolemIconUrl from "./assets/sheets/mossGolemIcon.png";
 import orcFieldUrl from "./assets/sheets/orcField.png";
@@ -101,6 +103,7 @@ const FIELD_URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpFieldUrl,
   gildedImp: gildedImpFieldUrl,
   goldSlime: goldSlimeFieldUrl,
+  magmaSlime: magmaSlimeFieldUrl,
   yeti: yetiFieldUrl,
   salamander: salamanderFieldUrl,
 };
@@ -125,6 +128,7 @@ const ICON_URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpIconUrl,
   gildedImp: gildedImpIconUrl,
   goldSlime: goldSlimeIconUrl,
+  magmaSlime: magmaSlimeIconUrl,
   yeti: yetiIconUrl,
   salamander: salamanderIconUrl,
 };

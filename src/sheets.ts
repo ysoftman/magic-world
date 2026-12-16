@@ -13,6 +13,7 @@ import heroFieldUrl from "./assets/sheets/heroField.png";
 import heroWalkUrl from "./assets/sheets/heroWalk.png";
 import iceGolemUrl from "./assets/sheets/iceGolem.png";
 import kingUrl from "./assets/sheets/king.png";
+import magmaSlimeUrl from "./assets/sheets/magmaSlime.png";
 import mossGolemUrl from "./assets/sheets/mossGolem.png";
 import orcUrl from "./assets/sheets/orc.png";
 import salamanderUrl from "./assets/sheets/salamander.png";
@@ -76,6 +77,7 @@ const URLS: Readonly<Record<string, string>> = {
   fireImp: fireImpUrl,
   gildedImp: gildedImpUrl,
   goldSlime: goldSlimeUrl,
+  magmaSlime: magmaSlimeUrl,
   yeti: yetiUrl,
   salamander: salamanderUrl,
 };

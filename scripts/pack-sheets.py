@@ -726,6 +726,43 @@ SHEETS: dict[str, dict] = {
         "scale": SLIME_BATTLE,
         "despill": True,
     },
+    # The MAGMA SLIME, the SLIME's twin in lava, drawn as the GOLDEN SLIME is
+    # (the same eight poses, the same layout) and at the SLIME's size: its
+    # texels at rest 8366 at one ratio, the SLIME's 8355, so set at its ratio,
+    # 107px tall and 113 wide with its rim (the SLIME 105 and 115). The
+    # volcano's packs have it (pack.ts FIELD_FOES): in one of five (FOE_XS,
+    # 108px apart) it is 5px into each neighbour at rest, the SLIME 7. Its
+    # head at rest at y 349 on the ground, 357 in a front row (FRONT_ROW_DROP)
+    # and 333 in a back row, far under the plates' 294; the tallest it gets in
+    # a fight is its rest with its breath (4px), its wind-up (charge, 85px)
+    # drawn up x1.1 at the cue.
+    # On a map at 5/21 it is 53px tall and 56 wide (the SLIME 52 and 57), its
+    # back 58 with its tip up (28px over the middle, 12 under the "!").
+    # `bare`: its side is drawn mid-hop, 41 sheet px over its row's line (the
+    # hurt's and the rage's) with two ticks under it for the landing, packed
+    # without them and on its own lowest row, as the GOLDEN SLIME's.
+    # `flat` for its lunge (attack): set on the feet in its lowest eighth, the
+    # tail it trails, its front went 64px further ahead than at rest in a cell
+    # 260px wide; centred on its span, the beads behind it included, 25 (180).
+    # `despill`: of the 17580 opaque texels within two of the empty, 4387 kept
+    # the sheet's blue by over 0.1; none with it. 7405 move by over 4 levels
+    # of 255, every one in that rim, its outline's (9, 2, 55) to (9, 2, 9) on
+    # average: its reds and yellows never have blue over red and green. The 58
+    # that stay blue, further in, are the sheet's own specks (16 in its rage,
+    # 14 in its side, 11 in its lunge). Its near-black outline keeps 40 from
+    # the volcano's floors (ASH_PALETTE, SCORCH_PALETTE) and the ABYSS's: at
+    # most 1.9% of a map frame's rim under it (its side on the scorch's dark),
+    # 0.5 two px deep, where the FIRE IMP's is 19.7 and the SALAMANDER's 15.1.
+    "magmaSlime": {
+        "file": "magma-slime.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "bare": ["side"],
+        "flat": ["attack"],
+        "scale": SLIME_BATTLE,
+        "despill": True,
+    },
     "yeti": {
         "file": "yeti.png",
         "cols": 4,
@@ -829,6 +866,7 @@ for _boss in ("king", "troll", "mossGolem", "flameDrake", "iceGolem"):
 # top of its hop (its grid's 26 would leave them 5 and 1). 63px tall on a map
 # at 2/9 and 70 wide with its wings.
 # The GOLDEN SLIME's as the SLIME's, its grid's (30 at its 5/21).
+# The MAGMA SLIME's as the SLIME's too, the grid it was drawn on (30 at 5/21).
 # The YETI's and the SALAMANDER's as their grids' (28, the YETI's feet 4px
 # over its texture's bottom, 30 at its 5/23, whole sheet px; 20, the
 # SALAMANDER's, 12px over): the yeti 61px tall on a map and its side 63, 7px
@@ -849,6 +887,7 @@ MONSTER_FEET = {
     "fireImp": 30,
     "gildedImp": 30,
     "goldSlime": 32,
+    "magmaSlime": 32,
     "yeti": 28,
     "salamander": 20,
 }

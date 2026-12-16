@@ -180,6 +180,13 @@ describe("blowPoses", () => {
     expect(blowPoses("goldSlime")).toEqual(blowPoses("slime"));
   });
 
+  test("the MAGMA SLIME as the SLIME: squashed for the draw-back alone, a streak of flame from the dash on", () => {
+    expect(POSED_FOES.magmaSlime?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
+    expect(POSED_FOES.magmaSlime?.poses).not.toContain("rage");
+    expect(POSED_FOES.magmaSlime?.blow).toBe("leap");
+    expect(blowPoses("magmaSlime")).toEqual(blowPoses("slime"));
+  });
+
   test("the YETI's punch as the MOSS GOLEM's: its fists up through the dash, thrown on contact", () => {
     expect(POSED_FOES.yeti?.poses).toEqual(["idle2", "charge", "attack", "hurt"]);
     expect(POSED_FOES.yeti?.blow).toBe("contact");
@@ -193,8 +200,9 @@ describe("blowPoses", () => {
   });
 
   test("a species with no poses as the default (holdPose does nothing for it)", () => {
-    expect(POSED_FOES.magmaSlime).toBeUndefined();
-    expect(blowPoses("magmaSlime")).toEqual(blowPoses("king"));
+    // every species has its sheet's poses now: a new one before its sheet comes
+    expect(POSED_FOES.newFoe).toBeUndefined();
+    expect(blowPoses("newFoe")).toEqual(blowPoses("king"));
   });
 });
 
