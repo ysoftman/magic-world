@@ -950,6 +950,89 @@ SHEETS: dict[str, dict] = {
         "despill": True,
         "refill": 0.25,
     },
+    # The PEDDLER (ui/Peddler.ts, in the fields; its grid npcs.ts
+    # NPC_PEDDLER_32), a row of four: a stand, its breath out, a blink and a
+    # word with the right hand up. The stand is 373 sheet px tall, the
+    # bandana's top to the boots (the others 369-370, the idle's head drawn
+    # 3-4 sheet px higher), so at 8/53 it stands 56.3px on a map (packed 56 in
+    # every frame), its grid's 28 cells and its card's art (28) at 2px. 2/13
+    # stands 57.4, 4/27 55.3; a ratio of 3 or 5 (3/20 56.0, 5/33 56.5) leaves
+    # no feet line 28px under an even cell's middle on a whole sheet px. Its
+    # cells 48x72 at a step of 8 (whole sheet px at 8/53, the feet line too),
+    # the feet 28px under the middle, where the grid NPCs' are. The sheet
+    # draws him mirrored from the grid: the potion in the hand on the left,
+    # the pack on the right.
+    # What a frame is centred on, from how far the face (its skin from the
+    # brows to the chin, matched across the frames), the bandana, the torso,
+    # the belt's buckle and the boots go from side to side over the four on a
+    # map (px), what of it the breath (idle to idle2) moves, and the boots
+    # off the cell's middle column:
+    #                       face  bandana  torso  buckle  boots  breath    boots off
+    #   the feet            0.31  0.38     0.60   0.75    0.81   0.04-0.63  -0.7..+0.1
+    #   body's box (`flat`) 0.34  0.76     0.07   0.16    0.27   0.02-0.75  -2.6..-2.3
+    #   the head (`head`)   0.41  0.08     0.71   0.86    0.94   0.06-0.94  -3.0..-2.1
+    # (the breath's least and most of those five.) On its body's box: the
+    # face sways as little as on the feet, and the torso, the buckle and the
+    # boots keep still, where on the feet they slide 0.4-0.6px at every
+    # breath: the idle's lowest eighth starts 7 sheet px further right (the
+    # left boot's toe), which moves the anchor and not the boots. The idle
+    # alone draws its head 2 (the face) to 5 (the bandana) sheet px right of
+    # the others', so the head, not the body, moves at a breath. The boots
+    # stand 2.3-2.6px left of the middle (the shadow is 40 wide); the field
+    # peddler does not turn to the hero, so no flip carries them across.
+    # Nothing is drawn beside a figure, so no `bare`.
+    # `refill` (see `refilled`): the potion's liquid is the magenta's own hue,
+    # (197, 68, 141) on average, 0.40-0.50 from it, so the key took 158-288
+    # of its 1027-1054 px a frame part way, 74-185 of them in holes closed by
+    # the glass; packed with the despill alone they showed the ground through
+    # the liquid (1-7 texels a frame under alpha 250). It takes back 586 px
+    # whole (583 in the potions, 2 of the bandana's knot in the word, 1 of
+    # a hair lock), none from under half alpha; packed, every potion texel is
+    # opaque. 0.35 sits between the gaps (a hair strand's in the blink 0.314,
+    # the knot's 0.210) and the potion (0.396 and over). Not `key_hue`: it
+    # would erase the potion (spill over 0.1 in its 1140-1180 px a frame).
+    # `despill`: of the 15107 opaque px within two of the empty, 6529 kept the
+    # sheet's magenta by over 0.1, none with it; 10608 move by over 4 levels,
+    # every one in that rim, (72, 5, 69) to (12, 5, 9) on average, 10033 of
+    # them the outline's blend (green under 20). Of the potion's liquid 57 of
+    # 2380 px move (22 grey, where it meets the glass's edge), of the
+    # bandana's red 7 of 59031; none of the eyes' blue, the skin, the white,
+    # the hair or the leather. Packed, 650 texels with magenta over 25 levels
+    # (197 of the 752 outer) to 116, none outer: the potion's own pink (22-26
+    # a frame, (195, 64, 134)) and a texel of the idle's crimson hair lock
+    # ((89, 17, 47); 40 px of the sheet's own (165, 38, 87) in the hair by the
+    # left cheek, past the despill's reach). The outline packs (33, 13, 15)
+    # by the median, (50, 13, 32) without the despill.
+    # Its ring (as the TRAVELER's) on the floors the four fields draw (their
+    # tile layers and floor images), times each scene's NightOverlay factor
+    # at 12:00 and 23:00 (the cave and the crater dim all day; lamps left
+    # out), on his spots (levels.ts *_PEDDLER_POS): the cave 54% by day and
+    # 84% at night (2px 28 and 51), the forest 3.8 and 37% (autumn's 2.8 and
+    # 35, none under its winter snow), the snow field none, the crater 15 and
+    # 56% (2px 4.7 and 29). A field's worst floor of those covering 1% of its
+    # ground or more: the cave's 0x312d2a 81% and 92%, the forest's 0x263f2a
+    # 23 and 76%, the crater's 0x2c2527 79% by day and 0x47291f 91% at night,
+    # the snow's 0x988c80 0.4%. The NPC sheets draw their outline a texel wide
+    # at their map size (7 sheet px here, the GUARD's and the ELDER's too),
+    # and the resize mixes it with what is inside it, where the cave's
+    # monsters draw theirs 2-4 texels wide and pack it near black: on his cave
+    # spot the SLIME, the GOBLIN and the BAT lose 11-15% by day and 26-32% at
+    # night, the hero's walk 11 and 24, his grid none. Outer texels that kept
+    # the darkest drawn px under them would lose 4.5 and 17% there (the
+    # crater's 0 and 8); not done, so he packs as the keepers do.
+    "peddlerNpc": {
+        "file": "npc-peddler.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "flat": ["idle", "idle2", "blink", "talk"],
+        "scale": (8, 53),
+        "step": 8,
+        "feet": 28,
+        "despill": True,
+        "refill": 0.35,
+    },
     "king": {
         "file": "king-slime.png",
         "cols": 4,
