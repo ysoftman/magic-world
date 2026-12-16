@@ -5,16 +5,16 @@ import {
   BLINK_GAP_MAX_MS,
   BLINK_GAP_MIN_MS,
   BLINK_MS,
+  BLINK_ON,
   BREATH_MAX_MS,
   BREATH_MIN_MS,
   blinkAt,
-  blinkPose,
   breathFrame,
   breathOf,
   NPC_FEET,
   NPC_FRAMES,
-  type NpcCut,
   type NpcId,
+  type NpcLook,
   nextBlinkGap,
   npcFrameAt,
   npcIdOf,
@@ -28,7 +28,7 @@ const LABELS = ["ELDER", "SHOP", "GUARD", "HUNTER", "GAMBLER", "ARENA", "BLACKSM
 const PACKED = packed as Record<string, { cell: number[]; foot: number; frames: string[] }>;
 
 // where the feet line of a look's texture lands under the sprite's y
-const feetUnder = (look: NpcCut, cell: readonly number[], foot: number): number => cell[1] - foot - look.originY * cell[1];
+const feetUnder = (look: NpcLook, cell: readonly number[], foot: number): number => cell[1] - foot - look.originY * cell[1];
 
 describe("a keeper's look", () => {
   test("a texture each of its four frames", () => {
@@ -135,6 +135,9 @@ describe("what a keeper shows", () => {
     // a blink run past its half's end is cut there
     expect(at({ time: 3990, blinkUntil: 4050 })).toBe("blink");
     expect(at({ time: 4010, blinkUntil: 4050 })).toBe("idle");
+    // either breath
+    expect(at({ time: 1000, blinkOn: null, blinkUntil: 1000 + BLINK_MS })).toBe("blink");
+    expect(at({ time: 3000, blinkOn: null, blinkUntil: 3000 + BLINK_MS })).toBe("blink");
   });
 
   test("still under reduced motion but for its talk", () => {
@@ -174,17 +177,28 @@ describe("where a blink falls", () => {
     expect(blinkAt(2050, 4000, 0, "idle2", 1)).toBe(2000 + last);
   });
 
+  test("in either half, clear of its turns, where its breath is either", () => {
+    expect(blinkAt(500, 4000, 0, null, 0.5)).toBe(500);
+    expect(blinkAt(2500, 4000, 0, null, 0.5)).toBe(2500);
+    expect(blinkAt(last + 1, 4000, 0, null, 0)).toBe(2000 + BLINK_CLEAR_MS);
+    expect(blinkAt(2050, 4000, 0, null, 0)).toBe(2000 + BLINK_CLEAR_MS);
+    expect(blinkAt(3990, 4000, 0, null, 1)).toBe(4000 + last);
+  });
+
   test("never sooner than due, never near a turn of the breath", () => {
     for (const [i] of IDS.entries()) {
       const { periodMs, phaseMs } = breathOf(i);
-      for (const on of ["idle", "idle2"] as const) {
+      for (const on of ["idle", "idle2", null] as const) {
         for (let due = 0; due < 20000; due += 37) {
           for (const roll of [0, 0.3, 0.999]) {
             const at = blinkAt(due, periodMs, phaseMs, on, roll);
             expect(at).toBeGreaterThanOrEqual(due);
-            expect(at - due).toBeLessThan(periodMs);
-            expect(breathFrame(at - BLINK_CLEAR_MS, periodMs, phaseMs)).toBe(on);
-            expect(breathFrame(at + BLINK_MS + BLINK_CLEAR_MS - 1, periodMs, phaseMs)).toBe(on);
+            expect(at - due).toBeLessThan(on ? periodMs : periodMs / 2);
+            // one breath from a beat before it to a beat after, its own where it has one
+            const breath = breathFrame(at, periodMs, phaseMs);
+            if (on) expect(breath).toBe(on);
+            expect(breathFrame(at - BLINK_CLEAR_MS, periodMs, phaseMs)).toBe(breath);
+            expect(breathFrame(at + BLINK_MS + BLINK_CLEAR_MS - 1, periodMs, phaseMs)).toBe(breath);
           }
         }
       }
@@ -192,25 +206,19 @@ describe("where a blink falls", () => {
   });
 });
 
-describe("the breath a blink was drawn on", () => {
-  // RGBA texels, `n` of them, `apart` of which differ from `base`
-  const texels = (n: number, apart: number[]): Uint8ClampedArray => {
-    const t = new Uint8ClampedArray(n * 4).fill(100);
-    for (const i of apart) t[i * 4 + 1] = 200;
-    return t;
-  };
-  const blink = texels(8, []);
-
-  test("the one it differs from least", () => {
-    expect(blinkPose(texels(8, [0, 1, 2]), texels(8, [5]), blink)).toBe("idle2");
-    expect(blinkPose(texels(8, [3]), texels(8, [0, 1, 2]), blink)).toBe("idle");
-  });
-
-  test("in on a tie, and a shade apart is none", () => {
-    expect(blinkPose(texels(8, [1]), texels(8, [6]), blink)).toBe("idle");
-    const shade = texels(8, []);
-    shade[1] = 120;
-    expect(blinkPose(texels(8, [1]), shade, blink)).toBe("idle2");
+describe("the breath a keeper blinks in", () => {
+  test("the BLACKSMITH's breath out alone, the rest either", () => {
+    expect(BLINK_ON).toEqual({
+      elder: null,
+      shop: null,
+      guard: null,
+      hunter: null,
+      gambler: null,
+      arena: null,
+      blacksmith: "idle2",
+    });
+    expect(sheetLook("blacksmith", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBe("idle2");
+    expect(sheetLook("elder", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBeNull();
   });
 });
 

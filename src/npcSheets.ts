@@ -7,7 +7,6 @@ import guardNpcUrl from "./assets/sheets/guardNpc.png";
 import hunterNpcUrl from "./assets/sheets/hunterNpc.png";
 import packed from "./assets/sheets/sheets.json";
 import shopNpcUrl from "./assets/sheets/shopNpc.png";
-import { texelsOf } from "./pixelart";
 import { frameOf, put, sourceKey } from "./sheets";
 
 // The town's fixed keepers (TownScene addNpc), from the sheets they were
@@ -23,9 +22,9 @@ import { frameOf, put, sourceKey } from "./sheets";
 //   off the packed cell's feet line (sheets.json `foot`), and a keeper's four
 //   frames share one cell, so one origin.
 // - It lives as it stands (NpcLife): it breathes, idle and idle2 by turns,
-//   blinks now and then, in the half of its breath its blink was drawn on
-//   (blinkPose), and wears `talk` while the talk that names it on its plate
-//   types a page. The OS's reduced-motion setting keeps it still
+//   blinks now and then, in the half of its breath its blink's face stands
+//   at (BLINK_ON), and wears `talk` while the talk that names it on its
+//   plate types a page. The OS's reduced-motion setting keeps it still
 //   but for that talk, as the battle's fighters keep still (BattleScene
 //   idleBob).
 
@@ -61,15 +60,43 @@ export const npcSheet = (id: NpcId): string => `${id}Npc`;
 /** The texture of a keeper's frame. */
 export const npcTexture = (id: NpcId, frame: NpcFrame): string => `${npcSheet(id)}-${frame}`;
 
-/** A keeper's packed frames: a texture a frame, and the sprite's origin down its texture. */
-export interface NpcCut {
+// The half of its breath a keeper's blink shows in, null for either. A
+// blink is drawn on a breath's pose; where the two poses' faces stand apart
+// and the blink's with one alone, a blink in the other half drops (or lifts)
+// the head and puts it back in 150ms. Its face's height in each packed frame
+// (map px, the sprite drawn 1:1): how far down the blink's top half (the head
+// and face, the rows over the idle figure's middle) best lies on each pose's,
+// the least squares over whole-row shifts, a parabola through the best three.
+// Either pose within 0.5px is one it fits. Blink under idle / under idle2,
+// then idle2 under idle:
+//   ELDER       0.02 /  0.03   (idle2 -0.02)  either
+//   SHOP       -0.03 / -0.03   (-0.02)        either
+//   GUARD      -0.02 / -0.06   (0.03)         either
+//   HUNTER      0.42 /  0.00   (0.41)         either (0.08 inside)
+//   GAMBLER     0.04 /  0.00   (0.04)         either
+//   ARENA       0.03 /  0.00   (0.03)         either
+//   BLACKSMITH  1.03 / -0.25   (1.36)         idle2
+// The BLACKSMITH's sheet draws the breath out and the blink crouched, the top
+// row 1px under idle's in both (4 to 5), so a blink in the idle half sank the
+// head 1px for 150ms. The face's skin centroid reads blinks low (a shut lid
+// is skin: the GAMBLER's 1.27 / 1.08 under, with the top row and head as
+// idle's), so not that. Measured off the packed pngs; a keeper's sheet packed
+// again is measured again.
+export const BLINK_ON: Readonly<Record<NpcId, BreathPose | null>> = {
+  elder: null,
+  shop: null,
+  guard: null,
+  hunter: null,
+  gambler: null,
+  arena: null,
+  blacksmith: "idle2",
+};
+
+/** How a keeper is drawn from its sheet: a texture a frame, the sprite's origin down its texture, and the half of its breath it blinks in (BLINK_ON). */
+export interface NpcLook {
   frames: Readonly<Record<NpcFrame, string>>;
   originY: number;
-}
-
-/** How a keeper is drawn from its sheet: its cut, and the half of its breath it blinks in (blinkPose). */
-export interface NpcLook extends NpcCut {
-  blinkOn: BreathPose;
+  blinkOn: BreathPose | null;
 }
 
 /**
@@ -77,45 +104,15 @@ export interface NpcLook extends NpcCut {
  * the four lacks. Its origin from its cell's height and the rows under its
  * feet line.
  */
-export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly number[], foot: number): NpcCut | null {
+export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly number[], foot: number): NpcLook | null {
   if (!NPC_FRAMES.every((frame) => frames.includes(frame))) return null;
   const height = cell[1];
   return {
     frames: Object.fromEntries(NPC_FRAMES.map((frame) => [frame, npcTexture(id, frame)])) as Record<NpcFrame, string>,
     // the feet line (`foot` rows over the cell's bottom) NPC_FEET under the sprite's y
     originY: (height - foot - NPC_FEET) / height,
+    blinkOn: BLINK_ON[id],
   };
-}
-
-// A blink is drawn on one of the two breaths, and shows in that half alone:
-// between the other one and it the head would jump. The BLACKSMITH's breath
-// out (idle2) and blink crouch, his face 1.4 texels under its idle's at the
-// blink (1.0 under the best match of its top half, 0.25 off idle2's), so a
-// blink in his idle half dropped his head and raised it in 150ms. The one
-// it was drawn on is the one it differs least from: its texels apart over
-// BLINK_DIFF in a channel, as packed (idle / idle2, the head's best shift
-// against each): ELDER 138 / 121 (both 0.0), SHOP 96 / 199, GUARD 126 / 283
-// (both 0.1), HUNTER 647 / 248 (0.4 / 0.0), GAMBLER 384 / 231, ARENA
-// 321 / 221 (both 0.0), BLACKSMITH 922 / 530 (1.0 / 0.25). So SHOP and
-// GUARD blink in, the rest out. Read off the frames as they bake, so a sheet
-// packed again picks its own.
-const BLINK_DIFF = 24;
-
-/** The breath a blink frame was drawn on: the one of `idle`, `idle2` (RGBA, one size) with fewer texels apart from `blink`, idle on a tie. */
-export function blinkPose(idle: ArrayLike<number>, idle2: ArrayLike<number>, blink: ArrayLike<number>): BreathPose {
-  const apart = (pose: ArrayLike<number>): number => {
-    let n = 0;
-    for (let i = 0; i < blink.length; i += 4) {
-      for (let c = 0; c < 4; c++) {
-        if (Math.abs(pose[i + c] - blink[i + c]) > BLINK_DIFF) {
-          n++;
-          break;
-        }
-      }
-    }
-    return n;
-  };
-  return apart(idle2) < apart(idle) ? "idle2" : "idle";
 }
 
 // the keepers whose sheet baked (bakeNpcSheets)
@@ -131,17 +128,13 @@ export function bakeNpcSheets(scene: Phaser.Scene): void {
   for (const id of IDS) {
     const sheet = npcSheet(id);
     const meta = PACKED[sheet];
-    const cut = meta && sheetLook(id, meta.frames, meta.cell, meta.foot);
-    if (!cut) continue;
+    const look = meta && sheetLook(id, meta.frames, meta.cell, meta.foot);
+    if (!look) continue;
     // not one put unless every one is there
-    const canvases = NPC_FRAMES.map((frame) => frameOf(scene, sheet, frame, null));
-    if (canvases.some((canvas) => !canvas)) continue;
-    const [idle, idle2, blink] = canvases.slice(0, 3).map((canvas) => canvas && texelsOf(canvas, 0, 0, canvas.width, canvas.height));
-    NPC_FRAMES.forEach((frame, i) => {
-      const canvas = canvases[i];
-      if (canvas) put(scene, cut.frames[frame], canvas);
-    });
-    baked.set(id, { ...cut, blinkOn: idle && idle2 && blink ? blinkPose(idle, idle2, blink) : "idle" });
+    const frames = NPC_FRAMES.map((frame) => [look.frames[frame], frameOf(scene, sheet, frame, null)] as const);
+    if (frames.some(([, canvas]) => !canvas)) continue;
+    for (const [key, canvas] of frames) if (canvas) put(scene, key, canvas);
+    baked.set(id, look);
   }
 }
 
@@ -190,26 +183,29 @@ export const nextBlinkGap = (roll: number): number => BLINK_GAP_MIN_MS + (BLINK_
 
 /**
  * When a blink due at `due` starts: then, if it falls in a half of the
- * breath `on` (its own, blinkPose) BLINK_CLEAR_MS clear of both its turns,
- * else `roll` (0..1) along where it would in the next such half (not at its
- * first point each time: the blinks put off would all come with the turn).
+ * breath `on` (its own, BLINK_ON; null for either) BLINK_CLEAR_MS clear of
+ * both its turns, else `roll` (0..1) along where it would in the next such
+ * half (not at its first point each time: the blinks put off would all come
+ * with the turn).
  */
-export function blinkAt(due: number, periodMs: number, phaseMs: number, on: BreathPose, roll: number): number {
+export function blinkAt(due: number, periodMs: number, phaseMs: number, on: BreathPose | null, roll: number): number {
   const half = periodMs / 2;
-  // how far into a half of `on` the breath is at `due`, and where in a half a blink may start
-  const into = (((due + phaseMs - (on === "idle" ? 0 : half)) % periodMs) + periodMs) % periodMs;
+  // a half of `on` comes once a breath, a half of either each half
+  const cycle = on ? periodMs : half;
+  // how far into such a half the breath is at `due`, and where in a half a blink may start
+  const into = (((due + phaseMs - (on === "idle2" ? half : 0)) % cycle) + cycle) % cycle;
   const [first, last] = [BLINK_CLEAR_MS, half - BLINK_CLEAR_MS - BLINK_MS];
   if (into >= first && into <= last) return due;
-  const start = due - into + (into < first ? 0 : periodMs);
+  const start = due - into + (into < first ? 0 : cycle);
   return start + first + roll * (last - first);
 }
 
-/** What a keeper's state shows at `time`: `talk` while it speaks, else a blink in its own breath (`blinkOn`), else its breath; still (no breath, no blink) under reduced motion. */
+/** What a keeper's state shows at `time`: `talk` while it speaks, else a blink in its own breath (`blinkOn`, null for either), else its breath; still (no breath, no blink) under reduced motion. */
 export function npcFrameAt(o: {
   time: number;
   periodMs: number;
   phaseMs: number;
-  blinkOn: BreathPose;
+  blinkOn: BreathPose | null;
   blinkUntil: number;
   talkUntil: number;
   still: boolean;
@@ -218,7 +214,7 @@ export function npcFrameAt(o: {
   if (o.still) return "idle";
   const breath = breathFrame(o.time, o.periodMs, o.phaseMs);
   // a frame late past its half's end, it is cut short rather than shown on the other breath
-  return o.time < o.blinkUntil && breath === o.blinkOn ? "blink" : breath;
+  return o.time < o.blinkUntil && (o.blinkOn === null || breath === o.blinkOn) ? "blink" : breath;
 }
 
 /** The talk open in the town: the name on its plate ("" for none) and whether its page is still typing. */
