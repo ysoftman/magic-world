@@ -680,6 +680,55 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The SHOP girl (TownScene; its grid npcs.ts NPC_SHOP_32), a row of four: a
+    # stand, its breath out, a blink and a word with a hand up. Every frame is
+    # 425 sheet px tall, hairband to shoes, so at 2/15 she stands 56.7px on a
+    # map (57 packed), her grid's 28 cells and her card's art (28) at 2px, 0.8
+    # of the hero's 71. 7/53 packs 57 too at a step of 14, 1/8 53; 3/23 and
+    # 5/38 (55 and 56) cannot leave the feet line 28px under an even cell's
+    # middle on a whole sheet px. Its cells 44x64 at a step of 4: as tall as
+    # the grid's texture, the feet 28px under the middle where the grid NPCs'
+    # are, the middle column on a whole sheet px (330 wide).
+    # What a frame is centred on, from how far the face (brow to chin, matched
+    # across the frames to a sheet px, 0.13px) moves from the idle's, how many
+    # texels the blink changes outside the eyes' rows, how far the face's skin
+    # goes from side to side over the four frames packed (px), and the shoes'
+    # middle off the cell's middle column:
+    #                         face moves     blink's  skin   shoes off the middle
+    #   the feet              blink 0.27px   216      0.46   0.0
+    #   body's box (`flat`)   talk 0.13px    19       0.26   0.9-1.2 to the left
+    #   the head (`head`)     none           21       0.13   0.5-0.8 to the left
+    # On the head: the hair and the hairband keep still with the face (they
+    # are drawn to sway in the breath out, 0.4px, whatever she is set on).
+    # `bare`: the talk draws a yellow "!" of three strokes 11 sheet px off the
+    # raised hand (2280 px), a speck it took; packed without it (a map draws
+    # no effects of its own), its box is the idle's width (306 sheet px for
+    # 358), the hand and the hair whole.
+    # `despill`: of the 14183 opaque px within two of the empty, 4853 kept the
+    # green by over 0.1, none with it; 8700 move by over 4 levels, every one in
+    # that rim, (2, 36, 1) to (2, 2, 1) by the median: none of the lavender
+    # band, the blue dress, the white apron or the skin. Packed, 251 texels with
+    # green over 25 levels (243 outer) to none. The 12 px further in that stay
+    # green (specks of 1-4 px by the hair's left and the shoes) are the sheet's
+    # own and go in the resize.
+    # Her ring (RGB 40) on the town's grass 0.0%, 2.3% at night (NIGHT_CAST),
+    # autumn's 0.0 and 2.7, snow 0.0. The most a drawn town floor takes is the
+    # road's dark speck (0x5e4c33): 2.5%, 4.8 at night (its 2px 0.5 and 3.0),
+    # where the outline, thin at 2/15, blends with her brown hair. (The path's
+    # darkest, 0x40331f, is in PATH_PALETTE but on no tile: 14 and 37%.)
+    "shopNpc": {
+        "file": "npc-shop.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "head": ["idle", "idle2", "blink", "talk"],
+        "bare": ["talk"],
+        "scale": (2, 15),
+        "step": 4,
+        "feet": 28,
+        "despill": True,
+    },
     "king": {
         "file": "king-slime.png",
         "cols": 4,

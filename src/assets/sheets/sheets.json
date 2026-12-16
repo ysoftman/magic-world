@@ -164,6 +164,12 @@
     "cols": 8,
     "frames": ["idle", "idle2", "blink", "talk"]
   },
+  "shopNpc": {
+    "cell": [44, 64],
+    "foot": 4,
+    "cols": 8,
+    "frames": ["idle", "idle2", "blink", "talk"]
+  },
   "king": {
     "cell": [240, 220],
     "foot": 20,
