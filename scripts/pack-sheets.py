@@ -637,6 +637,48 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The ARENA master (TownScene; its grid npcs.ts NPC_ARENA_32), a row of
+    # four: a stand, its breath out, a blink and a word with a hand up. Its
+    # stand is 413 sheet px tall, so at 8/57 it stands 58px on a map, as tall
+    # as its grid (29 cells, the 29 art px its card asked for), 39 wide for the
+    # grid's 40; 1/7 makes it 59, and 7/50 58 too in a cell of 42x84 (a step
+    # of 14). Its cells 48x72 at a step of 8 (a multiple of 8 is whole sheet
+    # px at 8/57, the feet line too), its feet 28px under the middle, where
+    # the grid NPCs' are.
+    # The four are drawn alike to a sheet px: on its feet (the default), its
+    # body's box or its head, the face, the body (45-80% of its height down)
+    # and the feet go 0.14px from side to side over the row, the eyes 0.25. On
+    # its feet the boots stand within 0.5px of the cell's middle column, the
+    # face (turned three quarters) 2.5px left of it. The cape's hem is the
+    # box's width in every frame, so the hand up moves nothing.
+    # `despill`: of the 17264 opaque px within two of the empty, 7814 kept the
+    # sheet's magenta by over 0.1, none with it; packed, 601 texels with
+    # magenta over 25 levels (484 of the 730 outer) to 58, none outer. The
+    # outline's blends move, (72, 5, 70) to (11, 5, 9) on average: none of the
+    # gold trim and blond hair (155570 px), 5 of the cape's blue (48619 with
+    # green over 25) and its violet blend into the outline (136, (107, 5, 145)
+    # to (5, 5, 43)); none turns green. The 58 left, further in, (82, 38, 74),
+    # are its own purple: the cape's lining by the legs and the belt beside
+    # the buckle. The arc beside the hand up is the sheet's own thin dark line
+    # drawn into the magenta (82-150 red and blue, 1-4 green); it goes dark as
+    # the outline does.
+    # Its hair's outline is 3-4 sheet px, half a texel at 8/57 (1/7 alike),
+    # so the hair's rim packs brown ((97, 63, 39) where it meets the ground):
+    # it loses 20% of its ring (RGB 40) on autumn's grass at night, 2.9% by
+    # day, 26% and 48% on the town path's darkest speck (0x40331f), its 2px
+    # 1.0, 4.5 and 10.8%; on the town's grass it stands on 0.4% and under, on
+    # snow none.
+    "arenaNpc": {
+        "file": "npc-arena.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "scale": (8, 57),
+        "step": 8,
+        "feet": 28,
+        "despill": True,
+    },
     # The HUNTER (TownScene; its grid npcs.ts NPC_HUNTER_32), a row of four: a
     # stand, its breath out, a blink and a word with a hand up. Its stand is
     # 379 sheet px tall, hood to boots with the bow (the breath and the blink

@@ -158,6 +158,12 @@
     "cols": 8,
     "frames": ["idle", "idle2", "blink", "talk"]
   },
+  "arenaNpc": {
+    "cell": [48, 72],
+    "foot": 8,
+    "cols": 8,
+    "frames": ["idle", "idle2", "blink", "talk"]
+  },
   "hunterNpc": {
     "cell": [52, 64],
     "foot": 4,
