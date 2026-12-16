@@ -21,22 +21,28 @@ import {
   YETI_PALETTE,
 } from "./monsters";
 
-// The monsters as the battle draws them (battleHd.ts), all but the bosses and
-// the giant (art/hdBosses.ts): grids of 64 cells drawn a texel a cell
-// (makeTexture's px 1), so their textures are the 64px of the 32-cell art
-// they stand for, and the battle's 2x makes a cell 2px on screen, the field's
-// density, where the 32-cell art was 4px there. Each is baked under the art's
-// key and "@hd" with the art's own palette, every variant its grid carries
-// (the golden and magma slimes, the cursed goblin, the silver wasp, the
-// aurora moth, the gilded imp) too; no palette gained a key.
+// The monsters' battle pictures for when their sprite sheets do not load, all
+// but the bosses and the giant (art/hdBosses.ts). Every one has a sheet: these
+// bake first (BootScene), then sheets.ts bakeSheets puts the sheet's resting
+// frame in their place under "<key>@hd", its body under "<key>@body", and
+// adds the poses ("<key>@hd-<pose>"), so a battle draws a grid here only where
+// that sheet, or its resting frame, did not load. They are grids of 64 cells
+// drawn a texel a cell (makeTexture's px 1), so their textures are the 64px
+// of the 32-cell art they stand for, and the battle's 2x (battleHd.ts) makes
+// a cell 2px on screen, the field's density, where the 32-cell art was 4px
+// there. Each is baked under the art's key and "@hd" with the art's own
+// palette, every variant its grid carries (the golden and magma slimes, the
+// cursed goblin, the silver wasp, the aurora moth, the gilded imp) too; no
+// palette gained a key.
 //
 // Each is a 32-cell grid's layout doubled, a cell (x, y) there the cells
 // (2x..2x+1, 2y..2y+1) here: the bounding box, the lowest row and the centre
 // are where they are there, so the shadow, a flier's lift and the status
-// sheets fit. That grid is the one the battle reads the body from
+// sheets fit. That grid is the one the battle then reads the body from
 // (battleHd.ts battleSource): the first sheet's own under "<key>@body" (the
 // *_BODY_32 grids, art/monsters.ts) for the slimes, the goblins, the WOLF and
-// the BAT, whose field art is now the second sheet's; <key>'s for the rest.
+// the BAT, whose field grid is the second sheet's; for the rest their field
+// grid, baked again under "<key>@body" (a map sheet's frame takes <key>).
 //
 // The slimes, the goblins, the WOLF and the BAT are the first sprite sheet's
 // monsters (art/monsters.ts) at about the sheet's own dot: the goblin and the
