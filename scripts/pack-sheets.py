@@ -457,6 +457,47 @@ SHEETS: dict[str, dict] = {
         "feet": 30,
         "despill": True,
     },
+    # The FISHER's walks (ui/Villagers.ts), laid out as the hero's walk sheet
+    # (WALK). Its stand toward the camera is 196 sheet px tall (the back's 200,
+    # the right's 194), so at 2/7 it stands 56px on a map, as tall as the
+    # townsfolk's grid, 0.79 of the hero's 71 (at the hero's 5/14 it would be
+    # as tall as the hero). Its cells 50x80, the feet 28px under the middle,
+    # where the grid villagers' are.
+    # Its left row is not packed (`only`; the game mirrors the right): turned
+    # as the right is (the face 0.03-0.05 of the height toward the way it
+    # walks in both, the mirrored stand's outline 0.92 alike, as much as two
+    # of the right's steps), it stands 4.5% taller (201.3 sheet px on average
+    # for 192.7, 1.03-1.06 a step), 2px on a map, its feet line over 7 sheet
+    # px for 3.
+    # What a frame is centred on, from how far the head, the face, the red
+    # neckerchief and the feet go from side to side over a row's seven frames
+    # on a map (px; up's face is not drawn):
+    #            body's box (`flat`)  the feet          the head (`head`)
+    #   down     0.3 0.7 2.2 0.9      0.8 0.8 2.0 0.0   0.0 0.6 2.1 0.8
+    #   up       0.1  -  0.7 0.9      0.7  -  1.1 0.0   0.0  -  0.7 0.7
+    #   right    0.4 0.6 1.4 3.3      3.3 3.2 3.3 0.0   0.0 0.5 1.7 3.3
+    # A sheet px is 0.29px here, so down's three are alike: down and up on the
+    # head as the hero's, the right on its body's box (its feet then 0.4-3.7px
+    # behind the middle, mid-stride). The hat's yellow sways 2px whatever a
+    # frame is centred on, as drawn, and leaves the head's middle where it is
+    # (the face within 0.6px of it). The despill takes the green out of the
+    # dark outline alone (packed, 1510 rim texels over 25 levels green to none,
+    # (6, 31, 3) to (6, 5, 3) on average): the hat's yellow and the jacket's
+    # white keep their colour, the 29 and 3 texels of them on the rim too.
+    "fisherWalk": {
+        "file": "fisher-walk.png",
+        "cols": 7,
+        "rows": 4,
+        "names": WALK,
+        "ground": "row",
+        "head": WALK_HEAD,
+        "flat": WALK_SIDE,
+        "only": WALK_HEAD + WALK_SIDE,
+        "scale": (2, 7),
+        "step": 10,
+        "feet": 28,
+        "despill": True,
+    },
     "king": {
         "file": "king-slime.png",
         "cols": 4,
