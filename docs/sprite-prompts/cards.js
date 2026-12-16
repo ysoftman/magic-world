@@ -75,8 +75,8 @@
 // every pose and every way the character walks, at one go; a tool that turns
 // one character to eight directions follows neither the layout nor the poses,
 // so the page has no second prompt for one), its settings in `smeta`; `ref`,
-// the picture attached first (ref/<id>.png unless given); `style`, a
-// received sheet attached second for the drawing
+// the picture attached first (an explicit path to a sheet in art-src/sheets);
+// `style`, a received sheet attached second for the drawing
 // style, the size and the pixel density (`twin`: for the body itself, the
 // card's character the same one in other colours; `styleLabel`: what the page
 // calls it, where it is attached for something else); `have`, the received
@@ -220,8 +220,8 @@ window.SPRITE_CARDS = (() => {
     },
   };
   // A character beside its IMAGE 2's figure, by their old heights (`art`: art
-  // px of the battle grid, the figure in ref/<id>.png; a map grid's px are two
-  // of them): its height on the sheet to the nearest 10, the art pixels it is
+  // px of the battle grid; a map grid's px are two of them): its height on the
+  // sheet to the nearest 10, the art pixels it is
   // drawn tall, its height on the screen at that sheet's ratio, and the words
   // for it.
   const sized = (art, like) => round10((art / like.art) * like.h);

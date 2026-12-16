@@ -420,11 +420,11 @@
           <div>
             <b class="px">1 ATTACH</b>
             <p>
-              카드 왼쪽의 그림 1(캐릭터 디자인)과 그림 2(같은 게임의 받은 시트:
-              그림체·크기·픽셀 밀도 기준, 변종은 같은 몸의 원종 시트)를 이
-              순서로 생성기에 첨부합니다. 파일은
-              <code>docs/sprite-prompts/ref/</code> 와
-              <code>art-src/sheets/</code> 에 있습니다.
+              카드에 표시된 그림을 위에서부터 생성기에 첨부합니다. 기존 캐릭터의
+              그림 1은 받은 원본 시트이고, 그림 2가 있으면 새 시트의
+              그림체·크기·픽셀 밀도 기준 또는 변종의 원종 시트입니다. 모든
+              그림은
+              <code>art-src/sheets/</code> 의 원본을 직접 참조합니다.
             </p>
           </div>
           <div>
@@ -600,8 +600,8 @@
     <script>
       {
         const cards = window.SPRITE_CARDS;
-        // the picture attached first: a card's own, or its received sheet
-        const refSrc = (c) => c.ref || `ref/${c.id}.png`;
+        // the first picture is an explicit source path in cards.js
+        const refSrc = (c) => c.ref;
         // a received sheet (art-src/sheets), not a small game picture
         const isSheet = (src) => src.startsWith("../");
         // a path from this page's folder as a path in the repository
