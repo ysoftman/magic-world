@@ -68,6 +68,34 @@
       "right6"
     ]
   },
+  "farmerWalk": {
+    "cell": [42, 68],
+    "foot": 6,
+    "cols": 8,
+    "frames": [
+      "down0",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "up0",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "left0",
+      "left1",
+      "left2",
+      "left3",
+      "left4",
+      "left5",
+      "left6"
+    ]
+  },
   "fisherWalk": {
     "cell": [50, 80],
     "foot": 12,

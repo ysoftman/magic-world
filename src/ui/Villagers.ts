@@ -3,14 +3,16 @@ import { GameState, nightFactor, type QuestState } from "../gameState";
 import { type MonsterZone, SOLID, T_SOIL, T_TALL, TILE } from "../levels";
 import { addGroundShadow, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { VILLAGER_FEET, type VillagerKey, type VillagerWalk, type VillagerWay, villagerWalk } from "../villagerSheets";
 
 // A slow stroll: the hero walks at 240px/s, a villager at a fifth of that.
+// Its pictures, and how fast they step, are its walk's (villagerSheets.ts):
+// a sheet's six steps where it has one, the grids' two where not.
 const SPEED = 48;
 const WAIT_MIN = 1500;
 const WAIT_MAX = 4000;
 // how far (in BFS steps) one stroll goes once a villager is inside its area
 const STROLL_MAX = 5;
-const FRAME_MS = 200;
 const FADE_MS = 600;
 // same radius tryTalk() uses
 const TALK_RADIUS = 120;
@@ -24,11 +26,14 @@ const LABEL_SIZE = 5;
 const LABEL_H = LABEL_SIZE * 4 * 1.3;
 const LABEL_DY = 48;
 const LABEL_MARGIN = 8;
-// the figure's opaque box on its 64px frame (32-cell art at 2px: columns
-// 5..26, rows 1..29 in every frame, the side's mirror too), centred on the
-// sprite
+// The figure's opaque box, centred on the sprite, round every picture it
+// may wear: the grids' (32-cell art at 2px: columns 5..26, rows 1..29 of
+// 64, x -22..+22 and y -30..+28, the side's mirror too) and the sheets'
+// (villagerSheets.ts, their faintest edge texels too: x -21..+21 and y
+// -32..+30, the TRAVELER's veil and the FARMER's hair 32px over the middle,
+// every sheet's feet on the line 28 under it).
 const BODY_W = 44;
-const BODY_H = 58;
+const BODY_H = 64;
 
 export interface Rect {
   x: number;
@@ -40,7 +45,7 @@ export interface Rect {
 type Hint = { lines: string[]; when?: (q: QuestState) => boolean };
 
 export interface VillagerDef {
-  key: "farmer" | "fisher" | "traveler";
+  key: VillagerKey;
   name: string;
   color: string;
   // tile rect (inclusive) the villager strolls in by day
@@ -214,9 +219,11 @@ function pathFrom(dist: number[][], tx: number, ty: number): Array<[number, numb
   return path;
 }
 
-// which way a villager faces: its front, its back, or side on (the art looks
-// right; the sprite flips for the left)
+// which way a villager faces: its front, its back, or side on (`left` for
+// which side: its walk has the pictures, a sheet's own row for that side or
+// its other side flipped, villagerSheets.ts)
 type Facing = "down" | "up" | "side";
+const wayOf = (w: { dir: Facing; left: boolean }): VillagerWay => (w.dir === "side" ? (w.left ? "left" : "right") : w.dir);
 
 // the way a step (or a look) by (dx, dy) faces: side on when it goes more
 // across than up or down; none for no move at all
@@ -228,6 +235,7 @@ function facing(dx: number, dy: number): { dir: Facing; left: boolean } | null {
 
 interface Walker {
   def: VillagerDef;
+  walk: VillagerWalk;
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
   label: PixelText;
@@ -275,8 +283,10 @@ export class Villagers {
       const [sx, sy] = dark ? [def.home.tx, def.home.ty] : spots[Math.floor(Math.random() * spots.length)];
       const x = sx * TILE + TILE / 2;
       const y = sy * TILE + TILE / 2;
-      const sprite = scene.add.sprite(x, y, `villager-${def.key}-down-idle`).setDepth(10);
-      const shadow = addGroundShadow(scene, sprite);
+      const walk = villagerWalk(def.key);
+      // its feet VILLAGER_FEET under (x, y), whatever its picture's size
+      const sprite = scene.add.sprite(x, y, walk.ways.down.stand).setOrigin(0.5, walk.originY).setDepth(10);
+      const shadow = addGroundShadow(scene, sprite, { yOffset: VILLAGER_FEET });
       const label = scene.add
         .pixelText(x, villagerLabelY(y), def.name, retroStyle(LABEL_SIZE, def.color))
         .setStroke("#1a1028", 4)
@@ -289,6 +299,7 @@ export class Villagers {
       }
       this.walkers.push({
         def,
+        walk,
         sprite,
         shadow,
         label,
@@ -352,7 +363,7 @@ export class Villagers {
       const near = w.sprite.visible && Math.hypot(hero.x - w.sprite.x, hero.y - w.sprite.y) <= TALK_RADIUS;
       w.label.setVisible(near && !w.fading);
       if (near) w.label.setPosition(villagerLabelX(w.sprite.x, this.mapW), villagerLabelY(w.sprite.y));
-      w.shadow.setPosition(w.sprite.x, w.sprite.y + 28);
+      w.shadow.setPosition(w.sprite.x, w.sprite.y + VILLAGER_FEET);
     }
   }
 
@@ -403,16 +414,15 @@ export class Villagers {
     const face = facing(dx, dy);
     if (face) Object.assign(w, face);
     w.frameTime += delta;
-    if (w.frameTime >= FRAME_MS) {
-      w.frameTime = 0;
-      w.frame = 1 - w.frame;
-    }
+    const steps = w.walk.ways[wayOf(w)].steps.length;
+    for (; w.frameTime >= w.walk.frameMs; w.frameTime -= w.walk.frameMs) w.frame = (w.frame + 1) % steps;
     this.show(w, w.frame);
   }
 
-  // the frame for the way it faces: a step (0, 1) or standing
+  // the picture for the way it faces: a step of its walk, or standing
   private show(w: Walker, frame: number | "idle"): void {
-    w.sprite.setTexture(`villager-${w.def.key}-${w.dir}-${frame}`).setFlipX(w.dir === "side" && w.left);
+    const way = w.walk.ways[wayOf(w)];
+    w.sprite.setTexture(frame === "idle" ? way.stand : way.steps[frame % way.steps.length]).setFlipX(way.flip);
   }
 
   // a short walk to another cell of its own area; from outside the area (just

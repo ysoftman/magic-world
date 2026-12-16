@@ -18,6 +18,7 @@ import { preloadHeroLooks } from "../sheetLooks";
 import { bakeMonsterSheets, preloadMonsterSheets } from "../sheetMonsters";
 import { bakeSheets, preloadSheets } from "../sheets";
 import { bakeCraftedGear } from "../ui/Blacksmith";
+import { bakeVillagerSheets, preloadVillagerSheets } from "../villagerSheets";
 
 // The art is in src/art/, a file an area: tiles.ts (the terrain) and
 // tilesets.ts (the tilesets and their skins), hero.ts, npcs.ts, monsters.ts
@@ -45,6 +46,7 @@ export class BootScene extends Phaser.Scene {
   preload(): void {
     preloadSheets(this);
     preloadMonsterSheets(this);
+    preloadVillagerSheets(this);
     preloadHeroLooks(this);
   }
 
@@ -71,6 +73,8 @@ export class BootScene extends Phaser.Scene {
     bakeSheets(this);
     // and their map pictures and bestiary icons, over their grids'
     bakeMonsterSheets(this);
+    // and the townsfolk's walks, beside their grids'
+    bakeVillagerSheets(this);
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);
