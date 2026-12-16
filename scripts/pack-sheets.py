@@ -642,6 +642,53 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The ELDER (TownScene addNpc, npcSheets.ts), a row of four: a stand
+    # (idle), its breath out (idle2), a blink and a word (talk: the mouth open,
+    # the free hand raised). Its stand is 379 sheet px tall, the hair's top to
+    # the boots (the staff's curl 37 under it), so at 2/13 it stands 58.3px on
+    # a map, the 29 art px its card asked for and its grid's 58 (NPC_ELDER_32,
+    # rows 1..29 at 2px); 3/20 is 56.9, 5/33 57.4. Its cells 56x64 at a step
+    # of 4 (at 2 the feet line can fall half a sheet px off), the feet 28px
+    # under the middle, where its grid's were (its shadow, npcSheets.ts
+    # NPC_FEET), its top 30px over it as the grid's.
+    # The four are one figure set in the sheet's four quarters (443.5 sheet px
+    # apart, each within 0.5 of it): the eyes, the mouth and the raised hand
+    # change, and the redrawing's own noise along every line. What a frame is
+    # centred on, from how far the face (the eyes to the beard), the head with
+    # its hair and the torso sit off the stand's in idle2, blink and talk
+    # (sheet px, each part's best match; a sheet px is 0.15px here):
+    #            face      head+hair   torso
+    #   head     1 0 0     1 1 0       0 1 0
+    #   feet     0 2 0     0 1 0       1 1 0
+    #   flat     1 1 13    1 0 13      0 0 13    (talk's hand widens its box)
+    # On the head (`head`): packed, the head within 0.1 texel of the stand's,
+    # the torso 0.2. idle2's breath out moves 31 of the stand's 1906 texels by
+    # over 30 of 255, most of them in the eyes' rows: the shoulders the card
+    # asked to drop do not, on a map.
+    # `despill`: of the 17233 opaque px within two of the empty, 5682 kept the
+    # sheet's green by over 0.1; none with it. 9231 move by over 4 levels of
+    # 255, every one in that rim, (4, 53, 4) to (4, 5, 4) on average: none of
+    # the 41990 white of the hair and beard or the 67457 purple of the robe
+    # (none of either on the rim). The 133 that stay green further in, specks
+    # of 1-22 px in the hair's gaps and by the staff hand, are the sheet's own.
+    # The outline packs near black (9, 8, 7 by the median) and loses 1.9% of
+    # its ring (RGB 40 off the ground right behind it, on screen) on the
+    # town's grass by day, 10.7% at night, 3.9 and 19.7% on autumn's, 0.5% on
+    # snow; its 2px 0.0, 3.9, 0.5, 10.6 and 0.0%. On its spot the hero loses
+    # 11.7, 19.8 and 26.2% by day, at night and on autumn's at night, its grid
+    # 0, 0 and 16.9%.
+    "elderNpc": {
+        "file": "npc-elder.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "head": ["idle", "idle2", "blink", "talk"],
+        "scale": (2, 13),
+        "step": 4,
+        "feet": 28,
+        "despill": True,
+    },
     # The ARENA master (TownScene; its grid npcs.ts NPC_ARENA_32), a row of
     # four: a stand, its breath out, a blink and a word with a hand up. Its
     # stand is 413 sheet px tall, so at 8/57 it stands 58px on a map, as tall
