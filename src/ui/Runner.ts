@@ -82,9 +82,10 @@ const ALARM_MS = 700;
 // faceRoamer, kept to that judgement here so the two can be made one):
 // `<key>-down` (its front) going down, `<key>-up` (its back) going up,
 // `<key>-side` or else `<key>` to the side, mirrored going right (the art
-// faces left). One drawn from its sprite sheet (sheetMonsters.ts) has a side
-// and a back and `<key>` is its front; a grid's has a `-down` at most
-// (the CURSED GOBLIN's), and what it lacks, or has at another size than
+// faces left). Every runner is drawn from its sprite sheet (sheetMonsters.ts):
+// it has a side and a back and `<key>` is its front. Where a sheet did not
+// load its grid stays, which has a `-down` at most (the CURSED GOBLIN's: a
+// sheet's bake removes it), and what it lacks, or has at another size than
 // `<key>` (the hit box and the hop are set by it), stays `<key>`, mirrored by
 // its heading's sideways part. Between a side and a front or back the other
 // axis must lead by TURN; it changes only when it moves, and stood still

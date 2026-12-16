@@ -28,7 +28,7 @@ import {
 // density, where the 32-cell art was 4px there. Each is baked under the art's
 // key and "@hd" with the art's own palette, every variant its grid carries
 // (the golden and magma slimes, the cursed goblin, the silver wasp, the
-// aurora moth) too; no palette gained a key.
+// aurora moth, the gilded imp) too; no palette gained a key.
 //
 // Each is a 32-cell grid's layout doubled, a cell (x, y) there the cells
 // (2x..2x+1, 2y..2y+1) here: the bounding box, the lowest row and the centre
