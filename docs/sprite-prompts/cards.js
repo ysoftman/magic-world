@@ -278,7 +278,7 @@ window.SPRITE_CARDS = (() => {
   // outline: the generators draw that next to black on any background (on
   // green 2 to 7 of 255 a channel; on blue and on magenta a navy, its blue
   // about 20), and no line asks for a harder edge: the rim that blends into
-  // the background came on all thirty-three sheets that have one (pack-sheets.py
+  // the background came on all thirty-four sheets that have one (pack-sheets.py
   // takes its colour out, `despill`).
   // The gaps: `despill` reaches 2 px in from the empty, and a gap inside a
   // figure that came in another green than the background's stays in the
@@ -380,10 +380,11 @@ window.SPRITE_CARDS = (() => {
   const HERO_STYLE =
     "IMAGE 2 (attached) is the hero's walking sheet from the same game. Follow its drawing style, its pixel density, its dark outline and its shading, and give this character the hero's body plan and proportions. Do not copy the hero.";
 
-  // A town NPC stands in one place facing the camera. The town's seven came
-  // so (the head comment) and stand on their own sheets now (`have`, each at
-  // its own `map` ratio, the one that stands it as tall as its old grid; a
-  // mark drawn beside a frame left off); a new one is asked this way.
+  // A town NPC stands in one place facing the camera. The town's seven and
+  // the field's PEDDLER came so (the head comment) and stand on their own
+  // sheets now (`have`, each at its own `map` ratio, the one that stands it
+  // as tall as its old grid; a mark drawn beside a frame left off); a new one
+  // is asked this way.
   function npc(c) {
     const like = LIKE.walk;
     const h = c.h ?? sized(c.art * 2, like);
@@ -1168,14 +1169,21 @@ window.SPRITE_CARDS = (() => {
       look: "the blacksmith: a tan cloth cap, a full red-brown beard, grey sleeves over bare forearms, a leather apron to the knees, a hammer in his right hand, a work glove on the left",
       note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(한 줄 네 칸: 서 있기, 숨 내쉬기, 눈 감기, 말하기). 요청(약 190px)의 두 배쯤인 서 있는 키 약 408px 로 와서 옛 그림 키가 되는 맵 4/29 로 넣었습니다(맵 56px). 초록 배경을 요청했는데 자홍으로 왔습니다. 숨 내쉬기·눈 감기 칸이 웅크린 자세로 와서(얼굴이 서 있기보다 1.4px 아래) 게임은 숨을 내쉬는 동안에만 깜빡입니다. 다시 뽑으면 네 칸의 얼굴·몸이 같은 자리·크기인지, 말하기 칸 곁에 '!' 같은 표시가 없는지 봅니다.",
     }),
+    // Asked on magenta, it came on magenta, the key took part of its potion
+    // (taken back, `refill`: pack-sheets.py peddlerNpc), and it came the old
+    // grid's mirror image (ui/Peddler.ts turns the two the opposite ways)
     npc({
       id: "peddler",
       ko: "떠돌이 상인",
       en: "PEDDLER",
       art: 28,
+      have: `${SHEETS}npc-peddler.png`,
+      h: 373,
+      map: 8 / 53,
       bg: "#FF00FF",
       held: "pack and the potion bottle",
       look: "the travelling peddler, a boy: a red bandana knotted at the side, brown hair, a brown tunic, a big pack on his back, a small potion bottle in his left hand",
+      note: "받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다(한 줄 네 칸: 서 있기, 숨 내쉬기, 눈 감기, 말하기). 요청(약 190px)의 두 배쯤인 서 있는 키 약 373px 로 와서 옛 그림 키가 되는 맵 8/53 으로 넣었습니다(맵 56px). 물약이 자홍과 같은 색조라 키에 일부 지워졌고 패커 refill 이 되돌립니다. 옛 그림과 좌우 반대로(물약이 왼쪽, 짐이 오른쪽) 와서 게임은 영웅 쪽으로 돌 때 옛 그림과 반대로 뒤집습니다. 숨 내쉬기 칸에서 머리가 반 px 가라앉고 눈 감기 칸이 그 자세로 와서 숨을 내쉬는 동안에만 깜빡입니다. 다시 뽑으면 네 칸의 얼굴·몸이 같은 자리·크기인지, 말하기 칸 곁에 '!' 같은 표시가 없는지 봅니다.",
     }),
     // Its right row came squat (193 sheet px where the others stand 196 to
     // 205), so the game packs the left and mirrors it for the right

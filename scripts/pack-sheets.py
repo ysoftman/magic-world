@@ -979,7 +979,8 @@ SHEETS: dict[str, dict] = {
     # alone draws its head 2 (the face) to 5 (the bandana) sheet px right of
     # the others', so the head, not the body, moves at a breath. The boots
     # stand 2.3-2.6px left of the middle (the shadow is 40 wide); the field
-    # peddler does not turn to the hero, so no flip carries them across.
+    # peddler turns to the hero, a flip that carries them 3-5px across, all
+    # inside the shadow, so they stay.
     # Nothing is drawn beside a figure, so no `bare`.
     # `refill` (see `refilled`): the potion's liquid is the magenta's own hue,
     # (197, 68, 141) on average, 0.40-0.50 from it, so the key took 158-288

@@ -537,6 +537,7 @@ PEDDLER 는 `econDay` 해시로 열린 필드 한 곳(`peddlerRegion`)에 서서
 - 새 필드 씬: 제단 다음에 `if (Peddler.here(region)) new Peddler(...)`, 자리를 `keep`·러너 `walls` 에(없는 날에도), 미니맵 청록
   네모는 `Peddler.here(region)` 일 때만.
 - 일지 왼쪽 첫 줄 `PEDDLER: VOLCANO`(x 84..340, y 10..26). 지역 이름 7글자, 물건 라벨 13글자까지. 자리는 맵 가운데 쪽 길가(원판 밖)다.
+- 그림은 서 있는 NPC 시트(`peddlerNpc`)이고 숨·깜빡임·`talk`·그림자·영웅 쪽으로 돌기는 "스프라이트 시트" 절의 PEDDLER 항목이다.
 
 ## 필드 봉인 (`src/seals.ts`, `src/ui/Seal.ts`)
 
@@ -750,8 +751,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   가로 잔물결)는 `keepBlocky(...)` 를 격자 정의 뒤 파일 최상위에 둔다(앞에 두면 TDZ 로 부팅이 죽는다).
 - 32칸(보스·거인 48칸) 격자와 지형·소품·랜드마크는 Scale2x 없이 ART_PX 로 굽는다. 2px 라고 바닥 무늬를 촘촘히 하지 않는다.
 - 영웅은 2등신 치비이고 이동 시트에서 다시 뽑았다(2026-12-04: 머리를 눌러 52%, 옆걸음은 시트의 달리기, 칼은 그림에 없음). 서
-  있는 NPC 와 마을 사람의 격자(둘 다 시트가 안 불릴 때만 쓰고, 시트가 없는 PEDDLER 만 늘 쓴다)는 아직 예전 몸 설계(2026-11-27)라
-  머리카락 폭·몸 폭·3/4 얼굴이 다르다. 장비 쥠점은 `GEAR_LAYOUT` 이다.
+  있는 NPC 와 마을 사람의 격자(둘 다 시트가 안 불릴 때만 쓴다)는 아직 예전 몸 설계(2026-11-27)라 머리카락 폭·몸 폭·3/4 얼굴이
+  다르다. 장비 쥠점은 `GEAR_LAYOUT` 이다.
 - 공유 격자(`SLIME_32`·`GOBLIN_32`)에 문자를 더하면 쓰는 팔레트 전부에 키를 넣는다. 희귀 변종은 tint 대신 전용 팔레트,
   보스·거인은 전용 격자다(키운 고블린 격자는 '큰 고블린'으로 읽혔다). 크게 그릴 때는 배율이 아니라 칸 수를 늘리고, 64px
   텍스처를 가정하던 곳(`addRoamer` 히트박스, `BestiaryUI` 아이콘 배율)은 텍스처 폭에 맞춘다. 시트 칸은 격자 크기가 아니라
@@ -778,11 +779,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - `--only 키[,키...]` 는 그 키와 `<키>Field`·`<키>Icon` 만 묶어 `sheets.json` 에 합친다(다른 키는 그대로, 합치기는 잠금 아래
   한 번에 하나, 그때 `SHEETS` 를 파일에서 다시 읽는다). 여럿이 동시에 시트를 넣을 때는 모두 `--only` 로 제 키만 묶는다:
   `--only` 없이 돌리면 잠금 없이 모든 시트를 다시 묶어 `sheets.json` 을 통째로 쓰니, 그 사이 다른 실행이 넣은 키가 빠진다.
-- 받은 시트는 서른다섯 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
+- 받은 시트는 서른여섯 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
   SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH,
   AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER, 마을 사람 FARMER·FISHER·TRAVELER 의 걷기, 서 있는 NPC ELDER·SHOP·GUARD·
-  HUNTER·GAMBLER·ARENA·BLACKSMITH). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING 전투만
-  20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29,
+  HUNTER·GAMBLER·ARENA·BLACKSMITH·PEDDLER). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING
+  전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29,
   `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11, `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29, `YETI_BATTLE`
   10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, 변종 여섯은 원종의 상수)다. 생성기가 시트마다 다른 크기로 그려서(SLIME
   220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC 327px, NIGHT WISP 323px, FROST MOTH 282px, YETI 282px, FIRE IMP
@@ -849,26 +850,28 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   2px 안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
   `heroWalk`·`farmerWalk`·`fisherWalk`·`travelerWalk`·`slime`·`goldSlime`·`magmaSlime`·`goblin`·`cursedGoblin`·`bat`·`wasp`·
   `silverWasp`·`wolf`·`spider`·`orc`·`wisp`·`iceGolem`·`frostMoth`·`auroraMoth`·`yeti`·`fireImp`·`gildedImp`·`salamander`·
-  `elderNpc`·`shopNpc`·`guardNpc`·`hunterNpc`·`gamblerNpc`·`arenaNpc`·`blacksmithNpc` 다(주인공·KING SLIME 은 제 알파가 있어
-  키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은 테두리 텍셀
-  수와 몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9), GILDED IMP 은
-  (1, 1, 39) → (1, 1, 1), FARMER 걷기는 (61, 7, 57) → (13, 7, 10), FISHER 걷기는 (6, 31, 3) → (6, 5, 3), TRAVELER 걷기는 (3, 29,
-  2) → (3, 3, 2), 서 있는 NPC 는 ELDER (4, 53, 4) → (4, 5, 4), SHOP (2, 36, 1) → (2, 2, 1), GUARD (4, 54, 3) → (4, 5, 3), HUNTER
-  (68, 7, 67) → (11, 7, 10), GAMBLER (63, 3, 62) → (8, 3, 7), ARENA (72, 5, 70) → (11, 5, 9), BLACKSMITH (73, 6, 74) → (8, 6, 8)
-  이다. 초록 배경의 주인공 걷기 시트는 테두리 7227 텍셀 중 763 → 0, FISHER 걷기는 9095 → 0(묶인 시트 1510 → 0), TRAVELER 걷기는
-  43369 중 8225 → 0, ELDER 는 17233 중 5682 → 0, SHOP 은 14183 중 4853 → 0, GUARD 는 23718 중 9052 → 0, BAT 은 8873 중 506 → 2,
-  WASP 은 12443 중 662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2, SPIDER 는 36207 중 7460 → 0, NIGHT WISP
-  은 34346 중 4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0, YETI 는 23886 중 3680 → 0, FIRE IMP
-  은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0, 자홍 배경의 GLACIER GOLEM 은 34879
-  중 11000 → 0, FARMER 걷기는 49614 중 14234 → 0, HUNTER 는 7662 → 0, GAMBLER 는 22564 중 9933 → 0, ARENA 는 17264 중 7814 → 0,
-  BLACKSMITH 는 18559 중 11943 → 0, 파랑 배경의 GOLDEN SLIME 은 16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP
-  은 36077 중 11248 → 0 이고 송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색과 마을 사람·서 있는 NPC 의 옷·머리·장신구 색은
-  그대로다. 가장 많이 바뀐 것은 GAMBLER 의 보라 68217 sheet px 중 41·분홍 17296 중 56 이 바깥 테두리에서 회색이 된 것이다). 2px
-  보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트 10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이
-  조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge` 의 턱 밑·앞다리 사이 14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이,
-  MAGMA SLIME 은 시트에 그려진 파란 점. 서 있는 NPC 는 ELDER 133·SHOP 12·HUNTER 44 sheet px: 머리칼 틈·손·활 곁의 1~22px 점.
-  FARMER 걷기 안쪽의 와인색 99 sheet px, ARENA 안쪽의 망토 안감 보라 58텍셀, BLACKSMITH 의 머리칼 자두색 69 sheet px 는 배경이
-  아니라 시트 색이다). 주인공 걷기 시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
+  `elderNpc`·`shopNpc`·`guardNpc`·`hunterNpc`·`gamblerNpc`·`arenaNpc`·`blacksmithNpc`·`peddlerNpc` 다(주인공·KING SLIME 은 제
+  알파가 있어 키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은
+  테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9),
+  GILDED IMP 은 (1, 1, 39) → (1, 1, 1), FARMER 걷기는 (61, 7, 57) → (13, 7, 10), FISHER 걷기는 (6, 31, 3) → (6, 5, 3), TRAVELER
+  걷기는 (3, 29, 2) → (3, 3, 2), 서 있는 NPC 는 ELDER (4, 53, 4) → (4, 5, 4), SHOP (2, 36, 1) → (2, 2, 1), GUARD (4, 54, 3) → (4,
+  5, 3), HUNTER (68, 7, 67) → (11, 7, 10), GAMBLER (63, 3, 62) → (8, 3, 7), ARENA (72, 5, 70) → (11, 5, 9), BLACKSMITH (73, 6, 74)
+  → (8, 6, 8), PEDDLER (72, 5, 69) → (12, 5, 9) 이다. 초록 배경의 주인공 걷기 시트는 테두리 7227 텍셀 중 763 → 0, FISHER 걷기는
+  9095 → 0(묶인 시트 1510 → 0), TRAVELER 걷기는 43369 중 8225 → 0, ELDER 는 17233 중 5682 → 0, SHOP 은 14183 중 4853 → 0, GUARD 는
+  23718 중 9052 → 0, BAT 은 8873 중 506 → 2, WASP 은 12443 중 662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2,
+  SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중 4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0,
+  YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0,
+  자홍 배경의 GLACIER GOLEM 은 34879 중 11000 → 0, FARMER 걷기는 49614 중 14234 → 0, HUNTER 는 7662 → 0, GAMBLER 는 22564 중 9933
+  → 0, ARENA 는 17264 중 7814 → 0, BLACKSMITH 는 18559 중 11943 → 0, PEDDLER 는 15107 중 6529 → 0, 파랑 배경의 GOLDEN SLIME 은
+  16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP 은 36077 중 11248 → 0 이고
+  송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색과 마을 사람·서 있는 NPC 의 옷·머리·장신구 색은 그대로다. 가장 많이 바뀐 것은
+  GAMBLER 의 보라 68217 sheet px 중 41·분홍 17296 중 56 이 바깥 테두리에서 회색이 된 것이고, PEDDLER 는 물약 2380 px 중 57(유리
+  가장자리의 22 는 회색)·두건 59031 중 7 이다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트
+  10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge` 의 턱 밑·앞다리 사이
+  14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점. 서 있는 NPC 는 ELDER 133·SHOP 12·HUNTER
+  44 sheet px: 머리칼 틈·손·활 곁의 1~22px 점. FARMER 걷기 안쪽의 와인색 99 sheet px, ARENA 안쪽의 망토 안감 보라 58텍셀,
+  BLACKSMITH 의 머리칼 자두색 69 sheet px, PEDDLER 왼뺨 곁 머리칼의 진홍 40 sheet px 는 배경이 아니라 시트 색이다). 주인공 걷기
+  시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
 - despill 이 닿지 않는 곳은 시트마다 켜는 옵션 둘로 고친다. 둘 다 그 시트에서 잰 임계로, 고칠 것이 있는 시트에만 켠다(근거는
   패커 `smudges`·`refilled` 위 주석과 그 시트 항목 위 주석).
   - `key_hue`(몫): 생성기가 그림 안쪽(빈 곳에서 3~15 sheet px)에 남긴 배경색 얼룩을 통째로 지운다(`smudges()`: 키 채널이 다른
@@ -880,7 +883,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     76, 208), 배경에서 0.35)는 눈마다 2~4텍셀이 74~95% 불투명으로 묶였고 despill 이 그 둘레를 회색((94, 75, 90))으로 바꿨다. 빈
     곳과 이어지지 않고 배경에서 그 거리 안의 px 가 하나도 없는 키 구멍을 그린 색 그대로 되돌린다(`refilled()`: 홍채·브로치 보석·
     물약 분홍·모자 띠 2015 sheet px, 묶은 뒤 그 눈은 (175, 56, 172)). 임계는 그 시트의 진짜 틈(머리칼 사이 0.004~0.034, 곱슬과
-    코르크 사이 0.157~0.194)과 고유색(0.295 이상) 사이에서 고른다.
+    코르크 사이 0.157~0.194)과 고유색(0.295 이상) 사이에서 고른다. PEDDLER(0.35, 자홍 배경)의 물약은 자홍과 같은 색상((197, 68,
+    141), 배경에서 0.40~0.50)이라 키가 프레임마다 1027~1054 px 중 158~288 을 덜어 내, despill 만으로는 물약 너머로 바닥이
+    비쳤다(프레임마다 1~7텍셀이 알파 250 미만). 586 px(물약 583)를 되돌려 묶은 물약 텍셀이 모두 불투명이다. 임계는 틈(blink 의
+    머리칼 0.314, 두건 매듭 0.210)과 물약(0.396 이상) 사이다. `key_hue` 는 물약까지 지워 켜지 않는다.
   - 두 옵션을 안 켠 시트의 결과는 그대로다: 두 옵션이 든 패커로 저장소 밖 사본에서 `--only` 없이 모든 시트를 다시
     묶었더니(2026-12-16) png 82장이 저장소의 것과 바이트까지 같았다(`sheets.json` 은 키 순서만 다르다).
 - 전투: 프레임은 격자 굽기 뒤(`bakeSheets`) `<키>@hd`·`<키>@hd-<자세>` 자리에 들어간다. 텍스처는 해상도 2(`hiRes`:
@@ -939,11 +945,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   가장자리(y −32..+30)까지 넣어 58 → 64 다(TRAVELER 구역에서 이름표 곁 두 칸이 빠져 갈 수 있는 칸이 64 → 62). 이름표 `LABEL_DY`
   48 은 그대로다(이름표 아래 끝 −35, 그림 꼭대기 −32). 새 마을 사람의 걷기 시트는 패커 `SHEETS` 한 줄과 `villagerSheets.ts` 의
   `URLS` 한 줄(키는 `VillagerKey`)이다.
-- 서 있는 NPC(`src/npcSheets.ts`, TownScene `addNpc`): ELDER·SHOP·GUARD·HUNTER·GAMBLER·ARENA·BLACKSMITH 는 한 줄 네 칸
-  시트(`npc-<id>.png`, 4x1: 서 있기 `idle`, 숨 내쉬기 `idle2`, 눈 감기 `blink`, 입을 열고 빈 손을 든 말하기 `talk`)를 키
-  `<id>Npc` 로 묶어 프레임마다 텍스처 `<id>Npc-<프레임>` 으로 굽는다(`bakeNpcSheets`). 움직임은 `NpcLife` 가 씬 update 에서
-  `setTexture` 만 바꿔 낸다: 대화 때 영웅 쪽으로 뒤집은 flipX 는 그대로이고, F2 편집기가 옮기는 것도 같은 sprite 라 옮긴
-  자리에서 이어 움직인다.
+- 서 있는 NPC(`src/npcSheets.ts`, TownScene `addNpc`, 필드의 `ui/Peddler.ts`): 마을의 ELDER·SHOP·GUARD·HUNTER·GAMBLER·ARENA·
+  BLACKSMITH 와 필드의 PEDDLER 는 한 줄 네 칸 시트(`npc-<id>.png`, 4x1: 서 있기 `idle`, 숨 내쉬기 `idle2`, 눈 감기 `blink`, 입을
+  열고 빈 손을 든 말하기 `talk`)를 키 `<id>Npc` 로 묶어 프레임마다 텍스처 `<id>Npc-<프레임>` 으로 굽는다(`bakeNpcSheets`).
+  움직임은 `NpcLife` 가 씬 update 에서 `setTexture` 만 바꿔 낸다: 대화 때 영웅 쪽으로 뒤집은 flipX 는 그대로이고, F2 편집기가
+  옮기는 것도 같은 sprite 라 옮긴 자리에서 이어 움직인다.
 - 배율은 맵 키가 격자의 키(카드의 `art` x 2)가 되는 값이고, `step` 은 발 줄(칸 가운데에서 28px 아래, 격자 NPC 의 그림자 자리
   `NPC_FEET`)이 시트 px 정수에 오게 고른다. 게임은 sprite 의 originY 를 칸 높이와 `foot` 으로 정해(`sheetLook`) 칸이 달라도 발과
   그림자(`addGroundShadow` 40x16)가 격자 때 자리에 선다. 그림 꼭대기도 격자와 1px 안이다(머리 위 이름표가 있는 GUARD 는 이름표
@@ -958,22 +964,27 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   | GAMBLER | 457 | 8/61 | 56x72 | 8 | 발 | 60 (60) |
   | ARENA | 413 | 8/57 | 48x72 | 8 | 발 | 58 (58) |
   | BLACKSMITH | 408 | 4/29 | 56x64 | 4 | `head` | 55~56 (56) |
+  | PEDDLER | 373 | 8/53 | 48x72 | 8 | `flat` | 56 (56) |
 
 - 세우는 기준은 네 칸의 얼굴이 가장 덜 흔들리면서 발이 그림자 위에 서는 쪽이다. ELDER·SHOP·HUNTER·BLACKSMITH 는 `head` 로 얼굴이
   0.1~0.2px 안이다(HUNTER 는 발 찾는 아래 1/8 에 활 끝과 망토 자락이, BLACKSMITH 는 망치 자루가 들어오고, SHOP 은 머리띠·
   머리칼이 얼굴과 같이 선다). GUARD·GAMBLER·ARENA 는 발이다: 창 밑동이 발 곁에 제자리로 서는 GUARD 는 얼굴이 가운데 열 0.5px
-  안이고, 네 칸이 거의 같게 그려진 GAMBLER·ARENA 는 얼굴이 0.3·0.14px 안이다.
+  안이고, 네 칸이 거의 같게 그려진 GAMBLER·ARENA 는 얼굴이 0.3·0.14px 안이다. PEDDLER 는 `flat`(몸 상자 가운데)이다: 발이면
+  idle 의 아래 1/8 이 왼 부츠 앞코에서 7 sheet px 더 오른쪽으로 시작해 숨마다 몸통·버클·부츠가 0.4~0.6px 미끄러졌고, 몸 상자면
+  그 셋이 0.07~0.27px 안이고 얼굴은 0.34px 다(idle 만 머리를 2~5 sheet px 오른쪽에 그려 숨에는 머리만 움직인다).
 - 숨: `idle`·`idle2` 를 반씩 번갈아 보인다(한 숨 3.6~4.4초, 평균 4초로 분당 15번, 전투원 `idleBob` 의 영웅 2.8초·적 3.4초
   이상보다 느리다). 길이와 시작점은 마을 목록 순번의 황금비 걸음(`breathOf`)이라 NPC 마다 달라 일곱이 함께 들썩이지 않는다(처음
-  60초 동안 일곱이 같은 반에 있는 때가 없다, 단위 테스트). 시트의 `idle2` 는 카드가 어깨를 내리라고 했는데 대개 눈가만 바뀌어
-  왔다(ELDER 1906 텍셀 중 31). BLACKSMITH·HUNTER 는 웅크리듯 그려져 내쉴 때 머리가 1.4·0.4px 내려간다.
+  60초 동안 일곱이 같은 반에 있는 때가 없다, 단위 테스트). PEDDLER 는 마을에 서지 않지만 일곱 다음 순번(`PEDDLER_BREATH` 7)으로
+  제 숨을 쉰다. 시트의 `idle2` 는 카드가 어깨를 내리라고 했는데 대개 눈가만 바뀌어 왔다(ELDER 1906 텍셀 중 31).
+  BLACKSMITH·PEDDLER·HUNTER 는 내쉴 때 머리가 1.4·0.6·0.4px 내려간다(BLACKSMITH 는 웅크리듯 그려졌다).
 - 깜빡임: 150ms(`BLINK_MS`) 감고 2.5~6초(`BLINK_GAP_*`) 간격이다. 시트가 blink 를 한쪽 숨의 자세로 그렸으면 그 반에서만
   깜빡인다(`BLINK_ON`): 다른 반에서 깜빡이면 머리가 150ms 동안 꺼졌다 돌아온다. 머리 위쪽 절반을 위아래로 옮겨 맞춘 얼굴 높이가
-  blink 와 `idle`·`idle2` 둘 다 0.5px 안이면 아무 반이고, 지금은 BLACKSMITH(idle 과 1.03, idle2 와 0.25px)만 `idle2` 다(HUNTER
-  는 0.42·0.00px 이라 아무 반). 맞지 않는 반에 차례가 오면 다음 그 반 안의 무작위 지점으로 미루고(`blinkAt`. 그 반의 시작에 몰면
-  숨이 바뀔 때마다 깜빡인다), 숨이 바뀌는 순간에서 앞뒤 100ms(`BLINK_CLEAR_MS`) 안에는 두지 않는다. 얼굴 살색 무게중심은 쓰지
-  않는다(감은 눈꺼풀이 살색이라 머리가 그대로인 GAMBLER 의 blink 도 1.1~1.3px 아래로 잡힌다). 시트를 다시 묶으면 이 표를 다시
-  잰다(`BLINK_ON` 위 주석).
+  blink 와 `idle`·`idle2` 둘 다 0.5px 안이면 아무 반이고, 지금은 BLACKSMITH(idle 과 1.03, idle2 와 0.25px)와 PEDDLER(0.51·
+  0.10px)가 `idle2` 다(HUNTER 는 0.42·0.00px 이라 아무 반). PEDDLER 는 기준을 0.01 넘은 경계라 그 시트를 다시 묶으면 먼저 다시
+  잰다(맨 윗줄은 네 칸 모두 같고, 내쉴 때 머리가 반 px 가라앉으며 blink 가 그 자세로 그려졌다). 맞지 않는 반에 차례가 오면 다음 그
+  반 안의 무작위 지점으로 미루고(`blinkAt`. 그 반의 시작에 몰면 숨이 바뀔 때마다 깜빡인다), 숨이 바뀌는 순간에서 앞뒤
+  100ms(`BLINK_CLEAR_MS`) 안에는 두지 않는다. 얼굴 살색 무게중심은 쓰지 않는다(감은 눈꺼풀이 살색이라 머리가 그대로인 GAMBLER 의
+  blink 도 1.1~1.3px 아래로 잡힌다). 시트를 다시 묶으면 이 표를 다시 잰다(`BLINK_ON` 위 주석).
 - 말하기: 대화창(`DialogueBox`)의 이름표(`speaker()`)가 그 NPC 의 라벨이면 글이 찍히는 동안(`isTyping()`)과 그 뒤
   250ms(`TALK_HOLD_MS`) `talk` 를 보이고, 그동안 깜빡이지 않는다. `talk`·`idle` 을 번갈아 입을 여닫게 하지 않는다: `talk` 그림은
   손도 들고 있어 번갈면 손이 위아래로 튄다. SHOP·GAMBLER·BLACKSMITH 는 Z 로 대화창이 아니라 패널이 열려 `talk` 가 나오지
@@ -982,13 +993,23 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 시트가 안 불리거나 네 칸 중 하나라도 없는 NPC 는 격자 `npc-<id>`(`art/npcs.ts`) 하나로 가만히 선다(그 NPC 만, all or nothing).
   확인은 마을 사람과 같은 하네스 방법으로 `<id>Npc.png` 를 막는다(모두 막으면 일곱 다 격자, 하나만 막으면 그것만). 텍스처 폭으로
   재는 곳은 없다(그림자는 고정 크기, 대화는 `talkSpots` 거리). 새 서 있는 NPC 시트는 패커 `SHEETS` 한 줄(4x1, `names` 넷,
-  `ground: "row"`, `feet` 28, 세우는 기준)과 `npcSheets.ts` 의 `NpcId`·`URLS`·`BLINK_ON` 한 줄씩이다. PEDDLER 는 시트가 없어
-  격자다(마을이 아니라 필드에 서는 `ui/Peddler.ts` 의 `staticImage`).
+  `ground: "row"`, `feet` 28, 세우는 기준)과 `npcSheets.ts` 의 `NpcId`·`URLS`·`BLINK_ON` 한 줄씩이다.
+- 필드의 PEDDLER(`ui/Peddler.ts`)도 같은 `npcLook`·`NpcLife`(씬마다 하나)로 선다. 부딪히는 몸(`staticSprite`, 발 40x28, 선
+  자리에서 2px 아래부터)은 `displayOrigin` 에서 잰 offset 이라 시트(48x72, originY 0.5)든 격자(64x64)든 같은 자리이고, 발밑
+  그림자는 마을처럼 `NPC_FEET` 에 둔다. 말을 걸면 마을처럼 영웅 쪽으로 돌고 대화가 끝나도 그대로 둔다. 시트가 격자와 좌우
+  반대로(물약이 왼쪽, 짐이 오른쪽) 그려져 왼쪽을 보므로, 시트는 영웅이 오른쪽에 있을 때·격자는 왼쪽에 있을 때 뒤집는다(마을의
+  `player.x < npc.x` 를 그대로 쓰면 시트가 등을 돌린다). 시트의 부츠가 가운데에서 왼쪽(두 부츠 사이 1.2~1.4px, 패커 측정
+  2.3~2.6px)이라 돌 때 3~5px 옮겨지지만 그림자 안이라 둔다(결정). 격자로 도는지는 `peddlerNpc.png` 를 막아 본다.
 - 마을 사람·서 있는 NPC 시트의 외곽 링 소실("외곽 링 소실" 절의 정의, 그려지는 마을 타일 색 위, 밤은 그림·바닥 모두
   `NightOverlay` 의 곱, 램프·발밑 그림자 제외): 서는 자리는 낮 3% 이하, 밤은 가을 ARENA 21%(2px 1.5%)·봄 GUARD 11% 말고 8% 이하,
   겨울 0.1% 이하이고, 마을 사람 셋은 걷는 칸에서 3.5% 이하다. 마을의 가장 나쁜 바닥은 낮 18%(길 바퀴자국 `0x5e4c33`)·밤 33%(가을
   덤불 `0x42542a`, 둘 다 ARENA)·겨울 3% 이하다. 길 무늬 `0x40331f` 는 어느 타일에도 없다. FISHER 의 외곽선은 검정이 아니라 짙은
   황토·갈색으로 왔다. 수치는 패커의 각 항목 위 주석, 재는 법은 `travelerWalk` 위 주석이다.
+- 필드 상인 자리(`levels.ts` 의 `*_PEDDLER_POS`, 네 필드가 그리는 바닥, 12시·23시의 `NightOverlay` 곱, 램프 제외)에서 PEDDLER
+  의 링 소실은 동굴 낮 54%·밤 84%(2px 28·51), 화산 15·56%(2px 4.7·29), 숲 3.8·37%, 설원 0 이다. NPC 시트는 외곽선이 맵
+  크기에서 1텍셀(PEDDLER 시트 7 px, GUARD·ELDER 도)이라 줄이기가 안쪽 색과 섞는데, 동굴 몬스터는 2~4텍셀로 그려 거의 검게
+  묶인다(같은 자리 SLIME·GOBLIN·BAT 11~15·26~32%, 주인공 걷기 11·24%, 상인 격자 0). 고칠 방안은 `TODO.md`, 수치는 패커
+  `peddlerNpc` 위 주석이다.
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
   (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT

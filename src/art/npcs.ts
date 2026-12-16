@@ -8,9 +8,9 @@ import { ART_PX, makeTexture } from "../pixelart";
 // rows of blue), short body and legs, the feet on row 29 where the shadow and
 // the talk radius read them. One dark outline (k, the hero's) round every
 // figure; where an arm meets the body the boundary is the sleeve's own shade.
-// The standing NPCs face front; the town's seven stand on these only where
-// their sheets did not load (npcSheets.ts: all of a sheet or none), the
-// PEDDLER always (it has none). The walking villagers (ui/Villagers.ts) have a
+// The standing NPCs face front; the town's seven and the field's PEDDLER stand
+// on these only where their sheets did not load (npcSheets.ts: all of a sheet
+// or none). The walking villagers (ui/Villagers.ts) have a
 // front, a back and a side (to the right; the left is the sprite flipped),
 // each a head and torso (rows 0..23) over one of three legs grids (rows
 // 24..31): standing, and a walk's two steps. They walk on these only where
@@ -539,7 +539,9 @@ const NPC_SHOP_32 = [
 
 // PEDDLER (peddler.ts): the bandana boy (r1c9): a red bandana knotted at the
 // left, brown hair, a brown tunic, the pack on his back showing on the left, a
-// potion in his left hand on the right
+// potion in his left hand on the right. His sheet draws him the other way
+// round (the potion on the left), so ui/Peddler.ts flips the two on opposite
+// sides of the hero.
 
 const NPC_PEDDLER_PALETTE = {
   k: 0x080610,
@@ -979,8 +981,8 @@ const NPC_GAMBLER_32 = [
 // to pair each grid with its palette.
 export function bakeNpcs(this: Phaser.Scene): void {
   makeTexture(this, "npc", [...FARMER_TOP_32, ...VILLAGER_LEGS_32], NPC_PALETTE, ART_PX);
-  // npc-<id>: what a keeper of the town stands in when its sheet did not load
-  // (npcSheets.ts npcLook), and the PEDDLER's own
+  // npc-<id>: what a keeper of the town, or the field's PEDDLER, stands in
+  // when its sheet did not load (npcSheets.ts npcLook)
   makeTexture(this, "npc-shop", NPC_SHOP_32, NPC_SHOP_PALETTE, ART_PX);
   makeTexture(this, "npc-peddler", NPC_PEDDLER_32, NPC_PEDDLER_PALETTE, ART_PX);
   makeTexture(this, "npc-elder", NPC_ELDER_32, NPC_ELDER_PALETTE, ART_PX);
