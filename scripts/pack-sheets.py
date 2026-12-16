@@ -423,6 +423,8 @@ WALK_SIDE = [f"right{i}" for i in range(7)]
 # `key_hue`: the smudges of the background's colour inside a figure erased
 # (smudges()), the share its key is over the others by: only for a sheet with
 # no colour of that hue of its own.
+# `refill`: the figures' own colours the key took inside them taken back
+# (refilled()), the RGB distance a true gap comes nearer the background than.
 SHEETS: dict[str, dict] = {
     "hero": {
         "file": "hero.png",
@@ -829,6 +831,68 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
         "key_hue": 0.1,
+    },
+    # The GAMBLER (TownScene addNpc; its grid npcs.ts NPC_GAMBLER_32), a row of
+    # four: a stand, its breath out, a blink and a word with a hand up. Its
+    # stand is 457 sheet px tall, the hat's top to the boots (the others 456),
+    # so at 8/61 it stands 60px on a map (packed 60 in every frame), its
+    # grid's 30 cells and its card's art (30) at 2px: the GUARD's ratio (458
+    # sheet px, 30 too). 2/15 stands 61, 4/31 59; 3/23 (59.6) leaves no feet
+    # line 28px under an even cell's middle on a whole sheet px.
+    # Its eyes sit lower under the hat than the grid's (their middle 49% of
+    # its height down for 42%, the hat's brim 34% for 33%), 30.6px over its
+    # feet for 35: matched on that it would be 3/20, 69px tall (0.97 of the
+    # hero's 71). The NPC sheets draw one face (56-58 sheet px between the
+    # eyes), so at 8/61 its eyes are 7.6px apart, the GUARD's 7.5 and the
+    # BLACKSMITH's 8.0. Its cells 56x72 at a step of 8 (whole sheet px at
+    # 8/61, the feet line too), the feet 28px under the middle where the grid
+    # NPCs' are: the hat's top 32px over the middle, as the grid's, on the
+    # foot of the tent it keeps (WORKPLACES; its tag is over the tent's roof,
+    # 100px over the hat. A tag 48px over the middle would clear it by 3px).
+    # What a frame is centred on, from how far the face (its skin between the
+    # brim and the chin), the brooch, the belt's buckle and the boots go from
+    # side to side over the four on a map (px), and the boots and the face
+    # off the cell's middle column:
+    #                         face  brooch  buckle  boots   boots  face
+    #   the feet              0.29  0.39    0.74    0.13    0.0    2.8 left
+    #   body's box (`flat`)   0.15  0.26    0.87    0.20    1.1    1.7 left
+    #   the head (`head`)     0.16  0.34    0.87    0.13    0.3    3.0 left
+    # A sheet px is 0.13px here, so the four are drawn alike (the face moves
+    # 0.15px at most a frame, the buckle's 0.74 the word's sleeve over it). On
+    # its feet (the default), which stand on the middle column over its
+    # shadow; the face sits left of them as drawn, the hat's tip leaning
+    # right. Nothing is drawn beside a figure, so no `bare`.
+    # `refill` (see `refilled`): 2015 px of the irises, the brooch's gem, the
+    # potion's pink and the hat band's light back to whole, 108 of them from
+    # under half alpha; packed, the eye texels the key left 74-95% opaque and
+    # the despill greyed ((94, 75, 90) in the stand's right eye) are opaque
+    # and violet ((175, 56, 172) there), 152 texels inside the figures under
+    # alpha 250 for 200. 0.25 sits between the gaps (0.194 at most) and the
+    # figure's own (0.295 and over); the blink keeps two of its own keyed, a
+    # pink lock drawn in the magenta itself (0.061) and a curl's eye (0.198),
+    # a texel or less each.
+    # `despill`: of the 22564 opaque px within two of the empty, 9933 kept
+    # the sheet's magenta by over 0.1, none with it; packed, 555 of the 1209
+    # rim texels magenta (green under a quarter of red and blue) to none.
+    # 15997 px move by over 4 levels, all in that rim: of the 15344 by the
+    # outside 93% are the outline's blend, (63, 3, 62) to (8, 3, 7). Of the
+    # hat's and the coat's purple (68217 px) 41 go grey, all by the outside,
+    # of the pinks (17296) 56, 16 of them by the gaps in the hair.
+    # Its ring (RGB 40) on the town's grass it stands on 0.0%, day and night
+    # (NIGHT_CAST), autumn's 0.0 and 3.6% at night, snow 0.0; the soil
+    # (0x6b4a2f) 5.1 and 12.7%, the path's darkest speck (0x40331f) 24 and
+    # 54% (its 2px 7.3 and 23%).
+    "gamblerNpc": {
+        "file": "npc-gambler.png",
+        "cols": 4,
+        "rows": 1,
+        "names": ["idle", "idle2", "blink", "talk"],
+        "ground": "row",
+        "scale": (8, 61),
+        "step": 8,
+        "feet": 28,
+        "despill": True,
+        "refill": 0.25,
     },
     "king": {
         "file": "king-slime.png",
@@ -1347,11 +1411,43 @@ def smudges(
     return body | edge
 
 
-def load(path: Path, despill: float = 0, key_hue: float = 0) -> np.ndarray:
+# A sheet's `refill`: what the key took inside a figure that was never the
+# background. The key goes by the distance from it alone, so a figure's own
+# colours near its hue go too: on the GAMBLER's magenta the lower half of
+# each open eye's violet iris ((220, 76, 208), 0.35 from it) went under half
+# alpha, packed two to four texels an eye 74-95% opaque, and the despill,
+# measuring its rim from them, greyed the iris round them ((148, 75, 145) to
+# (94, 75, 90)); the brooch's gem, the potion's pink and the hat band's
+# light (0.4-0.5 from it) went part way. So a keyed body (alpha under 1,
+# joined by 8) that joins none of the empty about the figures and has no px
+# within the share of the background is taken back whole, its colour as
+# drawn. A true gap between strands shows the background itself: on that
+# sheet the six gaps in the hair come within 0.004-0.034 of it and the three
+# slivers between a curl and the potion's cork within 0.157-0.194, where the
+# irises stay 0.327 and over and the rest of the figure's own 0.295.
+def refilled(alpha: np.ndarray, dist: np.ndarray, share: float) -> np.ndarray:
+    """The keyed px inside the figures that are their own colour."""
+    keyed = (alpha < 1).astype(np.uint8)
+    n, labels = cv2.connectedComponents(keyed, connectivity=8)
+    nearest = np.full(n, np.inf, np.float32)
+    np.minimum.at(nearest, labels.ravel(), dist.ravel())
+    taken = nearest > share
+    # the px at alpha 1, and what joins the sheet's edge (the empty about
+    # every figure and the rims blended into it)
+    taken[0] = False
+    taken[np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])] = False
+    return taken[labels]
+
+
+def load(
+    path: Path, despill: float = 0, key_hue: float = 0, refill: float = 0
+) -> np.ndarray:
     """The sheet as float RGBA (0..1), its flat background keyed out where it
     has no alpha of its own, and with `despill` (a sheet's option: all of it
     at 1, or a share) the background's colour taken out of the rim it left;
-    with `key_hue` (a share) the smudges of that colour inside it erased."""
+    with `key_hue` (a share) the smudges of that colour inside it erased;
+    with `refill` (an RGB distance) the figures' own colours the key took
+    inside them taken back."""
     bgra = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     if bgra is None:
         sys.exit(f"cannot read {path}")
@@ -1367,6 +1463,9 @@ def load(path: Path, despill: float = 0, key_hue: float = 0) -> np.ndarray:
     # colour wanders by a few levels, a figure's edge blends into it
     lo, hi = 0.24, 0.5
     alpha = np.clip((dist - lo) / (hi - lo), 0, 1)
+    # before the blend and the despill's rim are measured from the empty
+    if refill:
+        alpha[refilled(alpha, dist, float(refill))] = 1
     # the background's share taken back out of a blended edge
     a = np.maximum(alpha, 1e-3)[..., None]
     rgb = np.clip((rgb - (1 - a) * bg) / a, 0, 1)
@@ -1443,7 +1542,12 @@ def frames_of(
 
 
 def pack(key: str, spec: dict, debug: Path | None) -> dict:
-    rgba = load(SRC / spec["file"], spec.get("despill", 0), spec.get("key_hue", 0))
+    rgba = load(
+        SRC / spec["file"],
+        spec.get("despill", 0),
+        spec.get("key_hue", 0),
+        spec.get("refill", 0),
+    )
     names: list[str] = spec["names"]
     cols: int = spec["cols"]
     bare = frozenset(names.index(n) for n in spec.get("bare", []))
