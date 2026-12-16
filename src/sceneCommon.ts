@@ -2,7 +2,16 @@ import Phaser from "phaser";
 import { abyssResume } from "./abyss";
 import { ACHIEVEMENTS, announceLooks, claimAchievements } from "./achievements";
 import { Sfx } from "./audio";
-import { buildTransitionLayer, pickVariant, ROAD_TEXTURE_KEY, SHORE_TEXTURE_KEY, TRANSITION_DEPTH, tileHash } from "./autotile";
+import {
+  buildTransitionLayer,
+  dropImagesAt,
+  pickVariant,
+  ROAD_TEXTURE_KEY,
+  relayTransitionCell,
+  SHORE_TEXTURE_KEY,
+  TRANSITION_DEPTH,
+  tileHash,
+} from "./autotile";
 import { SKILLS, type Skill } from "./battleRules";
 import { GAME_WIDTH } from "./config";
 import { type EliteKind, rollElite } from "./elite";
@@ -115,6 +124,8 @@ export interface TileLayers {
   objects: Phaser.Tilemaps.TilemapLayer;
   /** Ground index painted underneath an object tile — grass outdoors, cave floor in the dungeon. */
   ground: number;
+  /** Lays the transition art (shore, road, frayed edges) again round cell (tx, ty), given its new ground: paintTile's. */
+  relayOverlays: (tx: number, ty: number, ground: number) => void;
 }
 
 /**
@@ -209,7 +220,7 @@ export function buildTileLayers(
   const objects = map.createBlankLayer("objects", tileset, 0, 0)! as Phaser.Tilemaps.TilemapLayer;
   objects.setDepth(OBJECT_LAYER_DEPTH);
   objects.setCollision(SOLID_OBJECT_INDEXES);
-  const layers: TileLayers = { terrain, objects, ground };
+  const layers: TileLayers = { terrain, objects, ground, relayOverlays: () => undefined };
   for (let y = 0; y < level.length; y++) {
     const row = level[y];
     for (let x = 0; x < row.length; x++) if (OBJECT_TILES.has(row[x])) putObject(layers, x, y, row[x]);
@@ -221,7 +232,7 @@ export function buildTileLayers(
     terrain.setTint(tint);
     objects.setTint(tint);
   }
-  buildTerrainOverlays(scene, groundGrid, skin, ground, tint);
+  layers.relayOverlays = buildTerrainOverlays(scene, groundGrid, skin, ground, tint);
   return layers;
 }
 
@@ -232,16 +243,21 @@ export function buildTileLayers(
  * in underneath, anything else draws on the terrain layer and clears whatever
  * object stood above it. Collision comes back off each layer's collide index
  * list, which buildTileLayers registered the variation frames into as well.
+ * The transition art round the cell is laid again from its new ground: left
+ * as built, its opaque tiles half a tile off the grid kept covering their
+ * quarters of the cell, and a brush showed only on the quarters none covered.
  *
  * `level` itself is the caller's to update — this only touches the render.
  */
 export function paintTile(layers: TileLayers, tx: number, ty: number, index: number): void {
   const isObject = OBJECT_TILES.has(index);
-  layers.terrain.putTileAt(pickVariant(renderIndexes(isObject ? layers.ground : index), tx, ty), tx, ty);
+  const ground = isObject ? layers.ground : index;
+  layers.terrain.putTileAt(pickVariant(renderIndexes(ground), tx, ty), tx, ty);
   // -1 rather than removeTileAt: it keeps the same Tile object (and so the
   // scene's tint) instead of dropping in a fresh untinted one.
   if (isObject) putObject(layers, tx, ty, index);
   else layers.objects.putTileAt(-1, tx, ty);
+  layers.relayOverlays(tx, ty, ground);
 }
 
 function putObject(layers: TileLayers, tx: number, ty: number, index: number): void {
@@ -307,17 +323,25 @@ const ROAD_IDS: ReadonlySet<number> = new Set([T_PATH]);
  * actor) with no physics of their own, so walkability still comes from the
  * tilemap layers alone. The scene owns them — a restart tears the old ones
  * down with the rest of the display list.
+ *
+ * Returns TileLayers.relayOverlays, which keeps `groundGrid` (its own copy,
+ * terrainGrid's) in step with a painted cell and lays each overlay again
+ * round it.
  */
 function buildTerrainOverlays(
   scene: Phaser.Scene,
-  groundGrid: readonly (readonly number[])[],
+  groundGrid: number[][],
   skin: TileSkin,
   ground: number,
   tint?: number,
-): void {
+): TileLayers["relayOverlays"] {
+  const transition = (textureKey: string, ids: ReadonlySet<number>): Overlay => {
+    const container = buildTransitionLayer(scene, groundGrid, textureKey, ids);
+    return { container, relay: (tx, ty) => relayTransitionCell(container, groundGrid, tx, ty, textureKey, ids) };
+  };
   const overlays = [
-    buildTransitionLayer(scene, groundGrid, skin.shore, SHORE_IDS),
-    buildTransitionLayer(scene, groundGrid, skin.road, ROAD_IDS),
+    transition(skin.shore, SHORE_IDS),
+    transition(skin.road, ROAD_IDS),
     // monster zones fray into the open ground round them, and the ground
     // crusts over a lava pool's edge (the volcano's ash)
     buildFrayedEdges(scene, groundGrid, skin.tiles, ZONE_MARKERS, new Set([ground]), FRINGE_BLADES, "blades"),
@@ -327,11 +351,32 @@ function buildTerrainOverlays(
   // TilemapLayer has no readable tint to copy — so the caller hands over the
   // same value it gave setTint and the transition art gets graded with the
   // ground instead of sitting on it at full brightness.
-  if (tint === undefined) return;
-  for (const overlay of overlays) {
-    for (const child of overlay.list) (child as Phaser.GameObjects.Image).setTint(tint);
-  }
+  const grade = (images: readonly Phaser.GameObjects.GameObject[]): void => {
+    if (tint === undefined) return;
+    for (const image of images) (image as Phaser.GameObjects.Image).setTint(tint);
+  };
+  for (const overlay of overlays) grade(overlay.container.list);
+  return (tx, ty, tile) => {
+    groundGrid[ty][tx] = tile;
+    for (const overlay of overlays) grade(overlay.relay(tx, ty));
+  };
 }
+
+// One overlay of buildTerrainOverlays: its images, and how to lay them again
+// round a cell whose ground changed, giving back the ones it added.
+interface Overlay {
+  container: Phaser.GameObjects.Container;
+  relay: (tx: number, ty: number) => Phaser.GameObjects.Image[];
+}
+
+// The four sides of a cell a frayed edge can cross: step to the neighbour,
+// and the turn that faces a fringe (drawn rising from its bottom edge) into it.
+const FRAY_SIDES = [
+  [0, -1, 0],
+  [1, 0, 90],
+  [0, 1, 180],
+  [-1, 0, 270],
+] as const;
 
 // Monster-zone markings: the town's, forest's and snow's tall grass, the
 // volcano's scorch. Each gets a frayed edge (buildFrayedEdges).
@@ -385,31 +430,44 @@ function buildFrayedEdges(
   into: ReadonlySet<number>,
   shapes: readonly (readonly number[])[],
   name: string,
-): Phaser.GameObjects.Container {
+): Overlay {
   const container = scene.add.container(0, 0).setDepth(TRANSITION_DEPTH);
-  const sides = [
-    [0, -1, 0],
-    [1, 0, 90],
-    [0, 1, 180],
-    [-1, 0, 270],
-  ] as const;
   const variants = shapes.map((_, i) => i);
+  // what cell (x, y) frays into its neighbour across `side`, or null
+  const fringe = (x: number, y: number, [dx, dy, angle]: (typeof FRAY_SIDES)[number]): Phaser.GameObjects.Image | null => {
+    const tile = groundGrid[y]?.[x];
+    const nx = x + dx;
+    const ny = y + dy;
+    const next = groundGrid[ny]?.[nx];
+    if (tile === undefined || !from.has(tile) || next === undefined || !into.has(next)) return null;
+    const v = pickVariant(variants, x * 2 + dx, y * 2 + dy);
+    const key = fringeTexture(scene, tilesKey, tile, shapes[v], `${tilesKey}-${name}-${tile}-${v}`);
+    return scene.add.image(nx * TILE + TILE / 2, ny * TILE + TILE / 2, key).setAngle(angle);
+  };
   for (let y = 0; y < groundGrid.length; y++) {
     for (let x = 0; x < groundGrid[y].length; x++) {
-      const tile = groundGrid[y][x];
-      if (!from.has(tile)) continue;
-      for (const [dx, dy, angle] of sides) {
-        const nx = x + dx;
-        const ny = y + dy;
-        const next = groundGrid[ny]?.[nx];
-        if (next === undefined || !into.has(next)) continue;
-        const v = pickVariant(variants, x * 2 + dx, y * 2 + dy);
-        const key = fringeTexture(scene, tilesKey, tile, shapes[v], `${tilesKey}-${name}-${tile}-${v}`);
-        container.add(scene.add.image(nx * TILE + TILE / 2, ny * TILE + TILE / 2, key).setAngle(angle));
+      for (const side of FRAY_SIDES) {
+        const image = fringe(x, y, side);
+        if (image) container.add(image);
       }
     }
   }
-  return container;
+  // A cell's ground decides the fringes drawn on it and on its four
+  // neighbours, so those five cells are cleared and drawn again: each from
+  // every side a fringe can reach it across.
+  const relay = (tx: number, ty: number): Phaser.GameObjects.Image[] =>
+    [[tx, ty], ...FRAY_SIDES.map(([dx, dy]) => [tx + dx, ty + dy])].flatMap(([nx, ny]) => {
+      dropImagesAt(container, nx * TILE + TILE / 2, ny * TILE + TILE / 2);
+      const added: Phaser.GameObjects.Image[] = [];
+      for (const side of FRAY_SIDES) {
+        const image = fringe(nx - side[0], ny - side[1], side);
+        if (!image) continue;
+        container.add(image);
+        added.push(image);
+      }
+      return added;
+    });
+  return { container, relay };
 }
 
 // Border dressing (addBorderDressing): a darker filler between neighbouring

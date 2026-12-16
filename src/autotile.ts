@@ -172,25 +172,81 @@ export function buildTransitionLayer(
 ): Phaser.GameObjects.Container {
   const mapH = ground.length;
   const mapW = ground[0]?.length ?? 0;
-  const half = tileSize / 2;
   const container = scene.add.container(0, 0).setDepth(depth);
   for (let gy = 0; gy <= mapH; gy++) {
     for (let gx = 0; gx <= mapW; gx++) {
-      const index = transitionTileIndex(cornerMask(ground, gx, gy, otherIds));
-      if (index === null) continue;
-      if (!coversOnlyPaintableGround(ground, gx, gy, otherIds)) continue;
-      const frameKey = ensureTileFrame(scene, textureKey, index, tileSize);
-      const image = scene.add.image(gx * tileSize - half, gy * tileSize - half, textureKey, frameKey).setOrigin(0, 0);
-      // the frame's part inside the map, in its own pixels
-      const left = gx === 0 ? half : 0;
-      const top = gy === 0 ? half : 0;
-      const right = gx === mapW ? half : tileSize;
-      const bottom = gy === mapH ? half : tileSize;
-      if (right - left < tileSize || bottom - top < tileSize) image.setCrop(left, top, right - left, bottom - top);
-      container.add(image);
+      const image = transitionImage(scene, ground, gx, gy, textureKey, otherIds, tileSize);
+      if (image) container.add(image);
     }
   }
   return container;
+}
+
+/**
+ * Lays the transition tiles of a buildTransitionLayer overlay again on the
+ * four dual cells round base cell (tx, ty), after `ground` changed there: the
+ * map editor's brush (paintTile). The art is opaque and half a tile off the
+ * grid, so the four tiles left from before covered each its quarter of the
+ * painted cell and the brush showed only on the quarters no tile covered.
+ * Returns the tiles it added, for the caller to grade (tint) with the rest.
+ */
+export function relayTransitionCell(
+  container: Phaser.GameObjects.Container,
+  ground: readonly (readonly number[])[],
+  tx: number,
+  ty: number,
+  textureKey: string,
+  otherIds: OtherIds,
+  tileSize = TILE,
+): Phaser.GameObjects.Image[] {
+  const added: Phaser.GameObjects.Image[] = [];
+  for (const [gx, gy] of [
+    [tx, ty],
+    [tx + 1, ty],
+    [tx, ty + 1],
+    [tx + 1, ty + 1],
+  ]) {
+    dropImagesAt(container, gx * tileSize - tileSize / 2, gy * tileSize - tileSize / 2);
+    const image = transitionImage(container.scene, ground, gx, gy, textureKey, otherIds, tileSize);
+    if (!image) continue;
+    container.add(image);
+    added.push(image);
+  }
+  return added;
+}
+
+/** Destroys an overlay's images placed at exactly (x, y): the tiles one dual or base cell holds. */
+export function dropImagesAt(container: Phaser.GameObjects.Container, x: number, y: number): void {
+  for (const child of container.list.filter((c) => (c as Phaser.GameObjects.Image).x === x && (c as Phaser.GameObjects.Image).y === y)) {
+    container.remove(child, true);
+  }
+}
+
+// The transition tile of the dual cell (gx, gy), or null where it draws none.
+function transitionImage(
+  scene: Phaser.Scene,
+  ground: readonly (readonly number[])[],
+  gx: number,
+  gy: number,
+  textureKey: string,
+  otherIds: OtherIds,
+  tileSize: number,
+): Phaser.GameObjects.Image | null {
+  const mapH = ground.length;
+  const mapW = ground[0]?.length ?? 0;
+  const half = tileSize / 2;
+  const index = transitionTileIndex(cornerMask(ground, gx, gy, otherIds));
+  if (index === null) return null;
+  if (!coversOnlyPaintableGround(ground, gx, gy, otherIds)) return null;
+  const frameKey = ensureTileFrame(scene, textureKey, index, tileSize);
+  const image = scene.add.image(gx * tileSize - half, gy * tileSize - half, textureKey, frameKey).setOrigin(0, 0);
+  // the frame's part inside the map, in its own pixels
+  const left = gx === 0 ? half : 0;
+  const top = gy === 0 ? half : 0;
+  const right = gx === mapW ? half : tileSize;
+  const bottom = gy === mapH ? half : tileSize;
+  if (right - left < tileSize || bottom - top < tileSize) image.setCrop(left, top, right - left, bottom - top);
+  return image;
 }
 
 /**
