@@ -84,7 +84,7 @@
 // order, a row a string.
 window.SPRITE_CARDS = (() => {
   const SHEETS = "../../art-src/sheets/";
-  const HERO_SHEET = `${SHEETS}hero.png`;
+  const HERO_SHEET = `${SHEETS}hero-redesign.png`;
   const HERO_WALK_SHEET = `${SHEETS}hero-walk.png`;
   // screen px a sheet px, a sheet's own (scripts/pack-sheets.py `scale`): the
   // first five's NUM/DEN in battle and heroField's on a map
