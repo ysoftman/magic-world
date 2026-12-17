@@ -902,7 +902,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroWalk`
   (네 방향 걷기 시트, 방향마다 서 있기 `down0`·`up0`·`right0` 과 걷기 1~6, 12fps)다(`sheets.ts` 의 `FIELD_WALKS`, `sceneCommon` 의
   `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 12fps 는 두 걸음 0.5초로 예전 4걸음
-  8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다).
+  8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다). 별도 걷기 시트의 색상표가 없고 `heroField` 색상표가
+  있으면 그 시트의 정면·뒷면 포즈와 옆 달리기 프레임을 써서 그림체가 섞이지 않게 한다(현재 `hero-redesign.png`).
 - 걷기 시트는 7x4(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기와 6걸음)로 왔다. 패커는 아래·위·오른쪽만 묶고(`only`) 왼쪽은
   오른쪽을 뒤집는다: 받은 왼쪽 행은 옆모습이고 오른쪽은 3/4 로 돌아 가슴 은색이 보여 그림체가 다르며 키도 2% 크다(평균 205.6 대
   201.1 sheet px). 서 있는 키가 199~202 sheet px 로 hero.png(228·232)보다 작게 와서 5/14 로 묶는다(맵 71~72px, `heroField` 5/16

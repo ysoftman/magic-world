@@ -428,16 +428,17 @@ WALK_SIDE = [f"right{i}" for i in range(7)]
 # (refilled()), the RGB distance a true gap comes nearer the background than.
 SHEETS: dict[str, dict] = {
     "hero": {
-        "file": "hero.png",
+        "file": "hero-redesign.png",
         "cols": 7,
         "rows": 4,
         "names": HERO,
         "ground": "row",
         "own": ["ko0", "ko1", "ko2"],
         "flat": ["ko0", "ko1", "ko2"],
+        "despill": True,
     },
     "heroField": {
-        "file": "hero.png",
+        "file": "hero-redesign.png",
         "cols": 7,
         "rows": 4,
         "names": HERO,
@@ -448,6 +449,7 @@ SHEETS: dict[str, dict] = {
         "step": 10,
         "only": FIELD,
         "feet": 30,
+        "despill": True,
     },
     "heroWalk": {
         "file": "hero-walk.png",

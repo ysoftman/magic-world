@@ -98,7 +98,9 @@ const GAMUT_TRIES = 6;
 export function preloadHeroLooks(scene: Phaser.Scene): void {
   for (const [sheet, url] of Object.entries(MAP_URLS)) scene.load.image(mapKey(sheet), url);
   // the walk sheet's frames only where they are painted as the first map sheet's are
-  setWalkDressed((s) => mapOf(s, "heroWalk") !== null || mapOf(s, "heroField") === null);
+  // The redesigned battle sheet has no matching four-way walk sheet. Use its
+  // field poses when their colour map is available instead of mixing old art.
+  setWalkDressed((s) => mapOf(s, "heroField") === null && mapOf(s, "heroWalk") !== null);
   let blue: SheetTint | null | undefined;
   setSheetTint((...frame) => {
     if (blue === undefined) blue = painter(scene, null, null);
