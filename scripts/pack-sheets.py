@@ -382,8 +382,8 @@ FIELD = (
 )
 # The map hero's walks (sheets.ts FIELD_WALKS), a sheet of their own: a row
 # a way (toward the camera, away from it, to the right, to the left), each a
-# stand and six steps (hero.png's down and up barely move the legs). Its hero
-# is drawn smaller than hero.png's (the stands 199, 200 and 202 sheet px tall
+# stand and six steps (the original hero.png's down and up barely move the legs). Its hero
+# is drawn smaller than the original hero.png's (the stands 199, 200 and 202 sheet px tall
 # where that one's are 228 and 232, the outline 5 px for 7), so it packs at
 # 5/14 where "heroField" is at 5/16: the stands 71, 71 and 72px tall on a
 # map, the outline 1.8px for 2.2. Its cells, 70x100, are under heroField's
@@ -428,7 +428,7 @@ WALK_SIDE = [f"right{i}" for i in range(7)]
 # (refilled()), the RGB distance a true gap comes nearer the background than.
 SHEETS: dict[str, dict] = {
     "hero": {
-        "file": "hero-redesign.png",
+        "file": "hero.png",
         "cols": 7,
         "rows": 4,
         "names": HERO,
@@ -438,7 +438,7 @@ SHEETS: dict[str, dict] = {
         "despill": True,
     },
     "heroField": {
-        "file": "hero-redesign.png",
+        "file": "hero.png",
         "cols": 7,
         "rows": 4,
         "names": HERO,

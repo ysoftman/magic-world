@@ -58,7 +58,7 @@
 // thinner), the SILVER WASP 311 for 290 (its wings drawn higher, its texels
 // 0.98 times the WASP's), the AURORA MOTH 287 for 280 and the GILDED IMP 284
 // for 280. The hero's walk four ways (the hero-walk card), asked beside
-// hero.png at its 225, came smaller, its stands 199 to 202, and took the
+// the original hero.png at its 225, came smaller, its stands 199 to 202, and took the
 // first walk sheet's place; on no lattice found, it is drawn as fine as that
 // one: its height and its outline (5 to 6 sheet px for 8 to 11) both about
 // 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall. Beside
@@ -84,7 +84,7 @@
 // order, a row a string.
 window.SPRITE_CARDS = (() => {
   const SHEETS = "../../art-src/sheets/";
-  const HERO_SHEET = `${SHEETS}hero-redesign.png`;
+  const HERO_SHEET = `${SHEETS}hero.png`;
   const HERO_WALK_SHEET = `${SHEETS}hero-walk.png`;
   // screen px a sheet px, a sheet's own (scripts/pack-sheets.py `scale`): the
   // first five's NUM/DEN in battle and heroField's on a map
@@ -99,7 +99,7 @@ window.SPRITE_CARDS = (() => {
   const SLIME_BATTLE = 10 / 21;
   const GOBLIN_BATTLE = 5 / 13;
   // the hero's walk sheet's (pack-sheets.py heroWalk), which came smaller
-  // than hero.png: its stands 71 to 72px on a map, as heroField's are at 5/16
+  // than the original hero.png: its stands 71 to 72px on a map, as heroField's are at 5/16
   const HERO_WALK_MAP = 5 / 14;
   // the townsfolk's walk sheets' (pack-sheets.py farmerWalk, fisherWalk and
   // travelerWalk): they came as tall as the hero's walk sheet, so at its 5/14
@@ -585,7 +585,7 @@ window.SPRITE_CARDS = (() => {
     ].join("\n"),
   };
   // The hero on a map, one sheet for the four ways it walks, asked on
-  // hero.png's own grid (7x4) at its 225 px with the first walk sheet, down
+  // the original hero.png's own grid (7x4) at its 225 px with the first walk sheet, down
   // and up in four steps, as its IMAGE 2. It came smaller, its stands 199 to
   // 202 sheet px (LIKE.walk), so it packs at 5/14 (HERO_WALK_MAP) to stand
   // 71px on a map as heroField's hero does, and took the first walk sheet's
