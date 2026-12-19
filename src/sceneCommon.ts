@@ -1509,26 +1509,21 @@ let alertSfxAt = 0;
 // way does (a frame late: last frame's heading); stood still it keeps it.
 // Kept by sprite, not on the Roamer: the abyss copies its roamers, and the
 // town makes its TROLL KING's by hand.
-type RoamerFace = "side" | "down" | "up";
-interface RoamerLook {
+export type RoamerFace = "side" | "down" | "up";
+export interface RoamerLookState {
   base: string;
   face: RoamerFace | null;
   // the picture is `base`, which turns by mirroring
   mirrors: boolean;
 }
-const roamerLooks = new WeakMap<Phaser.GameObjects.Sprite, RoamerLook>();
+const roamerLooks = new WeakMap<Phaser.GameObjects.Sprite, RoamerLookState>();
 const ROAMER_TURN = 0.2;
 const ROAMER_FLIP_X = 0.2;
 const misfitPictures = new Set<string>();
 
-function faceRoamer(r: Roamer): void {
-  const { sprite: s, headX: x, headY: y } = r;
+/** Picks the roamer/runner picture for heading (x,y) and applies it to the sprite. */
+export function faceByHeading(s: Phaser.GameObjects.Sprite, look: RoamerLookState, x: number, y: number): void {
   if (x === 0 && y === 0) return;
-  let look = roamerLooks.get(s);
-  if (!look) {
-    look = { base: s.texture.key, face: null, mirrors: true };
-    roamerLooks.set(s, look);
-  }
   // > 0: more up or down than sideways
   const lead = Math.abs(y) - Math.abs(x);
   const upright = look.face === "side" ? lead > ROAMER_TURN : look.face ? lead >= -ROAMER_TURN : lead > 0;
@@ -1545,8 +1540,18 @@ function faceRoamer(r: Roamer): void {
   if (look.mirrors && Math.abs(x) > ROAMER_FLIP_X) s.setFlipX(x > 0);
 }
 
+function faceRoamer(r: Roamer): void {
+  const { sprite: s, headX: x, headY: y } = r;
+  let look = roamerLooks.get(s);
+  if (!look) {
+    look = { base: s.texture.key, face: null, mirrors: true };
+    roamerLooks.set(s, look);
+  }
+  faceByHeading(s, look, x, y);
+}
+
 // `<base>-<face>` if there is one the size of `base`, else `base`
-function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: RoamerFace): string {
+export function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: RoamerFace): string {
   const key = `${base}-${face}`;
   const textures = s.scene.textures;
   if (!textures.exists(key)) return base;
