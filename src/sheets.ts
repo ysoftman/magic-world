@@ -271,9 +271,13 @@ function mirrored(frame: HTMLCanvasElement): HTMLCanvasElement {
   const canvas = readableCanvas(frame.width, frame.height);
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
+  // The flip off again after: put() keeps this canvas as the texture and draws
+  // the next look over it, which a flip left on mirrored back to the right.
+  ctx.save();
   ctx.translate(frame.width, 0);
   ctx.scale(-1, 1);
   ctx.drawImage(frame, 0, 0);
+  ctx.restore();
   return canvas;
 }
 
