@@ -676,15 +676,29 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `DEV` 를 붙인다. 플러그인은 서버를 띄울 때 읽으니 고치면 dev 서버를 다시 띄운다. 글자는 키보드 retroStyle(2)·터치 3(snap 이
   없어 짝수의 이점이 없다)이고, 해시가 길어져도 별을 뺀 구석(x 1000 오른쪽·y 44 위)을 넘지 않게 한다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/` 에 둔다.
-- 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다. 카드는 `cards/` 아래
-  단위별 파일(`walk.js`·`bosses.js`·`monsters.js`·`variants.js`·`npcs.js`, 몬스터 카드를 만드는 `foe.js`, 공용 `common.js`)이고
-  `cards.js` 가 순서대로 조립한다. 그림 참조는 `art-src/sheets/` 의 받은 시트를 직접 쓴다). 아티팩트였던 것을 옮긴 것이라 원본은
-  이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라 `index.html`·`cards.js`·`cards/*.js` 는
-  `bunx prettier --write` 로 맞춘다. 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격,
-  같은 배율, 발 줄, 프레임 순서)을 적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니(받은 여섯 장이 요청의 1.0~1.6배) 크기는
-  그림 2(받은 시트, `cards/common.js` 의 `LIKE`)의 그림과 견줘 적고 고운 정도는 서 있는 키의 art 픽셀 수로 적는다. 게임 안 크기는
-  패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 그 줄(`cards/common.js` 의
-  `*_BATTLE`·`LIKE`, 카드의 `have`)을 같이 고친다.
+- 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다). 아티팩트였던
+  것을 옮긴 것이라 원본은 이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라
+  `index.html`·`cards.js`·`cards/*.js` 는 `bunx prettier --write` 로 맞춘다.
+  - 카드는 `cards/` 의 단위별 파일(`walk.js`·`bosses.js`·`monsters.js`·`variants.js`·`npcs.js`, 공용 `common.js`)에 있고
+    `cards.js` 가 순서대로 조립한다. 필드의 뜻과 문구의 까닭은 그 파일들의 주석이다.
+  - 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격, 같은 배율, 발 줄, 프레임 순서)을
+    적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니 크기는 첨부한 그림이나 칸과 견줘 적고, 고운 정도는 서 있는 키의 art
+    픽셀 수로 적는다.
+  - 좌우는 화면 기준(LEFT/RIGHT, 옆모습은 near/far)으로 적는다: "left hand"·"left foot" 은 행마다 다르게 그려져 왔다.
+  - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 그림만
+    남긴 것(`<who>-walk-stands.png`, `foe-<id>.png`)과 걸음 자세 안내(`walk-guide.png`, 다리로 걷는 종의 `gait-<body>.png`).
+    `scripts/sprite-prompt-refs.py` 가 만드니 시트를 새로 받으면 다시 돌리고, 안내 그림의 자세를 바꾸면 `cards/walk.js` 의
+    `WALK_ROWS`·`cards/foe.js` 의 `GAITS` 도 같이 고친다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
+  - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 4x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 이동
+    문구는 몸 구조(`GAITS`)마다 한 벌이라 종 데이터에 어느 다리가 앞인지 쓰지 않는다. 변종은 원종 데이터(`monsterData`)를
+    물려받으니 색은 `look` 에만 쓰고, 원종의 새 시트를 먼저 받아 그림 2 로 붙인다.
+  - 서 있는 NPC 는 7x4(숨·눈 감기 / 말하기 / 고유 동작 / 왼쪽 옆·뒤)다. 게임은 아직 한 줄 네 칸 시트를 쓰니
+    `idle idle2 blink talk` 이름을 새 배치에도 남긴다.
+  - `redo` 는 받은 시트가 있지만 다시 뽑을 카드다. 배치가 바뀌는 시트(몬스터·NPC)는 패커와 게임이 새 배치를 읽기 전까지 지금
+    시트(`have`)를 덮어쓰지 않는다. 새 시트는 `art-src/sheets/<지금 이름>-battle.png`·`-map.png`(몬스터),
+    `<지금 이름>-motion.png`(NPC)로 받는다.
+  - 게임 안 크기는 패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 카드의 그
+    값(`cards/common.js` 의 `*_BATTLE`·`LIKE`, 카드 데이터의 `have`·`h`)을 같이 고치고, 게임에 넣은 카드의 `redo` 를 지운다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.
 - Phaser 4.2.1 보정. Phaser 를 올리면 각각 아직 필요한지 다시 본다.
