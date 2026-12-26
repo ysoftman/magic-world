@@ -140,7 +140,10 @@
         gap: 10px;
         margin-top: 28px;
       }
-      nav button {
+      nav button,
+      .vtools button,
+      .vtools a,
+      #v-close {
         font: inherit;
         font-size: 15px;
         color: var(--ink);
@@ -150,11 +153,15 @@
         cursor: pointer;
         min-height: 44px;
       }
-      nav button[aria-pressed="true"] {
+      nav button[aria-pressed="true"],
+      .vtools button[aria-pressed="true"] {
         border-color: var(--gold);
         color: var(--gold);
       }
-      nav button:hover {
+      nav button:hover,
+      .vtools button:hover,
+      .vtools a:hover,
+      #v-close:hover {
         border-color: var(--sky);
       }
       nav button span {
@@ -201,6 +208,17 @@
       .refs img.sheet {
         image-rendering: auto;
         max-height: 180px;
+      }
+      .zoom {
+        display: block;
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: zoom-in;
+      }
+      .zoom img {
+        display: block;
       }
       .refs figcaption {
         font-size: 13px;
@@ -312,6 +330,10 @@
       }
       .acts button:focus-visible,
       nav button:focus-visible,
+      .zoom:focus-visible,
+      .vtools button:focus-visible,
+      .vtools a:focus-visible,
+      #v-close:focus-visible,
       .acts label:focus-within {
         outline: 2px solid var(--sky);
         outline-offset: 2px;
@@ -338,6 +360,113 @@
         margin-left: auto;
         font-size: 15px;
         color: var(--ok);
+      }
+      /* a card to draw again: its badge and its checkbox, kept together */
+      .again {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        margin-left: auto;
+      }
+      .again .got {
+        color: var(--gold);
+      }
+      .again .got,
+      .again label {
+        margin-left: 0;
+      }
+      /* the viewer: a card's picture on the whole window */
+      html:has(.viewer[open]) {
+        overflow: hidden;
+      }
+      .viewer {
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+          env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        border: 0;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      .viewer[open] {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+      .vbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 16px;
+        background: var(--panel);
+        border-bottom: 2px solid #4a4a8a;
+      }
+      .vcap {
+        margin: 0;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .vcap b {
+        color: var(--ink);
+        font-size: 16px;
+      }
+      .vcap code {
+        color: var(--sky);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+      .vtools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .vtools a {
+        display: inline-flex;
+        align-items: center;
+        text-decoration: none;
+      }
+      .vtools output {
+        min-width: 3.2em;
+        text-align: center;
+        font-size: 15px;
+        font-variant-numeric: tabular-nums;
+      }
+      .stage {
+        display: flex;
+        overflow: auto;
+        overscroll-behavior: contain;
+        /* a click on it takes the focus, so the keys go on working */
+        outline: none;
+      }
+      /* fitted to the window it has nothing to scroll, a rounded px aside */
+      .stage.fitted {
+        overflow: hidden;
+      }
+      .stage.pans {
+        cursor: grab;
+      }
+      .stage.dragging {
+        cursor: grabbing;
+      }
+      .stage img {
+        flex: none;
+        margin: auto;
+        height: auto;
+        user-select: none;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .viewer[open] {
+          animation: viewer-in 0.12s ease-out;
+        }
+        @keyframes viewer-in {
+          from {
+            opacity: 0;
+          }
+        }
       }
       footer .frame {
         padding: 18px 20px;
@@ -372,6 +501,13 @@
         .steps {
           grid-template-columns: minmax(0, 1fr);
         }
+        .vbar {
+          grid-template-columns: minmax(0, 1fr) auto;
+        }
+        .vtools {
+          grid-row: 2;
+          grid-column: 1 / -1;
+        }
       }
       @media (max-width: 720px) {
         .card {
@@ -384,6 +520,7 @@
           max-height: 220px;
         }
         .acts label,
+        .again,
         .got {
           margin-left: 0;
         }
@@ -420,10 +557,10 @@
           <div>
             <b class="px">1 ATTACH</b>
             <p>
-              카드에 표시된 그림을 위에서부터 생성기에 첨부합니다. 기존 캐릭터의
-              그림 1은 받은 원본 시트이고, 그림 2가 있으면 새 시트의
-              그림체·크기·픽셀 밀도 기준 또는 변종의 원종 시트입니다. 모든
-              그림은
+              카드에 표시된 그림을 위에서부터 생성기에 첨부합니다(그림을 누르면
+              크게 보입니다). 기존 캐릭터의 그림 1은 받은 원본 시트이고, 그림
+              2가 있으면 새 시트의 그림체·크기·픽셀 밀도 기준 또는 변종의 원종
+              시트입니다. 모든 그림은
               <code>art-src/sheets/</code> 의 원본을 직접 참조합니다.
             </p>
           </div>
@@ -596,6 +733,41 @@
       </div>
     </footer>
 
+    <dialog class="viewer" id="viewer" aria-labelledby="v-name v-pic">
+      <div class="vbar">
+        <p class="vcap">
+          <b id="v-name"></b> <span id="v-pic"></span><br />
+          <code id="v-path"></code> <span id="v-size"></span>
+        </p>
+        <div class="vtools">
+          <button type="button" data-v="pic" data-i="0" title="← →">
+            그림 1
+          </button>
+          <button type="button" data-v="pic" data-i="1" title="← →">
+            그림 2
+          </button>
+          <button type="button" data-v="out" aria-label="축소" title="축소 (-)">
+            −
+          </button>
+          <output id="v-scale"></output>
+          <button type="button" data-v="in" aria-label="확대" title="확대 (+)">
+            +
+          </button>
+          <button type="button" data-v="fit" title="창에 맞춤 (0)">맞춤</button>
+          <button type="button" data-v="full" title="원본 크기 (1)">
+            100%
+          </button>
+          <a id="v-open" target="_blank" rel="noopener">새 탭에서 원본</a>
+        </div>
+        <button type="button" id="v-close" title="닫기 (ESC)" autofocus>
+          닫기
+        </button>
+      </div>
+      <div class="stage" id="v-stage" tabindex="-1">
+        <img id="v-img" alt="" draggable="false" />
+      </div>
+    </dialog>
+
     <!-- in this order: each takes names the ones before it put in window.SPRITE_PACK -->
     <script src="cards/common.js"></script>
     <script src="cards/walk.js"></script>
@@ -646,13 +818,25 @@
                 "'": "&#39;",
               })[c],
           );
+        // `redo`: its sheet is in the game and is to be drawn again to a new
+        // layout, so it is done when that one is checked. Its check is kept
+        // apart from the one its first sheet had, and is dropped with `redo`.
+        const doneKey = (c) => (c.redo ? `${c.id}:redo` : c.id);
+        for (const c of cards) if (!c.redo) done.delete(`${c.id}:redo`);
         // a received sheet counts as done
-        const isDone = (c) => !!c.have || done.has(c.id);
-        const groups = [
-          "전체",
-          ...new Set(cards.map((c) => c.group)),
-          "남은 것",
-        ];
+        const isDone = (c) => (!!c.have && !c.redo) || done.has(doneKey(c));
+        // the filters, each with the cards it shows
+        const groups = new Map([
+          ["전체", () => true],
+          ...[...new Set(cards.map((c) => c.group))].map((g) => [
+            g,
+            (c) => c.group === g,
+          ]),
+          ...(cards.some((c) => c.redo)
+            ? [["다시 뽑을 것", (c) => !!c.redo]]
+            : []),
+          ["남은 것", (c) => !isDone(c)],
+        ]);
         document.getElementById("total").textContent = cards.length;
         const list = document.getElementById("list");
         const save = () => {
@@ -661,14 +845,55 @@
           } catch (e) {}
         };
         const promptOf = (c) => c.sheet;
+        // the pictures a card attaches, in order, as its thumbnails and the
+        // viewer show them
+        const picsOf = (c) => {
+          const pics = [
+            {
+              src: refSrc(c),
+              label: c.redo
+                ? "지금 게임의 시트(디자인 기준)"
+                : c.have
+                  ? "받은 시트"
+                  : c.ref
+                    ? "캐릭터 시트"
+                    : c.twin
+                      ? "색 기준"
+                      : "디자인",
+              alt: `${c.ko} ${c.redo ? "지금 게임의 시트" : c.have ? "받은 시트" : "지금 게임 그림과 주요 색"}`,
+            },
+          ];
+          if (c.style)
+            pics.push({
+              src: c.style,
+              label:
+                c.styleLabel ??
+                (c.twin ? "같은 몸의 받은 시트" : "그림체 기준 시트"),
+              alt: c.styleLabel
+                ? `${c.styleLabel}로 첨부할 받은 시트`
+                : c.twin
+                  ? "같은 몸으로 첨부할 원종의 받은 시트"
+                  : "그림체 기준으로 첨부할 받은 시트",
+            });
+          return pics;
+        };
+        const figure = (c, p, i) =>
+          `<figure><button type="button" class="zoom" data-pic="${i}" data-id="${esc(c.id)}" title="크게 보기"><img class="${isSheet(p.src) ? "sheet" : ""}" src="${esc(p.src)}" alt="${esc(p.alt)}"></button><figcaption>그림 ${i + 1} · ${esc(p.label)}</figcaption></figure>`;
+        const state = (c) => {
+          const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
+          if (c.redo)
+            return `<span class="again"><span class="got">새 배치로 다시 뽑기</span>${box}</span>`;
+          return c.have ? `<span class="got">받아서 쓰는 중</span>` : box;
+        };
 
         list.innerHTML = cards
           .map(
             (c) => `
     <article class="card frame" id="${esc(c.id)}">
       <div class="refs">
-        <figure><img class="${isSheet(refSrc(c)) ? "sheet" : ""}" src="${esc(refSrc(c))}" alt="${esc(c.ko)} ${c.have ? "받은 시트" : "지금 게임 그림과 주요 색"}"><figcaption>그림 1 · ${c.have ? "받은 시트" : c.ref ? "캐릭터 시트" : c.twin ? "색 기준" : "디자인"}</figcaption></figure>
-        ${c.style ? `<figure><img class="sheet" src="${esc(c.style)}" alt="${c.styleLabel ? `${esc(c.styleLabel)}로 첨부할 받은 시트` : c.twin ? "같은 몸으로 첨부할 원종의 받은 시트" : "그림체 기준으로 첨부할 받은 시트"}"><figcaption>그림 2 · ${c.styleLabel ? esc(c.styleLabel) : c.twin ? "같은 몸의 받은 시트" : "그림체 기준 시트"}</figcaption></figure>` : ""}
+        ${picsOf(c)
+          .map((p, i) => figure(c, p, i))
+          .join("")}
       </div>
       <div>
         <div class="head"><span class="no px">#${String(c.n).padStart(2, "0")}</span><span class="ko">${esc(c.ko)}</span><span class="en px">${esc(c.en)}</span><span class="grp">${esc(c.group)}</span></div>
@@ -681,7 +906,7 @@
           <button type="button" class="sec" data-copy="ref" data-id="${esc(c.id)}">그림 1 경로 복사</button>
           ${c.style ? `<button type="button" class="sec" data-copy="style" data-id="${esc(c.id)}">그림 2 경로 복사</button>` : ""}
           <span class="msg" id="m-${esc(c.id)}" aria-live="polite"></span>
-          ${c.have ? `<span class="got">받아서 쓰는 중</span>` : `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`}
+          ${state(c)}
         </div>
       </div>
     </article>`,
@@ -698,22 +923,13 @@
         }
 
         const filters = document.getElementById("filters");
-        const countIn = (g) =>
-          g === "전체"
-            ? cards.length
-            : g === "남은 것"
-              ? cards.filter((c) => !isDone(c)).length
-              : cards.filter((c) => c.group === g).length;
         const apply = () => {
           for (const c of cards) {
             const el = document.getElementById(c.id);
-            el.hidden = !(
-              group === "전체" ||
-              (group === "남은 것" ? !isDone(c) : c.group === group)
-            );
+            el.hidden = !groups.get(group)(c);
             el.classList.toggle("done", isDone(c));
             const box = document.getElementById("d-" + c.id);
-            if (box) box.checked = done.has(c.id);
+            if (box) box.checked = done.has(doneKey(c));
           }
           document.getElementById("count").textContent =
             `${cards.filter(isDone).length} / ${cards.length}`;
@@ -723,10 +939,10 @@
                 `<i class="${isDone(c) ? "on" : ""}" title="${esc(c.ko)}"></i>`,
             )
             .join("");
-          filters.innerHTML = groups
+          filters.innerHTML = [...groups]
             .map(
-              (g) =>
-                `<button type="button" aria-pressed="${g === group}" data-g="${esc(g)}">${esc(g)}<span>${countIn(g)}</span></button>`,
+              ([g, has]) =>
+                `<button type="button" aria-pressed="${g === group}" data-g="${esc(g)}">${esc(g)}<span>${cards.filter(has).length}</span></button>`,
             )
             .join("");
         };
@@ -737,10 +953,10 @@
           apply();
         });
         list.addEventListener("change", (e) => {
-          const id = e.target.dataset.id;
-          if (!id) return;
-          if (e.target.checked) done.add(id);
-          else done.delete(id);
+          const c = cards.find((x) => x.id === e.target.dataset.id);
+          if (!c) return;
+          if (e.target.checked) done.add(doneKey(c));
+          else done.delete(doneKey(c));
           save();
           apply();
         });
@@ -778,6 +994,208 @@
           }, 4000);
         });
         apply();
+
+        // ---- the viewer
+        const $v = (id) => document.getElementById(`v-${id}`);
+        const viewer = document.getElementById("viewer");
+        const stage = $v("stage");
+        const big = $v("img");
+        // the buttons' steps; the wheel goes between them
+        const STEPS = [0.25, 0.5, 1, 2, 3, 4, 6, 8];
+        let pics = [];
+        let at = 0;
+        let opener = null;
+        let scale = 1;
+        let fitted = true;
+        // never larger than the sheet's own px, with some room round it to
+        // click on. The stage's outer size: a zoomed picture's scrollbars go
+        // when it is fitted.
+        const ROOM = 24;
+        const fitScale = () =>
+          Math.min(
+            1,
+            (stage.offsetWidth - ROOM) / big.naturalWidth,
+            (stage.offsetHeight - ROOM) / big.naturalHeight,
+          );
+        // The point of the picture under (x, y), the stage's middle if none is
+        // given, stays there.
+        const zoomTo = (next, fit = false, x, y) => {
+          if (!viewer.open || !big.naturalWidth) return;
+          const box = stage.getBoundingClientRect();
+          const px = x ?? box.left + box.width / 2;
+          const py = y ?? box.top + box.height / 2;
+          const was = big.getBoundingClientRect();
+          fitted = fit;
+          scale = fit
+            ? fitScale()
+            : Math.max(
+                Math.min(STEPS[0], fitScale()),
+                Math.min(STEPS.at(-1), next),
+              );
+          big.style.width = `${big.naturalWidth * scale}px`;
+          // enlarged, its px stay square; reduced, they are averaged, or thin
+          // outlines would drop out
+          big.style.imageRendering =
+            scale * devicePixelRatio > 1 ? "pixelated" : "auto";
+          stage.classList.toggle("fitted", fit);
+          const now = big.getBoundingClientRect();
+          stage.scrollLeft +=
+            now.left + ((px - was.left) / was.width) * now.width - px;
+          stage.scrollTop +=
+            now.top + ((py - was.top) / was.height) * now.height - py;
+          stage.classList.toggle(
+            "pans",
+            stage.scrollWidth > stage.clientWidth ||
+              stage.scrollHeight > stage.clientHeight,
+          );
+          $v("scale").textContent = `${Math.round(scale * 100)}%`;
+          press("fit", fitted);
+          press("full", !fitted && scale === 1);
+        };
+        const press = (v, on) =>
+          viewer
+            .querySelector(`[data-v="${v}"]`)
+            .setAttribute("aria-pressed", String(on));
+        const step = (way) =>
+          zoomTo(
+            way > 0
+              ? (STEPS.find((s) => s > scale * 1.01) ?? STEPS.at(-1))
+              : (STEPS.findLast((s) => s < scale * 0.99) ?? 0),
+          );
+        const show = (i) => {
+          at = i;
+          const p = pics[i];
+          $v("pic").textContent = `· 그림 ${i + 1} · ${p.label}`;
+          $v("path").textContent = pathOf(p.src);
+          $v("size").textContent = "";
+          $v("open").href = p.src;
+          for (const b of viewer.querySelectorAll('[data-v="pic"]')) {
+            b.hidden = pics.length < 2;
+            b.setAttribute("aria-pressed", String(+b.dataset.i === i));
+          }
+          big.alt = p.alt;
+          big.src = p.src;
+        };
+        // the other picture comes at the zoom this one had
+        big.addEventListener("load", () => {
+          $v("size").textContent = `${big.naturalWidth}x${big.naturalHeight}px`;
+          zoomTo(scale, fitted);
+        });
+        big.addEventListener("error", () => {
+          $v("size").textContent = "그림을 불러오지 못했습니다";
+        });
+        new ResizeObserver(() => fitted && zoomTo(scale, true)).observe(stage);
+
+        list.addEventListener("click", (e) => {
+          const b = e.target.closest("button[data-pic]");
+          if (!b) return;
+          const c = cards.find((x) => x.id === b.dataset.id);
+          pics = picsOf(c);
+          opener = b;
+          fitted = true;
+          $v("name").textContent = `#${String(c.n).padStart(2, "0")} ${c.ko}`;
+          viewer.showModal();
+          show(+b.dataset.pic);
+        });
+        viewer.addEventListener("close", () => {
+          big.removeAttribute("src");
+          big.removeAttribute("style");
+          opener?.focus();
+        });
+        $v("close").addEventListener("click", () => viewer.close());
+        const act = {
+          in: () => step(1),
+          out: () => step(-1),
+          fit: () => zoomTo(scale, true),
+          full: () => zoomTo(1),
+          pic: (b) => show(+b.dataset.i),
+        };
+        viewer.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-v]");
+          if (b) act[b.dataset.v](b);
+        });
+        const KEYS = { "+": "in", "=": "in", "-": "out", 0: "fit", 1: "full" };
+        const ARROWS = {
+          ArrowLeft: [-1, 0],
+          ArrowRight: [1, 0],
+          ArrowUp: [0, -1],
+          ArrowDown: [0, 1],
+        };
+        viewer.addEventListener("keydown", (e) => {
+          // with one of these the key is the browser's own
+          if (e.metaKey || e.ctrlKey || e.altKey) return;
+          if (e.key === "Tab") {
+            // round again at either end, not out to the browser's own
+            const all = [...viewer.querySelectorAll("button, a")].filter(
+              (b) => !b.hidden,
+            );
+            if (e.shiftKey) all.reverse();
+            if (document.activeElement !== all.at(-1)) return;
+            all[0].focus();
+            e.preventDefault();
+            return;
+          }
+          const way = ARROWS[e.key];
+          if (way) {
+            // left and right turn to the other picture, with SHIFT they pan
+            if (way[0] && pics.length > 1 && !e.shiftKey)
+              show((at + way[0] + pics.length) % pics.length);
+            else stage.scrollBy(way[0] * 80, way[1] * 80);
+          } else if (KEYS[e.key]) act[KEYS[e.key]]();
+          else return;
+          e.preventDefault();
+        });
+        viewer.addEventListener(
+          "wheel",
+          (e) => {
+            e.preventDefault();
+            if (!stage.contains(e.target)) return;
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+              stage.scrollLeft += e.deltaX;
+              return;
+            }
+            // a pinch comes as a wheel with CTRL, in small steps
+            const by =
+              e.deltaY * (e.deltaMode ? 16 : 1) * (e.ctrlKey ? 0.01 : 0.002);
+            zoomTo(scale * Math.exp(-by), false, e.clientX, e.clientY);
+          },
+          { passive: false },
+        );
+        // A mouse drags the picture (a finger scrolls the stage by itself), and
+        // a click beside the picture closes the viewer.
+        let down = null;
+        stage.addEventListener("pointerdown", (e) => {
+          down = {
+            x: e.clientX,
+            y: e.clientY,
+            left: stage.scrollLeft,
+            top: stage.scrollTop,
+            moved: false,
+            beside:
+              e.target === stage &&
+              e.offsetX < stage.clientWidth &&
+              e.offsetY < stage.clientHeight,
+          };
+        });
+        stage.addEventListener("pointermove", (e) => {
+          if (!down || !(e.buttons & 1) || e.pointerType === "touch") return;
+          const dx = e.clientX - down.x;
+          const dy = e.clientY - down.y;
+          if (!down.moved) {
+            if (Math.hypot(dx, dy) < 4) return;
+            down.moved = true;
+            stage.setPointerCapture(e.pointerId);
+            stage.classList.add("dragging");
+          }
+          stage.scrollLeft = down.left - dx;
+          stage.scrollTop = down.top - dy;
+        });
+        stage.addEventListener("lostpointercapture", () =>
+          stage.classList.remove("dragging"),
+        );
+        stage.addEventListener("click", () => {
+          if (down?.beside && !down.moved) viewer.close();
+        });
       }
     </script>
   </body>
