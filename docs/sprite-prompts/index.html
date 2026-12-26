@@ -196,6 +196,11 @@
         background: var(--panel2);
         padding: 10px;
       }
+      /* shown only to compare with, not attached */
+      .refs figure.aside {
+        background: none;
+        border: 2px dashed #4a4a8a;
+      }
       .refs figure:first-child {
         min-height: 220px;
       }
@@ -740,12 +745,9 @@
           <code id="v-path"></code> <span id="v-size"></span>
         </p>
         <div class="vtools">
-          <button type="button" data-v="pic" data-i="0" title="← →">
-            그림 1
-          </button>
-          <button type="button" data-v="pic" data-i="1" title="← →">
-            그림 2
-          </button>
+          <button type="button" data-v="pic" data-i="0" title="← →"></button>
+          <button type="button" data-v="pic" data-i="1" title="← →"></button>
+          <button type="button" data-v="pic" data-i="2" title="← →"></button>
           <button type="button" data-v="out" aria-label="축소" title="축소 (-)">
             −
           </button>
@@ -782,8 +784,9 @@
         const cards = window.SPRITE_CARDS;
         // the first picture is an explicit source path in its card (cards/)
         const refSrc = (c) => c.ref;
-        // a received sheet (art-src/sheets), not a small game picture
-        const isSheet = (src) => src.startsWith("../");
+        // a sheet, received (art-src/sheets) or made for a card to attach
+        // (refs/), not a small game picture
+        const isSheet = (src) => /^(\.\.|refs)\//.test(src);
         // a path from this page's folder as a path in the repository
         const repoPath = (rel) => {
           const out = [];
@@ -845,40 +848,55 @@
           } catch (e) {}
         };
         const promptOf = (c) => c.sheet;
-        // the pictures a card attaches, in order, as its thumbnails and the
-        // viewer show them
+        // The pictures of a card, as its thumbnails and the viewer show them:
+        // the ones it attaches, in order, then the game's sheet where picture 1
+        // is another one, only to compare with. `refLabel` and `styleLabel`:
+        // the card's own words for its picture 1 and 2.
         const picsOf = (c) => {
+          const own = !!c.have && refSrc(c) === c.have;
           const pics = [
             {
+              tag: "그림 1",
               src: refSrc(c),
-              label: c.redo
-                ? "지금 게임의 시트(디자인 기준)"
-                : c.have
-                  ? "받은 시트"
+              label:
+                c.refLabel ??
+                (own
+                  ? c.redo
+                    ? "지금 게임의 시트(디자인 기준)"
+                    : "받은 시트"
                   : c.ref
                     ? "캐릭터 시트"
                     : c.twin
                       ? "색 기준"
-                      : "디자인",
-              alt: `${c.ko} ${c.redo ? "지금 게임의 시트" : c.have ? "받은 시트" : "지금 게임 그림과 주요 색"}`,
+                      : "디자인"),
+              alt: `${c.ko} ${c.refLabel ?? (own ? (c.redo ? "지금 게임의 시트" : "받은 시트") : "지금 게임 그림과 주요 색")}`,
             },
           ];
           if (c.style)
             pics.push({
+              tag: "그림 2",
               src: c.style,
               label:
                 c.styleLabel ??
                 (c.twin ? "같은 몸의 받은 시트" : "그림체 기준 시트"),
-              alt: c.styleLabel
-                ? `${c.styleLabel}로 첨부할 받은 시트`
-                : c.twin
+              alt:
+                c.styleLabel ??
+                (c.twin
                   ? "같은 몸으로 첨부할 원종의 받은 시트"
-                  : "그림체 기준으로 첨부할 받은 시트",
+                  : "그림체 기준으로 첨부할 받은 시트"),
+            });
+          if (c.have && !own)
+            pics.push({
+              tag: "참고",
+              src: c.have,
+              label: "지금 게임의 시트(첨부하지 않음)",
+              alt: `${c.ko} 지금 게임의 시트`,
+              aside: true,
             });
           return pics;
         };
         const figure = (c, p, i) =>
-          `<figure><button type="button" class="zoom" data-pic="${i}" data-id="${esc(c.id)}" title="크게 보기"><img class="${isSheet(p.src) ? "sheet" : ""}" src="${esc(p.src)}" alt="${esc(p.alt)}"></button><figcaption>그림 ${i + 1} · ${esc(p.label)}</figcaption></figure>`;
+          `<figure${p.aside ? ' class="aside"' : ""}><button type="button" class="zoom" data-pic="${i}" data-id="${esc(c.id)}" title="크게 보기"><img class="${isSheet(p.src) ? "sheet" : ""}" src="${esc(p.src)}" alt="${esc(p.alt)}"></button><figcaption>${p.tag} · ${esc(p.label)}</figcaption></figure>`;
         const state = (c) => {
           const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
           if (c.redo)
@@ -1065,18 +1083,19 @@
         const show = (i) => {
           at = i;
           const p = pics[i];
-          $v("pic").textContent = `· 그림 ${i + 1} · ${p.label}`;
+          $v("pic").textContent = `· ${p.tag} · ${p.label}`;
           $v("path").textContent = pathOf(p.src);
           $v("size").textContent = "";
           $v("open").href = p.src;
           for (const b of viewer.querySelectorAll('[data-v="pic"]')) {
-            b.hidden = pics.length < 2;
+            b.hidden = pics.length < 2 || !pics[b.dataset.i];
+            b.textContent = pics[b.dataset.i]?.tag ?? "";
             b.setAttribute("aria-pressed", String(+b.dataset.i === i));
           }
           big.alt = p.alt;
           big.src = p.src;
         };
-        // the other picture comes at the zoom this one had
+        // the next picture comes at the zoom this one had
         big.addEventListener("load", () => {
           $v("size").textContent = `${big.naturalWidth}x${big.naturalHeight}px`;
           zoomTo(scale, fitted);
@@ -1137,7 +1156,7 @@
           }
           const way = ARROWS[e.key];
           if (way) {
-            // left and right turn to the other picture, with SHIFT they pan
+            // left and right turn to the next picture, with SHIFT they pan
             if (way[0] && pics.length > 1 && !e.shiftKey)
               show((at + way[0] + pics.length) % pics.length);
             else stage.scrollBy(way[0] * 80, way[1] * 80);
