@@ -263,6 +263,16 @@
   // second, 60px of ground a step at the walk's 12 pictures a second, and the
   // widest stride of the sheet in the game is 28px from toe to heel. (A
   // villager's step covers 12.)
+  // Drawn with this card (2026-12-26, Antigravity's generator): the steps came
+  // as asked at the first try, but the walking frames had no cape, as the
+  // guide's dummy has none. Asked for by row it came in all 28 frames, and
+  // changed sides with the legs, until told that it does not (HERO_CAPE).
+  const HERO_CAPE = [
+    "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES. The dummy of IMAGE 2 wears nothing, the hero does: every walking frame wears the whole outfit of column 1 of its own row, the red cape lined in dark navy first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, the cape stays exactly where it was.",
+    "- Row 1: in all seven columns the cape's tail is out to the RIGHT of the body, the same shape as in column 1; nothing of the cape shows to the left of the body.",
+    "- Row 2: in all seven columns the red cape covers the whole back from the scarf to the knees, the same shape as in column 1: its left edge falls straight down, its tail flares to the RIGHT. No armour plate, chest plate or belt is seen on the back.",
+    "- Row 3: in all seven columns the cape's tail is to the LEFT. Row 4: in all seven columns to the RIGHT.",
+  ];
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
@@ -287,6 +297,7 @@
       `Pixel-art sprite sheet of ONE game character: the HERO walking on a map in its four directions, ${HERO_LOOK}.`,
       IMAGE1_STANDS,
       IMAGE2_GUIDE,
+      ...HERO_CAPE,
       `PIXELS: crisp pixel art as fine as IMAGE 1, never chunkier: the standing hero about ${LIKE.walk.fine} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
       bodyPlan(HERO_PLAN),
       ...walkLines({
