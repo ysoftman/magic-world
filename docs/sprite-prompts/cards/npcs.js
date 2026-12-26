@@ -186,8 +186,16 @@
     "지금 게임의 시트(한 줄 네 칸)는 숨 쉬는 움직임이 작고 말할 때 입을 여닫지 못해, 주인공 걷기 시트와 같은 7열 x 4행으로 새로 뽑습니다. 1행 숨 네 칸과 눈 감기 세 칸, 2행 말하기, 3행 고유 동작, 4행 왼쪽 옆모습과 뒷모습입니다(오른쪽은 뒤집어 씁니다).";
   const NOTE_CHECK =
     "받으면 28칸이 서로 떨어져 있는지, 1행 1~4칸에서 어깨와 머리가 실제로 오르내리는지, 1~3행의 발이 같은 자리인지, 2행 2~5칸이 입과 눈만 다른지, 칸 곁에 '!' 같은 표시가 없는지, 4행이 1행과 같은 키로 왼쪽을 보는지 봅니다.";
+  // The new sheet's file: beside the present one, which the game goes on
+  // using (`have`), and not over it.
+  const newSheet = (c) => c.have.replace(/\.png$/, "-motion.png");
+  const fileName = (path) => path.split("/").pop();
   const again = (c) =>
-    npc({ ...c, redo: true, note: `${NOTE_WHY} ${c.note} ${NOTE_CHECK}` });
+    npc({
+      ...c,
+      redo: true,
+      note: `${NOTE_WHY} ${c.note} 받은 그림은 art-src/sheets/${fileName(newSheet(c))} 로 저장합니다. 지금 게임이 쓰는 ${fileName(c.have)} 는 덮어쓰지 않습니다. ${NOTE_CHECK}`,
+    });
   const RIGHT_HAND = "the empty hand, on the RIGHT of the picture";
 
   const npcs = [
