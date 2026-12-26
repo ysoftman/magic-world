@@ -596,11 +596,19 @@
       </div>
     </footer>
 
+    <!-- in this order: each takes names the ones before it put in window.SPRITE_PACK -->
+    <script src="cards/common.js"></script>
+    <script src="cards/walk.js"></script>
+    <script src="cards/foe.js"></script>
+    <script src="cards/bosses.js"></script>
+    <script src="cards/monsters.js"></script>
+    <script src="cards/variants.js"></script>
+    <script src="cards/npcs.js"></script>
     <script src="cards.js"></script>
     <script>
       {
         const cards = window.SPRITE_CARDS;
-        // the first picture is an explicit source path in cards.js
+        // the first picture is an explicit source path in its card (cards/)
         const refSrc = (c) => c.ref;
         // a received sheet (art-src/sheets), not a small game picture
         const isSheet = (src) => src.startsWith("../");

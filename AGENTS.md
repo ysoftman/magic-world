@@ -676,14 +676,15 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `DEV` 를 붙인다. 플러그인은 서버를 띄울 때 읽으니 고치면 dev 서버를 다시 띄운다. 글자는 키보드 retroStyle(2)·터치 3(snap 이
   없어 짝수의 이점이 없다)이고, 해시가 길어져도 별을 뺀 구석(x 1000 오른쪽·y 44 위)을 넘지 않게 한다.
 - 에셋/디버그 검증 스크립트는 `/tmp/pwcheck/` 에 둔다.
-- 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다. 카드는 `cards.js`,
-  그림 참조는 `art-src/sheets/` 의 받은 시트를 직접 쓴다). 아티팩트였던 것을 옮긴 것이라 원본은
-  이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라 `index.html`·`cards.js` 는
+- 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다. 카드는 `cards/` 아래
+  단위별 파일(`walk.js`·`bosses.js`·`monsters.js`·`variants.js`·`npcs.js`, 몬스터 카드를 만드는 `foe.js`, 공용 `common.js`)이고
+  `cards.js` 가 순서대로 조립한다. 그림 참조는 `art-src/sheets/` 의 받은 시트를 직접 쓴다). 아티팩트였던 것을 옮긴 것이라 원본은
+  이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라 `index.html`·`cards.js`·`cards/*.js` 는
   `bunx prettier --write` 로 맞춘다. 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격,
   같은 배율, 발 줄, 프레임 순서)을 적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니(받은 여섯 장이 요청의 1.0~1.6배) 크기는
-  그림 2(받은 시트, `cards.js` 의 `LIKE`)의 그림과 견줘 적고 고운 정도는 서 있는 키의 art 픽셀 수로 적는다. 게임 안 크기는
-  패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 `cards.js` 의 그 줄(`*_BATTLE`,
-  `LIKE`, `have`)을 같이 고친다.
+  그림 2(받은 시트, `cards/common.js` 의 `LIKE`)의 그림과 견줘 적고 고운 정도는 서 있는 키의 art 픽셀 수로 적는다. 게임 안 크기는
+  패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 그 줄(`cards/common.js` 의
+  `*_BATTLE`·`LIKE`, 카드의 `have`)을 같이 고친다.
 - `biome check --write` 가 만드는 `Object.hasOwn` 은 tsconfig `lib`(ES2020)에 없어 `tsc` 가 깨진다. biome 뒤에는
   `bunx tsc --noEmit` 을 다시 돌린다.
 - Phaser 4.2.1 보정. Phaser 를 올리면 각각 아직 필요한지 다시 본다.
