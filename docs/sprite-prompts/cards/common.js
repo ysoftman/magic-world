@@ -78,12 +78,18 @@
 // every pose and every way the character walks, at one go; a tool that turns
 // one character to eight directions follows neither the layout nor the poses,
 // so the page has no second prompt for one), its settings in `smeta`; `ref`,
-// the picture attached first (an explicit path to a sheet in art-src/sheets);
-// `style`, a received sheet attached second for the drawing
-// style, the size and the pixel density (`twin`: for the body itself, the
-// card's character the same one in other colours; `styleLabel`: what the page
-// calls it, where it is attached for something else); `have`, the received
-// sheet already in the game; `frames`, the frames' names in the packer's
+// the picture attached first (an explicit path: a sheet in art-src/sheets,
+// or a picture made for the card in refs/; `refLabel`: what the page calls
+// it, where it is not the sheet in the game); `style`, a picture attached
+// second, a received sheet for the drawing style, the size and the pixel
+// density (`twin`: for the body itself, the card's character the same one
+// in other colours; `styleLabel`: what the page calls it, where it is
+// attached for something else); `have`, the received sheet already in the
+// game (where `ref` is another picture the page shows this one too, to
+// compare with and not to attach: a generator copies its wrong frames along
+// with its design); `redo`, true where that sheet is to be drawn again (the
+// page counts the card as left until it is checked; the line goes when the
+// new sheet is in the game); `frames`, the frames' names in the packer's
 // order, a row a string.
 window.SPRITE_PACK = (() => {
   const SHEETS = "../../art-src/sheets/";
@@ -224,13 +230,18 @@ window.SPRITE_PACK = (() => {
   };
   // A character beside its IMAGE 2's figure, by their old heights (`art`: art
   // px of the battle grid; a map grid's px are two of them): its height on the
-  // sheet to the nearest 10, the art pixels it is
-  // drawn tall, its height on the screen at that sheet's ratio, and the words
-  // for it.
+  // sheet to the nearest 10, the art pixels it is drawn tall, and the words for
+  // it.
+  // An art pixel in sheet px: the hero's walk's about 3, the hero's 4.5 to 5,
+  // the BAT's 5.4, the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
+  // the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10 (the
+  // WOLF's and the WASP's sheets keep to none). A generator sets the px (the
+  // head comment), so a card names the art pixels its standing figure is tall
+  // instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
+  // 46 art pixels for the 72 to 85 of their old grids) would be some 20 tall
+  // beside the hero's 48.
   const sized = (art, like) => round10((art / like.art) * like.h);
   const fineness = (art, like) => Math.round((art / like.art) * like.fine);
-  const shown = (art, like) =>
-    `약 ${Math.round((art / like.art) * like.h * like.k)}px`;
   const times = (r) =>
     Math.abs(r - 1) < 0.05
       ? "as tall as"
@@ -240,27 +251,8 @@ window.SPRITE_PACK = (() => {
     "IMAGE 1 (attached) is this character as the game draws it now: a small low-resolution picture with its main colours as swatches under it. Keep its design (silhouette, body plan, face, props and colour identity) and draw it anew at a much higher resolution, with more detail and shading. The swatches name its colours; they are no limit.";
   const image1Sheet = (what) =>
     `IMAGE 1 (attached) is this character's sprite sheet in the game. ${what}`;
-  const image2 = (like) =>
-    `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Follow its layout, its drawing style, its pixel density, its dark outline and its shading. Do not copy its character (its body, face, clothes, weapon or colours).`;
-  // A twin: the character of IMAGE 2 over again in the colours of IMAGE 1.
-  const TWIN_COLOURS =
-    "IMAGE 1 (attached) shows its colours: the game's small low-resolution picture of it, its main colours as swatches under it (no limit, only its colour identity).";
-  const twinSheet = (like, twin) =>
-    `IMAGE 2 (attached) is the ${like.name}'s sprite sheet from the same game. Draw the very same ${twin.thing}, its body, poses, layout, size, drawing style and pixel density, only ${twin.how}.`;
-  // An art pixel in sheet px: the hero's walk's about 3, the hero's 4.5 to 5,
-  // the BAT's 5.4, the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
-  // the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10 (the
-  // WOLF's and the WASP's sheets keep to none). A generator sets the px (the
-  // head comment), so a card names the art pixels its standing figure is tall
-  // instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
-  // 46 art pixels for the 72 to 85 of their old grids) would be some 20 tall
-  // beside the hero's 48.
-  const pixelsLine = (fine) =>
-    `PIXELS: crisp pixel art as fine as IMAGE 2, never chunkier: the standing character about ${fine} art pixels tall, a dark outline about one art pixel wide.`;
   const bodyPlan = (p) =>
     `BODY PLAN: ${p} Add no limbs, clothes, weapons or parts the design does not have.`;
-  const VIEW =
-    "VIEW: side view, slightly turned (3/4). Not top-down, not isometric.";
   const ROW_VIEW =
     "VIEW: slightly turned (3/4), the way each row below says. Not top-down, not isometric.";
   const sheetLine = (layout) =>
@@ -271,8 +263,6 @@ window.SPRITE_PACK = (() => {
   const sizeLine = (h, beside) =>
     `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is ${beside}: about ${h} px tall on a ${CANVAS} canvas (top to lowest point; scale it up with a larger canvas). A pose may reach higher or lower (a raised arm, a crouch) while the body keeps its size.`;
   const AS_IMAGE1 = "as tall as in IMAGE 1";
-  const FEET =
-    "FEET: the lowest point of every frame in a row (the feet; for a body that hovers, its bottom) sits on one level line, the character centred over it.";
   // The size is what gives way: the received figures came 22 to 58% taller
   // than asked, and the bosses' as close as 8 px to each other.
   const SPACING =
@@ -296,15 +286,6 @@ window.SPRITE_PACK = (() => {
     `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. Every gap inside a figure (between its wings, between its legs, under an arm) is that same flat ${bg} right up to the outline, never a darker or mixed shade of it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
   const NO_EFFECTS =
     "NO EFFECTS: no slash trails, fire, breath, sparks, magic, dust, speed lines, ground shadows, text or watermark.";
-
-  // ---- people: the hero's walking sheet sets the body plan, the height and
-  // the style. It is the map hero's walk four ways, which a villager stands
-  // beside, drawn finer than the first sheet (64 art pixels tall to its 48),
-  // and a walker's sheet is laid out as it is.
-  const CHIBI =
-    "A two-head-tall chibi like the hero in IMAGE 2: the head about half the height, short body and legs.";
-  const HERO_STYLE =
-    "IMAGE 2 (attached) is the hero's walking sheet from the same game. Follow its drawing style, its pixel density, its dark outline and its shading, and give this character the hero's body plan and proportions. Do not copy the hero.";
 
   // ---- the hero
   const HERO_LOOK =
@@ -339,26 +320,17 @@ window.SPRITE_PACK = (() => {
     LIKE,
     sized,
     fineness,
-    shown,
     times,
     IMAGE1_GAME,
     image1Sheet,
-    image2,
-    TWIN_COLOURS,
-    twinSheet,
-    pixelsLine,
     bodyPlan,
-    VIEW,
     ROW_VIEW,
     sheetLine,
     sizeLine,
     AS_IMAGE1,
-    FEET,
     SPACING,
     background,
     NO_EFFECTS,
-    CHIBI,
-    HERO_STYLE,
     HERO_LOOK,
     HERO_PLAN,
   };
