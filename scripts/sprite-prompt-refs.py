@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the pictures the walk cards of the sprite prompt pack attach.
+"""Makes the pictures the walk and map cards of the sprite prompt pack attach.
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/sprite-prompt-refs.py
 
@@ -21,9 +21,22 @@ steps on that layout. For the same reason a received sheet is not attached
 whole: its wrong steps would be a model too. Its stands give the design, the
 size and the place of every row.
 
-Run it again when a walk sheet is received again (its stands are cut from
-it) or a pose here changes; the guide's poses and the card's words for them
-(walk.js WALK_ROWS) go together.
+The foes' map cards (docs/sprite-prompts/cards/foe.js) attach the same two
+kinds, on the layout they ask for: 4 columns x 4 rows, four moments of the
+movement a row (from the front, from behind, facing left), then the stands.
+
+docs/sprite-prompts/refs/gait-<body>.png  the pose guide for a kind of body
+    that goes on legs (IMAGE 2): biped, quadruped, spider
+docs/sprite-prompts/refs/foe-<id>.png  a received foe sheet's `back` and
+    `idle` (it stands seen from the side) in the second and third cells of the
+    last row, the rest empty (IMAGE 1). Its `side` is one frozen step and
+    would be a model for every step, so it is left out. A generator also takes
+    an attached figure's size, so these are drawn at the height the card asks.
+
+Run it again when a walk or foe sheet is received again (the stands are cut
+from it), a card's height or background changes (FOES), or a pose here does.
+The guides' poses and the cards' words for them go together: walk.js
+WALK_ROWS, foe.js GAITS.
 
 Needs numpy and opencv-python.
 """
@@ -32,6 +45,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
 from types import ModuleType
@@ -306,6 +320,304 @@ def guide() -> np.ndarray:
     return cv2.resize(canvas, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA)
 
 
+# ---- the foes' gait guides. One pose of a body is written once, in the round,
+# and drawn from the front, from behind and from the side, so the three rows
+# show one moment in a column without being kept in step by hand.
+
+MAP_COLS, MAP_ROWS = 4, 4
+# Feet lines that leave the tallest foes (200 px) as much room between the
+# rows as at the canvas edges, 45 px: the cards ask for 40 or more.
+MAP_GROUND = [245, 490, 734, 979]
+# What is nearer the viewer is lower on the canvas and larger, by px of depth.
+TILT, NEARER = 0.2, 0.0028
+
+# forward, out to its own left, up from the ground
+Joint = tuple[float, float, float]
+# (what the legs do, the side whose leg leads)
+Moment = tuple[str, str]
+OUTWARD = {"L": 1, "R": -1}
+
+
+def bent(root: Joint, ankle: Joint, bone: float, way: int) -> Joint:
+    """The knee between them, bent forward (`way` 1) or back (-1)."""
+    x, up = knee_of(
+        np.array([way * root[0], -root[2]]), np.array([way * ankle[0], -ankle[2]]), bone
+    )
+    return way * float(x), (root[1] + ankle[1]) / 2, -float(up)
+
+
+class Figure:
+    """A dummy in the round, seen from the `view` "front", "back" or "side"
+    (facing left, its own left side toward the viewer)."""
+
+    def __init__(self, view: str) -> None:
+        self.view = view
+        self.parts: list[tuple[float, Callable[[Dummy], None]]] = []
+        self.low = -1000.0
+
+    def depth(self, p: Joint) -> float:
+        return {"front": p[0], "back": -p[0], "side": p[1]}[self.view]
+
+    def size(self, p: Joint) -> float:
+        return 1 + NEARER * self.depth(p)
+
+    def flat(self, p: Joint) -> Point:
+        x = {"front": p[1], "back": -p[1], "side": -p[0]}[self.view]
+        return x, TILT * self.depth(p) - p[2]
+
+    def aside(self, own: str, by: float) -> float:
+        """How far forward a leg stands from the side, so that the far one
+        shows beside the near one."""
+        return by if self.view == "side" and own == "R" else 0.0
+
+    def limb(
+        self, joints: list[Joint], wide: float, colour: Colour, over: float = 0
+    ) -> None:
+        """`over`: this much nearer than it is, to be drawn over its neighbour."""
+        depth = sum(map(self.depth, joints)) / len(joints)
+        width = wide * (1 + NEARER * depth)
+        points = [self.flat(j) for j in joints]
+        self.parts.append((depth + over, lambda d: d.limb(points, width, colour)))
+
+    def ball(
+        self,
+        p: Joint,
+        radii: Joint,
+        colour: Colour,
+        over: float = 0,
+        rim: float = 2.5,
+    ) -> None:
+        """`radii`: along the body, across it, up."""
+        size, at = self.size(p), self.flat(p)
+        rx = size * (radii[0] if self.view == "side" else radii[1])
+        ry = size * radii[2]
+        self.parts.append(
+            (self.depth(p) + over, lambda d: d.oval(at, rx, ry, colour, rim))
+        )
+
+    def trunk(self, balls: list[tuple[Joint, Joint]]) -> None:
+        """Balls (a middle, its radii) in one outline."""
+        for rim, ink in ((2.5, LINE), (0.0, BODY)):
+            for middle, radii in balls:
+                # at the trunk's own depth, all the outlines first
+                self.ball(middle, radii, ink, -self.depth(middle), rim)
+
+    def face(self, p: Joint, r: float, wide: bool) -> None:
+        """The eyes on a head at `p`, the one toward the viewer from the side."""
+        if self.view == "back":
+            return
+        side = self.view == "side"
+        for own in "L" if side else "LR":
+            eye = (
+                p[0] + r * (0.55 if side else 0.9),
+                p[1] + OUTWARD[own] * r * (0.9 if side else 0.4),
+                p[2] + r * (0.12 if side else 0.3),
+            )
+            if wide:
+                self.ball(eye, (9, 9, 12), (250, 250, 250), 50)
+            self.ball(eye, (4.5, 4.5, 6 if wide else 8), LINE, 51, 0)
+
+    def foot(self, ankle: Joint, own: str, toe: float, long: float, dark: bool) -> None:
+        """A foot `long` from its ankle to its toe, which is up by `toe`
+        degrees; from behind, a raised heel shows the sole."""
+        c, s = np.cos(np.radians(toe)), np.sin(np.radians(toe))
+        heel, tip = (
+            (
+                float(ankle[0] + x * c + 5 * s),
+                ankle[1],
+                float(ankle[2] + x * s - 5 * c),
+            )
+            for x in (-0.4 * long, long)
+        )
+        r = 7.5
+        ink = FOOT[own][int(dark)]
+        wide = 2 * r + (0 if self.view == "side" else 9)
+        self.limb([heel, tip], wide, ink, 3)
+        drawn = wide / 2 * (self.size(heel) + self.size(tip)) / 2 + 2.5
+        for end in (heel, tip):
+            self.low = max(self.low, self.flat(end)[1] + drawn)
+        if self.view == "back" and toe < -20:
+            sole = ((heel[0] + tip[0]) / 2, ankle[1], (heel[2] + tip[2]) / 2)
+            shade = (int(ink[0] * 0.55), int(ink[1] * 0.55), int(ink[2] * 0.55))
+            self.ball(sole, (6, 6, 9), shade, 40, 0)
+
+    def draw(self, canvas: np.ndarray, x: float, ground: float) -> None:
+        """Its lowest foot on the line, the parts from the farthest on."""
+        d = Dummy(canvas, x, ground - self.low, 1)
+        for _, part in sorted(self.parts, key=lambda p: p[0]):
+            part(d)
+
+
+def biped(f: Figure, moment: Moment) -> None:
+    """ "open": the leading foot down in front, the other on its toes behind;
+    "over": all the weight on the leading leg, the other knee lifted. Small in
+    the head and broad in the body, as the golems, the ORC and the YETI are."""
+    phase, lead = moment
+    hip = {"open": 62, "over": 79}.get(phase, 76)
+    lean = OUTWARD[lead] if phase == "over" else 0
+
+    def leaning(x: float, y: float, z: float) -> Joint:
+        return x, y + lean * (4 + 0.13 * (z - hip)), z
+
+    for own in "LR":
+        out, leads = OUTWARD[own], own == lead
+        ankle, toe = (f.aside(own, 14), out * 17.0, 12.0), 0.0
+        if phase == "open":
+            ankle = (42.0, out * 15.0, 14.0) if leads else (-40.0, out * 15.0, 24.0)
+            toe = 15.0 if leads else -45.0
+        elif phase == "over":
+            ankle = (0.0, out * 11.0, 12.0) if leads else (20.0, out * 20.0, 48.0)
+            toe = 0.0 if leads else -24.0
+        root = leaning(0, out * 16, hip)
+        dark = f.depth(ankle) < (0 if f.view == "side" else -10)
+        knee = bent(root, ankle, 33, 1)
+        f.limb([root, knee, ankle], 20, LIMB[own][int(dark)], 1)
+        f.foot(ankle, own, toe, 20, dark)
+
+        # an arm goes with the other side's leg
+        swing = {"open": 42.0, "over": 18.0}.get(phase, 0.0) * (-1 if leads else 1)
+        turn = np.radians(swing)
+        root = leaning(0, out * 45, hip + 56)
+        spread = 14 if phase == "alert" else 7
+        elbow = (
+            float(root[0] + 25 * np.sin(turn)),
+            root[1] + out * spread,
+            float(root[2] - 25 * np.cos(turn)),
+        )
+        turn += np.radians(70 if phase == "alert" else 26)
+        hand = (
+            float(elbow[0] + 23 * np.sin(turn)),
+            elbow[1],
+            float(elbow[2] - 23 * np.cos(turn)),
+        )
+        if f.view != "side":
+            dark = phase == "open" and f.depth(hand) < -10
+        f.limb([root, elbow, hand], 18, LIMB[own][int(dark)], 2)
+        f.ball(hand, (12, 12, 12), LIMB[own][int(dark)], 3)
+    f.ball(leaning(0, 0, hip + 32), (31, 46, 42), BODY)
+    head = leaning(8, 0, hip + (89 if phase == "alert" else 84))
+    f.ball(head, (30, 30, 28), HEAD, 5)
+    if f.view == "side":
+        f.ball((head[0] + 29, head[1], head[2] - 5), (7, 7, 6), HEAD, 6)
+    f.face(head, 27, phase == "alert")
+
+
+def quadruped(f: Figure, moment: Moment) -> None:
+    """A trot, its legs in diagonal pairs, the leading foreleg's with the hind
+    leg across. "open": that pair reached forward, the other left behind;
+    "over": it carries the body, the other pair folded."""
+    phase, lead = moment
+    top = {"open": 64, "over": 82}.get(phase, 79)
+    for own in "LR":
+        out = OUTWARD[own]
+        for girdle, way, wide in ((54.0, 1, 18.0), (-54.0, -1, 23.0)):
+            leads = (own == lead) == (way == 1)
+            root = (girdle, out * wide, top + 2.0)
+            ankle, toe = (girdle, out * wide, 12.0), 0.0
+            if phase in ("stand", "alert"):
+                aside = f.aside(own, 20)
+                root = (girdle + aside / 2, root[1], root[2])
+                ankle = (girdle + aside, ankle[1], ankle[2])
+            if phase == "open":
+                reach = 38.0 if leads else -38.0
+                ankle = (girdle + reach, out * wide, 13.0 if leads else 21.0)
+                toe = 12.0 if leads else -45.0
+            elif phase == "over" and not leads:
+                ankle, toe = (girdle + 4, out * wide, 46.0), -48.0
+            # from the front and behind, all but the pair of legs toward the
+            # viewer is behind the body, and of that pair the one left there
+            dark = f.depth(ankle) < (0 if f.view == "side" else 28)
+            knee = bent(root, ankle, 35, way)
+            f.limb([root, knee, ankle], 18, LIMB[own][int(dark)], 2)
+            f.foot(ankle, own, toe, 14, dark)
+    f.trunk(
+        [
+            ((-54, 0, top + 14), (28, 31, 27)),
+            ((0, 0, top + 17), (66, 30, 25)),
+            ((52, 0, top + 16), (31, 32, 32)),
+        ]
+    )
+    if f.view != "front":
+        # from behind to its right, clear of the hind legs
+        tail = [(-76.0, 0.0, top + 22.0), (-104.0, 0.0, top + 26.0)]
+        tail.append((-128.0, 0.0, top + 44.0))
+        if f.view == "back":
+            tail = [(-80.0, 0.0, top + 20.0), (-88.0, -42.0, top + 22.0)]
+            tail.append((-92.0, -66.0, top + 46.0))
+        f.limb(tail, 13, BODY, 2)
+    rise = 24 if phase == "alert" else 0
+    head = (92.0 - rise / 3, 0.0, top + 54.0 + rise)
+    f.limb([(60.0, 0.0, top + 24.0), head], 28, HEAD, -20)
+    f.ball(head, (29, 28, 25), HEAD, 3)
+    f.ball((head[0] + 28, 0, head[2] - 9), (14, 13, 10), HEAD, 4)
+    f.face(head, 25, phase == "alert")
+
+
+# A spider's legs from the head back: where a foot stands round the body, in
+# degrees from straight ahead.
+ROUND = [33, 68, 108, 145]
+
+
+def spider(f: Figure, moment: Moment) -> None:
+    """Its legs go in two sets of four, the leading side's first and third
+    with the other's second and fourth. "lift": that set in the air, reaching
+    forward; "down": set down far forward, the other set stretched back."""
+    phase, lead = moment
+    up = {"down": 46, "alert": 76}.get(phase, 66)
+    for own in "LR":
+        out = OUTWARD[own]
+        for nth, turn in enumerate(ROUND):
+            x, y = float(np.cos(np.radians(turn))), float(np.sin(np.radians(turn)))
+            leads = (own == lead) == (nth % 2 == 0)
+            move, raised = 0.0, 0.0
+            if phase == "lift" and leads:
+                move, raised = 14.0, 46.0
+            elif phase == "down":
+                move = 30.0 if leads else -30.0
+            elif phase == "alert" and nth == 0:
+                move, raised = 16.0, 54.0
+            root = (14 + 22 * x, out * 24 * y, float(up))
+            tip = (6 + 132 * x + move, out * 132 * y, 6 + raised)
+            knee = (10 + 80 * x + move / 2, out * 80 * y, up + 40 + raised * 0.7)
+            dark = f.depth(root) < (0 if f.view == "side" else f.depth((14, 0, 0)))
+            # from the front and behind they come out from under the body
+            under = 0 if f.view == "side" else -300
+            f.limb([root, knee, tip], 11, LIMB[own][int(dark)], under)
+            f.ball(tip, (7, 7, 7), FOOT[own][int(dark)], under + 60)
+            f.low = max(f.low, f.flat(tip)[1] + 7 * f.size(tip) + 2.5)
+    f.ball((-46, 0, up + 20), (54, 46, 42), BODY)
+    f.ball((14, 0, up), (30, 27, 21), BODY)
+    head = (50.0, 0.0, up + 1.0)
+    f.ball(head, (24, 27, 23), HEAD, 1)
+    f.face(head, 24, phase == "alert")
+
+
+# a body's dummy and what its legs do in the two moments of a step
+BODIES: dict[str, tuple[Callable[[Figure, Moment], None], tuple[str, str]]] = {
+    "biped": (biped, ("open", "over")),
+    "quadruped": (quadruped, ("open", "over")),
+    "spider": (spider, ("lift", "down")),
+}
+
+
+def gait(body: str) -> np.ndarray:
+    """A body's movement on the map sheets' layout: a row a way (toward the
+    viewer, away from it, to the left), each its left side's step and its
+    right's; then the stands, and the side view the moment it notices someone."""
+    pose, step = BODIES[body]
+    cycle = [(phase, lead) for lead in "LR" for phase in step]
+    rows = [[(view, moment) for moment in cycle] for view in ("front", "back", "side")]
+    rows.append([(view, ("stand", "L")) for view in ("front", "back", "side")])
+    rows[-1].append(("side", ("alert", "L")))
+    canvas = np.full((HEIGHT * FINE, WIDTH * FINE, 3), PAPER, np.uint8)
+    for ground, row in zip(MAP_GROUND, rows, strict=True):
+        for col, (view, moment) in enumerate(row):
+            figure = Figure(view)
+            pose(figure, moment)
+            figure.draw(canvas, WIDTH / MAP_COLS * (col + 0.5), ground)
+    return cv2.resize(canvas, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA)
+
+
 # ---- the stands
 
 
@@ -361,11 +673,122 @@ def head(ys: np.ndarray, xs: np.ndarray) -> int:
     return round(float(xs[top].mean()))
 
 
+# ---- the foes' stands. By their keys in pack-sheets.py, which are the cards'
+# ids: how tall the card asks the foe to stand (`size.map`) and its sheet's
+# background (`bg`, RGB), in docs/sprite-prompts/cards/ (a variant stands as
+# tall as its kind).
+GREEN, BLUE, MAGENTA = "#00FF00", "#0000FF", "#FF00FF"
+FOES: dict[str, tuple[int, str]] = {
+    "king": (160, GREEN),
+    "troll": (200, BLUE),
+    "mossGolem": (200, BLUE),
+    "iceGolem": (200, MAGENTA),
+    "flameDrake": (190, GREEN),
+    "slime": (170, MAGENTA),
+    "goblin": (200, BLUE),
+    "bat": (170, GREEN),
+    "wolf": (200, GREEN),
+    "wasp": (190, GREEN),
+    "spider": (200, GREEN),
+    "orc": (200, BLUE),
+    "wisp": (200, GREEN),
+    "frostMoth": (200, GREEN),
+    "yeti": (200, GREEN),
+    "fireImp": (180, GREEN),
+    "salamander": (200, GREEN),
+    "goldSlime": (170, BLUE),
+    "magmaSlime": (170, BLUE),
+    "cursedGoblin": (200, GREEN),
+    "silverWasp": (190, GREEN),
+    "auroraMoth": (200, GREEN),
+    "gildedImp": (180, BLUE),
+}
+# Marks whose outline touches the figure's own, by sheet: how thick such a
+# join is and how large the least of them (sheet px). NIGHT WISP's embers, the
+# specks by GLACIER GOLEM's arms, the dot over FIRE IMP's horn. Thinner bits of
+# a figure than its mark (the tip of a flame, a claw) stay.
+STUCK = {"wisp": (9, 500), "iceGolem": (7, 50), "fireImp": (3, 30)}
+# pack-sheets.py `key_hue`, for a sheet the game packs without it: FLAME DRAKE's
+# `back` has the background's green, darkened, between the head and the wings
+KEY_HUE = {"flameDrake": 0.1}
+
+
+def foe(pack: ModuleType, key: str) -> np.ndarray:
+    """A foe's `back` and `idle` in their cells of the map sheet's last row, at
+    one scale and on one line, all else its card's background."""
+    tall, colour = FOES[key]
+    spec = pack.SHEETS[key]
+    names: list[str] = spec["names"]
+    rgba = pack.load(
+        pack.SRC / spec["file"],
+        spec.get("despill", 0),
+        KEY_HUE.get(key, spec.get("key_hue", 0)),
+        spec.get("refill", 0),
+    )
+    masks = pack.frames_of(rgba, len(names), spec["cols"])
+    stuck = STUCK.get(key)
+    figures = {
+        name: alone(rgba, masks[names.index(name)], stuck) for name in ("back", "idle")
+    }
+    scale = tall / figures["idle"].shape[0]
+    paper = np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+    out = np.empty((HEIGHT, WIDTH, 3), np.float32)
+    out[:] = paper
+    for name, col in (("back", 1), ("idle", 2)):
+        figure = figures[name]
+        high, wide = (max(1, round(n * scale)) for n in figure.shape[:2])
+        # premultiplied, so that no colour of a clear px comes into an edge
+        small = cv2.resize(figure, (wide, high), interpolation=cv2.INTER_AREA)
+        x = round(WIDTH / MAP_COLS * (col + 0.5) - wide / 2)
+        y = MAP_GROUND[-1] - high
+        clear = 1 - small[..., 3:]
+        out[y : y + high, x : x + wide] = small[..., :3] + paper * clear
+    return np.round(out[..., ::-1] * 255).clip(0, 255).astype(np.uint8)
+
+
+def largest(mask: np.ndarray) -> np.ndarray:
+    """The largest piece of a mask, 1 where it is."""
+    _, pieces, stats, _ = cv2.connectedComponentsWithStats(
+        mask.astype(np.uint8), connectivity=8
+    )
+    piece = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return (pieces == piece).astype(np.uint8)
+
+
+def alone(
+    rgba: np.ndarray, mask: np.ndarray, stuck: tuple[int, int] | None
+) -> np.ndarray:
+    """The figure of a frame cut to its solid px, premultiplied: its largest
+    piece, without the marks, drops and embers beside it or `stuck` to it."""
+    solid = mask & (rgba[..., 3] >= 0.5)
+    own = largest(solid)
+    if stuck:
+        join, least = stuck
+        brush = np.ones((join, join), np.uint8)
+        body = cv2.dilate(largest(cv2.erode(own, brush)), brush)
+        _, pieces, stats, _ = cv2.connectedComponentsWithStats(
+            own & (1 - body), connectivity=8
+        )
+        marks = np.flatnonzero(stats[:, cv2.CC_STAT_AREA] >= least)
+        own[np.isin(pieces, marks[marks > 0])] = 0
+        # and what hung on the figure by a mark alone
+        own = largest(own)
+    # its soft edge with it, and nothing of what was left out
+    soft = cv2.dilate(own, np.ones((5, 5), np.uint8)) > 0
+    figure = np.where((soft & ~(solid & (own == 0)))[..., None], rgba, 0)
+    figure = figure.astype(np.float32)
+    figure[..., :3] *= figure[..., 3:]
+    x, y, wide, high = cv2.boundingRect(own)
+    return figure[y : y + high, x : x + wide]
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     pack = packer()
     pictures = {f"{who}-walk-stands": stands(pack, key) for key, who in WALKERS.items()}
     pictures["walk-guide"] = guide()
+    pictures |= {f"gait-{body}": gait(body) for body in BODIES}
+    pictures |= {f"foe-{key}": foe(pack, key) for key in FOES}
     for name, picture in pictures.items():
         path = OUT / f"{name}.png"
         if not cv2.imwrite(str(path), picture, [cv2.IMWRITE_PNG_COMPRESSION, 9]):
