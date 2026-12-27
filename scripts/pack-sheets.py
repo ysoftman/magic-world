@@ -3,7 +3,7 @@
 
     python3 scripts/pack-sheets.py [--debug DIR] [--only KEY[,KEY...]]
 
---only packs those SHEETS keys and their <key>Field and <key>Icon alone and
+--only packs those keys (PACKED) and their <key>Field and <key>Icon alone and
 merges them into sheets.json, its other keys kept (locked: several may run).
 
 art-src/sheets/<name>.png  the sheets as they were handed over, never edited
@@ -81,6 +81,8 @@ TROLL_BATTLE = (20, 37)
 # (1, 1, 20): the outer two sheet px of it go to black, and nothing else of
 # it changes (no opaque texel of its body's colours by over 4 levels of 255,
 # none of the fill of its hurt's pale blue ticks at all).
+# The GOBLIN's battle has a new sheet since, at a ratio of its own (BATTLES);
+# this one stays its map's (at half) and its cursed twin's.
 SLIME_BATTLE = (10, 21)
 GOBLIN_BATTLE = (5, 13)
 # The BAT's battle frames, a flier's. The sheet's bat is drawn stout, its
@@ -421,6 +423,9 @@ WALK_SIDE = [f"right{i}" for i in range(7)]
 # (load()): True, or a share of it (0..1). `bare`: frames packed without the
 # specks drawn next to them (frames_of), their figure alone.
 # `head`: frames centred on the top 40% of their body (a head), not their feet.
+# `stand`: the columns of the sheet a frame's feet are looked for between,
+# where something else of it is as low (a club swung down).
+# `across`: the cells a row of the packed sheet has, where not 8.
 # `key_hue`: the smudges of the background's colour inside a figure erased
 # (smudges()), the share its key is over the others by: only for a sheet with
 # no colour of that hue of its own.
@@ -1524,6 +1529,144 @@ def off_battle(monster: str, feet: int) -> dict[str, dict]:
 for _monster, _feet in MONSTER_FEET.items():
     SHEETS.update(off_battle(_monster, _feet))
 
+# A monster's new sheets, drawn to move: one for its battle (4x3) and one for
+# the maps (4x4), each taking the place of what the eight poses above packed
+# for it once it is here (BATTLES, MAPS). The names are the game's (foePoses.ts,
+# sheetMonsters.ts) and the cards' (docs/sprite-prompts/cards/foe.js
+# BATTLE_FRAMES, MAP_FRAMES), in reading order; a side faces left.
+BATTLE = [
+    "idle",
+    "idle1",
+    "idle2",
+    "idle3",
+    "charge",
+    "lunge",
+    "attack",
+    "recover",
+    "hurt",
+    "reel",
+    "gather",
+    "rage",
+]
+MAP = [f"{way}{i}" for way in ("down", "up", "side") for i in range(1, 5)] + [
+    "idle",
+    "back",
+    "side",
+    "alert",
+]
+# Another monster's is a line: its key, and the `scale` its idle stands as
+# tall at as the eight poses' does. Left out, a run names the nearest ratios
+# (nearest_ratios) and stops. The file is the eight poses' name and "-battle"
+# or "-map"; what else a sheet needs (`stand`, `flat`, `own`) goes in the line.
+#
+# The GOBLIN's: 104px tall and 110 wide at rest as its eight poses' (269 sheet
+# px at 5/13; 219 here), its texels 1.02 times theirs. On its feet in every
+# frame: they keep their places within 2px through the breath (idle to idle3),
+# where the belt's buckle sways 3. `stand` for its blow (attack): the club's
+# head lies on the ground ahead of it, and with that among its feet the frame
+# stood 27px back of them.
+# `despill`: of the 29676 opaque texels within two of the empty, 24519 kept
+# the sheet's blue by over 0.1; none with it, (1, 1, 58) to (1, 1, 1) on
+# average. The 3468 further in are its outline's own navy, as its eight poses'.
+BATTLES: dict[str, dict] = {
+    "goblin": {"scale": (10, 21), "stand": {"attack": (734, 924)}},
+}
+# A row's frames share a ground line, so a hop's height is the sheet's, and
+# are centred on their body's box; one whose arms, club or cape swing that box
+# is steadier on its head coming and going (WALK): those frames in `head`.
+#
+# The SLIME's: 52px tall and 56 wide at rest as its eight poses' (220 sheet px
+# at 5/21; 139 here), its feet line where theirs was. It leaves the ground by
+# 8-9px in the third frame of a row (22-23 sheet px), its tip 32px over the
+# cell's middle there, 11 under the "!"'s ink.
+# `despill`: of the 16259 opaque texels within two of the empty, 11101 kept
+# the sheet's magenta by over 0.1; none with it, (60, 3, 73) to (3, 3, 16) on
+# average. Its greens never have red and blue over green.
+MAPS: dict[str, dict] = {
+    "slime": {"scale": (3, 8)},
+}
+# A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the
+# townsfolk's (WALK) in npc-<id>-walk.png, its right row packed (`only`) and
+# its feet 28px under the cell's middle, as theirs and its stand's. A line as
+# the monsters' are: the `scale` its down0 stands as tall at as its "<id>Npc".
+WALKS: dict[str, dict] = {}
+
+
+def new_sheets(monster: str) -> dict[str, dict]:
+    """What `monster`'s new sheets pack, by the keys they take over."""
+    eight = SHEETS[monster]
+    stem = eight["file"].removesuffix(".png")
+    shared = {"cols": 4, "across": 4, "despill": True}
+    out: dict[str, dict] = {}
+    if monster in BATTLES:
+        battle = {
+            **shared,
+            "file": f"{stem}-battle.png",
+            "rows": 3,
+            "names": BATTLE,
+            **BATTLES[monster],
+        }
+        out[monster] = battle
+        if "scale" in battle:
+            # its icon as big as the eight poses' was, to the nearest 1/n
+            num, den = battle["scale"]
+            was_num, was_den = eight.get("scale", (NUM, DEN))
+            icon = SHEETS[f"{monster}Icon"]
+            n = icon["scale"][1] * (was_num / was_den) / (num / den)
+            out[f"{monster}Icon"] = {
+                **battle,
+                "flat": BATTLE,
+                "scale": (1, round(n)),
+                "step": icon["step"],
+                "only": BOSS_ICON,
+            }
+    if monster in MAPS:
+        line = MAPS[monster]
+        field = {
+            **shared,
+            "file": f"{stem}-map.png",
+            "rows": 4,
+            "names": MAP,
+            "ground": "row",
+            "flat": [name for name in MAP if name not in line.get("head", [])],
+            **line,
+        }
+        out[f"{monster}Field"] = on_feet(field, SHEETS[f"{monster}Field"]["feet"])
+    return out
+
+
+def on_feet(spec: dict, feet: int) -> dict:
+    """`spec` with its feet line about `feet` px under the cell's middle, that and half a cell whole sheet px at its ratio."""
+    num = spec.get("scale", (1, 1))[0]
+    return {"step": 2 * num, "feet": round(feet / num) * num, **spec}
+
+
+def keeper_walk(who: str) -> dict:
+    """What a keeper's walk sheet packs."""
+    walk = {
+        "file": f"npc-{who}-walk.png",
+        "cols": 7,
+        "rows": 4,
+        "names": WALK,
+        "ground": "row",
+        "head": WALK_HEAD,
+        "flat": WALK_SIDE,
+        "only": WALK_HEAD + WALK_SIDE,
+        "despill": True,
+        **WALKS[who],
+    }
+    return on_feet(walk, SHEETS[f"{who}Npc"]["feet"])
+
+
+# What is packed, by key: SHEETS, which keeps every monster's eight poses
+# (sprite-prompt-refs.py and nearest_ratios read them), and the new sheets, in
+# place of theirs.
+PACKED = dict(SHEETS)
+for _monster in {**BATTLES, **MAPS}:
+    PACKED.update(new_sheets(_monster))
+for _who in WALKS:
+    PACKED[f"{_who}Walk"] = keeper_walk(_who)
+
 
 # A sheet's `key_hue`: the smudges a generator left inside a figure in its
 # background's colour, deeper in than the rim the despill reaches, erased
@@ -1683,7 +1826,50 @@ def frames_of(
     ]
 
 
+def nearest_ratios(key: str, spec: dict) -> str:
+    """The ratios that leave a new sheet's figure about as tall at rest as the
+    one it takes the place of (a keeper's walk, as its "<id>Npc")."""
+
+    def rest(of: dict) -> tuple[int, int]:
+        rgba = load(SRC / of["file"], of.get("despill", 0))
+        names = of["names"]
+        at = names.index("down0" if names is WALK else "idle")
+        body = frames_of(rgba, len(names), of["cols"])[at] & (rgba[..., 3] >= 0.5)
+        ys = np.where(body)[0]
+        return int(np.ptp(ys)) + 1, int(body.sum())
+
+    old = SHEETS.get(key) or SHEETS[key.removesuffix("Walk") + "Npc"]
+    was_tall, was_texels = rest(old)
+    num, den = old.get("scale", (NUM, DEN))
+    was = num / den
+    tall, texels = rest(spec)
+    # a battle's cell is CELL_STEP's, whole sheet px at a CELL_STEP/n; a map's
+    # any small ratio's (on_feet)
+    battle = spec["names"] is BATTLE
+    tops = [CELL_STEP] if battle else [1, 2, 3, 4, 5]
+    near = {
+        (top // gcd(top, n), n // gcd(top, n))
+        for top in tops
+        for at in [round(top * tall / (was_tall * was))]
+        for n in range(max(at - 1, 1), at + 2)
+    }
+    lines = [
+        f"  ({a}, {b}): {tall * a / b:.1f}px, texels {texels * (a / b) ** 2 / (was_texels * was**2):.2f} times"
+        for a, b in sorted(
+            near, key=lambda r: abs(tall * r[0] / r[1] - was_tall * was)
+        )[:5]
+    ]
+    return "\n".join(
+        [
+            f"{key}: no `scale`; it stood {was_tall * was:.1f}px at rest, and would at",
+            *lines,
+        ]
+    )
+
+
 def pack(key: str, spec: dict, debug: Path | None) -> dict:
+    if "scale" not in spec and spec is not SHEETS.get(key):
+        sys.exit(nearest_ratios(key, spec))
     rgba = load(
         SRC / spec["file"],
         spec.get("despill", 0),
@@ -1728,9 +1914,19 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
                 max(b[1], min(ground, b[3]) - int(height * 0.125)) : min(ground, b[3])
             ]
             xs = np.where(band)[1]
+            if name in spec.get("stand", {}):
+                left, right = spec["stand"][name]
+                xs = xs[(xs >= left) & (xs < right)]
             ax = float(xs.min() + xs.max() + 1) / 2 if len(xs) else (b[0] + b[2]) / 2
         placed.append(
-            {"name": name, "mask": m, "box": b, "ground": ground, "ax": round(ax)}
+            {
+                "name": name,
+                "row": i // cols,
+                "mask": m,
+                "box": b,
+                "ground": ground,
+                "ax": round(ax),
+            }
         )
 
     if "only" in spec:
@@ -1761,7 +1957,7 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
     if sw * num != cw * den or sh * num != ch * den or (foot * den) % num:
         sys.exit(f"{key}: a {cw}x{ch} cell is not whole sheet px at {num}/{den}")
 
-    per_row = 8
+    per_row = spec.get("across", 8)
     rows = -(-len(placed) // per_row)
     sheet = np.zeros((rows * ch, per_row * cw, 4), np.float32)
     for i, p in enumerate(placed):
@@ -1802,26 +1998,33 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
     )
     if debug:
         debug.mkdir(parents=True, exist_ok=True)
-        # the frames one over another, to see what moves and what should not
-        onion = np.zeros((ch, cw, 4), np.float32)
-        for i in range(len(placed)):
-            r, c = divmod(i, per_row)
-            onion += out[r * ch : (r + 1) * ch, c * cw : (c + 1) * cw].astype(
-                np.float32
-            ) / len(placed)
-        back = np.full((ch, cw, 3), 90, np.float32)
-        a = onion[..., 3:4] / 255 * min(len(placed), 3)
-        a = np.clip(a, 0, 1)
-        img = (
-            back * (1 - a)
-            + onion[..., :3]
-            * len(placed)
-            / np.maximum(onion[..., 3:4] / 255 * len(placed), 1)
-            * a
+        # the frames of each row of the sheet one over another, to see what
+        # moves and what should not
+        onions = []
+        for row in sorted({p["row"] for p in placed}):
+            at = [i for i, p in enumerate(placed) if p["row"] == row]
+            onion = np.zeros((ch, cw, 4), np.float32)
+            for i in at:
+                r, c = divmod(i, per_row)
+                onion += out[r * ch : (r + 1) * ch, c * cw : (c + 1) * cw].astype(
+                    np.float32
+                ) / len(at)
+            back = np.full((ch, cw, 3), 90, np.float32)
+            a = np.clip(onion[..., 3:4] / 255 * min(len(at), 3), 0, 1)
+            img = (
+                back * (1 - a)
+                + onion[..., :3]
+                * len(at)
+                / np.maximum(onion[..., 3:4] / 255 * len(at), 1)
+                * a
+            )
+            img[ch - foot] = (255, 255, 0)
+            img[:, cw // 2] = (0, 255, 255)
+            onions.append(img)
+        cv2.imwrite(
+            str(debug / f"{key}-onion.png"),
+            np.hstack(onions)[..., ::-1].clip(0, 255).astype(np.uint8),
         )
-        img[ch - foot] = (255, 255, 0)
-        img[:, cw // 2] = (0, 255, 255)
-        cv2.imwrite(str(debug / f"{key}-onion.png"), img[..., ::-1].astype(np.uint8))
         flat = out.astype(np.float32)
         a = flat[..., 3:4] / 255
         over = np.array([97, 168, 122], np.float32) * (1 - a) + flat[..., :3] * a
@@ -1851,24 +2054,24 @@ def write_meta(path: Path, meta: dict) -> None:
 
 def only_keys(arg: str) -> list[str]:
     """The keys --only names and the map and bestiary sheets packed from
-    them (<key>Field, <key>Icon), in SHEETS order."""
+    them (<key>Field, <key>Icon), in PACKED's order."""
     asked = [k for k in arg.split(",") if k]
-    unknown = [k for k in asked if k not in SHEETS]
+    unknown = [k for k in asked if k not in PACKED]
     if not asked or unknown:
         sys.exit(f"--only: no such sheet: {', '.join(unknown) or '(none given)'}")
     wanted = {k + tail for k in asked for tail in ("", "Field", "Icon")}
-    return [k for k in SHEETS if k in wanted]
+    return [k for k in PACKED if k in wanted]
 
 
 def sheet_keys() -> list[str]:
-    """SHEETS's keys as this file has them now: another run may have added
+    """PACKED's keys as this file has them now: another run may have added
     and packed one since this one read it, and that entry must stay."""
     try:
-        return list(runpy.run_path(__file__, run_name="pack_sheets")["SHEETS"])
+        return list(runpy.run_path(__file__, run_name="pack_sheets")["PACKED"])
     # whatever a half-made edit of another's raises
     except Exception as e:  # noqa: BLE001
-        print(f"re-reading SHEETS failed ({e}), keeping this run's keys")
-        return list(SHEETS)
+        print(f"re-reading PACKED failed ({e}), keeping this run's keys")
+        return list(PACKED)
 
 
 def main() -> None:
@@ -1877,12 +2080,12 @@ def main() -> None:
     )
     path = OUT / "sheets.json"
     if "--only" not in sys.argv:
-        write_meta(path, {key: pack(key, spec, debug) for key, spec in SHEETS.items()})
+        write_meta(path, {key: pack(key, spec, debug) for key, spec in PACKED.items()})
         return
     at = sys.argv.index("--only") + 1
     if at >= len(sys.argv):
         sys.exit("--only needs KEY[,KEY...]")
-    fresh = {key: pack(key, SHEETS[key], debug) for key in only_keys(sys.argv[at])}
+    fresh = {key: pack(key, PACKED[key], debug) for key in only_keys(sys.argv[at])}
     # the json's other keys kept as they are, read, merged and written (and
     # formatted) by one run at a time, so runs packing other sheets at once
     # lose none of each other's keys
