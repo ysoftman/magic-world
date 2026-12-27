@@ -21,14 +21,12 @@
     VILLAGER_MAP,
     WALK_H,
     background,
-    bodyKept,
     bodyPlan,
     fineness,
     image1Sheet,
     onScreen,
     sheetLine,
     sizeLine,
-    times,
   } = P;
 
   // ---- a walk on a map: a row a way, each a stand and one walk cycle of six:
@@ -60,10 +58,10 @@
   // foot in front is low and large, from behind it is the high, small one),
   // by the picture's sides or by near and far and never by the character's
   // own left and right, and says that 5 to 7 are 2 to 4 swapped. The steps
-  // are shown too, on a pose guide (IMAGE 2), and a received sheet is
-  // attached with its stands alone (IMAGE 1), so its wrong steps are no
-  // model. Both are scripts/sprite-prompt-refs.py's; the guide's poses and
-  // WALK_ROWS are the same twenty-eight, so change them together.
+  // are shown too, on a pose guide (IMAGE 2), and a received sheet is not
+  // attached, so its wrong steps are no model: its stands are, drawn large
+  // (IMAGE 1). Both are scripts/sprite-prompt-refs.py's; the guides' poses and
+  // walkRows are the same twenty-eight, so change them together.
   //
   // The hero's three sheets of 2026-12-27, asked with that guide, came with row
   // 2's two steps and row 3's six poses, but row 1 turned its back to the
@@ -71,7 +69,8 @@
   // foot was in front in nearly all of its frames before that. "With the sides
   // swapped" had not said which sides, so row 1 says that it is seen from the
   // front to its end and that it is the two legs that swap, and WALK_CHECK
-  // asks for the face again. Not tried yet.
+  // asks for the face again. Not tried yet. Everyone else's rows go further
+  // and tell columns 5 to 7 one by one, as 2 to 4 are (walkRows `held`).
   //
   // The rows need not be at the same step in the same column: the hero's
   // walk starts over at every turn. Row 4 is row 3 mirrored, as the game
@@ -79,48 +78,181 @@
   const REFS = "refs/";
   const GUIDE = `${REFS}walk-guide.png`;
   const GUIDE_LABEL = "걸음 자세 안내";
-  const STANDS_LABEL = "서 있는 칸만 남긴 지금 시트(디자인·크기 기준)";
+  // Someone's own guide: the same dummy in the same steps, in grey stand-ins for
+  // what they wear and hold.
+  const dressedGuide = (id) => `${REFS}walk-guide-${id}.png`;
+  const SIDES_LABEL = "지금 시트의 앞·뒤·옆(디자인 기준)";
+  const DRESSED_LABEL = "걸음 자세 안내(이 사람의 옷·물건을 회색으로 입힘)";
   const WALK_FRAMES = ["down0-6", "up0-6", "right0-6", "left0-6"];
 
-  const IMAGE1_STANDS =
-    "IMAGE 1 (attached) is this character's sprite sheet with only its first column drawn: the character standing, seen from its four sides. Keep that column as it is, and fill columns 2 to 7 in the same design, drawing style, pixel density and size.";
   const IMAGE2_GUIDE =
     "IMAGE 2 (attached) is a pose guide in the very same layout, not a character: a grey dummy, its own left arm and leg blue, its own right arm and leg orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, which arm swings forward. Take nothing else from it: not its colours, its thin limbs, its shapes or its smooth lines; the body, its limbs' thickness and the clothes are IMAGE 1's.";
+  // The hero's first walk in the new design came with no cape in its walking
+  // frames, as the bare dummy has none (wornLines below), so the others' dummies
+  // are dressed. Not tried yet.
+  const image2Dressed = (held) =>
+    `IMAGE 2 (attached) is a pose guide in the very same layout, not a character: a dummy in grey stand-ins for what this character wears${held ? " and holds" : ""}, its own left arm and leg blue, its own right arm and leg orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, which arm swings forward. A grey piece says only where a thing sits, on which side and how far down it reaches; its shape, colours and detail are IMAGE 1's. Take neither the dummy's blue, orange and grey nor its smooth lines.`;
+  // The GOBLIN's first map sheet took its dummy's build along with its steps
+  // (common.js bodyKept).
+  const BODY_IS_IMAGE1S =
+    "THE BODY IS IMAGE 1's IN ALL 28 FRAMES, whatever the dummy's build: in columns 2 to 7 the head is as large, the body as wide and the limbs as short and as thick as in column 1. A walking frame slimmer or longer in the leg than the standing one is wrong.";
+  const SIDES_ARE =
+    "SIDES: from here on LEFT and RIGHT are the sides of the picture, never the character's own.";
   const WALK_VIEW =
     "VIEW: row 1 straight from the front and row 2 straight from behind, the chest turned to neither side in any frame; rows 3 and 4 from the side, turned a little (3/4) to the camera. Not top-down, not isometric.";
   const WALK_FEET =
     "FEET: the lowest foot of every frame in a row sits on one level line, column 1's too, the character centred over it. One foot is always on that line; the other may be off it, never both.";
-  const theWalk = (who) =>
-    `THE WALK: column 1 is a picture of its own, ${who} standing still. Columns 2 to 7 are one walk cycle of six frames caught in mid-walk, and column 7 leads straight back into column 2: the cycle does not start from the standing pose and does not come to rest in it, so no column from 2 to 7 has its feet side by side. Columns 2, 3 and 4 are a step with one foot (step, weight, passing). Columns 5, 6 and 7 are the same three with the OTHER foot: the legs and the arms of columns 2, 3 and 4 swapped, everything else as it was. Below, LEFT and RIGHT are the sides of the picture, not the character's own.`;
+  // common.js's SPACING without its last sentence, which gives a frame leave to
+  // have a small mark beside it: the SHOP's and the GUARD's first sheets drew a
+  // "!" by a raised hand (npcs.js)
+  const FIGURE_SPACING =
+    "SPACING: each frame is one figure on its own: no two figures touch or overlap (hair, clothes and props included), with a clear gap of 40 px or more between them and from the canvas edge. If a pose would not leave that gap, draw every frame smaller, never closer.";
+  // `held`: the character holds something (HELD), so one arm alone swings.
+  // `sides`: the hero's line for LEFT and RIGHT; the others' stands higher, over
+  // what they wear by row (SIDES_ARE).
+  const theWalk = (who, held, sides) =>
+    `THE WALK: column 1 is a picture of its own, ${who} standing still. Columns 2 to 7 are one walk cycle of six frames caught in mid-walk, and column 7 leads straight back into column 2: the cycle does not start from the standing pose and does not come to rest in it, so no column from 2 to 7 has its feet side by side. Columns 2, 3 and 4 are a step with one foot (step, weight, passing). Columns 5, 6 and 7 are the same three with the OTHER foot: ${held ? "the legs of columns 2, 3 and 4 swapped and the free arm swung the other way" : "the legs and the arms of columns 2, 3 and 4 swapped"}, everything else as it was.${sides ? ` ${sides}` : ""}`;
+
+  // The legs of a step, a weight and a passing, by the way the row is seen from:
+  // `a`, the leg that steps out and then carries the body, and `b`, the other,
+  // each by the side of the picture or as the near and the far one.
+  const LEGS = {
+    front: {
+      step: (a, b) =>
+        `the ${a} foot well out in front, low and large, its toe toward the viewer; the ${b} foot well behind, only its toe on the ground.`,
+      weight: (a, b) =>
+        `the ${a} leg still in front, its knee bent, its foot flat; the ${b} foot off the ground behind it, small.`,
+      passing: (a, b) =>
+        `the ${a} leg straight under the body, its foot the only one on the ground; the ${b} knee lifted in front of the body, its foot hanging clear of the ground beside the other shin.`,
+    },
+    back: {
+      step: (a, b) =>
+        `the ${a} foot in front, small and flat; the ${b} foot behind, low and large, on its toes, its sole showing.`,
+      weight: (a, b) =>
+        `the ${a} leg carries the body, its knee bent, its foot flat; the ${b} foot has left the ground, its sole showing beside the other ankle.`,
+      passing: (a, b) =>
+        `the ${a} leg straight under the body, its foot the only one on the ground; the ${b} foot lifted to the height of the other calf, its sole showing, its knee forward out of sight.`,
+    },
+    side: {
+      step: (a, b) =>
+        `the ${a} leg reaches forward, its heel down and its toe up; the ${b} leg stretches back on its toes`,
+      weight: (a, b) =>
+        `the ${a} foot flat under the chest, its knee bent; the ${b} foot just off the ground behind, its heel up.`,
+      passing: (a, b) =>
+        `the ${a} leg straight under the body; the ${b} knee swings past ${b === "NEAR" ? "in front of it" : "behind it, mostly hidden"}, its foot off the ground at the other shin.`,
+    },
+  };
+  const GAP =
+    "; the background shows between the two feet, a foot's length or more";
+  // The arms go against the legs. Of one who holds something the other arm
+  // alone is told of, by row (the hand it holds with: heldLine), and no line
+  // has to take back what these say of both.
+  const FREE = { front: "RIGHT", back: "LEFT", side: "NEAR" };
+  const SWING = {
+    front: {
+      fore: (x) => `The ${x} hand swung forward in front of the belly`,
+      aft: (x) => `the ${x} hand back beside the hip, half hidden`,
+    },
+    back: {
+      fore: (x) => `the ${x} arm forward, mostly hidden by the body`,
+      aft: (x) => `The ${x} hand swung back toward the viewer`,
+    },
+    side: {
+      fore: (x) => `The ${x} arm forward`,
+      aft: (x) => `the ${x} arm back`,
+    },
+  };
+  const capital = (s) => s[0].toUpperCase() + s.slice(1);
+  function arms(view, held) {
+    const free = FREE[view];
+    const { fore, aft } = SWING[view];
+    return {
+      stand: held ? `the ${free} arm hanging` : "the arms hanging",
+      step: (a, b) =>
+        held
+          ? `${capital(free === a ? aft(a) : fore(b))}.`
+          : view === "back"
+            ? `${aft(a)}, ${fore(b)}.`
+            : `${fore(b)}, ${aft(a)}.`,
+      weight: held
+        ? `the ${free} arm swinging back toward the side`
+        : "the arms swinging back toward the sides",
+      passing: held ? `the ${free} arm at the side` : "both arms at the sides",
+    };
+  }
+  const LOW = (arm) => `The body at its lowest, ${arm}.`;
+  const HIGH = (arm) => `The body at its highest, ${arm}.`;
+  // A row's columns from `from` on: three with `a` in front
+  const stepOf = (view, held, from, a, b, opening = ["", "", ""]) => {
+    const legs = LEGS[view];
+    const arm = arms(view, held);
+    const gap = view === "side" ? (from === 2 ? `${GAP}.` : ".") : "";
+    return [
+      `Column ${from}, step: ${opening[0]}${legs.step(a, b)}${gap} ${arm.step(a, b)}`,
+      `Column ${from + 1}, weight: ${opening[1]}${legs.weight(a, b)} ${LOW(arm.weight)}`,
+      `Column ${from + 2}, passing: ${opening[2]}${legs.passing(a, b)} ${HIGH(arm.passing)}`,
+    ];
+  };
+  const ROW1 =
+    "ROW 1, facing the camera, walking toward the viewer, in ALL SEVEN columns: the face, both eyes and the chest are seen in columns 5, 6 and 7 just as in columns 1 to 4. No frame of this row is seen from behind; the back of the head is drawn in row 2 alone. Seen from here a foot in front is lower in the picture, larger and whole; a foot behind is higher, smaller, darker and half hidden by the other leg.";
+  const ROW2 =
+    "ROW 2, seen from behind, walking away from the viewer. Seen from here it is the other way round: a foot in front is farther off, so higher in the picture and smaller; a foot left behind is nearer, so lower and larger, its heel up and its sole showing.";
+  const ROW3 =
+    "ROW 3, side view facing RIGHT. The NEAR arm and leg are the ones closer to the viewer, drawn over the body; the FAR ones are behind it, a shade darker.";
+  const ROW4 =
+    "ROW 4, side view facing LEFT: row 3 flipped left to right, frame by frame, as tall and turned to the camera as much as row 3 is, never a flat profile.";
+  // The hero's, whose second step is told by its first, as its sheet was asked
   const WALK_ROWS = [
-    "ROW 1, facing the camera, walking toward the viewer, in ALL SEVEN columns: the face, both eyes and the chest are seen in columns 5, 6 and 7 just as in columns 1 to 4. No frame of this row is seen from behind; the back of the head is drawn in row 2 alone. Seen from here a foot in front is lower in the picture, larger and whole; a foot behind is higher, smaller, darker and half hidden by the other leg.",
+    ROW1,
     "Column 1: standing, both feet side by side, the arms hanging.",
-    "Column 2, step: the RIGHT foot well out in front, low and large, its toe toward the viewer; the LEFT foot well behind, only its toe on the ground. The LEFT hand swung forward in front of the belly, the RIGHT hand back beside the hip, half hidden.",
-    "Column 3, weight: the RIGHT leg still in front, its knee bent, its foot flat; the LEFT foot off the ground behind it, small. The body at its lowest, the arms swinging back toward the sides.",
-    "Column 4, passing: the RIGHT leg straight under the body, its foot the only one on the ground; the LEFT knee lifted in front of the body, its foot hanging clear of the ground beside the other shin. The body at its highest, both arms at the sides.",
+    ...stepOf("front", false, 2, "RIGHT", "LEFT"),
     "Columns 5 step, 6 weight, 7 passing: still facing the camera, as 2, 3 and 4 with the LEFT and the RIGHT leg swapped, and the arms with them; the body does not turn round. Now the LEFT foot is the low, large one on the ground, and the RIGHT leg is behind it, then off the ground, then its knee lifted; in column 5 the RIGHT hand is forward and the LEFT one back.",
     "",
-    "ROW 2, seen from behind, walking away from the viewer. Seen from here it is the other way round: a foot in front is farther off, so higher in the picture and smaller; a foot left behind is nearer, so lower and larger, its heel up and its sole showing.",
+    ROW2,
     "Column 1: standing, both feet side by side, the arms hanging.",
-    "Column 2, step: the LEFT foot in front, small and flat; the RIGHT foot behind, low and large, on its toes, its sole showing. The LEFT hand swung back toward the viewer, the RIGHT arm forward, mostly hidden by the body.",
-    "Column 3, weight: the LEFT leg carries the body, its knee bent, its foot flat; the RIGHT foot has left the ground, its sole showing beside the other ankle. The body at its lowest, the arms swinging back toward the sides.",
-    "Column 4, passing: the LEFT leg straight under the body, its foot the only one on the ground; the RIGHT foot lifted to the height of the other calf, its sole showing, its knee forward out of sight. The body at its highest, both arms at the sides.",
+    ...stepOf("back", false, 2, "LEFT", "RIGHT"),
     "Columns 5 step, 6 weight, 7 passing: as 2, 3 and 4 with the sides swapped. Now the RIGHT leg is in front and carries the body, and the LEFT foot is the one behind that shows its sole and lifts; in column 5 the RIGHT hand is back toward the viewer and the LEFT arm forward.",
     "",
-    "ROW 3, side view facing RIGHT. The NEAR arm and leg are the ones closer to the viewer, drawn over the body; the FAR ones are behind it, a shade darker.",
+    ROW3,
     "Column 1: standing, the feet together, the arms hanging.",
-    "Column 2, step: the FAR leg reaches forward, its heel down and its toe up; the NEAR leg stretches back on its toes; the background shows between the two feet, a foot's length or more. The NEAR arm forward, the FAR arm back.",
-    "Column 3, weight: the FAR foot flat under the chest, its knee bent; the NEAR foot just off the ground behind, its heel up. The body at its lowest, the arms swinging back toward the sides.",
-    "Column 4, passing: the FAR leg straight under the body; the NEAR knee swings past in front of it, its foot off the ground at the other shin. The body at its highest, both arms at the sides.",
-    "Column 5, step: the NEAR leg reaches forward, its heel down and its toe up; the FAR leg stretches back on its toes. The FAR arm forward, the NEAR arm back.",
+    ...stepOf("side", false, 2, "FAR", "NEAR"),
+    stepOf("side", false, 5, "NEAR", "FAR")[0],
     "Columns 6 weight, 7 passing: as 3 and 4 with NEAR and FAR swapped. The NEAR leg carries the body, and the FAR foot lifts behind it and swings past, mostly hidden.",
     "",
-    "ROW 4, side view facing LEFT: row 3 flipped left to right, frame by frame, as tall and turned to the camera as much as row 3 is, never a flat profile.",
+    ROW4,
   ];
-  // `gait`: how it walks. `sway`: what hangs loose, which keeps column 1's
-  // shape; `kept`: what keeps its size with the head, the face and the body.
-  const walkMotion = ({ gait, sway, kept }) =>
-    `MOTION: ${gait}, the body upright, neither running nor marching. From frame to frame only the legs and the arms change, and they change plainly every time. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. The head, the face, the body and ${kept} keep one size, shape and turn in every frame of a row, over the middle of the frame (it walks in place and does not travel along the row). ${sway} keep the shape and the side they have in column 1 through the whole row, never blown out and never switched to the other side: only the lowest edge sways, by an art pixel or two.`;
+  // Everyone else's, every column told in full
+  const walkRows = (held) => {
+    const stand = (view, feet) =>
+      `Column 1: standing, ${feet}, ${arms(view, held).stand}.`;
+    return [
+      ROW1,
+      stand("front", "both feet side by side"),
+      ...stepOf("front", held, 2, "RIGHT", "LEFT"),
+      ...stepOf("front", held, 5, "LEFT", "RIGHT", [
+        "still facing the camera, now ",
+        "still facing the camera, ",
+        "still facing the camera, ",
+      ]),
+      "",
+      ROW2,
+      stand("back", "both feet side by side"),
+      ...stepOf("back", held, 2, "LEFT", "RIGHT"),
+      ...stepOf("back", held, 5, "RIGHT", "LEFT", ["now ", "", ""]),
+      "",
+      ROW3,
+      stand("side", "the feet together"),
+      ...stepOf("side", held, 2, "FAR", "NEAR"),
+      ...stepOf("side", held, 5, "NEAR", "FAR", ["now ", "", ""]),
+      "",
+      ROW4,
+    ];
+  };
+  // `gait`: how it walks, `manner`: the same in the feet, the weight and the
+  // arms, a sentence. `sway`: what hangs loose, which keeps column 1's shape;
+  // `kept`: what keeps its size with the head, the face and the body.
+  const walkMotion = ({ gait, manner, sway, kept, held }) =>
+    `MOTION: ${gait}, the body upright, neither running nor marching.${manner ? ` ${manner}` : ""} From frame to frame only the legs and the ${held ? "free arm" : "arms"} change, and they change plainly every time. The head and body sink about 2 art pixels in columns 3 and 6 and rise again in columns 4 and 7. The head, the face, the body${kept.includes(" and ") ? "," : " and"} ${kept} keep one size, shape and turn in every frame of a row, over the middle of the frame (it walks in place and does not travel along the row). ${sway} keep the shape and the side they have in column 1 through the whole row, never blown out and never switched to the other side: only the lowest edge sways, by an art pixel or two.`;
   // a robe to the ankles hides the knees the rows speak of. The TRAVELER's
   // first sheet shows one foot alone in most of its rows 1 and 2.
   const skirtLine = (skirt) =>
@@ -131,36 +263,42 @@
   // other, and there it stands before the body and hides neither the legs nor
   // the arm that swings.
   const heldLine = ({ what, how }) =>
-    `HELD: ${what} is in every frame, in one hand all along a row: in row 1 the hand on the LEFT of the picture, in row 2 the hand on the RIGHT, in rows 3 and 4 the FAR hand, before the body on the side it walks to. ${how} Whatever the rows above say of the arm that holds it, that arm keeps its place and only goes up and down with the body; the other swings as written.`;
+    `HELD: ${what}, in one hand all along a row: the hand on the LEFT in row 1, the hand on the RIGHT in row 2, the FAR hand in rows 3 and 4, before the body on the side it walks to. ${how} The arm that holds it does not swing: it keeps its place and only goes up and down with the body. The other, the free arm, swings as the rows below say.`;
   const WALK_CHECK =
     "CHECK before finishing: the face is seen in all seven columns of row 1 and in none of row 2. In rows 1 and 2: in columns 2, 3 and 4 one foot carries the body, in columns 5, 6 and 7 the other; no two columns have the same legs; none but column 1 stands with its feet together.";
 
   // the lines of every walk card from its layout down. `beside`: the figure
-  // it stands as tall as (common.js sizeLine).
+  // it stands as tall as (common.js sizeLine). `rows`, `spacing`, `check`: the
+  // hero's where not given.
   const walkLines = (c) => [
     WALK_VIEW,
     "",
     sheetLine("7 columns x 4 rows of frames, one direction in each row"),
     sizeLine(c.h, c.beside),
     WALK_FEET,
-    SPACING,
+    c.spacing ?? SPACING,
     background(c.bg),
     NO_EFFECTS,
     "",
-    theWalk(c.who),
+    theWalk(
+      c.who,
+      c.held,
+      c.rows
+        ? ""
+        : "Below, LEFT and RIGHT are the sides of the picture, not the character's own.",
+    ),
     "",
-    ...WALK_ROWS,
+    ...(c.rows ?? WALK_ROWS),
     "",
     walkMotion(c),
     ...(c.skirt ? [skirtLine(c.skirt)] : []),
-    ...(c.held ? [heldLine(c.held)] : []),
-    WALK_CHECK,
+    c.check ?? WALK_CHECK,
   ];
 
   // a redraw's note on the page: what to attach, and what to look at in the
   // sheet that comes (`loose`: what must not jump from frame to frame)
   const REDO_NOTE =
-    "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트에서 서 있는 칸만 남긴 것이고(3·4행은 게임이 쓰는 쪽과 그것을 뒤집은 것), 그림 2 는 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
+    "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트의 서 있는 칸에서 앞·뒤·옆을 크게 뽑은 디자인이고, 그림 2 는 이 사람의 옷을 회색으로 입힌 인형의 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
   const checkNote = (loose) =>
     `받으면 볼 것: (1) 1행 일곱 칸에 모두 얼굴이 보이는지(주인공은 세 장 모두 5~7열에 뒷모습이 섞여 왔습니다), (2) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (3) 2열과 7열이 서 있는 그림이 아닌지, (4) 두 발이 다 뜬 칸이 없는지, (5) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (6) ${loose} 모양이 칸마다 튀지 않는지, (7) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (8) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
@@ -169,65 +307,86 @@
   // to keep, `not`: what of it is not to be copied.
   const image1Design = ({ views, same, not, more = "" }) =>
     `IMAGE 1 (attached) is this character's design, drawn large, ${views}. Every one of the 28 frames is this same character in this same design: the same ${same}, the same colours, the same two-head-tall body, drawn as crisp pixel art in the same style. Do not copy its ${not}.${more}`;
-  // What the character wears and the guide's dummy does not, by row. The
-  // hero's card with the design before (2026-12-26, Antigravity's generator):
-  // the steps came as asked at the first try, but the walking frames had no
-  // cape, as the dummy has none. Asked for by row it came in all 28 frames and
-  // changed sides with the legs, until told that it does not.
-  const wornLines = ({ title, who, first, stays, rows }) => [
-    `${title} The dummy of IMAGE 2 wears nothing, ${who} does: every frame wears the whole outfit of IMAGE 1, ${first} first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, ${stays}.`,
+  // What the character wears, by row. The hero's card with the design before
+  // (2026-12-26, Antigravity's generator): the steps came as asked at the first
+  // try, but the walking frames had no cape, as the dummy has none. Asked for by
+  // row it came in all 28 frames and changed sides with the legs, until told
+  // that it does not. `every`: how the line comes to "every frame", `swap`: what
+  // does change sides.
+  const wornLines = ({ title, every, first, swap, stays, rows }) => [
+    `${title} ${every} wears the whole outfit of IMAGE 1, ${first} first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only ${swap}, ${stays}.`,
     ...rows.map((row) => `- ${row}`),
   ];
 
   // Someone who walks about a map as the hero does, the hero's layout, rows
-  // and steps. One with a walk sheet in the game (`have`) is drawn again from
-  // its stands (`stands`); one without from a picture of its one stand (`ref`;
-  // `same`, image1Design's), so what it wears is said by row: `worn`, `what`
-  // is in every frame, the `first` of it in full and the `rows`. It is asked
-  // as tall as the guide's dummy (WALK_H).
-  // `group` and `role`: the page's group and what the prompt calls it. `gait`,
-  // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines): a
-  // villager's where not given.
+  // and steps. IMAGE 1 is a picture of the design (`ref`): of its three sides
+  // for a villager (`sides`; the third faces RIGHT), cut from the stands of
+  // its walk sheet in the game (`have`), and of its one stand for an NPC, whose
+  // sheet shows no other. What it wears is said by row: `worn`, `what` is in
+  // every frame and the `first` of it, and `views`, how it is seen from the
+  // `front`, the `back` and the `side` (a function of the side it goes to and
+  // the one it goes away from; npcs.js asks it for the standing sheet too). It
+  // is asked as tall as the guide's dummy (WALK_H).
+  // `same`: image1Design's. `he`: its pronoun. `guide`: whose dummy, where its
+  // `id` is not. `came`: how tall its sheet in the game stands. `group` and
+  // `role`: the page's group and what the prompt calls it. `gait`, `manner`,
+  // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines).
   function walker(c) {
-    const like = LIKE.walk;
-    const h = c.h ?? WALK_H;
-    const images = c.have
-      ? [IMAGE1_STANDS, IMAGE2_GUIDE]
-      : [
-          image1Design({
-            views:
-              "one figure alone, standing, seen from the front and turned a little to the LEFT",
-            same: c.same,
-            not: "pose, its turn or its size",
-            more: " It shows neither a side nor the back: for rows 2, 3 and 4 turn this same design round, the whole body and not the head alone, with every part that is seen from there.",
-          }),
-          IMAGE2_GUIDE,
-          bodyKept(28, "columns 2 to 7", "column 1"),
-          ...wornLines({
-            title: `${c.worn.what.toUpperCase()} ARE IN ALL 28 FRAMES AND NEVER CHANGE SIDES WITHIN A ROW.`,
-            who: "this character",
-            first: c.worn.first,
-            stays: `${c.worn.what} stay exactly where they were`,
-            rows: c.worn.rows,
-          }),
-          `PIXELS: crisp pixel art, never chunkier than IMAGE 1: the standing character about ${fineness(c.art * 2, like)} art pixels tall, a dark outline about one art pixel wide.`,
-        ];
+    const he = c.he ?? "he";
+    const held = !!c.held;
+    const what = c.worn.what;
+    const image1 = c.sides
+      ? image1Design({
+          views:
+            "standing, from three sides: from the front, from behind and from the side, facing RIGHT",
+          same: c.same,
+          not: "size",
+          more: " Its three views are column 1 of rows 1, 2 and 3, standing just so.",
+        })
+      : image1Design({
+          views:
+            "one figure alone, standing, seen from the front and turned a little to the LEFT",
+          same: c.same,
+          not: "pose, its turn or its size",
+          more: " It shows neither a side nor the back: rows 2, 3 and 4 show this same design from there, the whole body and not the head alone, as the lines below say.",
+        });
     const sheet = [
-      `Pixel-art sprite sheet of ONE game character: ${c.en} (${c.role ?? "walking villager"}), ${c.look}.`,
-      ...images,
+      `Pixel-art sprite sheet of ONE game character: ${c.en} (${c.role ?? "a villager walking on a map in its four directions"}), ${c.look}.`,
+      image1,
+      image2Dressed(held),
+      BODY_IS_IMAGE1S,
+      SIDES_ARE,
+      ...wornLines({
+        title: `${what.toUpperCase()} ARE IN ALL 28 FRAMES AND NEVER CHANGE SIDES WITHIN A ROW.`,
+        every: "Every frame",
+        first: c.worn.first,
+        swap: held
+          ? "the legs and the swing of the free arm change"
+          : "the arms and legs swap",
+        stays: `${what} stay exactly where they were`,
+        rows: [
+          `Row 1: in all seven columns ${c.views.front}`,
+          `Row 2: in all seven columns ${c.views.back}`,
+          `Rows 3 and 4: in all seven columns ${c.views.side(`the side ${he} walks to`, `the side ${he} walks away from`)}`,
+        ],
+      }),
+      ...(held ? [heldLine(c.held)] : []),
+      `PIXELS: crisp pixel art, never chunkier than IMAGE 1: the standing character about ${fineness(c.art * 2, LIKE.walk)} art pixels tall, a dark outline about one art pixel wide.`,
       bodyPlan(HERO_PLAN),
       ...walkLines({
         who: "the character",
-        h,
-        beside: c.have
-          ? AS_IMAGE1
-          : `${times((c.art * 2) / like.art)} the standing dummy in IMAGE 2`,
+        h: WALK_H,
+        beside: "as tall as the standing dummy in IMAGE 2",
+        spacing: FIGURE_SPACING,
         bg: c.bg,
-        gait: c.gait ?? "an easy stroll with short, clear steps",
-        sway: c.sway ?? "The hair and any loose clothes",
-        kept: c.kept ?? "the clothes",
+        rows: walkRows(held),
+        gait: c.gait,
+        manner: c.manner,
+        sway: c.sway,
+        kept: c.kept,
         skirt: c.skirt,
-        held: c.held,
+        held,
+        check: `${WALK_CHECK} In all 28 frames ${what} are there, on one side all along a row.`,
       }),
     ].join("\n");
     return {
@@ -235,10 +394,10 @@
       group: c.group ?? "마을 사람",
       ko: c.ko,
       en: c.en,
-      ref: c.stands ?? c.ref,
-      refLabel: c.refLabel ?? (c.stands ? STANDS_LABEL : undefined),
-      style: GUIDE,
-      styleLabel: GUIDE_LABEL,
+      ref: c.ref,
+      refLabel: c.refLabel ?? SIDES_LABEL,
+      style: dressedGuide(c.guide ?? c.id),
+      styleLabel: DRESSED_LABEL,
       have: c.have,
       redo: !!c.redo,
       note: c.note ?? "",
@@ -246,10 +405,10 @@
       smeta: {
         canvas: CANVAS,
         grid: "7x4",
-        height: `${h}px`,
+        height: `${WALK_H}px`,
         // one without a sheet: as tall as its old grid (`art`: half its px)
-        game: c.have
-          ? `맵 ${onScreen(h, VILLAGER_MAP)}`
+        game: c.came
+          ? `맵 ${onScreen(c.came, VILLAGER_MAP)}`
           : `맵 약 ${c.art * 2}px`,
         bg: c.bg,
       },
@@ -320,8 +479,9 @@
   // sheets it came so in every frame.
   const HERO_CAPE = wornLines({
     title: "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES.",
-    who: "the hero",
+    every: "The dummy of IMAGE 2 wears nothing, the hero does: every frame",
     first: "the red cape lined in dark navy",
+    swap: "the arms and legs swap",
     stays: "the cape stays exactly where it was",
     rows: [
       "Row 1: in all seven columns the cape hangs behind the body and shows on BOTH sides of it, a red edge with navy lining left and right of the hips, the same on both sides, as in IMAGE 1's front view.",
@@ -369,19 +529,38 @@
 
   const villagers = [
     // Its right row came squat (193 sheet px where the others stand 196 to
-    // 205), so the game packs the left and mirrors it for the right
+    // 205), so the game packs the left and mirrors it for the right. The side
+    // in IMAGE 1 is that left stand mirrored too, and faces RIGHT as the others'.
     walker({
       id: "farmer",
       ko: "농부 소년",
       en: "FARMER",
       art: 29,
-      stands: `${REFS}farmer-walk-stands.png`,
+      ref: `${REFS}farmer-design.png`,
+      sides: true,
       have: `${SHEETS}farmer-walk.png`,
       redo: true,
-      h: 204,
+      came: 204,
       bg: "#FF00FF",
-      look: "the village farm boy: shaggy brown hair, a green tunic laced orange at the neck, olive trousers, brown boots",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. ${checkNote("머리·옷")}`,
+      look: "the village farm boy: shaggy brown hair in big spikes, brown eyes, a short-sleeved green tunic with a red-brown collar laced orange at the neck, a thin brown belt, white wrist wraps, olive breeches, brown boots, empty hands",
+      same: "spiky brown hair, face, green tunic with its collar and orange laces, belt, white wrist wraps, olive breeches and brown boots",
+      worn: {
+        what: "the tunic, its belt and the wrist wraps",
+        first: "the laced green tunic and the white wrap on each wrist",
+      },
+      views: {
+        front:
+          "the hair stands out in spikes on BOTH sides of the head, one tuft up in the middle; the orange laces cross just under the chin, the small brass buckle is in the middle of the belt, and under the belt the tunic flares evenly to the thighs, a thin yellow line along its hem. A white wrap is on each wrist, under a short green sleeve.",
+        back: "the spikes of the hair cover the head down to the nape, darker there, the edge of an ear at each side; the tunic is plain green from the collar to the belt and flares evenly under it, the same yellow line along its hem. No face, no laces and no buckle are seen on the back.",
+        side: (fore, aft) =>
+          `the fringe hangs over the brow on ${fore} and the long spikes point to ${aft}, the near ear clear of them; the orange laces show at the neck on ${fore}, the belt runs level round the waist, and the near arm in its short green sleeve and white wrap is drawn over the tunic.`,
+      },
+      gait: "a country boy's easy, loose stroll with short, clear steps",
+      manner:
+        "Each boot comes down on its heel and rolls flat as his weight goes over it, the knee behind it bending softly; the arms swing freely from the shoulders, the fists half open.",
+      sway: "The tips of the hair and the tunic's hem",
+      kept: "the tunic, the belt and the wraps",
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
     }),
     // Its left row came 4.5% taller than the right, so the game packs the
     // right and mirrors it for the left
@@ -390,13 +569,31 @@
       ko: "어부 요리사",
       en: "FISHER",
       art: 28,
-      stands: `${REFS}fisher-walk-stands.png`,
+      ref: `${REFS}fisher-design.png`,
+      sides: true,
       have: `${SHEETS}fisher-walk.png`,
       redo: true,
-      h: 196,
+      came: 196,
       bg: "#00FF00",
-      look: "a fisherman cook: a yellow sou'wester hat with its back brim over the neck, short dark hair, a white moustache, a white jacket, a red neckerchief, navy trousers",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. ${checkNote("모자·손수건")}`,
+      look: "a fisherman cook: a yellow sou'wester hat, its brim long over the neck, short dark hair, a big white moustache, a white jacket with rolled cuffs, a red neckerchief, navy trousers, brown boots, empty hands",
+      same: "yellow hat, dark hair, white moustache, face, red neckerchief, white jacket, navy trousers and brown boots",
+      worn: {
+        what: "the hat, the moustache and the neckerchief",
+        first: "the yellow hat with its wide brim",
+      },
+      views: {
+        front:
+          "the hat sits level, its brim out past both ears, as wide on one side as on the other, the dark hair under it alone (the two dark tufts above the brim in IMAGE 1 are strays, left out here); the white moustache covers the mouth from cheek to cheek; the red neckerchief is knotted in the middle under the chin, its two short ends on the chest.",
+        back: "the round crown of the hat has one seam down its middle, and its brim hangs low over the nape, a ragged edge of dark hair under it; the red neckerchief shows as one curved band along the collar, and the white jacket has one seam down its middle. No face, no moustache and no knot are seen on the back.",
+        side: (fore, aft) =>
+          `the brim is short and tipped up on ${fore}, long and low over the neck on ${aft}; the moustache stands out past the cheek on ${fore}, the near ear and the dark hair are under the brim, and the neckerchief rings the neck, its knot and its ends on ${fore}. The near arm in its white sleeve is drawn over the jacket.`,
+      },
+      gait: "a sturdy man's unhurried walk with short, clear steps",
+      manner:
+        "Each boot comes down on its heel, then lies flat under his whole weight; the arms swing low, close to the jacket, and the hat stays level.",
+      sway: "The hair and the ends of the neckerchief",
+      kept: "the hat, its brim and the jacket",
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
     }),
     // Its left row came 2% taller than the right, so the game packs the right
     // and mirrors it for the left; the right is set on its body's box, as its
@@ -405,18 +602,43 @@
       id: "traveler",
       ko: "순례자 수녀",
       en: "TRAVELER",
+      he: "she",
       art: 29,
-      stands: `${REFS}traveler-walk-stands.png`,
+      ref: `${REFS}traveler-design.png`,
+      sides: true,
       have: `${SHEETS}traveler-walk.png`,
       redo: true,
-      h: 204,
+      came: 204,
       bg: "#00FF00",
-      look: "a travelling nun: a charcoal veil edged in white over light-brown hair, a white wimple and front with a gold cross, a charcoal habit down to the ankles",
-      sway: "The hair and the veil",
+      look: "a travelling nun: a charcoal veil edged in white and gold over a white headband and light-brown hair, a round white collar, a gold cross, a charcoal habit down to the ankles with a thin brown belt and white cuffs, dark shoes, empty hands",
+      same: "charcoal veil with its white-and-gold edge, white headband, light-brown hair, face, white collar, gold cross, charcoal habit, white cuffs and dark shoes",
+      worn: {
+        what: "the veil, the habit and the white collar",
+        first: "the charcoal veil and the long habit",
+      },
+      views: {
+        front:
+          "the veil frames the face and hangs to the shoulders on BOTH sides of it, as wide on one side as on the other, its light edge down each; the white band lies across the brow over the light-brown fringe, the white collar lies round the neck, and the gold cross hangs in the middle of the chest, over the belt.",
+        back: "the veil covers the head, the neck and the back down to the elbows in one piece and flares evenly to both sides, white and gold along its hem; under it the skirt of the habit falls to the ankles with the same edge, a white cuff at each side. No face, hair, white band, collar or cross is seen on the back.",
+        side: (fore, aft) =>
+          `the veil falls from the white band behind the ear and the near shoulder down to the elbow, all of it on ${aft}, its light edge slanting back; the light-brown fringe is on ${fore}, the white collar goes round the neck, and the gold cross is on the chest on ${fore}. The near arm with its white cuff is drawn over the habit.`,
+      },
+      gait: "a pilgrim's calm, even walk with short, clear steps",
+      manner:
+        "Each shoe is lifted low and set down lightly under the hem, the weight passing smoothly from one to the other; the arms swing gently, the chin level.",
+      sway: "The hair, the veil and the habit's hem",
+      kept: "the headband, the collar and the cross",
       skirt: "habit",
-      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. ${checkNote("베일·수도복 자락")}`,
+      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("베일·수도복 자락")} 더 볼 것: 베일이 1행에서 양쪽 같은 폭이고 3·4행에서 늘 등 쪽에 있는지, 흰 깃과 십자가가 2행에 나오지 않는지.`,
     }),
   ];
 
-  Object.assign(P, { checkNote, walker, hero, heroWalk, villagers });
+  Object.assign(P, {
+    FIGURE_SPACING,
+    checkNote,
+    walker,
+    hero,
+    heroWalk,
+    villagers,
+  });
 })();
