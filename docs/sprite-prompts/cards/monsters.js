@@ -21,9 +21,10 @@
     foeCards,
   } = P;
 
-  // A variant takes its kind's lines (variants.js, foe.js recoloured), so a
-  // colour, or a part the variant has not (the GOBLIN's fur collar, the FROST
-  // MOTH's eyespots, its fur seen from behind), is named in `look` only. The
+  // A variant takes its kind's lines (variants.js, foe.js recoloured) but for
+  // `look`, `same` and `seen`, so a colour, or a part the variant has not (the
+  // GOBLIN's fur collar, the FROST MOTH's eyespots) or has in another way (the
+  // FIRE IMP's shut mouth, a grin in gold), is named in those three only. The
   // SLIME's, the GOBLIN's, the WASP's, the FROST MOTH's and the FIRE IMP's
   // were written with their variants' sheets open too.
   // The blows, by how the game plays them (src/foePoses.ts `blow`): a weapon
@@ -41,9 +42,9 @@
   // (a club that keeps its place, a visor for eyes, four wings, a hooked tail)
   // or miss what this kind shows its alarm with. Its poses are the gait's, as
   // the guides draw them.
-  // A map's card is held to 12,000 characters, not far over the longest that
-  // has been drawn from (the hero's walk): `seen` to 900 in all, a line of
-  // `rest` to 120.
+  // A map's card is held to 12,500 characters (the SPIDER's to 13,000), not far
+  // over the longest that has been drawn from (the hero's walk): `seen` to
+  // about 1,000 in all, a line of `rest` to 120.
   const data = [
     // Its charge, hurt and rage came with lumps at the rim like hands and
     // feet, its side view split like two feet
@@ -71,7 +72,7 @@
         what: "the pointed tip, the shine and the smooth rim",
         front:
           "the two upright oval eyes are level, equally large and about two eyes' width apart, with no mouth, no nose and no brows; the one glossy shine lies on the upper LEFT, above the eyes. The pointed tip grows out of the middle of the top in one smooth curve, never a separate piece; the shaded base runs round below, its rim one unbroken line.",
-        back: "there are no eyes, only one smooth round back of jelly; the glossy shine lies on the upper LEFT here too, the pointed tip grows out of the middle of the top in the same smooth curve, and the shaded base runs round below, its rim one unbroken line.",
+        back: "there are no eyes, only one smooth round back of jelly; the glossy shine lies on the upper LEFT here too, the pointed tip grows out of the middle of the top in the same smooth curve, and the shaded base runs round below, flat on the ground, its rim one unbroken line. The lump at the lower RIGHT of IMAGE 1's back view is a mistake: leave it out.",
         side: "both eyes are in the LEFT half of the body, the far one a little narrower and close to the outline, the glossy shine above them; the pointed tip grows out of the top. The RIGHT half is plain jelly, and the base is one piece all along, never split like two feet.",
       },
       blow: {
@@ -113,19 +114,19 @@
       fine: 43,
       size: { battle: 240, map: 160 },
       largest: "the charge, its club over its head",
-      look: "a small green goblin: big pointed ears, red eyes under angry brows, a smirk, a brown leather tunic and belt, bare feet, a wooden club in one hand",
-      same: "big round head, wide pointed ears, short tuft of hair, angry brows, one-tusked smirk, ragged tunic, belt with its square buckle, wrist cords, bare feet and thick-headed club",
+      look: "a small green goblin: big pointed ears, red eyes under angry brows, a smirk, a ragged brown fur collar over the shoulders, a brown leather tunic and belt, bare feet, a wooden club in one hand",
+      same: "big round head, wide pointed ears, short tuft of hair, angry brows, one-tusked smirk, ragged brown fur collar, ragged tunic, belt with its square buckle, wrist cords, bare feet and thick-headed club",
       plan: "A small hunched humanoid, shorter than a child.",
       kept: "the head, the short tuft of hair on it, the face, the belt and the club",
       loose: "the ears and the tunic's rags",
       manner:
-        "A sneaking, springy walk: the back hunched, the head pushed forward, the club carried low in the same hand in every frame, the free arm swinging against the step.",
+        "A sneaking, springy walk: the back hunched, the head pushed forward, the club held low in the same hand in every frame, its thick head up, the free arm swinging against the step.",
       seen: {
         what: "the club, the ears and the tunic",
         front:
-          "a wide pointed ear is out to each side of the big head, the short tuft on the middle of its top, the one small tusk on the RIGHT of the smirk. The square buckle is in the middle of the belt, the ragged hem over both thighs. The club is in the hand on the LEFT at belt height, its thick head up and out to the LEFT, clear of the legs; the hand on the RIGHT is empty.",
-        back: "only the round back of the head is seen, the tuft on its top, an ear out to each side; the belt has no buckle. The club is in the hand on the RIGHT at belt height, its thick head up and out to the RIGHT; the hand on the LEFT is empty.",
-        side: "the NEAR eye is large, the FAR one small beside the nose, the NEAR ear swept back to the RIGHT. The club is in the FAR hand, before the body at belt height, its thick head up and out to the LEFT; the NEAR hand is empty.",
+          "a wide pointed ear is out to each side of the big head, the short tuft on the middle of its top, the one small tusk on the RIGHT of the smirk. The fur collar lies round the neck and over both shoulders, the square buckle in the middle of the belt, the ragged hem over both thighs. The club is in the hand on the LEFT at belt height, its thick head up and out to the LEFT, clear of the legs; the hand on the RIGHT is empty.",
+        back: "only the round back of the head is seen, the tuft on its top, an ear out to each side. The fur collar covers both shoulders and comes to a point down the middle of the back; the belt has no buckle. The club is in the hand on the RIGHT at belt height, its thick head up and out to the RIGHT; the hand on the LEFT is empty.",
+        side: "the NEAR eye is large, the FAR one small beside the nose, the NEAR ear swept back to the RIGHT, the fur collar over the NEAR shoulder. The club is in the FAR hand, before the body at belt height, its thick head up and out to the LEFT; the NEAR hand is empty.",
       },
       rest: {
         notice:
@@ -167,7 +168,8 @@
       bg: "#00FF00",
       body: "wings",
       fine: 40,
-      size: { battle: 210, map: 105 },
+      gaps: "between a wing and the body, between its feet",
+      size: { battle: 200, map: 105 },
       largest: "the idle, its wings spread wide",
       look: "a purple bat: wide spread wings, a round furry body, pointed ears, yellow eyes, two small fangs",
       same: "round furry head and body, big pointed ears, angry eyes, two small fangs, tiny feet, and two skin wings with their finger bones, hooked joints and scalloped edges",
@@ -220,10 +222,10 @@
       bg: "#00FF00",
       body: "quadruped",
       fine: 45,
-      size: { battle: 280, map: 130 },
+      size: { battle: 270, map: 130 },
       largest: "the lunge, its body stretched long",
-      look: "a grey wolf with a purple-blue tint: shaggy fur, a pale muzzle and chest, a black nose, narrowed yellow eyes, bared fangs, a bushy tail",
-      same: "long muzzle, bared fangs, narrowed eyes under heavy brows, pointed ears, spiky mane, shaggy chest fur, big paws and bushy tail with its light tip",
+      look: "a wolf in shaggy purple-blue fur: a pale grey muzzle, chest and paws, a black nose, narrowed yellow eyes, bared fangs, a bushy tail",
+      same: "purple-blue fur, long muzzle, bared fangs, narrowed eyes under heavy brows, pointed ears, spiky mane, shaggy chest fur, big paws and bushy tail with its light tip",
       plan: "A wolf on four legs: no human body, no clothes.",
       kept: "the head, the muzzle, the fangs, the paws, the thickness of the legs and the length of the tail",
       loose: "the tip of the tail, the mane and the chest fur",
@@ -276,6 +278,7 @@
       battle: WASP_BATTLE,
       bg: "#00FF00",
       body: "wings",
+      stiff: true,
       fine: 47,
       size: { battle: 270, map: 150 },
       largest: "the top of the wings' beat",
@@ -334,7 +337,7 @@
       bg: "#00FF00",
       body: "spider",
       fine: 40,
-      size: { battle: 230, map: 112 },
+      size: { battle: 220, map: 112 },
       largest: "the lunge, its legs reaching out",
       look: "a purple spider: a round bulbous abdomen with a lighter hourglass mark, glossy red eyes (two big ones, small ones beside), curled fangs, eight long jointed legs",
       same: "round abdomen with its hourglass mark, small head, two big glossy eyes with a small one beside each, two curled fangs, spiky tufts behind the head and eight thick jointed legs with pointed tips",
@@ -385,19 +388,19 @@
       fine: 50,
       size: { battle: 250, map: 170 },
       largest: "the charge, its club over its head",
-      look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, a bone-studded leather bandolier across the chest, a brown loincloth, a wooden club",
-      same: "topknot, heavy brows, two tusks, short pointed ears, huge arms, bone-studded bandolier, leather belly wrap and buckled belt, ragged loincloth, bare feet and thick knotted club",
+      look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, one bone-studded leather bandolier slung across the chest, a brown loincloth, a wooden club",
+      same: "topknot, heavy brows, two tusks, short pointed ears, huge arms, one bone-studded bandolier, leather belly wrap and buckled belt, ragged loincloth, bare feet and thick knotted club",
       plan: "A stocky humanoid, broad and short-legged.",
       kept: "the head, the face, the two tusks, the bandolier with its bones, the thick arms and the club",
       loose: "the topknot and the loincloth's rags",
       manner:
-        "A heavy, rolling stomp: the chest out, the shoulders swaying over the standing leg, the club carried low in the same hand in every frame, the free fist swinging against the step.",
+        "A heavy, rolling stomp: the chest out, the shoulders swaying over the standing leg, the club held low in the same hand in every frame, its thick head up, the free fist swinging against the step.",
       seen: {
         what: "the club, the topknot and the bandolier",
         front:
-          "the topknot stands up in the middle of the crown, a tusk at each corner of the mouth. The bandolier runs from the shoulder on the RIGHT across the chest to the hip on the LEFT, its largest bone in the middle. The club is in the fist on the LEFT, low before the hip, its thick head up and out to the LEFT; the fist on the RIGHT is empty.",
+          "the topknot stands up in the middle of the crown, a tusk at each corner of the mouth. The bandolier is one strap, crossed by no other: from the shoulder on the RIGHT across the chest to the hip on the LEFT, its largest bone in the middle. The club is in the fist on the LEFT, low before the hip, its thick head up and out to the LEFT; the fist on the RIGHT is empty.",
         back: "hair covers the back of the head up to the topknot. The bandolier runs from the shoulder on the LEFT to the hip on the RIGHT; the belt has no buckle. The club is in the fist on the RIGHT, its thick head up and out to the RIGHT; the fist on the LEFT is empty.",
-        side: "both tusks are seen, the topknot falling back to the RIGHT, the bandolier from the NEAR shoulder across the chest. The club is in the FAR fist, low before the body, its thick head up and out to the LEFT; the NEAR arm, huge and empty-handed, is over the body.",
+        side: "both tusks are seen, the topknot falling back to the RIGHT, the bandolier one strap from the NEAR shoulder across the chest, none from the FAR shoulder. The club is in the FAR fist, low before the body, its thick head up and out to the LEFT; the NEAR arm, huge and empty-handed, is over the body.",
       },
       rest: {
         notice:
@@ -490,6 +493,7 @@
       battle: FROST_MOTH_BATTLE,
       bg: "#00FF00",
       body: "wings",
+      stiff: true,
       fine: 42,
       size: { battle: 260, map: 145 },
       largest: "the top of the wings' beat",
@@ -546,10 +550,10 @@
       bg: "#00FF00",
       body: "biped",
       fine: 52,
-      size: { battle: 270, map: 170 },
+      size: { battle: 265, map: 170 },
       largest: "the attack, both arms stretched out in front",
-      look: "a round white furry yeti: layered shaggy white fur, a light blue face under shaggy bangs, round eyes, a grumpy mouth, thick arms with dark blue hands, stubby legs with dark blue feet",
-      same: "round body with no neck, layered shaggy fur, spiky crown, bangs, small bare face, round eyes, grumpy mouth with two small fangs, thick furry arms, big bare hands, stubby legs and bare feet",
+      look: "a round white furry yeti: layered shaggy white fur, a light blue face under shaggy bangs, slanted white eyes, angry under a heavy black line each, a grumpy mouth, thick arms with dark blue hands, stubby legs with dark blue feet",
+      same: "round body with no neck, layered shaggy fur, spiky crown, bangs, small bare face, slanted white eyes under heavy black lines, grumpy mouth with two small fangs, thick furry arms, big bare hands, stubby legs and bare feet",
       plan: "A round ball of fur with thick arms and stubby legs; no clothes.",
       kept: "the face, the eyes, the hands, the feet and the round outline of the body",
       loose: "the shaggy bangs and the fringe of the fur",
@@ -558,7 +562,7 @@
       seen: {
         what: "the shaggy fur, the face, the hands and the feet",
         front:
-          "the small bare face is set high in the middle of the round body, the shaggy bangs over the brows, the round eyes level, a small fang at each end of the mouth. The fur stands in spikes on the crown and falls in ragged layers to its fringe; a big bare hand hangs at each hip, and both short legs show under the fringe.",
+          "the small bare face is set high in the middle of the round body, the shaggy bangs over it, the white eyes level, the heavy black line over each slanting down to the middle, a small fang at each end of the mouth. The fur stands in spikes on the crown and falls in ragged layers to its fringe; a big bare hand hangs at each hip, and both short legs show under the fringe.",
         back: "it is fur from top to bottom: the spikes of the crown, one long ragged layer over the shoulders, the broad round back. A big bare hand hangs at each hip, and both short legs show under the fringe, the bare heels toward the viewer.",
         side: "the bare face is at the LEFT in the front of the round body, the FAR eye at its edge; the spikes of fur run from the crown down the back, their points to the RIGHT. The NEAR arm is whole over the body, the FAR hand shows before the belly, and both short legs are seen under the fringe.",
       },
@@ -601,11 +605,12 @@
       battle: FIRE_IMP_BATTLE,
       bg: "#00FF00",
       body: "biped",
+      gaps: "between its wings, between its legs, under an arm",
       fine: 52,
-      size: { battle: 260, map: 150 },
+      size: { battle: 245, map: 150 },
       largest: "the rage, its wings spread wide",
-      look: "a small chubby red imp: curled ivory horns, red bat wings, a pointed tail, yellow eyes, a mischievous grin",
-      same: "big round head, two ringed horns, pointed ears, slanted eyes, fanged grin, bare round belly, clawed hands and feet, two scalloped bat wings and thin tail with its arrow-shaped tip",
+      look: "a small chubby red imp: curled ivory horns, red bat wings, a pointed tail, yellow eyes, a scowling mouth with a white fang at each corner",
+      same: "big round head, two ringed horns, pointed ears, slanted eyes, scowling mouth with a fang out at each corner, bare round belly, clawed hands and feet, two scalloped bat wings and thin tail with its arrow-shaped tip",
       plan: "A tiny chubby imp with small arms and legs, wings and a tail; no clothes.",
       kept: "the head, the horns, the eyes, the claws, the size of the wings and the length of the tail",
       loose: "the tips of the wings and the tip of the tail",
@@ -614,19 +619,19 @@
       seen: {
         what: "the wings, the horns and the tail",
         front:
-          "a ringed horn rises from each side of the crown and curls up and in, the two points toward each other, a pointed ear under each; the slanted eyes are level over the wide fanged grin. A wing stands half open behind each shoulder, its top at ear height. The thin tail comes from behind the hips and curls up to the RIGHT, clear of both legs.",
+          "a ringed horn rises from each side of the crown and curls up and in, the two points toward each other, a pointed ear under each; the slanted eyes are level over the shut, scowling mouth, a fang out at each corner. A wing stands half open behind each shoulder, its top at ear height. The thin tail comes from behind the hips and curls up to the RIGHT, clear of both legs.",
         back: "a ringed horn curls up and in at each side of the round head. A wing stands half open from each shoulder blade, both alike. The thin tail starts in the middle of the rump and curls out to the RIGHT and up, clear of both legs.",
-        side: "the NEAR eye is large, the FAR one small at the edge of the snout, the FAR horn ahead of the NEAR one. The NEAR wing stands half open behind the back on the RIGHT, the edge of the FAR one beyond the head; the tail curls out low behind to the RIGHT and up, clear of both legs.",
+        side: "the NEAR eye is large, the FAR one small at the edge of the snout, the mouth shut in a scowl with both fangs out, the FAR horn ahead of the NEAR one. The NEAR wing stands half open behind the back on the RIGHT, the edge of the FAR one beyond the head; the tail curls out low behind to the RIGHT and up, clear of both legs.",
       },
       blow: {
         charge:
-          "crouched on both feet, the knees bent deep, the weight back, both arms thrown up beside the head with the claws spread, the wings raised and open behind them, the tail curled up stiff, the fangs bared in a grin, the eyes on the hero",
+          "crouched on both feet, the knees bent deep, the weight back, both arms thrown up beside the head with the claws spread, the wings raised and open behind them, the tail curled up stiff, the teeth bared, the eyes on the hero",
         lunge:
           "swooping in low off the ground, the body stretched out level to the LEFT, the head first, one clawed hand reaching past the face, the other arm bent back, the wings raised behind, the feet trailing on the RIGHT, the tail streaming after them, the mouth opening",
         attack:
           "the front foot landed, its knee bent under the weight, the rear foot coming down behind, the reaching hand raked down in front to the LEFT, the claws spread, the shoulder turned in after it, the mouth open, the wings still up behind, the tail whipped up",
         recover:
-          "crouched over the front foot, both feet down, the arm swung past across the body, the other hand held out low for balance, the wings coming down half open, the tail swinging low behind, the mouth shut in a grin, the eyes on the hero",
+          "crouched over the front foot, both feet down, the arm swung past across the body, the other hand held out low for balance, the wings coming down half open, the tail swinging low behind, the mouth shut, the eyes on the hero",
       },
       hurt: "struck: the head and the body thrown back to the RIGHT, the weight on the rear heel, both fists jerked up before the chest, the wings half shut, the fangs gritted, both eyes squeezed shut, the tail left behind and kinked under it",
       reel: "tottering, the front foot lifted a little off the ground, both arms held out for balance, the NEAR wing open, the FAR one still half shut, the tail swung low, the mouth crooked, one eye open, the other still shut",
@@ -652,7 +657,7 @@
       bg: "#00FF00",
       body: "quadruped",
       fine: 42,
-      size: { battle: 230, map: 112 },
+      size: { battle: 220, map: 112 },
       largest: "the lunge, its body stretched long",
       look: "a fire salamander: a red-orange lizard with a jagged flame-shaped crest down its back, an orange belly, small clawed legs, a curled tail, a toothy mouth",
       same: "blunt head with its pointed frill behind the jaw, narrow eyes, wide toothy mouth, jagged crest from the crown to the tail, smooth belly, four short clawed legs and thick hooked tail",

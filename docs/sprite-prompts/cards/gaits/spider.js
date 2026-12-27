@@ -29,7 +29,7 @@
     verb: "crawling on eight legs",
     cycle:
       "THE CRAWL: column 1 stands still. Columns 2 to 7 are one turn of a crawl that loops, 7 leading back into 2; none has its legs spread evenly. LEFT and RIGHT are the picture's sides. Each side's legs are numbered FROM THE HEAD, 1 to 4: RIGHT 1 is the RIGHT leg beside the head, RIGHT 4 the one at the back end. Legs 1, 3 of one side move with 2, 4 of the OTHER. Columns 2, 3, 4: reach (that set high in the air), set down (it lands far in front), carry (it bears the body, the other set just off the ground). Columns 5, 6, 7: the same with the other set. A column is one moment in rows 1 to 3.",
-    feet: "FEET: the lowest tip of every frame in a row is on one level line; four tips or all eight are on the ground, never fewer. A farther tip stands a little higher: distance, not a lifted leg.",
+    feet: "FEET: the lowest tip of every frame in a row is on one level line; in rows 1 to 3 four tips or all eight are on the ground, never fewer. A farther tip stands a little higher: distance, not a lifted leg.",
     widest: "the legs just set down, seen from the side",
     rows: {
       front: {
@@ -86,8 +86,8 @@
     motion:
       "MOTION: it crawls in place, the body level, neither a hop nor a scuttle. The legs change plainly in every frame. The head and abdomen sink together about 2 art pixels in columns 3 and 6, rise in 4 and 7, and keep one size, shape and turn along a row. A lifted leg bends more at the knee; no leg grows shorter, thinner or loose from the body, or changes places.",
     check:
-      "CHECK before finishing: eight legs in every frame, four a side, all joined to the body; eyes in every column of row 1, none in row 2; all eight tips down in columns 1, 3 and 6 alone; columns 2 and 7 lift one set, 4 and 5 the other, never neighbours; row 3: NEAR 2 and 3 meet in column 3, part in 6.",
+      "CHECK before finishing: eight legs in every frame, four a side, all joined to the body; eyes in every column of row 1, none in row 2; in rows 1 to 3 all eight tips down in columns 1, 3 and 6 alone, one set lifted in 2 and 7, the other in 4 and 5, never neighbours; row 3: NEAR 2 and 3 meet in column 3, part in 6.",
     checkKo:
-      "(1) 칸마다 다리가 한쪽에 넷씩 여덟이고 모두 몸에 이어졌는지(몸 뒤로 간 다리는 무릎과 발끝으로 셉니다), (2) 1행 일곱 칸에 모두 눈이 보이고 5~7열이 뒷모습으로 돌아가지 않았는지, (3) 1행은 머리 양옆의 첫째 다리, 2행은 배 아래의 넷째 다리가 번갈아 드는지(1행 2열은 오른쪽, 5열은 왼쪽이 들리고, 2행도 2열은 오른쪽, 5열은 왼쪽입니다), (4) 3행에서 가까운 쪽 둘째·셋째 발끝이 3열은 모이고 6열은 벌어지는지, (5) 여덟 발끝이 다 땅에 있는 칸이 1·3·6열뿐이고 뜬 다리가 네 개를 넘지 않는지, (6) 같은 쪽에서 이웃한 두 다리가 함께 들리지 않는지, (7) 2열과 7열이 서 있는 그림이 아닌지, (8) 다리 굵기와 길이가 칸마다 같은지, (9) 다리 번호가 숫자로 그려지지 않았는지 봅니다.",
+      "(1) 칸마다 다리가 한쪽에 넷씩 여덟이고 모두 몸에 이어졌는지(몸 뒤로 간 다리는 무릎과 발끝으로 셉니다), (2) 1행 일곱 칸에 모두 눈이 보이고 5~7열이 뒷모습으로 돌아가지 않았는지, (3) 1행은 머리 양옆의 첫째 다리, 2행은 배 아래의 넷째 다리가 번갈아 드는지(1행 2열은 오른쪽, 5열은 왼쪽이 들리고, 2행도 2열은 오른쪽, 5열은 왼쪽입니다), (4) 3행에서 가까운 쪽 둘째·셋째 발끝이 3열은 모이고 6열은 벌어지는지, (5) 1~3행에서 여덟 발끝이 다 땅에 있는 칸이 1·3·6열뿐이고 뜬 다리가 네 개를 넘지 않는지, (6) 같은 쪽에서 이웃한 두 다리가 함께 들리지 않는지, (7) 2열과 7열이 서 있는 그림이 아닌지, (8) 다리 굵기와 길이가 칸마다 같은지, (9) 다리 번호가 숫자로 그려지지 않았는지 봅니다.",
   };
 })();

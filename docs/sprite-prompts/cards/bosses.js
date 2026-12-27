@@ -17,7 +17,8 @@
       h: 280,
       bg: "#00FF00",
       body: "jelly",
-      size: { battle: 270, map: 125 },
+      gaps: "under a lifted rim",
+      size: { battle: 225, map: 125 },
       largest: "the lunge, its body stretched long",
       look: "a huge royal-blue slime king: a glossy jelly dome with a wobbly drooping rim, two big black oval eyes, a white shine on top, a small gold crown set with a blue gem",
       same: "royal-blue jelly dome, wavy drooping rim with its paler blue edge, two tall black oval eyes, white shine, and gold crown with its three points (the middle one the tallest) and its blue gems, one big between two tiny",
@@ -78,7 +79,7 @@
       kept: "the head, the crown, the tusks and the club",
       loose: "the ragged hem of the loincloth",
       manner:
-        "A slow, heavy tread: hunched, the shoulders rolling over the leg that bears the weight, the club hanging low in the same hand in every frame, the free arm swinging against the step.",
+        "A slow, heavy tread: hunched, the shoulders rolling over the leg that bears the weight, the club held low in the same hand in every frame, its thick head up, the free arm swinging against the step.",
       seen: {
         what: "the club, the crown and the loincloth",
         front:
@@ -242,6 +243,7 @@
       h: 310,
       bg: "#00FF00",
       body: "quadruped",
+      gaps: "between its wings, between its legs",
       size: { battle: 260, map: 135 },
       largest: "the charge, its wings raised and its tail out behind",
       look: "a fiery red-orange dragon on four legs: bat-like wings, swept-back horns, a spiky crest, a long tail with a spiked tip, a pale yellow-orange belly, a toothy snout",

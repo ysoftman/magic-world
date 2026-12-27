@@ -57,7 +57,9 @@
   // ---- what is said by the kind of body (`body`), but for how it moves on a
   // map (gaits/<body>.js)
   // `build`: what of a walking frame must be as in the standing one, and
-  // `wrong`: how it goes wrong (bodyKept); `rest`: what row 4 of a map does.
+  // `wrong`: how it goes wrong (bodyKept); `rest`: what row 4 of a map does;
+  // `gaps`: where the background shows inside a figure (common.js background),
+  // unless the foe says its own.
   const LEGS = {
     build:
       "the head is as large, the body as wide and the legs as short and as thick",
@@ -67,34 +69,40 @@
     biped: {
       ...LEGS,
       rest: "standing on both feet",
+      gaps: "between its legs, under an arm",
     },
     quadruped: {
       ...LEGS,
       build:
         "the head is as large, the trunk as long and as deep and the legs as short and as thick",
       rest: "standing square on its four feet",
+      gaps: "between its legs, under the tail",
     },
     spider: {
       build:
         "the head and the abdomen are as large and the eight legs as long and as thick",
       wrong: "smaller in the body or thinner in the legs",
       rest: "standing on all eight feet",
+      gaps: "between its legs",
     },
     jelly: {
       build: "the jelly has the same volume and the face is as large",
       wrong: "smaller, or with a smaller face,",
       rest: "sitting still on its base",
+      gaps: "under a bent tip or a lifted rim",
     },
     wings: {
       build:
         "the head and the body are as large and a wing, where it is open, as long and as broad",
       wrong: "smaller in the body or shorter in the wing",
       rest: "hanging still in the air",
+      gaps: "between its wings, between its legs",
     },
     flame: {
       build: "the core is as large and the face on it as large",
       wrong: "smaller in the core or the face",
       rest: "hanging still in the air",
+      gaps: "between two of its tongues",
     },
   };
   const hasLegs = (c) => ["biped", "quadruped", "spider"].includes(c.body);
@@ -111,13 +119,26 @@
   // (its guide's do too).
   const apart = (edge) =>
     `SPACING: each frame is one figure on its own: no two touch or overlap (tails, wings and weapons included), with a clear gap of 40 px or more between them and ${edge}from the canvas edge. If a wide or tall pose would not leave it, draw every frame smaller, never closer.`;
-  const ONLY_BODY = `${NO_EFFECTS} No marks beside a figure either: no exclamation mark, sweat drops, stars, impact or landing lines, splashes or loose drops. A frame holds the character's own body and nothing else.`;
-  // `more`: what else is said of what trails (a battle's: how far it goes in
-  // the bold frames; on a map each way's `seen` holds its side)
-  const steady = (c, more = "") =>
-    `The same size, shape and colours in every frame: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}, by no more than ${c.body === "jelly" ? 3 : 2} art pixels${more}.` : ""}`;
+  // Fire is among the effects not to draw, and a flame's body is fire.
+  const onlyBody = (c) =>
+    `${NO_EFFECTS}${c.body === "flame" ? " The flame that is its body is no effect: draw it whole." : ""} No marks beside a figure either: no exclamation mark, sweat drops, stars, impact or landing lines, splashes or loose drops. A frame holds the character's own body and nothing else.`;
+  const groundOf = (c) => background(c.bg, c.gaps ?? BODIES[c.body].gaps);
+  // `bold`: in battle the columns shut an eye, bend an ear, fling a tail to the
+  // other side, so there a column goes before both of these rules. On a map
+  // each way's `seen` holds the side of what trails.
+  const steady = (c, bold = false) => {
+    const same = bold
+      ? "The same size and colours in every frame, and the same shape but where a column changes it"
+      : "The same size, shape and colours in every frame";
+    const free = bold
+      ? " and on the side of the row's first frame, unless a column says further or the other side"
+      : "";
+    return `${same}: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}, by no more than ${c.body === "jelly" ? 3 : 2} art pixels${free}.` : ""}`;
+  };
+  // The GOBLIN's, the first of them received, breathes up at one go (its idle3
+  // as tall as its idle), and its variant's columns ask for the way between.
   const image2New = (name) =>
-    `IMAGE 2 (attached) is the ${name}'s new battle sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
+    `IMAGE 2 (attached) is the ${name}'s new battle sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1. Where a frame there differs from its column below, follow the column.`;
 
   // ---- a body at rest in battle: four frames that loop, a title and its four
   // columns. The received idle2 is the idle a little lower, and a flier's two
@@ -166,10 +187,13 @@
     wings: {
       title:
         "ROW 1, AT REST: one beat of the wings in four frames that loops, column 4 leading straight back into column 1. The head and the body hang still, drawn the same and at one height in all four; only the wings travel.",
-      columns: () => [
+      // narrow on the way up, each kind of wing in its own way (gaits/wings.js)
+      columns: (c) => [
         "idle, half way down: the wings spread wide and level, as broad as they ever are, the eyes on the hero",
         "idle1, the bottom of the beat: the wings swept down, their tips below the body",
-        "idle2, coming up: the wings folded at the joint, close to the body and narrow, the tips trailing below the joint",
+        c.stiff
+          ? "idle2, coming up: the wings turned edge on, each a slim blade, not bent anywhere, held out from the shoulders, the tips a little lower than the roots"
+          : "idle2, coming up: the wings folded at the joint, close to the body and narrow, the tips trailing below the joint",
         "idle3, the top of the beat: the wings raised high, their tips above the head",
       ],
     },
@@ -216,7 +240,9 @@
     `PIXELS: crisp pixel art, ${c.twinOf ? "as fine as IMAGE 2" : c.coarse ? "finer than IMAGE 1, whose pixels are coarse" : "as fine as IMAGE 1 or finer, never chunkier"}: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`;
   // The largest pose sets the scale and the px is what comes of it: asked
   // for a height alone, the received figures came to fill their cells, as
-  // close as 8 px to each other.
+  // close as 8 px to each other. With its gaps a cell is 334 px wide: the BAT's
+  // span is 1.66 times its height, and the KING SLIME pressed to two thirds of
+  // its height is some 1.2 times as wide as at rest.
   const battleSize = (c) =>
     `SIZE: one scale for every frame, never zoomed in or out, set by the largest pose (${c.largest}): that one fits its cell with the gap below, and every other frame keeps its scale. At rest the character then comes about ${c.size.battle} px tall on a ${CANVAS} canvas (scale it up with a larger canvas).`;
   const BATTLE_CHECK =
@@ -236,8 +262,8 @@
       battleSize(c),
       battleFeet(c),
       apart(""),
-      background(c.bg),
-      ONLY_BODY,
+      groundOf(c),
+      onlyBody(c),
       "",
       RESTS[c.body].title,
       ...columns(RESTS[c.body].columns(c)),
@@ -258,7 +284,7 @@
         `rage: ${c.rage}`,
       ]),
       "",
-      `MOTION: the frames of a row are played one after the other: each is a clearly different drawing of the next moment, never the same drawing twice. ${steady(c, ", further only in row 2, keeping the shape and the side of the row's first frame")}`,
+      `MOTION: the frames of a row are played one after the other: each is a clearly different drawing of the next moment. ${steady(c, true)}`,
       BATTLE_CHECK,
     ].join("\n");
 
@@ -324,8 +350,8 @@
       mapSize(c, gait),
       gait.feet,
       apart("20 px or more "),
-      background(c.bg),
-      ONLY_BODY,
+      groundOf(c),
+      onlyBody(c),
       "",
       gait.cycle,
       "",
@@ -356,13 +382,13 @@
     const file = fileName(newSheet(c, which));
     return [
       c.done?.[which]
-        ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.`
+        ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
         : "",
       which === "map" && FIRST.includes(c.id)
         ? "먼저 뽑아 볼 네 장(고블린·슬라임·박쥐·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
       c.twinOf && which === "battle"
-        ? `원종 ${c.twinOf.name} 의 새 전투 시트(${fileName(c.twinOf.battle)})를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
+        ? `원종 ${c.twinOf.name} 의 새 전투 시트(${fileName(c.twinOf.battle)})${c.twinOf.received ? "가 이미 있으니 그림 2 로 붙여 바로 뽑을 수 있습니다" : "를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다"}. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
         : "",
       what,
       c.done?.[which]
@@ -391,9 +417,12 @@
   // four frames of its blow; `hurt`, `reel`, `gather`, `rage`: the third row,
   // the first three where the common one does not fit; `rest`: likewise of row
   // 4 of its map; `fix`: what its present battle poses have wrong; `note`:
-  // what is this one's only; `done`: its sheets of these layouts already in
-  // the game, `inGame`: one of another layout there; `twinOf`: a variant's
-  // kind (recoloured).
+  // what is this one's only; `gaps`: where the background shows inside it, if
+  // not where its `body` says; `stiff`: its wings have no joint to fold at;
+  // `done`: its sheets of these layouts already in the game, `inGame`: one of
+  // another layout there; `twinOf`: a variant's kind (recoloured), whose card
+  // is the one that a card's `styleFrom` names: the page sends one there while
+  // IMAGE 2 is missing.
   function foeCards(c) {
     const gait = GAITS[c.body];
     const twin = c.twinOf;
@@ -420,12 +449,13 @@
         note: noteOf(
           c,
           "battle",
-          `자세마다 한 장이던 전투 그림을 대기 4장, 일격 4장(준비·돌진·타격·거두기), 피격 2장, 웅크림과 격노로 잇는 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
-          `대기 네 장이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
+          `자세마다 한 칸이던 전투 그림을 대기 네 칸, 일격 네 칸(준비·돌진·타격·거두기), 피격 두 칸, 웅크림과 격노로 잇는 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
+          `대기 네 칸이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
         ),
         ...(twin && {
           style: twin.battle,
           styleLabel: `원종 ${twin.name} 의 새 전투 시트`,
+          styleFrom: twin.id,
         }),
         frames: BATTLE_FRAMES,
         smeta: { grid: "4x3", game: `전투 ${onScreen(c.h, k)}` },
@@ -436,7 +466,7 @@
         note: noteOf(
           c,
           "map",
-          `방향마다 한 장이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
+          `방향마다 한 칸이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
           gait.checkKo,
         ),
         ref: `${REFS}foe-${c.id}.png`,
@@ -466,7 +496,12 @@
     fix: undefined,
     done: undefined,
     inGame: undefined,
-    twinOf: { name: kind.en, battle: newSheet(kind, "battle") },
+    twinOf: {
+      id: kind.id,
+      name: kind.en,
+      battle: newSheet(kind, "battle"),
+      received: !!kind.done?.battle,
+    },
     ...c,
   });
 

@@ -74,7 +74,7 @@
       },
       note: {
         battle:
-          "고블린과 같은 배율(전투 5/13)로 넣습니다. 지금 시트는 눈 높이가 같고 팔다리와 곤봉이 고블린보다 가늘게 왔습니다. 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다.",
+          "고블린의 새 전투 시트와 같은 배율(전투 10/21)로 넣습니다. 지금 시트(5/13)는 눈 높이가 같고 팔다리와 곤봉이 고블린보다 가늘게 왔습니다. 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다.",
         map: "곤봉이 모든 칸에서 같은 손에 있는지(앞모습은 왼쪽, 뒷모습은 오른쪽, 옆모습은 먼 쪽 손), 뒷모습의 어깨에 접힌 두건이 있는지, 팔다리와 곤봉이 고블린보다 가는지 봅니다.",
       },
     }),
@@ -91,7 +91,7 @@
         what: "the four wings, the antennae and the stinger",
         front:
           "a black visor eye fills each side of the silver face, the antennae curve up and outward, both alike. A large wing with the small one right under it is joined behind each shoulder; three thin legs hang on each side of the chest, the banded abdomen below it in the middle, the stinger lowest.",
-        back: "the round back of the head shows between the wings, both antennae above it, no eyes. A large wing and a small one under it are joined to the back on each side; the banded abdomen hangs down the middle, the stinger lowest, the legs curling out past both sides of it.",
+        back: "the round back of the head shows between the wings, both antennae above it, no eyes: leave out the dark rims at its sides in IMAGE 1. A large wing and a small one under it are joined to the back on each side; the banded abdomen hangs down the middle, the stinger lowest, the legs curling out past both sides of it.",
         side: "the head is on the LEFT, one visor eye whole and an edge of the other, both antennae curving to the LEFT. The NEAR large wing and the small one are joined to the top of the chest, the FAR pair behind them; the abdomen hangs back to the RIGHT, the stinger at its end, the six legs under the chest.",
       },
       note: {
@@ -107,7 +107,7 @@
       have: `${SHEETS}aurora-moth.png`,
       h: 290,
       bg: "#00FF00",
-      look: "the snow field's rare aurora moth: broad wings in northern-lights colours (deep violet at the edges through mint green to a pale pink) with small white spots along the edge, a lilac segmented body with a fluffy lilac collar, gold eyes, feathery antennae, a deep violet outline",
+      look: "the snow field's rare aurora moth: broad wings in northern-lights colours (mint green at the root, violet above, cream and pale pink below, a deep violet edge with small white spots), a lilac segmented body with a fluffy lilac collar, gold eyes, feathery antennae, a deep violet outline",
       same: "four broad wings with their colour bands in the same order (mint green at the root, violet above, cream and pale pink below, a deep violet edge with small white spots), lilac head, gold eyes, two cream feathery antennae, fluffy pale lilac collar, small lilac legs and lilac segmented body with its pointed tip",
       seen: {
         what: "the four wings, the antennae and the collar",
@@ -136,7 +136,7 @@
         front:
           "a curled horn rises from each side of the head, both alike, their points turned in, a pointed ear under each. A half-open amber wing shows behind each shoulder, both alike; the tail comes out low behind the leg on the RIGHT and curls up on that side, its arrowhead clear of both legs.",
         back: "the round gold back of the head stands between the two horns, the small spike on top, no face. A half-open wing is joined to the back on each side of the spine, both alike; the tail leaves the rump and curls out to the RIGHT, its arrowhead up, clear of both feet.",
-        side: "the face is on the LEFT, both horns seen, the NEAR ear swept back to the RIGHT. The NEAR wing stands half open behind the shoulder on the RIGHT, the edge of the FAR one shows beyond the head on the LEFT; the tail runs out low behind to the RIGHT, its arrowhead up.",
+        side: "the face is on the LEFT, grinning with its teeth showing, both horns seen, the NEAR ear swept back to the RIGHT. The NEAR wing stands half open behind the shoulder on the RIGHT, the edge of the FAR one shows beyond the head on the LEFT; the tail runs out low behind to the RIGHT, its arrowhead up.",
       },
       note: {
         battle:

@@ -29,7 +29,7 @@
     verb: "walking on four legs",
     cycle:
       "THE WALK: column 1 is a picture of its own, standing. Columns 2 to 7 are one walk cycle caught in mid-walk, 7 leading back into 2; none stands square on four straight legs. The legs move in DIAGONAL PAIRS, a foreleg with the hind leg of the OTHER side. Columns 2, 3, 4: step (one pair reaches forward, the other is stretched back), weight (the first takes the body, the other just leaves the ground), passing (the first stands straight, the other swings past it, folded). Columns 5, 6, 7: the same with the other pair. A column is one moment in rows 1 to 3. LEFT and RIGHT are the picture's sides.",
-    feet: "FEET: the lowest foot of every frame in a row is on one level line; two feet or all four are down, never fewer. In rows 1 and 2 the farther feet stand a little higher: distance, not a lifted foot.",
+    feet: "FEET: the lowest foot of every frame in a row is on one level line; in rows 1 to 3 two feet or all four are down, never fewer. In rows 1 and 2 the farther feet stand a little higher: distance, not a lifted foot.",
     widest: "the side view, its tail out behind",
     rows: {
       front: {
