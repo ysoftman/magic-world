@@ -8,7 +8,9 @@ import hunterNpcUrl from "./assets/sheets/hunterNpc.png";
 import peddlerNpcUrl from "./assets/sheets/peddlerNpc.png";
 import packed from "./assets/sheets/sheets.json";
 import shopNpcUrl from "./assets/sheets/shopNpc.png";
+import { paintSteps, STAND_IN_FRAME_MS, STAND_IN_SPEED, STAND_INS } from "./npcSteps";
 import { frameOf, put, sourceKey } from "./sheets";
+import { bakeWalkSheet, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
 
 // The town's fixed keepers (TownScene addNpc), and the PEDDLER who stands in
 // a field (ui/Peddler.ts), from the sheets they were handed over on:
@@ -29,6 +31,10 @@ import { frameOf, put, sourceKey } from "./sheets";
 //   plate types a page. The OS's reduced-motion setting keeps it still
 //   but for that talk, as the battle's fighters keep still (BattleScene
 //   idleBob).
+// - Now and then it takes a few steps from its place and back (npcWalk.ts),
+//   in the pictures of its walk (npcWalk): its walk sheet's ("<id>Walk",
+//   WALK_URLS) where that has come, else a walk cut from its stand
+//   (npcSteps.ts). A keeper on its grid has none and stays where it is.
 
 /** A keeper of the town with a place of its own, or the field's PEDDLER (its tag's label, lower case). */
 export type NpcId = "elder" | "shop" | "guard" | "hunter" | "gambler" | "arena" | "blacksmith" | "peddler";
@@ -53,6 +59,12 @@ const URLS: Readonly<Record<NpcId, string>> = {
   blacksmith: blacksmithNpcUrl,
   peddler: peddlerNpcUrl,
 };
+// Their walk sheets, "<id>Walk", as they come: the villagers' layout
+// (villagerSheets.ts sheetWalk: down, up and a side or both, a stand and six
+// steps each). A line here is all one needs once it is packed; a keeper
+// without one walks to a side alone, in pictures cut from its stand
+// (npcSteps.ts).
+const WALK_URLS: Readonly<Partial<Record<NpcId, string>>> = {};
 const PACKED = packed as Readonly<Record<string, { cell: number[]; foot: number; frames: string[] }>>;
 const IDS = Object.keys(URLS) as NpcId[];
 
@@ -123,15 +135,55 @@ export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly n
   };
 }
 
-// the keepers whose sheet baked (bakeNpcSheets)
+/** How a keeper walks: its pictures each way it can go (a stand-in's no way up or down), how long each shows, how fast it goes, and the sprite's origin down them. */
+export interface NpcWalk {
+  ways: Readonly<Partial<Record<VillagerWay, WayFrames>>>;
+  frameMs: number;
+  /** px a second */
+  speed: number;
+  originY: number;
+}
+
+/** The packed walk sheet of a keeper. */
+export const npcWalkSheet = (id: NpcId): string => `${id}Walk`;
+/** The texture of a keeper's stand-in step (npcSteps.ts). */
+export const stepTexture = (id: NpcId, step: number): string => `${npcSheet(id)}-step${step}`;
+
+/** The walk cut from a keeper's stand, `steps` pictures of it: to the left as its stand is turned, to the right mirrored, on its look's origin (the same cell). */
+export function standInWalk(id: NpcId, look: NpcLook, steps: number): NpcWalk {
+  const way = (flip: boolean): WayFrames => ({
+    stand: look.frames.idle,
+    steps: Array.from({ length: steps }, (_, i) => stepTexture(id, i)),
+    flip,
+  });
+  return { ways: { left: way(false), right: way(true) }, frameMs: STAND_IN_FRAME_MS, speed: STAND_IN_SPEED, originY: look.originY };
+}
+
+// the keepers whose sheet baked (bakeNpcSheets), and the walks they have
 const baked = new Map<NpcId, NpcLook>();
+const walks = new Map<NpcId, NpcWalk>();
 
 /** Queue the keepers' sheets on a scene's loader (BootScene preload). */
 export function preloadNpcSheets(scene: Phaser.Scene): void {
   for (const [id, url] of Object.entries(URLS)) scene.load.image(sourceKey(npcSheet(id as NpcId)), url);
+  for (const [id, url] of Object.entries(WALK_URLS)) scene.load.image(sourceKey(npcWalkSheet(id as NpcId)), url);
 }
 
-/** A texture of each of a keeper's four frames, for each keeper whose sheet loaded with them all (BootScene, after the grids). */
+// The keeper's walk: its walk sheet's where that baked whole, at the
+// villagers' stroll, else the pictures cut from its stand.
+function bakeWalk(scene: Phaser.Scene, id: NpcId, look: NpcLook): NpcWalk | null {
+  const sheet = bakeWalkSheet(scene, npcWalkSheet(id));
+  if (sheet) return { ...sheet, speed: STROLL_SPEED };
+  const stand = frameOf(scene, npcSheet(id), "idle", null);
+  const steps = stand && paintSteps(stand, STAND_INS[id]);
+  if (!steps) return null;
+  steps.forEach((canvas, i) => {
+    put(scene, stepTexture(id, i), canvas);
+  });
+  return standInWalk(id, look, steps.length);
+}
+
+/** A texture of each of a keeper's four frames, and of its walk's, for each keeper whose sheet loaded with them all (BootScene, after the grids). */
 export function bakeNpcSheets(scene: Phaser.Scene): void {
   for (const id of IDS) {
     const sheet = npcSheet(id);
@@ -143,11 +195,27 @@ export function bakeNpcSheets(scene: Phaser.Scene): void {
     if (frames.some(([, canvas]) => !canvas)) continue;
     for (const [key, canvas] of frames) if (canvas) put(scene, key, canvas);
     baked.set(id, look);
+    const walk = bakeWalk(scene, id, look);
+    if (walk) walks.set(id, walk);
   }
 }
 
 /** How `id` is drawn from its sheet, or null where it keeps its grid. */
 export const npcLook = (id: NpcId): NpcLook | null => baked.get(id) ?? null;
+/** How `id` walks, or null where it keeps its grid and stays where it is. */
+export const npcWalk = (id: NpcId): NpcWalk | null => walks.get(id) ?? null;
+
+// a hero this near a keeper's own line is over or under it: the way it is
+// turned stays, or it flipped back and forth under a hero walking down past it
+const TURN_DEAD = 6;
+/**
+ * Turns `sprite` to `x`. Every keeper's sheet is drawn turned to the left
+ * (`onSheet`), the grids to the right, so the one is flipped for a hero at
+ * its right and the other for one at its left.
+ */
+export function turnTo(sprite: { x: number; setFlipX(flip: boolean): unknown }, x: number, onSheet: boolean): void {
+  if (Math.abs(x - sprite.x) >= TURN_DEAD) sprite.setFlipX(x > sprite.x === onSheet);
+}
 
 // A breath, in (idle) and out (idle2) by halves, a keeper's own between
 // BREATH_MIN_MS and BREATH_MAX_MS: 4s on average, 15 a minute, a resting
@@ -239,10 +307,12 @@ interface Keeper {
   nextBlink: number;
   blinkUntil: number;
   talkUntil: number;
-  shown: NpcFrame;
+  // the picture of its walk it is in (NpcLife.walk), null while it stands
+  step: string | null;
 }
 
-const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+/** Whether the OS asks for less motion: a keeper stands still then, but for its talk. */
+export const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /**
  * The keepers drawn from their sheets, kept alive on the scene's update: a
@@ -279,10 +349,19 @@ export class NpcLife {
       nextBlink: blinkAt(now + nextBlinkGap(Math.random()), periodMs, phaseMs, look.blinkOn, Math.random()),
       blinkUntil: 0,
       talkUntil: 0,
-      shown: "idle",
+      step: null,
     };
     this.keepers.push(keeper);
     this.show(keeper, this.frameOf(keeper, now, reducedMotion()));
+  }
+
+  /** Puts `sprite` in a picture of its walk (npcWalk.ts), to stay in till the next, or with null back in its breath. */
+  walk(sprite: Phaser.GameObjects.Sprite, step: { texture: string; originY: number } | null): void {
+    const keeper = this.keepers.find((k) => k.sprite === sprite);
+    if (!keeper || (!step && !keeper.step)) return;
+    keeper.step = step?.texture ?? null;
+    sprite.setOrigin(0.5, step?.originY ?? keeper.look.originY);
+    this.show(keeper, this.frameOf(keeper, this.scene.time.now, reducedMotion()));
   }
 
   private update(time: number): void {
@@ -307,9 +386,8 @@ export class NpcLife {
   }
 
   private show(k: Keeper, frame: NpcFrame): void {
-    if (k.shown === frame && k.sprite.texture.key === k.look.frames[frame]) return;
-    k.shown = frame;
+    const key = k.step ?? k.look.frames[frame];
     // the texture alone: the flip it was turned to the hero with stays
-    k.sprite.setTexture(k.look.frames[frame]);
+    if (k.sprite.texture.key !== key) k.sprite.setTexture(key);
   }
 }

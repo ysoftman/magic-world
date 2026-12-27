@@ -68,7 +68,8 @@ import {
   zoneSpots,
 } from "../levels";
 import { allSpeciesCaught, CATCHABLE } from "../monsters";
-import { NPC_FEET, NpcLife, npcIdOf, npcLook } from "../npcSheets";
+import { NPC_FEET, NpcLife, npcIdOf, npcLook, npcWalk, turnTo } from "../npcSheets";
+import { NpcStrolls } from "../npcWalk";
 import { objectiveLine } from "../objective";
 import { PERKS, type PerkKey, perkDue } from "../perks";
 import { addGroundShadow, retroStyle, shadeTagsUnder, showToast, toastShowing } from "../pixelart";
@@ -107,6 +108,7 @@ import {
 } from "../sceneCommon";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
 import { SHOP_ITEMS } from "../shopItems";
+import { keeperStands, type Rect, type Route, strollRoutes } from "../strollGround";
 import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
 import { addAbyssRift, GATE_RIFT } from "../ui/abyssRift";
@@ -137,7 +139,7 @@ import { ShopUI } from "../ui/Shop";
 import { STATUS_HUD_HEIGHT, STATUS_HUD_TOAST_Y, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
-import { type Rect, Villagers } from "../ui/Villagers";
+import { Villagers } from "../ui/Villagers";
 import { WARP_IN_MS, warmWarp, warpIn } from "../ui/warpFx";
 import { bakeHero, seasonSkin } from "./BootScene";
 import type { EndingData } from "./EndingScene";
@@ -270,6 +272,11 @@ const WORKPLACES: Record<
 };
 // half a retroStyle(5) tag's height (5 x 4 x 1.3 = 26px) plus a 2px gap
 const TAG_CLEAR = 15;
+// how near (px) the hero has to be for Z to reach a spot, a keeper or a villager
+const TALK_RADIUS = 120;
+// how many tiles a keeper strolls from its place at most (npcWalk.ts): at two
+// it is still in sight of its workplace, and Z at the counter still opens it
+const KEEPER_REACH = 2;
 
 // One step from an exit back into the map, in tiles: away from the edge it
 // sits on. The CAVE, on no edge, steps out south of its mouth.
@@ -337,10 +344,13 @@ export class TownScene extends Phaser.Scene {
   // world-space boxes of every fixed name tag (NPCs, signs, exits, HOME, zone
   // warnings), so the villagers can keep their own tags and bodies clear of them
   private fixedLabels: Rect[] = [];
-  // the fixed NPCs' sprites, turned to face the hero who talks to them
-  private npcSprites: Phaser.GameObjects.Sprite[] = [];
-  // their breath, blinks and talk where they stand in a sheet's frames (npcSheets.ts)
+  // the fixed NPCs by their tags' labels, turned to face the hero who talks
+  // to them, and whether each is drawn from its sheet
+  private keepers = new Map<string, { sprite: Phaser.GameObjects.Sprite; onSheet: boolean; tagBox?: Rect }>();
+  // their breath, blinks and talk where they stand in a sheet's frames
+  // (npcSheets.ts), and the few steps they take from their places (npcWalk.ts)
   private npcLife!: NpcLife;
+  private strolls!: NpcStrolls;
   // what the hero bumps into besides the tilemap: the SHOP's crate, the
   // anvil, the keepers' workplaces and the farm's fence (static bodies, see
   // addBlocker)
@@ -451,11 +461,18 @@ export class TownScene extends Phaser.Scene {
     this.wispRoamer = undefined;
     this.landmarkParts = [];
     this.fixedLabels = [];
-    this.npcSprites = [];
+    this.keepers.clear();
     this.npcTags = [];
     // the keepers drawn from their sheets kept alive (the talk box is made
     // further down; it is read only on the updates after create)
     this.npcLife = new NpcLife(this, () => ({ name: this.dialogue.speaker(), typing: this.dialogue.isTyping() }));
+    // and on their feet, stood still under a panel, a talk or a way out
+    this.strolls = new NpcStrolls(
+      this,
+      this.npcLife,
+      () => this.player,
+      () => this.uiBlocking() || this.quitting || this.turningSeason || this.fieldKeys.leaving(),
+    );
     this.signSpots = [];
     this.blockers = [];
     this.workplaceLights = [];
@@ -690,10 +707,23 @@ export class TownScene extends Phaser.Scene {
     this.spawnMonsters();
 
     // after every fixed tag exists (spawnMonsters adds the zone warnings), and
-    // kept off the same spots tryTalk() answers, plus the map exits and the
-    // workplaces (their centres: AVOID_RADIUS covers all four tiles)
+    // kept off the same spots tryTalk() answers, a keeper's wherever it
+    // strolls to, plus the map exits and the workplaces (their centres:
+    // AVOID_RADIUS covers all four tiles)
+    const strolled = [...this.keepers.values()].map((k) => ({ ...k, spots: this.strolls.spots(k.sprite) }));
+    // and every place the tag over the GUARD's head goes to is a tag's
+    for (const { tagBox, spots } of strolled) {
+      if (!tagBox) continue;
+      const xs = spots.map((p) => p.x - spots[0].x);
+      const ys = spots.map((p) => p.y - spots[0].y);
+      tagBox.x += Math.min(...xs);
+      tagBox.y += Math.min(...ys);
+      tagBox.w += Math.max(...xs) - Math.min(...xs);
+      tagBox.h += Math.max(...ys) - Math.min(...ys);
+    }
     const keepClear = [
       ...this.talkSpots(),
+      ...strolled.flatMap((k) => k.spots),
       CAVE_POS,
       FOREST_POS,
       SNOW_POS,
@@ -1047,6 +1077,10 @@ export class TownScene extends Phaser.Scene {
       const body = (part.obj as { body?: unknown }).body;
       if (body instanceof Phaser.Physics.Arcade.StaticBody) body.updateFromGameObject();
     }
+    // the keepers (at home while the editor is open) live where it set them down
+    this.strolls.settle();
+    const guard = this.keepers.get("GUARD")?.sprite;
+    if (guard) this.guardPos = { x: guard.x, y: guard.y };
   }
 
   private paintFootprint(footprint: { cells: Array<[number, number]> }, pos: { x: number; y: number }, tile: number): void {
@@ -1063,21 +1097,22 @@ export class TownScene extends Phaser.Scene {
 
   // sprite + shadow + name tag, the shape every town NPC shares. A role with
   // a sheet (npcSheets.ts) stands in its frames, alive (it breathes, blinks
-  // and talks: npcLife), its feet NPC_FEET under `pos` where its shadow is; one
-  // with art of its own (`npc-<label>`, e.g. npc-elder) is drawn as it is; the
-  // rest share the plain "npc" figure (the farm boy's, pale), told apart by tint.
+  // and talks: npcLife; and strolls: keeperRoutes), its feet NPC_FEET under
+  // `pos` where its shadow is; one with art of its own (`npc-<label>`, e.g.
+  // npc-elder) is drawn as it is; the rest share the plain "npc" figure (the
+  // farm boy's, pale), told apart by tint.
   private addNpc(landmark: string, pos: { x: number; y: number }, label: string, tint: number, labelColor?: string): void {
     const id = npcIdOf(label);
     const look = id && npcLook(id);
+    const walk = id && npcWalk(id);
     const key = `npc-${label.toLowerCase()}`;
     const own = this.textures.exists(key);
     const sprite = this.track(landmark, this.add.sprite(pos.x, pos.y, look ? look.frames.idle : own ? key : "npc").setDepth(10));
     if (look) {
       sprite.setOrigin(0.5, look.originY);
-      this.npcLife.add(sprite, label, look, this.npcSprites.length);
+      this.npcLife.add(sprite, label, look, this.keepers.size);
     } else if (!own) sprite.setTint(tint);
-    this.npcSprites.push(sprite);
-    this.track(landmark, addGroundShadow(this, pos, { yOffset: NPC_FEET }));
+    const shadow = this.track(landmark, addGroundShadow(this, pos, { yOffset: NPC_FEET }));
     const at = this.tagAt(landmark, pos);
     const tag = this.track(
       landmark,
@@ -1087,8 +1122,38 @@ export class TownScene extends Phaser.Scene {
         .setOrigin(0.5)
         .setDepth(11),
     );
-    this.fixedLabels.push(rectOf(tag));
-    if (!(landmark in WORKPLACES)) this.npcTags.push({ tag: tag.setAlpha(0), sprite });
+    const box = rectOf(tag);
+    this.fixedLabels.push(box);
+    // a tag over their own head goes with them, one on a workplace stays
+    const over = !(landmark in WORKPLACES);
+    if (over) this.npcTags.push({ tag: tag.setAlpha(0), sprite });
+    this.keepers.set(label, { sprite, onSheet: !!look, tagBox: over ? box : undefined });
+    if (!walk) return;
+    const sideways = !(walk.ways.up && walk.ways.down);
+    const carriedTag = over ? { ...box, x: box.x - pos.x, y: box.y - pos.y } : undefined;
+    this.strolls.add(sprite, {
+      walk,
+      talk: TALK_RADIUS,
+      carried: over ? [shadow, tag] : [shadow],
+      routes: (home) => this.keeperRoutes(label, home, sideways, box, carriedTag),
+    });
+  }
+
+  // The ways a keeper may stroll from `home` (npcWalk.ts), read as the town
+  // is now: 2 tiles off every other spot Z answers to, the exits and the
+  // signposts, and clear of the workplaces, the props and the fixed tags
+  // (its own, `box`, aside). East of the GUARD the FOREST sign's tag is a
+  // word's space from his, so he goes west alone.
+  private keeperRoutes(label: string, home: { x: number; y: number }, sideways: boolean, box: Rect, tag?: Rect): Route[] {
+    const bounds = {
+      level: this.level,
+      avoid: [...this.talkSpots().filter((s) => s.who !== label), CAVE_POS, FOREST_POS, SNOW_POS, VOLCANO_POS, ...this.signSpots],
+      zones: MONSTER_ZONES,
+      labels: this.fixedLabels.filter((l) => l !== box),
+      solid: this.blockers,
+      tag,
+    };
+    return strollRoutes(({ dx, dy }) => keeperStands(home.x + dx * TILE, home.y + dy * TILE, home, bounds), KEEPER_REACH, sideways);
   }
 
   // Where a person's tag goes: over their head; for a keeper with a workplace
@@ -1469,6 +1534,8 @@ export class TownScene extends Phaser.Scene {
       // F2 is handled ahead of the uiBlocking() gate, so it would otherwise
       // open the editor right over the journal
       if (this.questLog.isActive()) this.questLog.close();
+      // everyone at their places, where the editor finds and moves them
+      this.strolls.goHome();
       this.mapEditor.toggle();
     }
     this.minimap.update();
@@ -1593,11 +1660,13 @@ export class TownScene extends Phaser.Scene {
   }
 
   // Every fixed spot Z answers to. Also what the villagers steer clear of, so
-  // the two can't drift apart.
-  private talkSpots(): Array<{ x: number; y: number; run: () => void }> {
+  // the two can't drift apart. `who`: the keeper whose place it is, by its
+  // tag's label.
+  private talkSpots(): Array<{ x: number; y: number; who?: string; run: () => void }> {
     return [
-      { x: NPC_POS.x, y: NPC_POS.y, run: () => this.startElderDialogue() },
+      { x: NPC_POS.x, y: NPC_POS.y, who: "ELDER", run: () => this.startElderDialogue() },
       {
+        who: "SHOP",
         x: SHOP_POS.x,
         y: SHOP_POS.y,
         run: () => {
@@ -1606,6 +1675,7 @@ export class TownScene extends Phaser.Scene {
         },
       },
       {
+        who: "GUARD",
         x: this.guardPos.x,
         y: this.guardPos.y,
         run: () => {
@@ -1618,7 +1688,7 @@ export class TownScene extends Phaser.Scene {
           );
         },
       },
-      { x: HUNTER_POS.x, y: HUNTER_POS.y, run: () => this.startHunterDialogue() },
+      { x: HUNTER_POS.x, y: HUNTER_POS.y, who: "HUNTER", run: () => this.startHunterDialogue() },
       { x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + 2 * TILE, run: () => this.homeChoice() },
       {
         x: RANK_BOARD_POS.x,
@@ -1646,6 +1716,7 @@ export class TownScene extends Phaser.Scene {
         },
       },
       {
+        who: "GAMBLER",
         x: GAMBLER_POS.x,
         y: GAMBLER_POS.y,
         run: () => {
@@ -1653,8 +1724,9 @@ export class TownScene extends Phaser.Scene {
           this.luckyWheel.open();
         },
       },
-      { x: ARENA_POS.x, y: ARENA_POS.y, run: () => this.startArenaDialogue() },
+      { x: ARENA_POS.x, y: ARENA_POS.y, who: "ARENA", run: () => this.startArenaDialogue() },
       {
+        who: "BLACKSMITH",
         x: BLACKSMITH_POS.x,
         y: BLACKSMITH_POS.y,
         run: () => {
@@ -1753,7 +1825,9 @@ export class TownScene extends Phaser.Scene {
   // nearest candidate (instead of the first one whose radius contains the
   // player) makes standing in that band resolve to whichever NPC is actually
   // closest, not whichever happens to be checked first. The villagers join
-  // the same pick at wherever they are walking right now.
+  // the same pick at wherever they are walking right now, and a keeper off on
+  // a stroll (npcWalk.ts) answers both there and at its place, whichever is
+  // nearer: a hero at the counter is served, and turned to, all the same.
   // A villager's favor comes first (favors.ts): offered with a YES/NO, its
   // progress with a hint while it's open, paid when it's met — handing over
   // pieces from the bag asks first. Otherwise, or once the chain is done or
@@ -1821,7 +1895,7 @@ export class TownScene extends Phaser.Scene {
       const dy = this.player.y - y;
       return dx * dx + dy * dy;
     };
-    const candidates = [
+    const candidates: ReturnType<TownScene["talkSpots"]> = [
       ...this.talkSpots(),
       ...this.villagers.talkTargets().map((v) => ({
         x: v.x,
@@ -1829,17 +1903,15 @@ export class TownScene extends Phaser.Scene {
         run: () => this.talkToVillager(v.index, v.key, v.name),
       })),
     ];
-    const RADIUS2 = 120 * 120;
-    let best: { d: number; x: number; y: number; run: () => void } | null = null;
+    let best: { d: number; keeper?: { sprite: Phaser.GameObjects.Sprite; onSheet: boolean }; run: () => void } | null = null;
     for (const c of candidates) {
-      const d = dist2(c.x, c.y);
-      if (d <= RADIUS2 && (!best || d < best.d)) best = { d, ...c };
+      const keeper = c.who ? this.keepers.get(c.who) : undefined;
+      const d = Math.min(dist2(c.x, c.y), keeper ? dist2(keeper.sprite.x, keeper.sprite.y) : Number.POSITIVE_INFINITY);
+      if (d <= TALK_RADIUS * TALK_RADIUS && (!best || d < best.d)) best = { d, keeper, run: c.run };
     }
     if (!best) return false;
     // a fixed NPC turns to the hero, the way a villager does
-    const { x, y } = best;
-    const npc = this.npcSprites.find((s) => s.x === x && s.y === y);
-    npc?.setFlipX(this.player.x < npc.x);
+    if (best.keeper) turnTo(best.keeper.sprite, this.player.x, best.keeper.onSheet);
     best.run();
     return true;
   }

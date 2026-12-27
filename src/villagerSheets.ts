@@ -44,6 +44,9 @@ export interface VillagerWalk {
   originY: number;
 }
 
+/** A slow stroll, px a second: the hero walks at 240, a villager (and a keeper on a walk sheet, npcSheets.ts) at a fifth of that. */
+export const STROLL_SPEED = 48;
+
 /** The px under a villager's middle its feet stand on, and its shadow (the grids' bottom row, 29 of 32 cells). */
 export const VILLAGER_FEET = 28;
 
@@ -116,21 +119,26 @@ export function preloadVillagerSheets(scene: Phaser.Scene): void {
   for (const [who, url] of Object.entries(URLS)) scene.load.image(sourceKey(walkSheet(who as VillagerKey)), url);
 }
 
-/** A texture of every frame a villager's sheet walks in, for each villager whose sheet loaded with them all (BootScene, after the grids). */
+/** A walk sheet's walks, a texture of every frame they show put for them; null, and none put, where it did not load or lacks one. */
+export function bakeWalkSheet(scene: Phaser.Scene, sheet: string): VillagerWalk | null {
+  const meta = PACKED[sheet];
+  const walk = meta && sheetWalk(sheet, meta.frames, meta.cell, meta.foot);
+  if (!walk) return null;
+  // the frames its walks show, its own left row's too where packed; and
+  // not one put unless every one is there
+  const shown = new Set(Object.values(walk.ways).flatMap((w) => [w.stand, ...w.steps]));
+  const names = meta.frames.filter((name) => shown.has(walkTexture(sheet, name)));
+  const frames = names.map((name) => [walkTexture(sheet, name), frameOf(scene, sheet, name, null)] as const);
+  if (frames.some(([, frame]) => !frame)) return null;
+  for (const [key, frame] of frames) if (frame) put(scene, key, frame);
+  return walk;
+}
+
+/** The walks of each villager whose sheet loaded with all their frames (BootScene, after the grids). */
 export function bakeVillagerSheets(scene: Phaser.Scene): void {
   for (const who of Object.keys(URLS) as VillagerKey[]) {
-    const sheet = walkSheet(who);
-    const meta = PACKED[sheet];
-    const walk = meta && sheetWalk(sheet, meta.frames, meta.cell, meta.foot);
-    if (!walk) continue;
-    // the frames its walks show, its own left row's too where packed; and
-    // not one put unless every one is there
-    const shown = new Set(Object.values(walk.ways).flatMap((w) => [w.stand, ...w.steps]));
-    const names = meta.frames.filter((name) => shown.has(walkTexture(sheet, name)));
-    const frames = names.map((name) => [walkTexture(sheet, name), frameOf(scene, sheet, name, null)] as const);
-    if (frames.some(([, frame]) => !frame)) continue;
-    for (const [key, frame] of frames) if (frame) put(scene, key, frame);
-    baked.set(who, walk);
+    const walk = bakeWalkSheet(scene, walkSheet(who));
+    if (walk) baked.set(who, walk);
   }
 }
 

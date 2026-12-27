@@ -46,7 +46,8 @@ const HERO_INSET_TOP = 2;
  * while its own place would meet it. The tag's alpha is set at the frame's
  * UPDATE, before every POST_UPDATE, so whilePanelUp's hiding and dimming
  * (POST_UPDATE, from that alpha) go on top of it whatever order the two
- * were built in.
+ * were built in. `at` and the tag are read each frame: the PEDDLER walks
+ * about with his (npcWalk.ts).
  */
 export function addReachCue(
   scene: Phaser.Scene,
@@ -56,15 +57,12 @@ export function addReachCue(
   reach: number,
   blocked: () => boolean = () => false,
 ): PixelText {
-  const cueY = tag.getBounds().y - CUE_GAP;
   const cue = scene.add
-    .pixelText(tag.x, cueY, "Z", retroStyle(CUE_SIZE, CUE_COLOR))
+    .pixelText(tag.x, tag.getBounds().y - CUE_GAP, "Z", retroStyle(CUE_SIZE, CUE_COLOR))
     .setOrigin(0.5, 1)
     .setStroke("#1a1028", 4)
     .setDepth(tag.depth)
     .setVisible(false);
-  // the cue's own place, where it stands unless the hero is in it
-  const home = cue.getBounds();
   const body = new Phaser.Geom.Rectangle();
   const box = new Phaser.Geom.Rectangle();
   const heroBox = (): Phaser.Geom.Rectangle => {
@@ -77,8 +75,10 @@ export function addReachCue(
   const onUpdate = (): void => {
     const near = Math.hypot(at.x - hero.x, at.y - hero.y) <= reach;
     cue.setVisible(near && !blocked() && !justBackFromFight(scene));
+    // its own place over the tag, unless the hero is in it
+    cue.setPosition(tag.x, tag.getBounds(box).y - CUE_GAP);
     const head = heroBox();
-    cue.setY(meets(head, home) ? head.y - CUE_GAP : cueY);
+    if (meets(head, cue.getBounds(box))) cue.setY(head.y - CUE_GAP);
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, onFrame);
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);

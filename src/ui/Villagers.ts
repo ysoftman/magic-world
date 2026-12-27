@@ -1,14 +1,14 @@
 import type Phaser from "phaser";
 import { GameState, nightFactor, type QuestState } from "../gameState";
-import { type MonsterZone, SOLID, T_SOIL, T_TALL, TILE } from "../levels";
+import { type MonsterZone, TILE } from "../levels";
 import { addGroundShadow, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
-import { VILLAGER_FEET, type VillagerKey, type VillagerWalk, type VillagerWay, villagerWalk } from "../villagerSheets";
+import { LABEL_MARGIN, overTag, type Rect, standsClear } from "../strollGround";
+import { STROLL_SPEED, VILLAGER_FEET, type VillagerKey, type VillagerWalk, type VillagerWay, villagerWalk } from "../villagerSheets";
 
-// A slow stroll: the hero walks at 240px/s, a villager at a fifth of that.
-// Its pictures, and how fast they step, are its walk's (villagerSheets.ts):
-// a sheet's six steps where it has one, the grids' two where not.
-const SPEED = 48;
+// A villager's pictures, how fast they step and the stroll's speed
+// (STROLL_SPEED) are its walk's (villagerSheets.ts): a sheet's six steps
+// where it has one, the grids' two where not.
 const WAIT_MIN = 1500;
 const WAIT_MAX = 4000;
 // how far (in BFS steps) one stroll goes once a villager is inside its area
@@ -16,31 +16,12 @@ const STROLL_MAX = 5;
 const FADE_MS = 600;
 // same radius tryTalk() uses
 const TALK_RADIUS = 120;
-// Kept clear of every fixed talk spot and map exit. Past 2 tiles a hero
-// standing at a fixed spot (within ~40px of it) is always nearer to it than
-// to any villager, so tryTalk's nearest-wins pick can't hand the ELDER's
-// line to a passer-by; and nobody wanders onto a map exit.
-const AVOID_RADIUS = 2 * TILE;
 // name tags: retroStyle(5) like the fixed NPC tags, height per AGENTS.md
 const LABEL_SIZE = 5;
 const LABEL_H = LABEL_SIZE * 4 * 1.3;
 const LABEL_DY = 48;
-const LABEL_MARGIN = 8;
-// The figure's opaque box, centred on the sprite, round every picture it
-// may wear: the grids' (32-cell art at 2px: columns 5..26, rows 1..29 of
-// 64, x -22..+22 and y -30..+28, the side's mirror too) and the sheets'
-// (villagerSheets.ts, their faintest edge texels too: x -21..+21 and y
-// -32..+30, the TRAVELER's veil and the FARMER's hair 32px over the middle,
-// every sheet's feet on the line 28 under it).
-const BODY_W = 44;
-const BODY_H = 64;
 
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
+export type { Rect };
 
 type Hint = { lines: string[]; when?: (q: QuestState) => boolean };
 
@@ -137,8 +118,6 @@ function villagerLabelX(x: number, mapW: number): number {
   return Math.min(Math.max(x, LABEL_W / 2), mapW - LABEL_W / 2);
 }
 
-const overlaps = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
 /**
  * Cells a villager may stand on or pass through. Paths only ever step
  * between neighbouring allowed cells, so everything checked at the cell
@@ -155,22 +134,12 @@ export function villagerGrid(
   const mapW = (level[0]?.length ?? 0) * TILE;
   return level.map((row, ty) =>
     row.map((tile, tx) => {
-      // tall grass is a monster zone, soil is the farm's crops
-      if (SOLID.has(tile) || tile === T_TALL || tile === T_SOIL) return false;
       const cx = tx * TILE + TILE / 2;
       const cy = ty * TILE + TILE / 2;
-      if (avoid.some((p) => Math.hypot(p.x - cx, p.y - cy) < AVOID_RADIUS)) return false;
-      // the whole ring of cells round each zone too (its tall grass reaches
-      // into it, levels.ts ZONE_RIMS), so a villager never brushes a roamer
-      if (zones.some((z) => Math.abs(cx - z.cx) <= z.w / 2 + TILE / 2 && Math.abs(cy - z.cy) <= z.h / 2 + TILE / 2)) return false;
-      // its own tag and its body both: a villager strolling under a fixed
-      // tag (HOME, FOREST, SNOW PASS) wore it for a moment
+      if (!standsClear(tile, cx, cy, avoid, zones, labels)) return false;
+      // its own tag clear of the fixed ones too, not its body alone
       const tag = { x: villagerLabelX(cx, mapW) - LABEL_W / 2, y: villagerLabelY(cy) - LABEL_H / 2, w: LABEL_W, h: LABEL_H };
-      const body = { x: cx - BODY_W / 2, y: cy - BODY_H / 2, w: BODY_W, h: BODY_H };
-      return !labels.some((r) => {
-        const near = { x: r.x - LABEL_MARGIN, y: r.y - LABEL_MARGIN, w: r.w + 2 * LABEL_MARGIN, h: r.h + 2 * LABEL_MARGIN };
-        return overlaps(tag, near) || overlaps(body, near);
-      });
+      return !overTag(tag, labels, LABEL_MARGIN);
     }),
   );
 }
@@ -404,7 +373,7 @@ export class Villagers {
     const dx = gx - w.sprite.x;
     const dy = gy - w.sprite.y;
     const dist = Math.hypot(dx, dy);
-    const move = (SPEED * delta) / 1000;
+    const move = (STROLL_SPEED * delta) / 1000;
     if (dist <= move) {
       w.sprite.setPosition(gx, gy);
       w.path.shift();
