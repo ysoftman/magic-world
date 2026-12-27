@@ -774,6 +774,7 @@ FIRE_IMP = Build(
     swing=44,
     flare=11,
     claws=True,
+    trail=1.3,
 )
 
 
@@ -832,6 +833,7 @@ TROLL = Build(
     swing=24,
     crook=2,
     rest=12,
+    trail=1.3,
 )
 
 
