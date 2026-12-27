@@ -15,7 +15,7 @@ import {
 } from "../atb";
 import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
-import { battleSource, battleTexture } from "../battleHd";
+import { battleSource, battleTexture, type PetPose, petPoses } from "../battleHd";
 import {
   EXHALE_MS,
   EXHALE_WAIT_MS,
@@ -109,13 +109,30 @@ import {
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { type MealDef, takeMealCharge } from "../cooking";
 import { actsAgain, ELITES, type EliteKind, rollElite } from "../elite";
-import { blowPoses, breathShows, type FoePose, flashTakes, POSED_FOES, poseBody, poseNow, poseTexture } from "../foePoses";
+import {
+  AWAY_POSES,
+  atRest,
+  BREATH_AHEAD_MS,
+  type Breath,
+  blowPoses,
+  breathAt,
+  breathOf,
+  breathShows,
+  breathWorn,
+  type FoePose,
+  flashTakes,
+  poseBody,
+  poseNow,
+  posesDrawn,
+  poseTexture,
+} from "../foePoses";
 import { bakeBattleFx, flash, loopFx, playFx, shake, warmFx } from "../fx";
 import { GameState, isNight, onSaved } from "../gameState";
 import { RESTED_WARD_TURNS } from "../home";
 import { BOMB_DAMAGE, ETHER_MP, HI_POTION_HP, ITEM_INFO, MPOTION_MP, POTION_HP } from "../itemInfo";
 import { chargeLimit, LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitFull, limitTaken } from "../limit";
 import { ENEMIES, type EnemyDef, type EnemyMove, type EnemySpecial } from "../monsters";
+import { walkArt } from "../monsterWalk";
 import { nestFightOn } from "../nest";
 import { PACK_FILL_MULT, PACK_MAX, packGauges } from "../pack";
 import { settleLevels, settleWin } from "../payout";
@@ -622,6 +639,13 @@ const ENRAGE_BEAT_MS = 750;
 // knock-back is; the floor keeps it a few frames at 2x
 const FOE_HURT_MS = 300;
 const FOE_HURT_MIN_MS = 160;
+// ...and one drawn swaying back up too (a 4x3 sheet's reel): struck through
+// the freeze and the knock-back out, reeling through the way back
+// (RECOIL_BACK_MS) and a beat over
+const FOE_STRUCK_MS = 200;
+const FOE_STRUCK_MIN_MS = 110;
+const FOE_REEL_MS = 240;
+const FOE_REEL_MIN_MS = 140;
 // ...and a moment's pose (hurt, rage) run out kept for its own action's pose
 // (flashKept): while it waits for the stage, up to FOE_FLASH_WAIT_MS past its
 // time, and the first FOE_FLASH_GRACE_MS of its action. The stage freed by a
@@ -641,6 +665,10 @@ const FOE_FLASH_WAIT_MS = 200;
 const POSE_MOVE_PX = 8;
 const POSE_MOVE_DEG = 1;
 const POSE_MOVE_SHAPE = 0.02;
+// ...and the pose a blow starts home in (a 4x3 sheet's recover, foePoses
+// blowPoses) let go this far through the way: with the freeze's last frames
+// 7-8 of it at 1x, 4-5 at BATTLE SPEED 2
+const RECOVER_SHARE = 0.55;
 // WARD's bubble round the hero (wardRing): its radius, half the 128px hero, as it ever was
 const WARD_R = 64;
 // each attack spell's projectile and the burst where it lands (fx.ts sheets)
@@ -1326,14 +1354,16 @@ class Foe {
   // and each pose's that is baked, null for a foe with none (create); the
   // pose its action holds it in (a wind-up, a dash) and how many holds there
   // have been (holdPose: a hold's let-go is its own, not a later one's); a
-  // moment's pose (hurt, rage) till its scene time; the breathing's fall
-  // (idle2) and its turn to it, not yet looked at (syncPose); and its HP as
-  // last seen, a drop in it a hurt.
+  // moment's pose (hurt, rage) till its scene time, and the ms of reel after
+  // it; its breath's four cells where they are drawn (a 4x3 sheet's), else
+  // the breathing's fall (idle2) and its turn to it, not yet looked at
+  // (syncPose); and its HP as last seen, a drop in it a hurt.
   plain = "";
   poses: ReadonlyMap<FoePose, string> | null = null;
   poseHeld: FoePose | null = null;
   holds = 0;
-  poseFlash: { pose: FoePose; until: number } | null = null;
+  poseFlash: { pose: FoePose; until: number; reel: number } | null = null;
+  breath: Breath | null = null;
   breathOut = false;
   breathTurn = false;
   poseHp: number;
@@ -1378,13 +1408,15 @@ interface Tail {
 }
 
 // A fighter as its idle motion sees it (BattleScene poseIdle): its body, its
-// size as made and its place at rest, the hero's weapon, and the pose it
+// size as made and its place at rest, the hero's weapon, whether its breath
+// out after an action is a drawing (gathers) and no squash, and the pose it
 // wants now (battleIdle.ts), null to hold it as it is
 interface IdleFighter {
   sprite: Phaser.GameObjects.Sprite;
   base: number;
   home: number;
   tool?: Phaser.GameObjects.Sprite;
+  gathers?: boolean;
   want: IdlePose | null;
 }
 
@@ -1482,6 +1514,8 @@ export class BattleScene extends Phaser.Scene {
 
   private pendingSpell!: Spell;
   private companionSprite?: Phaser.GameObjects.Sprite;
+  // the pictures its blow is drawn in, where its species' sheet has them (petPoses)
+  private companionPoses: ReadonlyMap<PetPose, string> | null = null;
   // the breathing tweens (idleBob), stopped when their fighter falls and
   // paused while the hero is frozen or the companion dashes
   private heroIdle?: Phaser.Tweens.Tween;
@@ -2245,6 +2279,7 @@ export class BattleScene extends Phaser.Scene {
       f.sprite = this.add.sprite(xs[f.slot], 0, battleTexture(this, f.enemy.texture)).setScale(this.enemyBaseScale);
       f.plain = f.sprite.texture.key;
       f.poses = this.posesOf(f);
+      f.breath = f.poses?.has("idle") ? breathOf((pose) => this.tall(f.poses?.get(pose) ?? f.plain)) : null;
       f.backRow = back.includes(f.slot);
       f.groundY = f.backRow ? GROUND_Y - BACK_ROW_LIFT : back.length > 0 ? GROUND_Y + FRONT_ROW_DROP : GROUND_Y;
       f.feetY = f.enemy.flying ? GROUND_Y - FLY_LIFT : f.groundY;
@@ -2273,8 +2308,10 @@ export class BattleScene extends Phaser.Scene {
     // mirrored to face the foes as the hero is: every monster's art faces
     // left, toward the hero, or the camera (art/monsters.ts)
     this.companionSprite = companionDef
-      ? this.add.sprite(COMPANION_X, 0, companionDef.texture).setScale(COMPANION_SCALE).setFlipX(true)
+      ? this.add.sprite(COMPANION_X, 0, this.petPicture(companionDef.texture)).setScale(COMPANION_SCALE).setFlipX(true)
       : undefined;
+    this.companionPoses =
+      companionDef && this.companionSprite ? petPoses(this, companionDef.texture, this.companionSprite.texture.key) : null;
     this.companionStance = this.companionSprite && this.stand(this.companionSprite, COMPANION_GROUND_Y, !!companionDef?.flying);
     // the ATB clock (the hero's gauge at its SPD, a boss's or giant's foe
     // gauge at BOSS_FILL_MULT), a companion's gauge only with one along, and a gauge a foe: a pack's
@@ -5423,9 +5460,10 @@ export class BattleScene extends Phaser.Scene {
     // lifted off the ground as it goes, so its shadow goes with the glow
     this.tweens.add({ targets: this.foe.stance, fade: 0, duration: this.anim(200) });
     const flying = !!this.enemy.flying;
-    // where the companion it becomes stands: drawn from its field art (<key>,
-    // as every companion is), not the battle's "@hd" and its body
-    const toY = this.restY(this.enemy.texture, COMPANION_SCALE, COMPANION_GROUND_Y, flying);
+    // where the companion it becomes stands: drawn from its field art (as
+    // every companion is, petPicture), not the battle's "@hd" and its body
+    const caught = this.petPicture(this.enemy.texture);
+    const toY = this.restY(caught, COMPANION_SCALE, COMPANION_GROUND_Y, flying);
     const hop = 140 - (flying ? FLY_LIFT : 0);
     const { x: fromX, y: fromY, scale: fromScale } = sprite;
     let last = 0;
@@ -5452,7 +5490,8 @@ export class BattleScene extends Phaser.Scene {
     if (!joins) return;
     // an old companion's breathing ran over its own texture's footing
     this.companionIdle?.stop();
-    const caught = this.enemy.texture;
+    // (nor its blow's pictures: the fight is over)
+    this.companionPoses = null;
     if (this.companionSprite) this.companionSprite.setTexture(caught);
     else this.companionSprite = this.add.sprite(COMPANION_X, toY, caught).setFlipX(true);
     this.companionSprite.setScale(COMPANION_SCALE);
@@ -5460,6 +5499,14 @@ export class BattleScene extends Phaser.Scene {
     this.companionIdle = this.idleBob(this.companionSprite, 1200, 0, flying);
     this.companionSprite.setScale(0.5);
     await this.tweenPromise(this.companionSprite, { scale: COMPANION_SCALE, ease: "Back.easeOut" }, this.anim(180));
+  }
+
+  // The field picture a species stands in as a companion, facing left as the
+  // foes do: its front, three quarters turned, or, where its map sheet draws
+  // that square to the camera (monsterWalk.ts "sheet"), its side.
+  private petPicture(texture: string): string {
+    const side = `${texture}-side`;
+    return walkArt(texture) === "sheet" && this.textures.exists(side) ? side : texture;
   }
 
   // "It broke free!": the foe shakes its head, a dying wiggle on x (the
@@ -5588,22 +5635,38 @@ export class BattleScene extends Phaser.Scene {
   // At 130ms out, 50 held and 130 back it was over before the eye found it.
   // Resolved as the freeze ends, as FIGHT's lunge is: the walk home plays on
   // under the next action (tail), a DOUBLE BITE's second dash waiting for it.
+  // Where its species' blow is drawn (petPoses) it is in those pictures, by
+  // the beats a foe's are (enemyLunge), and home in its own.
   private async companionLunge(onHit: () => void): Promise<void> {
     const sprite = this.companionSprite;
     if (!sprite) return;
     await this.clearTail(sprite);
     this.companionIdle?.pause();
     const home = COMPANION_X;
+    const stands = sprite.texture.key;
+    const pose = (p: PetPose): void => {
+      const key = this.companionPoses?.get(p);
+      if (key) sprite.setTexture(key);
+    };
+    pose("charge");
     await this.tweenPromise(sprite, { x: home - COMPANION_WINDUP_PX, ease: "Sine.easeOut" }, this.anim(WINDUP_MS, WINDUP_MIN_MS));
     // at the foe's place, which it may still be walking home to (homeX), and
     // is at by the contact
     const to = this.homeX(this.enemySprite) - COMPANION_DASH_GAP;
     const dash = this.dashMs(to - sprite.x);
     void this.clearTail(this.enemySprite, dash - 2 * TWEEN_LAG_MS);
+    // as under the hero's blow (strikeIn), for one whose breath is drawn in
+    // four: its next cell or its reel's end came 3 frames before the bite
+    const struck = this.foe;
+    if (struck.breath) struck.incoming = true;
+    pose("lunge");
     await this.tweenPromise(sprite, { x: to, ease: this.dashEase(to - sprite.x, dash) }, dash, this.ghostTrail(sprite));
+    struck.incoming = false;
+    pose("attack");
     onHit();
     await this.wait(this.hitStop(false));
     const back = this.homeMs(home - sprite.x);
+    pose("recover");
     this.tail(
       sprite,
       this.tweens.add({
@@ -5611,7 +5674,14 @@ export class BattleScene extends Phaser.Scene {
         x: home,
         duration: back,
         ease: "Sine.easeInOut",
-        onComplete: () => this.companionIdle?.resume(),
+        onUpdate: (tween) => {
+          const d = tween.data[0] as Phaser.Tweens.TweenData;
+          if (d.elapsed >= d.duration * RECOVER_SHARE && sprite.texture.key !== stands) sprite.setTexture(stands);
+        },
+        onComplete: () => {
+          if (sprite.texture.key !== stands) sprite.setTexture(stands);
+          this.companionIdle?.resume();
+        },
       }),
       back,
     );
@@ -6794,6 +6864,7 @@ export class BattleScene extends Phaser.Scene {
     // before this one walking home: tail) hurried to an end within it, and
     // the hero's (FIGHT's walk home, the last blow's flinch) by the contact
     const hold = Phaser.Math.Between(...PARRY_HOLD_MS);
+    this.flashToCue(f, hold);
     void this.clearTail(hero, hold + PARRY_BACK_MS + FOE_DASH_MS - 2 * TWEEN_LAG_MS);
     await Promise.all([this.wait(hold), this.clearTail(foe, hold)]);
     // the cue: the hint, its sound and the rear-up together, the PARRY's
@@ -6808,7 +6879,7 @@ export class BattleScene extends Phaser.Scene {
     // held by bossStrike, a hurt, idle2), so nothing it was wearing runs out
     // in the draw-back for a frame or two of another picture before the
     // dash's (a hurt's end showed idle2 for one, QA)
-    const blow = blowPoses(f.enemy.texture);
+    const blow = this.blowOf(f);
     const cue = blow.cue ?? f.poseHeld ?? this.worn(f);
     let letGo = cue ? this.holdPose(f, cue) : () => {};
     await this.tweenPromise(
@@ -6847,9 +6918,11 @@ export class BattleScene extends Phaser.Scene {
       // the hero as a blow that landed, a parried one looked landed too.
       const out = this.anim(RECOIL_OUT_MS, RECOIL_OUT_MIN_MS);
       const sway = this.anim(REEL_MS, REEL_MIN_MS);
-      // thrown off the blade hurt, reeling, until it walks home
+      // thrown off the blade hurt, reeling, until it walks home (drawn
+      // reeling, from its second sway and half the way there)
       letGo();
-      this.flashPose(f, "hurt", out + 2 * sway);
+      if (f.poses?.has("reel")) this.flashPose(f, "hurt", out + sway, sway + back / 2);
+      else this.flashPose(f, "hurt", out + 2 * sway);
       this.syncPose(f);
       const reel = this.tweens.chain({
         targets: foe,
@@ -6869,7 +6942,9 @@ export class BattleScene extends Phaser.Scene {
       // second over as it stands up)
       const rest = { scaleX: scale, scaleY: scale, y: stand.y };
       const shape = this.tweens.add({ targets: foe, ...rest, delay: stop, duration: back, ease: "Sine.easeInOut" });
-      const held = letGo;
+      // home in its plain picture (or its recover first): the blow is done as
+      // the body leaves the freeze, and it stands up out of it
+      const way = this.wayBack(f, letGo, (from) => this.riseFrom(f, from, shape, rest, stand.feet, home));
       const home = this.tweens.add({
         targets: foe,
         x: startX,
@@ -6877,15 +6952,10 @@ export class BattleScene extends Phaser.Scene {
         delay: stop,
         duration: back,
         ease: "Sine.easeInOut",
-        // home in its plain picture: the blow is done as the body leaves
-        // the freeze, and it stands up out of it
-        ...this.letGoOnMove(foe, () => {
-          const from = foe.texture.key;
-          held();
-          this.riseFrom(f, from, shape, rest, stand.feet, home);
-        }),
+        onStart: way.onStart,
+        onUpdate: way.onUpdate,
         onComplete: () => {
-          held();
+          way.letGo();
           stand.done();
         },
       });
@@ -6932,7 +7002,8 @@ export class BattleScene extends Phaser.Scene {
       { ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
       this.anim(FOE_REAR_MS, FOE_REAR_MIN_MS),
     );
-    const letGo = this.holdPose(f, upright ? null : "attack");
+    // (a breath of four drawn cells would move the mouth: held in the plain one)
+    const letGo = this.holdPose(f, upright ? (f.breath ? "idle" : null) : "attack");
     const out = this.anim(LUNGE_OUT_MS, LUNGE_OUT_MIN_MS);
     const back = this.anim(LUNGE_BACK_MS, LUNGE_BACK_MIN_MS);
     if (upright) {
@@ -6944,6 +7015,7 @@ export class BattleScene extends Phaser.Scene {
       this.holdStage(Math.max(out, holdMs));
       return;
     }
+    const way = this.wayBack(f, letGo);
     const rear = this.tweens.chain({
       targets: foe,
       tweens: [
@@ -6953,11 +7025,12 @@ export class BattleScene extends Phaser.Scene {
           delay: Math.max(0, holdMs - out),
           duration: back,
           ease: "Sine.easeInOut",
-          ...this.letGoOnMove(foe, letGo),
+          onStart: way.onStart,
+          onUpdate: way.onUpdate,
         },
       ],
       onComplete: () => {
-        letGo();
+        way.letGo();
         stand.done();
       },
     });
@@ -7153,14 +7226,26 @@ export class BattleScene extends Phaser.Scene {
   private posesOf(f: Foe): ReadonlyMap<FoePose, string> | null {
     const base = f.enemy.texture;
     if (f.plain !== `${base}@hd`) return null;
+    const baked = (pose: FoePose): boolean => this.textures.exists(poseTexture(base, pose)) && this.textures.exists(poseBody(base, pose));
     const poses = new Map<FoePose, string>();
-    for (const pose of POSED_FOES[base]?.poses ?? []) {
-      const key = poseTexture(base, pose);
-      if (!this.textures.exists(key) || !this.textures.exists(poseBody(base, pose))) continue;
-      footingOf(this, poseBody(base, pose));
-      poses.set(pose, key);
+    for (const pose of posesDrawn(base, baked)) {
+      // a breath's own cell of the plain picture (foePoses posesDrawn)
+      if (pose !== "idle") footingOf(this, poseBody(base, pose));
+      poses.set(pose, pose === "idle" ? f.plain : poseTexture(base, pose));
     }
     return poses.size > 0 ? poses : null;
+  }
+
+  // a battle texture's body from its highest opaque row to its lowest, off
+  // the grid read for it
+  private tall(key: string): number {
+    const body = footingOf(this, battleSource(key));
+    return body.feet - body.head;
+  }
+
+  // the poses `f`'s blow is held in, by what it is drawn in (foePoses.ts)
+  private blowOf(f: Foe): ReturnType<typeof blowPoses> {
+    return blowPoses(f.enemy.texture, (pose) => !!f.poses?.has(pose));
   }
 
   // The foe's breathing (idleBob) in two drawings: its plain picture as the
@@ -7168,10 +7253,11 @@ export class BattleScene extends Phaser.Scene {
   // bottom) and idle2 (foePoses.ts), the body at rest drawn otherwise, as it
   // sinks back from the top. Swapped where the bob turns and is slowest, one drawing a
   // breath's 1.7-2.4s each way, under the action's and the moment's poses
-  // (poseNow). None under the OS's reduced motion, which has no breathing.
+  // (poseNow). None under the OS's reduced motion, which has no breathing. One
+  // drawn in four (Foe breath) reads the bob itself (restingPose).
   private breathPoses(f: Foe): void {
     const idle = f.idle;
-    if (!idle || !f.poses?.has("idle2")) return;
+    if (!idle || f.breath || !f.poses?.has("idle2")) return;
     const rise = (): void => {
       f.breathOut = false;
     };
@@ -7199,7 +7285,11 @@ export class BattleScene extends Phaser.Scene {
   private syncPose(f: Foe): void {
     const poses = f.poses;
     if (!poses) return;
-    if (f.enemy.curHp < f.poseHp) this.flashPose(f, "hurt", this.anim(FOE_HURT_MS, FOE_HURT_MIN_MS));
+    if (f.enemy.curHp < f.poseHp) {
+      if (poses.has("reel"))
+        this.flashPose(f, "hurt", this.anim(FOE_STRUCK_MS, FOE_STRUCK_MIN_MS), this.anim(FOE_REEL_MS, FOE_REEL_MIN_MS));
+      else this.flashPose(f, "hurt", this.anim(FOE_HURT_MS, FOE_HURT_MIN_MS));
+    }
     f.poseHp = f.enemy.curHp;
     // the breath's turn to idle2 taken by this look or lost (foePoses
     // breathShows): one under a sheet is gone with it, and the sheet gone
@@ -7207,32 +7297,89 @@ export class BattleScene extends Phaser.Scene {
     // for the 1-2 frames left of a fall, QA); one in its own action (staged)
     // or about to start it too, whose tell or cue may come a frame or two
     // after it (a CHG's charge, a club raised: idle2 between for those, QA)
-    const turn = f.breathTurn && this.staged !== f.sprite && !this.aboutToAct(f);
+    const acting = this.staged === f.sprite || this.aboutToAct(f);
+    const turn = f.breathTurn && !acting;
     f.breathTurn = false;
     if (this.statusFx.on(f.sprite)) return;
+    // a hurt run out goes on into its reel (at once: only the last of the two
+    // is kept for the action's pose)
+    const struck = f.poseFlash;
+    if (struck && struck.reel > 0 && this.time.now >= struck.until)
+      f.poseFlash = { pose: "reel", until: struck.until + struck.reel, reel: 0 };
     if (f.poseFlash && this.time.now >= f.poseFlash.until && !this.flashKept(f, f.poseFlash.until)) f.poseFlash = null;
     const out = !standing(f) || f.down || f.goneAt !== null || this.decided;
     const worn = this.worn(f);
-    const breathOut = breathShows(f.breathOut, turn, worn, this.toBreathTurn(f));
+    const rest = f.breath
+      ? this.restingPose(f, f.breath, worn)
+      : breathShows(f.breathOut, turn, worn, this.toBreathTurn(f))
+        ? "idle2"
+        : null;
     let pose = out
       ? null
-      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, breathOut }, (p) => poses.has(p));
+      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, rest }, (p) => poses.has(p));
     // and none of the breath's swaps as the hero's blow dashes in on it
-    // (incoming), its turn lost: one came a frame or two before the hurt (QA)
-    const breath = (p: FoePose | null): boolean => p === null || p === "idle2";
-    if (f.incoming && !out && breath(pose) && breath(worn)) pose = worn;
+    // (incoming), its turn lost: one came a frame or two before the hurt
+    // (QA); nor, of a breath in four, in its own action or about to start it
+    // (the turn's reason above: a cell a frame or two before its cue)
+    if ((f.incoming || (f.breath && acting)) && !out && atRest(pose) && atRest(worn)) pose = worn;
     this.wear(f, pose);
+  }
+
+  // What a foe whose breath is drawn in four cells (Foe breath) wears with
+  // nothing else on: itself gathered after an action of its own (gathers), or
+  // the cell its bob (idleBob) is at, from whatever it wears now (foePoses
+  // breathWorn). The bob held (holdBreath) holds its cell, and with none
+  // (reduced motion) it stands in its plain picture.
+  private restingPose(f: Foe, breath: Breath, worn: FoePose | null): FoePose {
+    // as in toBreathTurn: none once the tween is destroyed
+    const bob = f.idle?.data?.[0] as Phaser.Tweens.TweenData | undefined;
+    if (!bob) return "idle";
+    if (this.gathers(f)) return "gather";
+    const up = bob.isPlayingForward();
+    // before its first rise it waits at the bottom
+    const at = up || bob.isPlayingBackward() ? (up ? 0 : 0.5) + bob.elapsed / bob.duration / 2 : 0;
+    return breathWorn(worn, breathAt(breath, at), breathAt(breath, at + BREATH_AHEAD_MS / bob.duration / 2));
+  }
+
+  // `f` drawing itself together after an action of its own (foePoses gather):
+  // from its blow's recover, on the way home, through its breath out there
+  // (poseIdle, battleIdle EXHALE_MS), whose squash it takes the place of.
+  // Only once the action has handed the stage on (staged): between two blows
+  // of one (a SWIFT's), a crouch before the next one's still beat would read
+  // as its cue.
+  private gathers(f: Foe): boolean {
+    if (!f.poses?.has("gather") || this.staged === f.sprite) return false;
+    const book = this.idleBook(f.sprite);
+    return book.exhaleFrom !== undefined || (book.exhaleDue !== undefined && this.time.now - book.exhaleDue <= EXHALE_WAIT_MS);
   }
 
   // Whether `f`'s moment's pose, run out at `until`, is kept for its own
   // action's (a hold, a CHG's charge), not on yet: while it is about to act
   // (aboutToAct), till FOE_FLASH_WAIT_MS past its time, and the first
-  // FOE_FLASH_GRACE_MS of the action (staged)
+  // FOE_FLASH_GRACE_MS of the action (staged); and, a reel (reeling), under
+  // the next blow on its way to it (incoming), for the hurt that one brings
   private flashKept(f: Foe, until: number): boolean {
     if (f.poseHeld || f.charging) return false;
+    if (f.breath && f.incoming) return true;
     const now = this.time.now;
     if (this.staged === f.sprite) return now < f.actAt + FOE_FLASH_GRACE_MS;
     return now < until + FOE_FLASH_WAIT_MS && this.aboutToAct(f);
+  }
+
+  // ...and, of one whose breath is drawn in four, kept through its blow's
+  // still beat to the cue (`hold` ms on) where it would run out less than
+  // FOE_FLASH_WAIT_MS before it: the beat is known here, and the breath's
+  // cell showed for the 3 frames left of one between its reel and its club
+  // going up
+  private flashToCue(f: Foe, hold: number): void {
+    const flash = f.poseFlash;
+    if (!f.breath || !flash) return;
+    const cue = this.time.now + hold;
+    const ends = Math.max(flash.until + flash.reel, f.actAt + FOE_FLASH_GRACE_MS);
+    if (ends >= cue + FOE_FLASH_GRACE_MS || cue - ends >= FOE_FLASH_WAIT_MS) return;
+    // past the cue by a little: its own pose is over it from there
+    if (flash.reel > 0) flash.reel = cue + FOE_FLASH_GRACE_MS - flash.until;
+    else flash.until = cue + FOE_FLASH_GRACE_MS;
   }
 
   // `f` waiting for the stage: queued, or its gauge full (dequeued, its own
@@ -7303,6 +7450,41 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  // A foe's way back from its blow (enemyLunge's walk home, foeRear's stand
+  // back up), as its tween's callbacks: the blow's pose (`held`) let go as
+  // the body leaves the freeze (letGoOnMove), for its recover where it is
+  // drawn in one (foePoses blowPoses), that let go RECOVER_SHARE of the way
+  // (the tween's own, which clearTail may hurry). `left` is called as it
+  // leaves the freeze, with the texture it left; `letGo`, for the end.
+  private wayBack(
+    f: Foe,
+    held: () => void,
+    left: (from: string) => void = () => {},
+  ): { onStart: () => void; onUpdate: (tween: Phaser.Tweens.Tween) => void; letGo: () => void } {
+    const { home } = this.blowOf(f);
+    let letGo = held;
+    let recovering = false;
+    const move = this.letGoOnMove(f.sprite, () => {
+      const from = f.sprite.texture.key;
+      if (home) {
+        letGo = this.holdPose(f, home);
+        recovering = true;
+      } else letGo();
+      left(from);
+    });
+    return {
+      onStart: move.onStart,
+      onUpdate: (tween) => {
+        move.onUpdate();
+        const d = tween.data[0] as Phaser.Tweens.TweenData;
+        if (!recovering || d.elapsed < d.duration * RECOVER_SHARE) return;
+        recovering = false;
+        letGo();
+      },
+      letGo: () => letGo(),
+    };
+  }
+
   // The last word on a pose a foe's action held it in (othersTurn, as the
   // action hands the stage on): let go once what the action left playing on
   // it (tail) is done, should the action's own let-go never have come. Let
@@ -7335,11 +7517,7 @@ export class BattleScene extends Phaser.Scene {
   ): void {
     const sprite = f.sprite;
     if (sprite.texture.key === from || !sprite.active) return;
-    const tall = (key: string): number => {
-      const body = footingOf(this, battleSource(key));
-      return body.feet - body.head;
-    };
-    const share = tall(from) / tall(sprite.texture.key);
+    const share = this.tall(from) / this.tall(sprite.texture.key);
     // the walk's x: what is left of it in real ms (clearTail may hurry it)
     const d = walk.data?.[0] as Phaser.Tweens.TweenData | undefined;
     const left = d ? (d.duration - d.elapsed) / Math.max(walk.timeScale, 1e-3) : 0;
@@ -7352,13 +7530,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // `f` in `pose` for the next `ms` (scene time), over another moment's
-  // that ranks no higher (foePoses flashTakes: a hurt leaves a roar be)
-  private flashPose(f: Foe, pose: FoePose, ms: number): void {
+  // that ranks no higher (foePoses flashTakes: a hurt leaves a roar be), and
+  // reeling for `reel` ms after it
+  private flashPose(f: Foe, pose: FoePose, ms: number, reel = 0): void {
     if (!f.poses?.has(pose)) return;
     const now = this.time.now;
     const on = f.poseFlash && now < f.poseFlash.until ? f.poseFlash.pose : null;
     if (!flashTakes(pose, on)) return;
-    f.poseFlash = { pose, until: now + ms };
+    f.poseFlash = { pose, until: now + ms, reel };
   }
 
   // `f` back in its plain picture for good, what it holds let go: as it
@@ -7430,7 +7609,7 @@ export class BattleScene extends Phaser.Scene {
       if (book.exhaleFrom !== undefined) {
         const p = (now - book.exhaleFrom) / EXHALE_MS;
         if (p >= 1) book.exhaleFrom = undefined;
-        else want = exhaled(want, p);
+        else if (!f.gathers) want = exhaled(want, p);
       }
       const at: IdlePose = {
         dx: sprite.x - f.home,
@@ -7502,6 +7681,7 @@ export class BattleScene extends Phaser.Scene {
         sprite: f.sprite,
         base: this.enemyBaseScale,
         home: this.homeX(f.sprite),
+        gathers: f.poses?.has("gather"),
         want: pick(() =>
           f.stuck || f.staggered
             ? REST_POSE
@@ -9030,15 +9210,15 @@ export class BattleScene extends Phaser.Scene {
   // high as its breathing lifts it and, `grow` > 1, as large too as a throb
   // about its middle makes it. In its picture now and, a foe's, the plain one
   // it goes back to (from a CHG's charge, an enrage's roar); `home`, in every
-  // pose it may wear where it stands (foePoses.ts: all but a blow's attack,
-  // which is on its way to the hero), for a spot beside it that none reaches
+  // pose it may wear where it stands (foePoses.ts: all but a blow's on its
+  // way to the hero and back, AWAY_POSES), for a spot beside it that none reaches
   // while the bubble is up (a hit's hurt, an enrage's roar).
   private speakerBody(by: Phaser.GameObjects.Sprite, grow = 1, home = false): (y0: number, y1: number) => [number, number] | null {
     const foe = this.foes.find((f) => f.sprite === by);
     const stance = foe ? foe.stance : by === this.playerSprite ? this.heroStance : undefined;
     const [scale, restY] = [stance?.scale ?? by.scaleY, stance?.restY ?? by.y];
     const lift = foe?.enemy.flying ? FLY_BOB_PX : IDLE_BOB_PX;
-    const poses = home && foe?.poses ? [...foe.poses].filter(([pose]) => pose !== "attack").map(([, key]) => key) : [];
+    const poses = home && foe?.poses ? [...foe.poses].filter(([pose]) => !AWAY_POSES.has(pose)).map(([, key]) => key) : [];
     const keys = new Set([by.texture.key, ...(foe ? [foe.plain] : []), ...poses].map(battleSource));
     // each opaque row's box: top, bottom, left, right
     const rows: [number, number, number, number][] = [];

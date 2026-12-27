@@ -1,16 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import {
+  AWAY_POSES,
+  atRest,
   BREATH_AHEAD_MS,
   blowPoses,
+  breathAt,
+  breathOf,
   breathShows,
+  breathWorn,
   type FoePose,
   flashTakes,
+  MOVE_POSES,
   POSED_FOES,
   type PoseState,
   poseBody,
   poseNow,
   poseSourceOf,
+  posesDrawn,
   poseTexture,
+  SHEET_POSES,
 } from "../../../src/foePoses";
 
 const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
@@ -19,7 +27,7 @@ const only =
   (...poses: FoePose[]) =>
   (p: FoePose): boolean =>
     poses.includes(p);
-const still: PoseState = { held: null, flash: null, charging: false, breathOut: false };
+const still: PoseState = { held: null, flash: null, charging: false, rest: null };
 
 describe("pose keys", () => {
   test("a pose's battle texture and its body grid", () => {
@@ -28,7 +36,7 @@ describe("pose keys", () => {
   });
 
   test("the body grid read for a pose's battle texture", () => {
-    for (const pose of ALL) expect(poseSourceOf(poseTexture("king", pose))).toBe(poseBody("king", pose));
+    for (const pose of SHEET_POSES) expect(poseSourceOf(poseTexture("king", pose))).toBe(poseBody("king", pose));
     expect(poseSourceOf("troll@hd-hurt")).toBe("troll@body-hurt");
   });
 
@@ -73,13 +81,13 @@ describe("pose keys", () => {
 
 describe("blowPoses", () => {
   test("the KING SLIME pounces: what it wears kept to the dash, the attack pose from it", () => {
-    expect(blowPoses("king")).toEqual({ cue: null, dash: "attack", contact: "attack" });
+    expect(blowPoses("king")).toEqual({ cue: null, dash: "attack", contact: "attack", home: null });
   });
 
   test("the TROLL KING's club raised from the cue through the dash, brought down on contact", () => {
     expect(POSED_FOES.troll?.poses).toEqual(ALL);
     expect(POSED_FOES.troll?.blow).toBe("contact");
-    expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack" });
+    expect(blowPoses("troll")).toEqual({ cue: "charge", dash: "charge", contact: "attack", home: null });
   });
 
   test("the GLACIER GOLEM's punch as the MOSS GOLEM's, its twin: its fist back through the dash, thrown on contact", () => {
@@ -90,7 +98,7 @@ describe("blowPoses", () => {
 
   test("the SLIME gathers itself for the draw-back alone, thrown from the dash on", () => {
     expect(POSED_FOES.slime?.blow).toBe("leap");
-    expect(blowPoses("slime")).toEqual({ cue: "charge", dash: "attack", contact: "attack" });
+    expect(blowPoses("slime")).toEqual({ cue: "charge", dash: "attack", contact: "attack", home: null });
   });
 
   test("the GOBLIN's club as the TROLL KING's: raised through the dash, down on contact", () => {
@@ -204,6 +212,89 @@ describe("blowPoses", () => {
     expect(POSED_FOES.newFoe).toBeUndefined();
     expect(blowPoses("newFoe")).toEqual(blowPoses("king"));
   });
+
+  test("a blow drawn on its way: a frame for each beat, whatever the species' blow was", () => {
+    for (const kind of ["goblin", "slime", "king"])
+      expect(blowPoses(kind, every)).toEqual({ cue: "charge", dash: "lunge", contact: "attack", home: "recover" });
+    expect(blowPoses("goblin", only("charge", "lunge", "attack")).home).toBeNull();
+  });
+
+  test("a 4x2 sheet's frames leave every species' blow as it was", () => {
+    for (const kind of Object.keys(POSED_FOES)) expect(blowPoses(kind, only(...ALL))).toEqual(blowPoses(kind));
+  });
+});
+
+describe("posesDrawn", () => {
+  test("a 4x2 sheet: its row's, and its plain picture none of them", () => {
+    for (const [kind, { poses }] of Object.entries(POSED_FOES)) expect(posesDrawn(kind, only(...ALL))).toEqual([...poses]);
+  });
+
+  test("a 4x3 sheet: its row's and its own, its plain picture a cell of the breath", () => {
+    expect(posesDrawn("goblin", every)).toEqual(["idle", "idle2", "charge", "attack", "hurt", ...MOVE_POSES]);
+  });
+
+  test("no breath of four with a cell of it missing", () => {
+    expect(posesDrawn("goblin", (p) => p !== "idle3")).not.toContain("idle");
+  });
+
+  test("none baked, or a species that isn't posed: none", () => {
+    expect(posesDrawn("goblin", only())).toEqual([]);
+    expect(posesDrawn("newFoe", every)).toEqual([]);
+  });
+
+  test("every frame a sheet may have is baked once, and none of them the plain one", () => {
+    expect(new Set(SHEET_POSES).size).toBe(SHEET_POSES.length);
+    expect(SHEET_POSES).not.toContain("idle");
+  });
+});
+
+describe("a breath of four", () => {
+  // heights as drawn: a breath of its own half way up, and the GOBLIN's
+  const even = breathOf((p) => ({ idle: 104, idle1: 98, idle2: 94, idle3: 98 })[p as "idle"]);
+  const goblin = breathOf((p) => ({ idle: 104, idle1: 98, idle2: 94, idle3: 104 })[p as "idle"]);
+  const round = (breath: typeof even): FoePose[] => {
+    const seen: FoePose[] = [];
+    for (let i = 0; i < 600; i++) {
+      const pose = breathAt(breath, i / 600);
+      if (seen[seen.length - 1] !== pose) seen.push(pose);
+    }
+    return seen;
+  };
+
+  test("round once a bob: out at its bottom, in at its top, half way between", () => {
+    expect(round(even)).toEqual(["idle2", "idle3", "idle", "idle1", "idle2"]);
+    expect(breathAt(even, 0)).toBe("idle2");
+    expect(breathAt(even, 0.5)).toBe("idle");
+  });
+
+  test("an idle3 as tall as the idle opens the top, and the rise goes by the half way that is one", () => {
+    expect(round(goblin)).toEqual(["idle2", "idle1", "idle3", "idle", "idle1", "idle2"]);
+  });
+
+  test("round again past its end", () => {
+    expect(breathAt(even, 1)).toBe("idle2");
+    expect(breathAt(even, 1.25)).toBe(breathAt(even, 0.25));
+  });
+
+  test("a cell kept to the turn; from another pose, straight to the next about to come", () => {
+    expect(breathWorn("idle", "idle", "idle1")).toBe("idle");
+    expect(breathWorn("idle", "idle1", "idle1")).toBe("idle1");
+    expect(breathWorn("reel", "idle", "idle1")).toBe("idle1");
+    expect(breathWorn("idle1", "idle", "idle1")).toBe("idle1");
+    expect(breathWorn(null, "idle2", "idle2")).toBe("idle2");
+  });
+});
+
+describe("where a pose is worn", () => {
+  test("standing there: its plain picture, its breath's and itself gathered", () => {
+    for (const p of [null, "idle", "idle1", "idle2", "idle3", "gather"] as const) expect(atRest(p)).toBe(true);
+    for (const p of ["charge", "lunge", "attack", "recover", "hurt", "reel", "rage"] as const) expect(atRest(p)).toBe(false);
+  });
+
+  test("on the way to the hero and back: never one it stands in", () => {
+    for (const p of AWAY_POSES) expect(atRest(p)).toBe(false);
+    expect([...AWAY_POSES]).toEqual(["lunge", "attack", "recover"]);
+  });
 });
 
 describe("poseNow", () => {
@@ -212,8 +303,8 @@ describe("poseNow", () => {
   });
 
   test("the action's hold over a moment's, the wind-up's and the breath's", () => {
-    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, every)).toBe("attack");
-    expect(poseNow({ held: "charge", flash: "rage", charging: false, breathOut: false }, every)).toBe("charge");
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, rest: "idle2" }, every)).toBe("attack");
+    expect(poseNow({ held: "charge", flash: "rage", charging: false, rest: null }, every)).toBe("charge");
   });
 
   test("a hit's flinch over the wind-up, which comes back after it", () => {
@@ -222,14 +313,14 @@ describe("poseNow", () => {
   });
 
   test("the wind-up over the breath, the breath's fall alone idle2", () => {
-    expect(poseNow({ ...still, charging: true, breathOut: true }, every)).toBe("charge");
-    expect(poseNow({ ...still, breathOut: true }, every)).toBe("idle2");
+    expect(poseNow({ ...still, charging: true, rest: "idle2" }, every)).toBe("charge");
+    expect(poseNow({ ...still, rest: "idle2" }, every)).toBe("idle2");
   });
 
   test("a pose the species isn't drawn in passes to the next", () => {
-    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only("charge", "idle2"))).toBe("charge");
-    expect(poseNow({ ...still, flash: "hurt", breathOut: true }, only("idle2"))).toBe("idle2");
-    expect(poseNow({ held: "attack", flash: "hurt", charging: true, breathOut: true }, only())).toBeNull();
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, rest: "idle2" }, only("charge", "idle2"))).toBe("charge");
+    expect(poseNow({ ...still, flash: "hurt", rest: "idle2" }, only("idle2"))).toBe("idle2");
+    expect(poseNow({ held: "attack", flash: "hurt", charging: true, rest: "idle2" }, only())).toBeNull();
   });
 });
 

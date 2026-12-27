@@ -21,8 +21,27 @@
 //   another drawing than the field art.
 // A pose is worn only where both are baked: without them the foe is drawn
 // as it always was, so the art and the battle can land apart.
+//
+// Two layouts of a battle sheet, told apart by the frames it was packed with
+// (sheets.json), never by the species. The first, 4x2, has a picture a pose:
+// idle idle2 charge attack hurt rage (side back, a map's). The second, 4x3,
+// has movements, and keeps those names among them:
+// - idle idle1 idle2 idle3: a breath, in, half way, out, half way (breathOf);
+// - charge lunge attack recover: a blow, drawn back, on its way, landed and
+//   just after (blowPoses);
+// - hurt reel: struck, and swaying back upright;
+// - gather rage: drawing itself together (after an action of its own, once
+//   its blow is behind it: BattleScene gathers), and the roar.
+// MOVE_POSES are what the second adds; a foe is moved by those it has.
 
-export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
+export type FoePose =
+  "idle" | "idle1" | "idle2" | "idle3" | "charge" | "lunge" | "attack" | "recover" | "hurt" | "reel" | "gather" | "rage";
+
+/** The frames only a 4x3 battle sheet has. */
+export const MOVE_POSES: readonly FoePose[] = ["idle1", "idle3", "lunge", "recover", "reel", "gather"];
+
+/** The frames a battle sheet may have besides its plain "idle": a texture and a body each, where it has them (sheets.ts). */
+export const SHEET_POSES: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage", ...MOVE_POSES];
 
 /**
  * A posed species (its EnemyDef texture): the poses it is drawn in and,
@@ -49,6 +68,8 @@ export type FoePose = "idle2" | "charge" | "attack" | "hurt" | "rage";
  * - rage: its enrage's one heartbeat (statusFx "rage", baked off this pose).
  *   A boss's or a giant's alone: nothing else enrages, so an ordinary
  *   species leaves it out though its sheet has the frame.
+ * A 4x3 sheet's own (MOVE_POSES) are not listed here: posesDrawn adds those
+ * that are baked, and `blow` then says nothing (blowPoses).
  */
 export interface PosedFoe {
   readonly poses: readonly FoePose[];
@@ -113,18 +134,41 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
 };
 
 /**
+ * The poses `kind` is worn in, of those `baked`: its row's (POSED_FOES) and
+ * its 4x3 sheet's own. With all four of a breath's drawn, "idle" is one too,
+ * its plain picture: that one is then a cell of its breath like the others
+ * (breathOf) and no longer what it wears with nothing on.
+ */
+export function posesDrawn(kind: string, baked: (pose: FoePose) => boolean): FoePose[] {
+  const row = POSED_FOES[kind];
+  if (!row) return [];
+  const poses = [...row.poses, ...MOVE_POSES].filter(baked);
+  return (["idle1", "idle2", "idle3"] as const).every((p) => poses.includes(p)) ? ["idle", ...poses] : poses;
+}
+
+/**
  * The poses a blow's lunge (BattleScene enemyLunge) holds `kind` in: from
  * its cue (the PARRY's: the draw-back; null, whatever it wears already, its
- * plain picture or a CHG's wind-up), through its dash, and from its contact
- * to the end of its freeze. Swapped at the cue, the hint and its sound, a
- * raised club or a gathered body tells no sooner than they do.
+ * plain picture or a CHG's wind-up), through its dash, from its contact to
+ * the end of its freeze, and as it starts home (`home`; null: its plain
+ * picture at once). Swapped at the cue, the hint and its sound, a raised club
+ * or a gathered body tells no sooner than they do. One drawn on its way
+ * (`has`, a 4x3 sheet's lunge) has a frame for each, whatever its `blow`.
  */
-export function blowPoses(kind: string): { cue: FoePose | null; dash: FoePose; contact: FoePose } {
+export function blowPoses(
+  kind: string,
+  has: (pose: FoePose) => boolean = () => false,
+): { cue: FoePose | null; dash: FoePose; contact: FoePose; home: FoePose | null } {
+  if (has("lunge") && has("charge") && has("attack"))
+    return { cue: "charge", dash: "lunge", contact: "attack", home: has("recover") ? "recover" : null };
   const blow = POSED_FOES[kind]?.blow;
-  if (blow === "contact") return { cue: "charge", dash: "charge", contact: "attack" };
-  if (blow === "leap") return { cue: "charge", dash: "attack", contact: "attack" };
-  return { cue: null, dash: "attack", contact: "attack" };
+  if (blow === "contact") return { cue: "charge", dash: "charge", contact: "attack", home: null };
+  if (blow === "leap") return { cue: "charge", dash: "attack", contact: "attack", home: null };
+  return { cue: null, dash: "attack", contact: "attack", home: null };
 }
+
+/** The poses worn only on the way to the hero and back, never where the foe stands (BattleScene speakerBody). */
+export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>(["lunge", "attack", "recover"]);
 
 const HD_POSE = "@hd-";
 const BODY_POSE = "@body-";
@@ -145,6 +189,7 @@ export function poseSourceOf(key: string): string | null {
 // A moment's pose (BattleScene's flash) cut short by another only if that
 // one ranks as high: a hit landing in the enrage's heartbeat (a COUNTER, a
 // DOT) would take its roar away
+// (and any over a reel, which only ever follows a hurt)
 const FLASH_RANK: Readonly<Partial<Record<FoePose, number>>> = { hurt: 1, rage: 2 };
 
 /** Whether a moment's `next` pose takes over from `now`'s, still on. */
@@ -155,21 +200,24 @@ export const flashTakes = (next: FoePose, now: FoePose | null): boolean =>
  * What a foe is doing that a pose shows: `held`, its action's own (a
  * wind-up, a dash: set and let go by the action); `flash`, a moment's (hurt,
  * rage) while it lasts; `charging`, wound up for a CHG strike (Foe
- * charging); `breathOut`, the breathing's fall (idle2).
+ * charging); `rest`, what it wears standing there: its breath's fall (idle2,
+ * breathShows) or, with four drawn, the cell its breath is at (breathWorn),
+ * or itself gathered after an action.
  */
 export interface PoseState {
   held: FoePose | null;
   flash: FoePose | null;
   charging: boolean;
-  breathOut: boolean;
+  rest: FoePose | null;
 }
 
 /** How long before its breath turns to the fall a foe coming off another pose goes to idle2 (breathShows). */
 export const BREATH_AHEAD_MS = 100;
 
 /**
- * Whether its breath's idle2 is on (PoseState breathOut), `worn` the pose it
- * wears (null: its plain picture): through the breath's fall (`out`), put on
+ * Whether its breath's idle2 is on (PoseState rest), for one with those two
+ * pictures of a breath alone, `worn` the pose it wears (null: its plain
+ * picture): through the breath's fall (`out`), put on
  * only as the breath turns to it (`turn`) and kept while worn. Come to
  * mid-fall (a hurt run out, a hold let go, a sheet gone, the breath held
  * through an action and given back), it showed for what was left of the
@@ -186,14 +234,56 @@ export function breathShows(out: boolean, turn: boolean, worn: FoePose | null, t
   return worn !== null && toTurn !== null && toTurn <= BREATH_AHEAD_MS;
 }
 
+/** The poses of a foe just standing there, one of which another may wait for (BattleScene syncPose). */
+const REST_POSES: ReadonlySet<FoePose | null> = new Set<FoePose | null>([null, "idle", "idle1", "idle2", "idle3", "gather"]);
+export const atRest = (pose: FoePose | null): boolean => REST_POSES.has(pose);
+
+/** A breath in cells: each pose and the share of the breath it is worn till, the breath 0 at the bottom of its bob, half at its top. */
+export type Breath = readonly (readonly [till: number, pose: FoePose])[];
+
+/**
+ * The four cells of a breath (a 4x3 sheet's) over the bob they are breathed
+ * with (BattleScene idleBob): the body drawn tallest while the bob is up and
+ * lowest while it is down, a third of the bob each, so the two add up, and
+ * the half-way ones as it passes between, a sixth each: the bob's own ease,
+ * slow at its turns and quick between them.
+ * `tall`, a pose's height: an idle3 drawn as tall as the idle is no half way
+ * (the GOBLIN's, 104px both over an idle2 of 94, went up 10px in a frame
+ * once a breath), so the rise passes the fall's half way (98) instead and
+ * the idle3 opens the top.
+ */
+export function breathOf(tall: (pose: FoePose) => number): Breath {
+  const [third, half] = [1 / 3, 1 / 2];
+  const rise: Breath =
+    tall("idle3") === tall("idle")
+      ? [
+          [third, "idle1"],
+          [half, "idle3"],
+        ]
+      : [[third, "idle3"]];
+  return [[1 / 6, "idle2"], ...rise, [2 / 3, "idle"], [5 / 6, "idle1"], [1, "idle2"]];
+}
+
+/** The cell of `breath` at `p` of it (0..1, and round again). */
+export const breathAt = (breath: Breath, p: number): FoePose =>
+  (breath.find(([till]) => p - Math.floor(p) < till) ?? breath[breath.length - 1])[1];
+
+/**
+ * The cell of its breath a foe wears, `worn` what it wears now, `now` the
+ * cell its breath is at and `soon` the one BREATH_AHEAD_MS on: the breath's
+ * as it turns to it; and come back to from another pose (a hurt run out, the
+ * way home, a sheet gone), the one it is about to turn to at once, kept till
+ * the breath is there, so none shows for a frame or two between two others.
+ */
+export const breathWorn = (worn: FoePose | null, now: FoePose, soon: FoePose): FoePose => (worn === now || worn === soon ? worn : soon);
+
 /**
  * The pose a foe wears now, the first of its action's, a moment's, the
- * wind-up's and the breath's that it has (`has`); null for its plain
+ * wind-up's and its rest's that it has (`has`); null for its plain
  * picture. A hit's flinch shows over a wind-up and the wind-up comes back
  * after it, so the CHG still reads for what it is.
  */
 export function poseNow(s: PoseState, has: (pose: FoePose) => boolean): FoePose | null {
-  for (const pose of [s.held, s.flash, s.charging ? "charge" : null, s.breathOut ? "idle2" : null] as const)
-    if (pose && has(pose)) return pose;
+  for (const pose of [s.held, s.flash, s.charging ? "charge" : null, s.rest] as const) if (pose && has(pose)) return pose;
   return null;
 }

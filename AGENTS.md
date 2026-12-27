@@ -1200,11 +1200,22 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 자세는 `<key>@hd-<pose>`(`<key>@hd` 와 같은 크기·발 줄·몸 가운데)와 몸 격자 `<key>@body-<pose>` 둘 다 구워진 것만 쓰고
   `setTexture` 만 바꾼다(tween·tint 는 그대로). 없으면 예전 그림 하나다. 새 보스·시트 종은 `POSED_FOES` 한 줄(`{ poses, blow? }`)과
   자세마다 두 텍스처다.
+- 전투 시트는 두 배치이고 종 이름이 아니라 구워진 프레임으로 가른다. 4x2 는 자세마다 한 장, 4x3(지금은 GOBLIN)은 동작이다: 숨
+  `idle idle1 idle2 idle3`, 일격 `charge lunge attack recover`, 피격 `hurt reel`, `gather`, `rage`. 4x3 에만 있는
+  프레임(`MOVE_POSES`)은 `POSED_FOES` 에 적지 않는다(`posesDrawn` 이 더한다).
+  - 4x3 의 일격은 `blow` 와 무관하게 큐 `charge`, 돌진 `lunge`, 접촉·정지 `attack`, 돌아가는 길의 `RECOVER_SHARE` 까지 `recover`
+    다. 피격은 `hurt` 뒤 `reel` 이다. `gather` 는 제 행동이 무대를 넘긴 뒤 숨 고르기에만 쓴다(연타 사이의 웅크림은 다음 PARRY
+    큐로 읽힌다).
+  - 숨 네 칸은 `idleBob` 의 위상으로 고른다(`breathOf`·`breathWorn`). `idle3` 가 `idle` 과 같은 키로 오면 오를 때 `idle1` 을
+    거친다(GOBLIN 은 한 프레임에 10px 튀었다). 나는 종·불꽃·젤리의 네 칸은 숨이 아니니 시트를 받으면 박자를 따로 정한다.
+  - 접촉 자리는 칸 폭으로 정해진다(`enemyLunge` 의 `targetX`). 새 시트는 칸 폭과 `attack` 이 뻗는 길이를 같이 본다.
+- 전투의 동료는 맵 그림이고, 맵 시트에 걷기가 있는 종은 `<키>-side` 를 쓴다(`petPicture`, 새 맵 시트의 `idle` 은 정면). 4x3 전투
+  시트가 있는 종은 일격을 `<키>@pet-<자세>`(전투 칸의 절반, `battleHd.ts` 의 `petPoses`)로 친다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
 - 몸으로 치는 일격(`enemyLunge`)의 `attack` 시점은 종마다 `blow`(`blowPoses`)다. 기본 `"dash"` 는 돌진부터, `"contact"`(무기를
-  휘두르는 종, TROLL KING·GOBLIN·CURSED GOBLIN·ORC, 주먹을 뻗는 MOSS·GLACIER GOLEM·YETI)는 PARRY 큐·돌진에 `charge` 이고
+  휘두르는 종, TROLL KING·CURSED GOBLIN·ORC 와 옛 시트의 GOBLIN, 주먹을 뻗는 MOSS·GLACIER GOLEM·YETI)는 PARRY 큐·돌진에 `charge` 이고
   접촉부터 `attack` 이다(돌진부터면 내리친 채 미끄러져 온다). `"leap"`(몸을 모았다 던지는 종, SLIME·GOLDEN SLIME·MAGMA SLIME·
   BAT·WASP·SILVER WASP·WOLF·SPIDER·NIGHT WISP·FROST MOTH·AURORA MOTH·FIRE IMP·GILDED IMP·SALAMANDER)은 PARRY 큐에만 `charge`
   이고 돌진부터 `attack` 이다(WASP 의 STINGS 연타도 대마다 같은 순서다). 일반 종은 격노가 없어 `rage` 를 `poses` 에 넣지

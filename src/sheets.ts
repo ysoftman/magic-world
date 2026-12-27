@@ -26,6 +26,7 @@ import waspUrl from "./assets/sheets/wasp.png";
 import wispUrl from "./assets/sheets/wisp.png";
 import wolfUrl from "./assets/sheets/wolf.png";
 import yetiUrl from "./assets/sheets/yeti.png";
+import { SHEET_POSES } from "./foePoses";
 import { ART_PX, readableCanvas, texelsOf } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
@@ -92,7 +93,6 @@ export const SHEET_HERO = "heroSheet";
 const HERO_REST = "atk0";
 // a foe's frame that is its plain battle picture; its other battle frames are poses (foePoses.ts)
 const FOE_REST = "idle";
-const FOE_POSES: readonly string[] = ["idle2", "charge", "attack", "hurt", "rage"];
 
 /** The loaded sheet's own texture (preloadSheets, sheetMonsters.ts). */
 export const sourceKey = (sheet: string): string => `sheet:${sheet}`;
@@ -419,7 +419,7 @@ export function bakeSheets(scene: Phaser.Scene): void {
     // listed with both baked, and struck off by a bake that has not
     if (putFighter(scene, sheet, FOE_REST, `${sheet}@hd`, `${sheet}@body`)) sheetFoes.add(sheet);
     else sheetFoes.delete(sheet);
-    for (const pose of FOE_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);
+    for (const pose of SHEET_POSES) putFighter(scene, sheet, pose, `${sheet}@hd-${pose}`, `${sheet}@body-${pose}`);
   }
 }
 
