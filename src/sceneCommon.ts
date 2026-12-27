@@ -33,6 +33,7 @@ import {
   TILE,
 } from "./levels";
 import { ENEMIES } from "./monsters";
+import { faceByHeading, type MapLook, mapLook, startled, stepOn, walksOnMap } from "./monsterWalk";
 import { nestSpent } from "./nest";
 import { enterField, leaveFields, OMEN_REGION_NAMES, OMENS, omenEliteExtra, omenHere, omenOn } from "./omen";
 import { meet, overrunLines, settleOverrun } from "./overrun";
@@ -1377,8 +1378,9 @@ interface Stalk {
 
 /**
  * A roamer of `kind`, drawn as `texture`, somewhere in the middle 60% of
- * `zone`, in `group` (the hero's overlap with it is the scene's) and
- * hopping as it goes (hop); a `boss` is slower. A boss is half as big again by
+ * `zone`, in `group` (the hero's overlap with it is the scene's), walking
+ * as its kind does (monsterWalk.ts; hopping, if it has no steps); a `boss`
+ * is slower. A boss is half as big again by
  * its texture (48 cells, 96px, src/art/monsters.ts), drawn at 1x in the
  * field's 2px cells as every roamer is: it was 64px art at 1.5x, 3px cells.
  * One with a sprite sheet is its sheet's frames instead (sheetMonsters.ts).
@@ -1435,22 +1437,30 @@ export function addRoamer<K extends string>(
     // the "!" goes with it, should it fall mid-chase (an OVERRUN)
     sprite.once(Phaser.GameObjects.Events.DESTROY, () => stalk.mark?.destroy());
   }
-  hop(scene, sprite);
+  hopUnlessWalking(scene, sprite);
   return roamer;
 }
 
-// A roamer's hop: up ROAMER_HOP_PX and down again every ROAMER_HOP_MS, in
+// A map monster's hop: up ROAMER_HOP_PX and down again every ROAMER_HOP_MS, in
 // whole 2px cells, each from its own moment so a pack does not bob as one.
 // It squashed before (1.12 x 0.88), which drew its 2px cells 2.2px wide and
 // 1.8px tall, unevenly.
 const ROAMER_HOP_PX = 4;
 const ROAMER_HOP_MS = 560;
 
-// The picture is lifted, not the sprite: its display origin goes down the
-// texture by the lift and its body's offset with it, so the hit box the
-// hero meets stays where it was (Arcade places a body at y + offset -
-// displayOrigin).
-export function hop(scene: Phaser.Scene, sprite: Phaser.Physics.Arcade.Sprite): void {
+/**
+ * The hop of a map monster with no steps of its own (monsterWalk.ts), for the
+ * sprite as made, in its kind's texture: a roamer's, the runner's and the
+ * town's TROLL KING's. One that walks does not hop, and nothing does under
+ * the OS's reduced-motion setting.
+ *
+ * The picture is lifted, not the sprite: its display origin goes down the
+ * texture by the lift and its body's offset with it, so the hit box the
+ * hero meets stays where it was (Arcade places a body at y + offset -
+ * displayOrigin).
+ */
+export function hopUnlessWalking(scene: Phaser.Scene, sprite: Phaser.Physics.Arcade.Sprite): void {
+  if (walksOnMap(scene, sprite.texture.key) || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
   const body = sprite.body as Phaser.Physics.Arcade.Body | null;
   const [originY, offsetY] = [sprite.displayOriginY, body?.offset.y ?? 0];
   let lift = 0;
@@ -1495,73 +1505,25 @@ const HOME_STUCK_MS = 3000;
 const ALERT_SFX_GAP_MS = 400;
 let alertSfxAt = 0;
 
-// A roamer's picture for the way it walks: `<key>-down` (its front) walking
-// down, `<key>-up` (its back) walking up, `<key>-side` or else `<key>` to the
-// side, mirrored walking right (the art faces left). One drawn from its
-// sprite sheet (sheetMonsters.ts) has a side and a back, and `<key>` is its
-// front, so it stands facing the hero. A kind with no such picture, or one not
-// the size of `<key>` (the hit box, the hop's lift and the feet are set by
-// it), keeps `<key>` and mirrors as before: by its heading's sideways part,
-// held while that is under ROAMER_FLIP_X so straight up or down does not
-// flicker. Between the side picture and the front or back the other axis
-// must lead by ROAMER_TURN (about 8 degrees either side of the diagonal), so
-// one walking near 45 degrees keeps what it has. It changes only when the
-// way does (a frame late: last frame's heading); stood still it keeps it.
-// Kept by sprite, not on the Roamer: the abyss copies its roamers, and the
-// town makes its TROLL KING's by hand.
-export type RoamerFace = "side" | "down" | "up";
-export interface RoamerLookState {
-  base: string;
-  face: RoamerFace | null;
-  // the picture is `base`, which turns by mirroring
-  mirrors: boolean;
-}
-const roamerLooks = new WeakMap<Phaser.GameObjects.Sprite, RoamerLookState>();
-const ROAMER_TURN = 0.2;
-const ROAMER_FLIP_X = 0.2;
-const misfitPictures = new Set<string>();
+// A roamer's picture as it goes (monsterWalk.ts): its steps for the way it
+// walks and as fast as it goes, its stand when it stops, and under the "!"
+// the one its sheet draws for that. A frame late: last frame's heading and
+// velocity. Kept by sprite, not on the Roamer: the abyss copies its roamers,
+// and the town makes its TROLL KING's by hand.
+const roamerLooks = new WeakMap<Phaser.GameObjects.Sprite, MapLook>();
 
-/** Picks the roamer/runner picture for heading (x,y) and applies it to the sprite. */
-export function faceByHeading(s: Phaser.GameObjects.Sprite, look: RoamerLookState, x: number, y: number): void {
-  if (x === 0 && y === 0) return;
-  // > 0: more up or down than sideways
-  const lead = Math.abs(y) - Math.abs(x);
-  const upright = look.face === "side" ? lead > ROAMER_TURN : look.face ? lead >= -ROAMER_TURN : lead > 0;
-  const face: RoamerFace = upright ? (y > 0 ? "down" : "up") : "side";
-  if (face !== look.face) {
-    look.face = face;
-    const key = roamerPicture(s, look.base, face);
-    // a side picture turns by mirroring, as `base` does whichever way it is
-    look.mirrors = key === look.base || face === "side";
-    // same size, so the display origin (and the hop's lift in it) stays put
-    if (s.texture.key !== key) s.setFrame(s.scene.textures.getFrame(key), true, false);
-    if (!look.mirrors) s.setFlipX(false);
-  }
-  if (look.mirrors && Math.abs(x) > ROAMER_FLIP_X) s.setFlipX(x > 0);
-}
-
-function faceRoamer(r: Roamer): void {
+function drawRoamer(r: Roamer, delta: number): void {
   const { sprite: s, headX: x, headY: y } = r;
   let look = roamerLooks.get(s);
   if (!look) {
-    look = { base: s.texture.key, face: null, mirrors: true };
+    look = mapLook(s.scene, s.texture.key);
     roamerLooks.set(s, look);
   }
+  if (r.stalk?.mode === "alert" && startled(s, look, x)) return;
   faceByHeading(s, look, x, y);
-}
-
-// `<base>-<face>` if there is one the size of `base`, else `base`
-export function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: RoamerFace): string {
-  const key = `${base}-${face}`;
-  const textures = s.scene.textures;
-  if (!textures.exists(key)) return base;
-  const [a, b] = [textures.getFrame(key), textures.getFrame(base)];
-  if (a.realWidth === b.realWidth && a.realHeight === b.realHeight) return key;
-  if (process.env.NODE_ENV !== "production" && !misfitPictures.has(key)) {
-    misfitPictures.add(key);
-    console.error(`[roamer] ${key} is ${a.realWidth}x${a.realHeight}, ${base} ${b.realWidth}x${b.realHeight}: kept ${base}`);
-  }
-  return base;
+  const v = s.body?.velocity;
+  const speed = v ? Math.hypot(v.x, v.y) : 0;
+  stepOn(s, look, speed > 0, (speed * delta) / 1000, delta);
 }
 
 /**
@@ -1576,7 +1538,7 @@ export function roamerPicture(s: Phaser.GameObjects.Sprite, base: string, face: 
  */
 export function wanderRoamers(roamers: readonly Roamer[], delta: number, hunt?: Hunt): void {
   for (const r of roamers) {
-    faceRoamer(r);
+    drawRoamer(r, delta);
     const st = r.stalk;
     if (st && st.mode !== "roam") {
       if (hunt) pursue(r, st, delta, hunt);
@@ -1786,7 +1748,7 @@ function goHome(r: Roamer, st: Stalk, delta: number, level?: readonly (readonly 
 // - "foe": the roamer reaches a hero whose back is to it (looking away, as it
 //   last walked: stood still or walking off). The foe opens with one blow.
 // - null: face to face, from the side, or a roamer yet to take a step.
-// A roamer faces the way it walks (faceRoamer turns its picture), so its back
+// A roamer faces the way it walks (monsterWalk.ts turns its picture), so its back
 // is where it is walking, or last walked, from: what the
 // player reads is "it is going away from me", or "it stopped with its back
 // to me". Moving counted alone at first, and a hero walking up as people do

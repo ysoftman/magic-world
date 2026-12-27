@@ -501,9 +501,7 @@ Battle data 의 `opening: "hero" | "foe"` 로 넘긴다.
   구역(한 타일 여유)에 안 들어간다. 쫓는 동안(`fleeing()`) 무작위 조우는 없고 로머는 그대로다(결정: 지름길의 위험).
 - 속도(`RUNNER_FIELDS[].speed`)는 영웅(`WALK_SPEED`)의 가로·세로보다 빠르고 대각선보다 느리다. 직진 봇이 절반쯤 잡는 값이고 길이
   적은 화산만 더 빠르다. `WALK_SPEED` 를 바꾸면 다시 잰다.
-- 움직이는 동안 가는 방향의 그림을 쓴다(`turn`·`picture`): 아래 `<키>-down`, 위 `<키>-up`, 옆 `<키>-side`(없으면 `<키>`)이고
-  오른쪽이면 뒤집는다(그림이 왼쪽을 본다). 없거나 `<키>` 와 크기가 다른 그림은 `<키>` 를 쓰고(히트박스·hop 이 그 크기다) 서
-  있으면 그대로다. 판정은 `sceneCommon` 의 `faceRoamer` 와 같은 것을 `Runner.ts` 에 따로 두었으니 하나를 고치면 다른 쪽도 고친다.
+- 그림과 걸음은 로머와 같은 `src/monsterWalk.ts` 가 고른다("스프라이트 시트" 절의 "맵 몬스터의 걸음").
 - 새 필드 씬: `spawnMonsters()` 뒤 `this.runner = FieldRunner.roll(this, this.player, level, 텍스처, { region, back, walls, exits, zones,
   paused, caught })`, `checkEncounter` 의 `if (!moving) return;` 뒤 `if (this.runner?.fleeing()) return;`. `paused` 는 `uiBlocking() ||
   quitting || fieldKeys.leaving()`, `caught` 는 `encounterCooldown = 0` 뒤 `return this.startBattle(희귀 몬스터)`. 타일 아닌 벽은 `walls`.
@@ -1035,6 +1033,15 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   크기에서 1텍셀(PEDDLER 시트 7 px, GUARD·ELDER 도)이라 줄이기가 안쪽 색과 섞는데, 동굴 몬스터는 2~4텍셀로 그려 거의 검게
   묶인다(같은 자리 SLIME·GOBLIN·BAT 11~15·26~32%, 주인공 걷기 11·24%, 상인 격자 0). 고칠 방안은 `TODO.md`, 수치는 패커
   `peddlerNpc` 위 주석이다.
+- 맵 몬스터의 걸음(`src/monsterWalk.ts`)은 로머·러너·동료가 같이 쓴다(`mapLook` → `faceByHeading` → `stepOn`, `!` 는
+  `startled`). 맵 시트에 `down1..4 up1..4 side1..4` 와 `idle back side` 가 다 있으면 그 칸을(지금은 SLIME 만), 없으면
+  `src/monsterSteps.ts` 가 세 그림을 휘어 만든 네 칸을, 둘 다 안 되면(시트가 안 불림) 한 장 + hop(`hopUnlessWalking`)을 쓴다.
+  - 다리와 뛰기는 간 거리로(`PACES` 의 px, 칸당 최소 `MIN_STEP_MS`), 날개와 불꽃은 시간으로 돌고 서 있어도 멈추지 않는다. 동작
+    줄이기면 다리만 걷는다. 새 종은 `PACES` 한 줄을 넣는다.
+  - 새 맵 시트의 앞 그림은 정면이라 뒤집지 않고 `side`·`alert` 만 뒤집는다. `MONSTER_STEPS` 의 좌표는 묶인 칸의 px 라 칸 크기가
+    바뀌면 다시 읽고(그 전에는 hop 으로 돌고 단위 테스트가 실패한다), 새 시트를 받은 종의 줄은 지운다.
+  - 휜 걸음은 그 방향으로 처음 걸을 때 한 프레임에 한 방향씩 굽는다(`<키>@walk-<방향>`, 대체로 1~4ms). 로머의 종은
+    `texture.key` 가 아니라 `kind` 로 읽는다. 휜 옆걸음은 앞뒤 다리가 바뀌지 않고 벌렸다 모으기만 하니 새 시트로 바꾼다.
 - 몬스터의 필드·도감(`src/sheetMonsters.ts`): 같은 시트를 패커가 `<키>Field`·`<키>Icon` 으로 다시 묶는다. 보스는 5/16(주인공과
   같은 배율)·발은 칸 가운데에서 50px 아래·아이콘 1/8, 일반 몬스터는 전투 배율의 절반(`off_battle`)·발은 패커 `MONSTER_FEET`
   (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT
@@ -1047,7 +1054,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   위가 발, 잉크는 그 3px 위)에 닿는 종으로, 격자보다 4px 아래에 둔다(GOBLIN 24 → 28, FIRE IMP 26 → 30: 뿔이 잉크 밑에서
   끝난다). 변종은 원종 값을 써서 원종과 같이 서고 닿는다(GILDED IMP 은 옆·뒤가 앞보다 크지 않아 뿔이 잉크 9px 아래, hop
   꼭대기에서 5px. CURSED GOBLIN 의 옆·뒤는 잉크 20px 아래에서 끝난다). `idle`·`back` 은
-  격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고 `faceRoamer` 가 걷는 방향으로 고른다(옆은 뒤집음). 격자의
+  격자의 `<키>`·`<키>-up` 자리에, `side` 는 `<키>-side` 에 들어가고 `monsterWalk.ts` 가 걷는 방향으로 고른다(옆은 뒤집음). 격자의
   `<키>-down` 은 시트가 들어갈 때 지운다. 칸이 격자 크기(64·96px)가 아니니 텍스처 크기로 재던 곳(로머 히트박스, 동료 그림자,
   압도 연기)은 `fieldStance`(대신한 격자의 변과 발 줄)로 잰다. 나는 종(`monsters.ts` 의 `flying`)은 칸이 그림의 가장 낮은 줄에
   맞춰 묶이는데 그 줄은 땅이 아니다: `bakeMonsterSheets` 가 `fieldStance().feet` 를 대신한 격자의 아래 줄(변의 절반, 32px)로

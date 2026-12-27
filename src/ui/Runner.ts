@@ -1,9 +1,10 @@
 import Phaser from "phaser";
 import { econDay, GameState } from "../gameState";
 import { type MonsterZone, TILE } from "../levels";
+import { faceByHeading, type MapLook, mapLook, stepOn } from "../monsterWalk";
 import { omenRunner } from "../omen";
 import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
-import { faceByHeading, hop, isWalkableCell, type RoamerLookState } from "../sceneCommon";
+import { hopUnlessWalking, isWalkableCell } from "../sceneCommon";
 
 // A runner: now and then a field's jackpot monster (the cave's CURSED GOBLIN,
 // the forest's SILVER WASP, the snow field's AURORA MOTH, the volcano's GILDED
@@ -128,7 +129,7 @@ export class FieldRunner {
   private gone = false;
   private tagged = false;
   // its picture (turn): same rule/state as field roamers
-  private look: RoamerLookState;
+  private look: MapLook;
 
   /** A runner drawn as `texture`, by its field's odds and if the field has a place for one; else null. */
   static roll(
@@ -185,13 +186,13 @@ export class FieldRunner {
     this.paused = opts.paused;
     this.runSpeed = RUNNER_FIELDS[opts.region].speed;
     this.target = at;
-    this.look = { base: texture, face: null, mirrors: true };
-    // a roamer in every way but where it goes: its depth, hit box and hop
+    this.look = mapLook(scene, texture);
+    // a roamer in every way but where it goes: its depth, hit box and walk
     this.sprite = scene.physics.add.sprite(at.x, at.y, texture).setDepth(10);
     // about the texture's middle, as addRoamer sets it: 12, 32 on the 64px
     // grids, and where a sprite sheet's cell of another size would have it
     this.sprite.body?.setSize(40, 24).setOffset(this.sprite.width / 2 - 20, this.sprite.height / 2);
-    hop(scene, this.sprite);
+    hopUnlessWalking(scene, this.sprite);
     scene.physics.add.overlap(hero, this.sprite, () => {
       if (this.gone || this.paused()) return;
       // run down: the BOUNTY BOARD's CATCH A RUNNER counts it (bounties.ts),
@@ -208,7 +209,7 @@ export class FieldRunner {
     });
     const onUpdate = (_time: number, delta: number): void => {
       this.step(delta);
-      this.turn();
+      this.draw(delta);
     };
     scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate));
@@ -219,14 +220,14 @@ export class FieldRunner {
     return this.alarmed && !this.gone;
   }
 
-  // its picture for the way it is going this frame (same rule as roamers)
-  private turn(): void {
+  // its picture for the way it is going this frame, as a roamer's is
+  private draw(delta: number): void {
     const s = this.sprite;
     const v = s.body?.velocity;
     if (this.gone || !v) return;
     const speed = Math.hypot(v.x, v.y);
-    if (speed === 0) return;
-    faceByHeading(s, this.look, v.x / speed, v.y / speed);
+    if (speed > 0) faceByHeading(s, this.look, v.x / speed, v.y / speed);
+    stepOn(s, this.look, speed > 0, (speed * delta) / 1000, delta);
   }
 
   private step(delta: number): void {

@@ -53,11 +53,11 @@ import { frameOf, put, sourceKey } from "./sheets";
 // the bestiary. Their battle pictures are sheets.ts's; these are the same
 // sheets packed again (scripts/pack-sheets.py "<key>Field", "<key>Icon"):
 //
-// - On a map a monster is drawn as its EnemyDef texture "<key>", and a
-//   roamer of it is turned by sceneCommon's faceRoamer: "<key>" walking down
-//   and stood (its front, the sheet's idle), "<key>-up" walking up (its
-//   back), "<key>-side" walking sideways (the sheet's side, which faces left
-//   as the grids do; mirrored walking right). Put in place of the grids'
+// - On a map a monster is drawn as its EnemyDef texture "<key>" (its front,
+//   the sheet's idle), "<key>-up" (its back) and "<key>-side" (the sheet's
+//   side, which faces left as the grids do; mirrored to the right): how it
+//   stands, by the way it last went. What it wears as it goes is
+//   monsterWalk.ts's, off the same sheet. Put in place of the grids'
 //   "<key>" and "<key>-up", so everything that draws it does with no change
 //   where it is made: the roamers of the fields, the town's meadows and the
 //   ABYSS, the one an OVERRUN knocks out of the grass, the companion behind
@@ -163,7 +163,7 @@ export function preloadMonsterSheets(scene: Phaser.Scene): void {
 export function bakeMonsterSheets(scene: Phaser.Scene): void {
   for (const monster of Object.keys(FIELD_URLS)) {
     // all three or none: a front and a back of two sizes would not turn
-    // (faceRoamer keeps the front for a picture not its size)
+    // (monsterWalk.ts keeps the front for a picture not its size)
     const frames = Object.keys(FIELD_FRAMES).map((name) => [name, frameOf(scene, fieldSheet(monster), name)] as const);
     if (frames.every(([, frame]) => frame)) {
       // the grid it stands in for, read before its picture goes

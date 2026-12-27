@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GameState } from "../gameState";
 import { TILE } from "../levels";
 import { ENEMIES } from "../monsters";
+import { faceByHeading, type MapLook, mapLook, stepOn, walksOnMap } from "../monsterWalk";
 import { stepEllipse } from "../pixelart";
 import { fieldStance } from "../sheetMonsters";
 
@@ -41,17 +42,25 @@ const SCALE = 1;
 const SHADOW_W = 40;
 const SHADOW_H = 16;
 const SHADOW_RISE = 4;
-// a hop per step while walking, still when the hero stops
+// one with no steps of its own (monsterWalk.ts) hops: a hop per step while
+// walking, still when the hero stops
 const HOP_PX = 4;
 const HOP_MS = 280;
+// a move under this a frame (px) is no heading
+const MOVED = 0.3;
+// The hero moves by the physics step (60 a second), not by the frame: on a
+// faster screen it stands still every other frame. Stood this long (ms) the
+// companion has stopped.
+const STOPPED_MS = 80;
 
 /**
  * The companion chosen in the Bestiary (B), trailing the hero in every
  * walkable scene. Purely cosmetic and collides with nothing — battle still
  * reads GameState.companion itself for the companion's attack. It walks the
- * hero's own path a gap behind (gapFor), stops when the hero stops, turns to
- * the way it walks, hops while it walks (not with reduced motion), and sorts
- * in front of or behind the hero by y. A change in the Bestiary shows at once,
+ * hero's own path a gap behind (gapFor), stops when the hero stops, walks as
+ * a roamer of its kind does (monsterWalk.ts: its front, back and side by the
+ * way it goes, and its steps, or a hop without them), and sorts in front of
+ * or behind the hero by y. A change in the Bestiary shows at once,
  * even behind an open panel: it re-checks GameState.companion every frame
  * after the update, while update() only feeds it the hero's position.
  */
@@ -66,6 +75,11 @@ export class CompanionSprite {
   // where the companion stood last frame, before its hop
   private last: { x: number; y: number };
   private walking = 0;
+  // ms since it last moved
+  private stood = STOPPED_MS;
+  // its pictures and the step it is on (fit), and whether it hops instead
+  private look: MapLook;
+  private hops = false;
   // how far behind the hero it keeps and its shadow under it, for its texture
   private gap = gapFor(64);
   private shadowDy = 64 / 2 - SHADOW_RISE;
@@ -78,6 +92,7 @@ export class CompanionSprite {
     // in rows of 2px as the hero's (pixelart.ts stepEllipse)
     this.shadow = stepEllipse(scene.add.ellipse(startX, startY, SHADOW_W, SHADOW_H, 0x000000, 0.35).setDepth(5).setVisible(false));
     this.sprite = scene.add.sprite(startX, startY, "slime").setScale(SCALE).setVisible(false);
+    this.look = mapLook(scene, "slime");
     this.placeBeside();
     this.last = { ...this.trail[0] };
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.onPostUpdate);
@@ -154,11 +169,15 @@ export class CompanionSprite {
       left -= seg;
     }
 
-    const dx = at.x - this.last.x;
-    this.walking = Math.abs(dx) + Math.abs(at.y - this.last.y) > 0.3 ? this.walking + delta : 0;
-    // the field textures face left, toward the hero in battle
-    if (dx > 0.3) this.sprite.setFlipX(true);
-    else if (dx < -0.3) this.sprite.setFlipX(false);
+    const [dx, dy] = [at.x - this.last.x, at.y - this.last.y];
+    // set down beside the hero somewhere else (placeBeside), it did not walk there
+    const jumped = Math.hypot(dx, dy) > TELEPORT;
+    const px = jumped ? 0 : Math.hypot(dx, dy);
+    this.stood = px > MOVED ? 0 : this.stood + delta;
+    const going = this.stood < STOPPED_MS;
+    this.walking = going ? this.walking + delta : 0;
+    if (px > MOVED) faceByHeading(this.sprite, this.look, dx / px, dy / px);
+    stepOn(this.sprite, this.look, going, px, delta);
     this.last = at;
     this.sprite.setPosition(at.x, at.y - this.hop());
     this.shadow.setPosition(at.x, at.y + this.shadowDy);
@@ -169,6 +188,8 @@ export class CompanionSprite {
   // a new companion's texture, its gap behind the hero and its shadow
   private fit(texture: string): void {
     this.sprite.setTexture(texture);
+    this.look = mapLook(this.scene, texture);
+    this.hops = !walksOnMap(this.scene, texture);
     const { size, feet } = fieldStance(this.scene, texture);
     const k = (size * SCALE) / 64;
     this.gap = gapFor(this.sprite.width);
@@ -177,7 +198,7 @@ export class CompanionSprite {
   }
 
   private hop(): number {
-    if (this.calm || this.walking === 0) return 0;
+    if (!this.hops || this.calm || this.walking === 0) return 0;
     return Math.abs(Math.sin((this.walking / HOP_MS) * Math.PI)) * HOP_PX;
   }
 }
