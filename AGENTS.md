@@ -795,11 +795,13 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - `--only 키[,키...]` 는 그 키와 `<키>Field`·`<키>Icon` 만 묶어 `sheets.json` 에 합친다(다른 키는 그대로, 합치기는 잠금 아래
   한 번에 하나, 그때 `SHEETS` 를 파일에서 다시 읽는다). 여럿이 동시에 시트를 넣을 때는 모두 `--only` 로 제 키만 묶는다:
   `--only` 없이 돌리면 잠금 없이 모든 시트를 다시 묶어 `sheets.json` 을 통째로 쓰니, 그 사이 다른 실행이 넣은 키가 빠진다.
-- 받은 시트는 서른여섯 장이다(주인공, 주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
+- 새 배치로 받은 시트는 둘이고(GOBLIN 전투, SLIME 맵. 아래 "새 배치의 시트" 항목), 처음 배치로 받은 것은 서른여섯 장이다(주인공,
+  주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
   SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH,
   AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER, 마을 사람 FARMER·FISHER·TRAVELER 의 걷기, 서 있는 NPC ELDER·SHOP·GUARD·
   HUNTER·GAMBLER·ARENA·BLACKSMITH·PEDDLER). 배율은 시트마다 `SHEETS` 의 `scale` 이다: 주인공·보스는 전투 5/8·필드 5/16(TROLL KING
-  전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29,
+  전투만 20/37), 일반 몬스터는 종마다 상수(`SLIME_BATTLE` 10/21, `GOBLIN_BATTLE` 5/13 — GOBLIN 의 새 전투 시트는 10/21 이라 이제
+  CURSED GOBLIN 전투와 두 종의 맵에만 쓴다 —, `BAT_BATTLE` 1/3, `WASP_BATTLE` 10/29,
   `WOLF_BATTLE` 5/13, `SPIDER_BATTLE` 5/12, `ORC_BATTLE` 4/11, `WISP_BATTLE` 1/3, `FROST_MOTH_BATTLE` 10/29, `YETI_BATTLE`
   10/23, `FIRE_IMP_BATTLE` 4/9, `SALAMANDER_BATTLE` 5/12, 변종 여섯은 원종의 상수)다. 생성기가 시트마다 다른 크기로 그려서(SLIME
   220px, GOBLIN 269px, BAT 216px, WASP 288px, WOLF 277px, ORC 327px, NIGHT WISP 323px, FROST MOTH 282px, YETI 282px, FIRE IMP
@@ -835,6 +837,16 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다. 받은 프레임 중 일부만 쓰면 `only` 에 쓸 프레임을
   적는다(주인공·FISHER·TRAVELER 걷기의 왼쪽 행, FARMER 걷기의 오른쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를,
   이것은 프레임을 고른다).
+- 새 배치의 시트는 패커의 `BATTLES`(전투 4x3, `<지금 이름>-battle.png`)·`MAPS`(맵 4x4, `<지금 이름>-map.png`)·`WALKS`(서 있는 NPC
+  의 걷기 7x4, `npc-<id>-walk.png` → `<id>Walk`)에 한 줄씩 넣는다. 예전 여덟 자세 항목(`SHEETS`)은 지우지 않는다: 새 시트가 없는
+  쪽(고블린의 맵)과 배율 맞추기, `sprite-prompt-refs.py` 가 읽는다. 실제로 묶는 표는 둘을 합친 `PACKED` 다.
+  - `scale` 을 빼고 `--only <키>` 로 돌리면 지금 키와 같아지는 배율 후보를 찍고 멈춘다. 아이콘·발 줄·칸은 자동이다. 지금은 GOBLIN
+    전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px)이다. 한 줄에 네 칸이라 `sheets.json` 의 `cols` 가 4 이니 칸 위치는 늘
+    `cols` 로 계산한다.
+  - 맵 시트는 한 행이 한 지면선을 써서 뛰는 높이가 그림에 남는다(게임의 hop 을 겹치면 두 번 뛴다). 바닥에 닿은 무기가 발로 잡히는
+    칸은 `stand` 에 발이 있는 시트 열 범위를 적는다(GOBLIN 의 `attack`). 팔·무기가 흔들려 몸이 좌우로 밀리는 칸은 `head` 에 넣는다.
+  - 새 맵 시트가 없는 종의 `<키>Field` 는 `src/monsterSteps.ts` 가 지금 칸의 px 좌표로 휘어 걸음을 만든다. `SHEETS` 의 배율·
+    `MONSTER_FEET`·세우는 기준을 고치면 그 좌표도 다시 맞춘다(칸 크기가 같고 그림만 옮겨지면 단위 테스트가 못 잡는다).
 - 프레임을 세우는 기준은 기본이 발(아래 1/8 에서 불투명한 폭의 가운데)이고, `flat` 은 몸 상자 가운데, `head` 는 몸 위 40% 의
   불투명 x 평균이다. `head` 는 발도 몸 상자도 프레임마다 흔들리는 그림에 쓴다(주인공 걷기의 아래·위: 망토가 프레임마다 달리
   펼쳐진다).
