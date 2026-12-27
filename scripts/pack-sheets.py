@@ -384,29 +384,22 @@ FIELD = (
 )
 # The map hero's walks (sheets.ts FIELD_WALKS), a sheet of their own: a row
 # a way (toward the camera, away from it, to the right, to the left), each a
-# stand and six steps (the original hero.png's down and up barely move the legs). Its hero
-# is drawn smaller than the original hero.png's (the stands 199, 200 and 202 sheet px tall
-# where that one's are 228 and 232, the outline 5 px for 7), so it packs at
-# 5/14 where "heroField" is at 5/16: the stands 71, 71 and 72px tall on a
-# map, the outline 1.8px for 2.2. Its cells, 70x100, are under heroField's
-# 80x100, the size sheets.ts bakes every map frame to.
-# Its left row is not packed (`only`; sheets.ts mirrors the right): it is
-# drawn in profile, where the right is turned three quarters to the camera
-# with the chest's silver showing, and stands 2% taller (205.6 sheet px on
-# average for 201.1), where the two rows' feet lines and strides agree (a
-# step's legs 12-25% and 16-25% apart from the next's).
-# What a frame is centred on, from how far the head, the face and the chest
-# go from side to side over a row's seven frames on a map (px):
-#            body's box (`flat`)  the feet       the head (`head`)
-#   down     5.2  4.8  2.3        5.7 5.9 7.4    0.7 0.7 3.0
-#   up       3.9  3.2  1.2        3.6 3.3 3.7    0.5  -  3.3
-#   right    1.1  1.9  2.9        4.5 5.3 5.9    0.2 0.8 2.1
-# (up's face is its ears.) Down and up on the head, whose feet then stay
-# within 2px of the cell's middle column (5 and 4 in mid-stride), where on
-# the body's box they were 3-7px off it. The right on its body's box: on the
-# head its feet were 7-12px behind the middle, where the shadow is (40px
-# wide), for 2-6. A row's frames on one ground line: a foot lifted toward the
-# camera hangs under it.
+# stand and six steps, put together from the three sheets handed over
+# (hero-walk-sheet.py: none had every step toward the camera). Its stand is
+# 221 sheet px tall toward the camera, 71px on a map at 10/31, the height the
+# first map sheet's has ("heroField", 69); 66 away from it (its walk 66-69)
+# and 69 to a side (the run 66-67), as those were drawn. Its cells, 70x100,
+# are under heroField's 80x100, the size sheets.ts bakes every map frame to.
+# Its left row is not packed (`only`; sheets.ts mirrors the right): it stands
+# 5% taller (226 sheet px for 215) and kicks its foot up to the belt.
+# Down and up are centred on the head (`head`) and the right on its body's
+# box (`flat`): over a row's seven frames the head stays within 0.1px down
+# and 0.3 up, and within 1.3 over the run, 3px ahead of the stand's as the
+# run leans. The cape swings the box down and up; on the head the right's
+# feet would be behind the middle, where the shadow is. A row's frames on
+# one ground line: a foot lifted toward the camera hangs under it.
+# `key_hue`: the sheets left specks of their green between the legs; the hero
+# has no green of its own. Of the packed texels 5 are green by over 10 levels.
 WALK = [f"{way}{i}" for way in ("down", "up", "right", "left") for i in range(7)]
 WALK_HEAD = [name for name in WALK if name.startswith(("down", "up"))]
 WALK_SIDE = [f"right{i}" for i in range(7)]
@@ -465,10 +458,11 @@ SHEETS: dict[str, dict] = {
         "head": WALK_HEAD,
         "flat": WALK_SIDE,
         "only": WALK_HEAD + WALK_SIDE,
-        "scale": (5, 14),
+        "scale": (10, 31),
         "step": 10,
         "feet": 30,
         "despill": True,
+        "key_hue": 0.1,
     },
     # The FARMER's walks (ui/Villagers.ts, villagerSheets.ts), laid out as
     # the hero's walk sheet (WALK). Its stand toward the camera is 204 sheet

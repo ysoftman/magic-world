@@ -30,8 +30,8 @@ import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint, set
 // and the walks' frames, need nothing else. BLUE is the sheet as it is.
 //
 // But the walk sheet (the map hero's walks), which was drawn apart from the
-// battle sheet: its hair is a yellower brown (hue 46 for 24 in OKLab, 0.035
-// apart), which showed as the map's hero went into a battle. The parts the
+// battle sheet: its hair is a little lighter (0.014 apart in OKLab; 0.035 on
+// the first walk sheet, which showed as the map's hero went into a battle). The parts the
 // maps list its own colours for (hero-regions.py MATCHED) are brought to
 // the battle sheet's the same way, their darkest, middle and lightest laid
 // on the battle sheet's, in BLUE too, and a look moves them from there.
@@ -98,9 +98,7 @@ const GAMUT_TRIES = 6;
 export function preloadHeroLooks(scene: Phaser.Scene): void {
   for (const [sheet, url] of Object.entries(MAP_URLS)) scene.load.image(mapKey(sheet), url);
   // the walk sheet's frames only where they are painted as the first map sheet's are
-  // The redesigned battle sheet has no matching four-way walk sheet. Use its
-  // field poses when their colour map is available instead of mixing old art.
-  setWalkDressed((s) => mapOf(s, "heroField") === null && mapOf(s, "heroWalk") !== null);
+  setWalkDressed((s) => mapOf(s, "heroWalk") !== null || mapOf(s, "heroField") === null);
   let blue: SheetTint | null | undefined;
   setSheetTint((...frame) => {
     if (blue === undefined) blue = painter(scene, null, null);

@@ -917,18 +917,20 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 주인공: 전투는 `SHEET_HERO`(BattleScene `heroPose`: 웅크림·달리기·주먹·차기·물러서기·피격·넘어짐·쓰러짐), 필드는 `heroWalk`
   (네 방향 걷기 시트, 방향마다 서 있기 `down0`·`up0`·`right0` 과 걷기 1~6, 12fps)다(`sheets.ts` 의 `FIELD_WALKS`, `sceneCommon` 의
   `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 12fps 는 두 걸음 0.5초로 예전 4걸음
-  8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다). `heroField` 색상표가 있으면 걷기 시트 대신 그
-  시트의 정면·뒷면 포즈와 옆 달리기 프레임을 쓴다. **지금이 이 상태다**: `hero.png` 는 새 디자인이고 `hero-walk.png` 는 옛
-  디자인이라 그림체가 섞이지 않게 꺼 두었다(`sheetLooks.ts` 의 `setWalkDressed`). 새 디자인의 걷기 시트를 받으면 그 조건을 푼다.
-- `heroField` 의 아래·위 걷기(`FIRST_WALKS`): `hero.png` 는 아래 네 칸이 모두 같은 발을 내밀어 다리가 바뀌지 않았고, 위는 같은
+  8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다). 걷기 시트의 영역 지도가 있으면
+  그것을 쓰고, 없으면 `heroField` 로 돈다(`sheetLooks.ts` 의 `setWalkDressed`).
+- 걷기 시트 `hero-walk.png` 는 받은 세 장(`hero-walk-1.png`·`-2.png`·`-3.png`, 원본 그대로)에서 칸을 골라 `scripts/hero-walk-sheet.py`
+  가 조립한 것이다(사용자 요청, 2026-12-27). 세 장 모두 첫 줄 뒤쪽 칸이 뒷모습으로 왔고 앞 칸들은 같은 발이라 한 장으로는 걸음이
+  안 된다. 칸은 그 스크립트의 `PICKS` 표에 있다: 아래는 한 걸음의 세 칸과 그 칸의 목 아래를 뒤집은 세 칸, 위는 두 걸음 다 그려진
+  칸, 오른쪽은 세 장에서 칸 사이 상체 변화가 가장 적은 조합이다. 칸을 바꾸면 이 스크립트 → 패커 `--only heroWalk` →
+  `hero-regions.py`(약 50초) 순으로 돌린다.
+- `heroField` 의 아래·위 걷기(`FIRST_WALKS`, 걷기 시트를 못 쓸 때): `hero.png` 는 아래 네 칸이 모두 같은 발을 내밀어 다리가 바뀌지 않았고, 위는 같은
   발이 세 번 나오며 머리가 칸마다 5px 튀었다. 그래서 둘째 걸음은 첫 걸음의 목 아래(`NECK_ROW`)를 좌우로 뒤집은 칸(이름 끝 `~`)이고
   아래·위 칸은 머리를 칸 가운데에 맞춘다(`walkFrame`). 시트를 바꾸면 `NECK_ROW` 의 이음매를 다시 본다.
-- 걷기 시트는 7x4(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기와 6걸음)로 왔다. 패커는 아래·위·오른쪽만 묶고(`only`) 왼쪽은
-  오른쪽을 뒤집는다: 받은 왼쪽 행은 옆모습이고 오른쪽은 3/4 로 돌아 가슴 은색이 보여 그림체가 다르며 키도 2% 크다(평균 205.6 대
-  201.1 sheet px). 서 있는 키가 199~202 sheet px 로 옛 hero.png(228·232)보다 작게 와서 5/14 로 묶는다(맵 71~72px, `heroField` 5/16
-  도 71px, 외곽선 1.8 대 2.2px). 아래·위는 `head`, 오른쪽은 `flat` 이다: 한 행 일곱 프레임에서 머리가 좌우로 아래 0.7·위 0.5·
-  오른쪽 1.1px 움직인다(발 기준이면 5.7·3.6·4.5px). 오른쪽을 `head` 로 세우면 발이 그림자 가운데에서 7~12px 뒤로 갔다(표는 패커
-  `WALK` 위 주석).
+- 걷기 시트는 7x4(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기와 6걸음)이다. 패커는 아래·위·오른쪽만 묶고(`only`) 왼쪽은
+  오른쪽을 뒤집는다: 받은 왼쪽 행은 키가 5% 크고(226 대 215 sheet px) 발을 허리까지 차올린다. 앞모습의 서 있는 키가 221 sheet px
+  라 10/31 로 묶는다(맵에서 앞 71·뒤 66·옆 69px, `heroField` 는 69·67·65). 아래·위는 `head`, 오른쪽은 `flat` 이다: 한 행에서
+  머리가 좌우로 아래 0.1·위 0.3·달리기 1.3px 움직인다(패커 `WALK` 위 주석).
 - 맵 주인공 텍스처는 모두 한 크기(불린 시트 칸의 큰 변, 둘 다면 80x100, 걷기 시트만이면 70x100)로 굽는다(프레임 폭이 다르면
   걷는 중 히트박스가 어긋난다). 걷기 시트가 안 불리거나, 외형을 입힐 수 없거나(영역 지도가 없음), 묶인 프레임이 `FIELD_WALKS`
   가 부르는 것을 다 갖지 않으면 `heroField`(첫 시트를 맵 크기로: 아래·위 걷기, 옆은 달리기 `run`, 옆 서 있기 `atk0`)로 돈다.
@@ -938,8 +940,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   영역 지도(`src/assets/heroRegions/`: 머리·갑옷·가죽·바지·망토와 그 몫)이고, BLUE 와 외형 색의 차이만큼 OKLab 에서 옮겨 명암을
   지킨다. 주인공 시트(걷기 시트 포함)를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check`
   는 값으로 견준다. 어긋난 프레임은 원래 색이고 dev 는 console.error). `heroWalk` 는 전투 짝 프레임이 없어 받은 원본에서 직접
-  분류해 패커의 줄이기대로 내리고(5/14 면 14 sheet px 를 5텍셀로), 더 노랗게 온 머리 색(`MATCHED`, `regions.json` 의
-  `heroWalk.colours`: OKLab hue 46 대 전투 24, 0.035 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도). 망토는 0.013 차이라 그대로다.
+  분류해 패커의 줄이기대로 내리고(10/31 이면 31 sheet px 를 10텍셀로), 조금 밝게 온 머리 색(`MATCHED`, `regions.json` 의
+  `heroWalk.colours`: 전투와 OKLab 0.014 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도).
   타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
 - 마을 사람(`src/villagerSheets.ts`, `ui/Villagers.ts`): FARMER·FISHER·TRAVELER 는 걷기 시트(`farmer-walk.png` 자홍 배경,
   `fisher-walk.png`·`traveler-walk.png` 초록)를 주인공 걷기 시트와 같은 배치(7x4, 행은 아래·위·오른쪽·왼쪽, 열은 서 있기와
@@ -947,7 +949,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   6걸음을 초당 12장(`SHEET_FRAME_MS`)으로 돌린다: 48px/s 에서 한 걸음(세 장)이 12px 이고, 옆걸음의 디딤발이 한 걸음에 FISHER
   11.6·12.9px, FARMER 14.6·12.4px 뒤로 쓸린다. 10장이면 FISHER 의 발이 2px 앞으로, 8장이면 6px 미끄러지고, 16장이면 3px 뒤로
   가며 한 장 62.5ms 가 60Hz 프레임 수로 안 나뉜다.
-- 셋 다 2/7 로 묶는다: 주인공 걷기 시트만 하게 와서(서 있는 키 FARMER 204·FISHER 196·TRAVELER 204 sheet px) 주인공의 5/14 면
+- 셋 다 2/7 로 묶는다: 주인공 걷기 시트만 하게 와서(서 있는 키 FARMER 204·FISHER 196·TRAVELER 204 sheet px) 주인공의 배율이면
   주인공만큼 커지니, 격자 그림의 키(카드의 `art` x 2)가 되는 배율이다. 맵에서 FARMER 앞 58·뒤 56·옆 59px, FISHER 56·57·55px,
   TRAVELER 58·59·58px 로 주인공 71px 의 0.79~0.82배다. 칸은 FARMER 42x68·FISHER 50x80·TRAVELER 48x72(`step` 2·10·4)이고 발 줄은
   셋 다 칸 가운데에서 28px 아래(`feet` 28, 격자 마을 사람의 발 줄·그림자 자리 `VILLAGER_FEET`)다. `step` 10 이면 칸 높이가

@@ -101,12 +101,10 @@ export const sourceKey = (sheet: string): string => `sheet:${sheet}`;
 export type WalkWay = "down" | "up" | "right" | "left";
 // The map hero's sheets. "heroWalk": its walk sheet, a row a way (toward
 // the camera, away from it, to the right), each a stand and a walk of six
-// (a stride, the weight coming down on the front foot, the passing step,
-// and the same on the other foot), drawn to stand as tall on a map as the
-// battle's hero (71px). Its left is the right mirrored: the sheet's own
-// left row is drawn in profile where the right is three quarters turned to
-// the camera, the chest's silver showing, and stands 2% taller (pack-
-// sheets.py WALK). "heroField": the hero's first sheet at the maps' size,
+// (the foot coming down, the weight on it, the other foot leaving the
+// ground, and the same on the other foot; to a side a run), 71px tall on a
+// map. Its left is the right mirrored: the sheet's own left row stands 5%
+// taller (pack-sheets.py WALK). "heroField": the hero's first sheet at the maps' size,
 // where the walk sheet did not load: its walk to a side a run, the frame it
 // stands in to a side the battle's ready stance, the left's those mirrored.
 const FIELD_SHEET = "heroField";

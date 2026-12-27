@@ -4,7 +4,7 @@
     python3 scripts/hero-regions.py [--debug DIR] [--check]
 
 src/assets/sheets/{hero,heroField,heroWalk}.png  the packed sheets (pack-sheets.py), read only
-art-src/sheets/hero-walk.png  the walk sheet as it was handed over, read only
+art-src/sheets/hero-walk.png  the walk sheet (hero-walk-sheet.py), read only
 src/assets/heroRegions/<key>.png  a texel for each of the sheet's: red the part
     (its number in REGIONS x STEP, 0 where no look changes it), green how much
     of the texel is that part (0..255), blue 0, alpha 255 (nothing for a
@@ -40,7 +40,7 @@ packed only at the maps' size: no battle frame has its poses. Its frames
 are sorted where they were drawn, on the supplied sheet at its full size
 (keyed and cut as pack-sheets.py does, by the same rules), and their parts
 brought down to the packed frames' texels as the packer's resize weighs
-the sheet px under each (at 5/14, 14 px a side to 5 texels).
+the sheet px under each (at 10/31, 31 px a side to 10 texels).
 
 After writing, format regions.json with biome (bunx biome check --write);
 --check compares its values, not its text.
@@ -57,6 +57,7 @@ import hashlib
 import importlib.util
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -549,6 +550,22 @@ def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
     return out, colours, frames
 
 
+def phased(
+    a: np.ndarray, ratio: tuple[int, int], oy: int, ox: int
+) -> tuple[np.ndarray, tuple[int, int]]:
+    """`a` from px (oy, ox), cut to whole texels at `ratio` (num/den), and the
+    size it has there (width, height)"""
+    num, den = ratio
+    h, w = (a.shape[0] - oy) // den * num, (a.shape[1] - ox) // den * num
+    return a[oy : oy + h * den // num, ox : ox + w * den // num], (w, h)
+
+
+def shrunk(a: np.ndarray, ratio: tuple[int, int], oy: int, ox: int) -> np.ndarray:
+    """`a` at `ratio` its size from px (oy, ox), as the packer resizes"""
+    cut, size = phased(a, ratio, oy, ox)
+    return cv2.resize(cut.astype(np.float32), size, interpolation=cv2.INTER_AREA)
+
+
 def reduced(
     cell: np.ndarray,
     part: np.ndarray,
@@ -556,40 +573,27 @@ def reduced(
     ratio: tuple[int, int],
     oy: int,
     ox: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """a frame at `ratio` (num/den) its size from px (oy, ox): its picture
-    and, a texel each, the part with the most of what it covers and how much
-    of it that is. At 1/k a texel is a k x k block; at another ratio (the
-    walk sheet's 5/14) den px a side make num texels, each covering parts of
-    px as the packer's area resize weighs them (its cv2.INTER_AREA)."""
-    num, den = ratio
+) -> tuple[np.ndarray, np.ndarray]:
+    """a frame's parts at `ratio` (num/den) its size from px (oy, ox): a texel
+    each, the part with the most of what it covers and how much of it that
+    is. At 1/k a texel is a k x k block; at another ratio (the walk sheet's
+    10/31) den px a side make num texels, each covering parts of px as the
+    packer's area resize weighs them (its cv2.INTER_AREA)."""
+    num, k = ratio
     if num == 1:
-        k = den
-        h, w = (cell.shape[0] - oy) // k, (cell.shape[1] - ox) // k
-        crop = lambda a: a[oy : oy + k * h, ox : ox + k * w]
-        small = cv2.resize(
-            crop(cell).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
-        )
-        blocks = lambda a: (
+        blocks = lambda a, w, h: (
             a.reshape(h, k, w, k).transpose(0, 2, 1, 3).reshape(h, w, k * k)
         )
-        pb, mb = blocks(crop(part)), blocks(crop(m))
+        (pb, size), (mb, _) = phased(part, ratio, oy, ox), phased(m, ratio, oy, ox)
+        pb, mb = blocks(pb, *size), blocks(mb, *size)
         sums = np.stack([(mb * (pb == i)).sum(-1) for i in range(len(REGIONS) + 1)], -1)
         sums[..., 0] = 0
-        best = sums.argmax(-1).astype(np.uint8)
-        return small, best, sums.max(-1) / (k * k)
-    h, w = (cell.shape[0] - oy) // den * num, (cell.shape[1] - ox) // den * num
-    crop = lambda a: a[oy : oy + h * den // num, ox : ox + w * den // num]
-    area = lambda a: cv2.resize(
-        crop(a).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA
-    )
-    small = area(cell)
+        return sums.argmax(-1).astype(np.uint8), sums.max(-1) / (k * k)
     shares_ = np.stack(
-        [area(m * (part == i)) for i in range(len(REGIONS) + 1)], -1
+        [shrunk(m * (part == i), ratio, oy, ox) for i in range(len(REGIONS) + 1)], -1
     ).astype(np.float64)
     shares_[..., 0] = 0
-    best = shares_.argmax(-1).astype(np.uint8)
-    return small, best, np.clip(shares_.max(-1), 0, 1)
+    return shares_.argmax(-1).astype(np.uint8), np.clip(shares_.max(-1), 0, 1)
 
 
 def packer():
@@ -614,7 +618,10 @@ def drawn(key: str, debug: Path | None) -> tuple[dict, tuple[int, int]]:
     spec = pack.SHEETS[key]
     num, den = spec["scale"]
     s = den / num / 2
-    rgba = pack.load(pack.SRC / spec["file"], spec.get("despill", 0))
+    rgba = pack.load(
+        pack.SRC / spec["file"],
+        *(spec.get(option, 0) for option in ("despill", "key_hue", "refill")),
+    )
     masks = pack.frames_of(rgba, len(spec["names"]), spec["cols"])
     packed = set(spec.get("only", spec["names"]))
     frames = {}
@@ -664,12 +671,15 @@ def field(
     sheet, at = cells(key)
     out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
     out[..., 3] = 255
-    for name, x, y, cw, ch in at:
+
+    def laid(place: tuple) -> tuple:
+        """how badly a frame's best phase and place matches, and those"""
+        name, x, y, cw, ch = place
         cell = sheet[y : y + ch, x : x + cw].astype(np.float32)
         best = None
         for oy in range(ratio[1]):
             for ox in range(ratio[1]):
-                small, part, m = reduced(*frames[name], ratio, oy, ox)
+                small = shrunk(frames[name][0], ratio, oy, ox)
                 sh, sw = small.shape[:2]
                 pad = np.zeros((ch + 2 * sh, cw + 2 * sw, 4), np.float32)
                 pad[sh : sh + ch, sw : sw + cw] = cell
@@ -678,8 +688,16 @@ def field(
                 _, _, (bx, by), _ = cv2.minMaxLoc(score)
                 err = score[by, bx] / (sh * sw)
                 if best is None or err < best[0]:
-                    best = (err, bx - sw, by - sh, part, m)
-        err, dx, dy, part, m = best
+                    best = (err, bx - sw, by - sh, oy, ox)
+        return best
+
+    # a thread a frame (numpy and opencv let go of the lock): at 10/31 there
+    # are 961 phases to a frame, at 1/2 four
+    with ThreadPoolExecutor() as pool:
+        places = list(pool.map(laid, at))
+    for (name, x, y, cw, ch), (err, dx, dy, oy, ox) in zip(at, places):
+        cell = sheet[y : y + ch, x : x + cw].astype(np.float32)
+        part, m = reduced(*frames[name], ratio, oy, ox)
         sh, sw = part.shape
         P = np.zeros((ch, cw), np.uint8)
         M = np.zeros((ch, cw))
