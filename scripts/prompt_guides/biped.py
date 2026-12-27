@@ -16,7 +16,7 @@ them together.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -476,17 +476,22 @@ class Walker:
 # ---- the seven
 
 
-def goblin(view: str, m: Moment) -> Figure:
+def goblin(view: str, m: Moment, cursed: bool = False) -> Figure:
     """A head half of its height between ears wider than its shoulders, a
-    small body, short legs; the club up beside the head."""
-    w = Walker(view, m, GOBLIN)
+    small body, short legs; the club up beside the head. `cursed`: the rare
+    one, thinner in the limbs and the club, a folded hood round its neck."""
+    w = Walker(view, m, CURSED if cursed else GOBLIN)
     f = w.f
     f.trunk(
         [(w.at(-2, 0, 72), (26, 36, 22)), (w.at(-2, 0, 100), (28, 43, 22))],
         joined=True,
     )
     w.cloth(72, 40, 31, 43)
-    w.club((38, -62, 66), (58, -96, 126), 13, 44)
+    w.club((38, -62, 66), (58, -96, 126), 12 if cursed else 13, 34 if cursed else 44)
+    if cursed:
+        # behind the neck from the side, between the shoulders from behind
+        hood = w.at(-16, 0, 112), (22, 37, 15)
+        f.trunk([hood], CLOTH, 40 if view == "back" else 6, False)
     w.arm("L")
     w.ears((-6, 34, 154), 46, (-20, 80, 188), 9, 62)
     skull, jaw = w.head(4, 0, 150), w.head(16, 0, 130)
@@ -515,6 +520,9 @@ GOBLIN = Build(
     fist=16,
     swing=44,
 )
+
+
+CURSED = replace(GOBLIN, leg=(24, 19), arm=(18, 18), wide=(21, 19, 18), fist=14)
 
 
 def orc(view: str, m: Moment) -> Figure:
@@ -630,9 +638,10 @@ YETI = Build(
 )
 
 
-def fire_imp(view: str, m: Moment) -> Figure:
+def fire_imp(view: str, m: Moment, gilded: bool = False) -> Figure:
     """Chubby, the head half of its height; horns, wings half open and held,
-    the tail to the RIGHT of the picture from every side."""
+    the tail to the RIGHT of the picture from every side. `gilded`: the rare
+    one, its horns stouter, a small spike between them."""
     w = Walker(view, m, FIRE_IMP)
     f = w.f
     for own in "LR":
@@ -683,7 +692,10 @@ def fire_imp(view: str, m: Moment) -> Figure:
             w.head(0, out * 34, 178),
         ]
         ink = dim(HORN) if far else HORN
-        f.taper(horn, [25, 18, 3], ink, 86, True)
+        f.taper(horn, [30, 23, 4] if gilded else [25, 18, 3], ink, 86, True)
+    if gilded:
+        spike: list[Point] = [(-9, -34), (-3, -53), (9, -34)]
+        f.plate(skull, spike, HEAD, 78)
     f.trunk([(skull, (40, 40, 36)), (jaw, (32, 34, 22))], HEAD, 80, True)
     w.nose(50, 102, 7, 5)
     w.eyes(8, 113, 40, 0.42, 0.42, 0.9)
@@ -928,6 +940,8 @@ ICE_GOLEM = Build(
 
 GUIDES = {
     "goblin": lambda: foe_guide("goblin", goblin),
+    "cursedGoblin": lambda: foe_guide("cursedGoblin", lambda v, m: goblin(v, m, True)),
+    "gildedImp": lambda: foe_guide("gildedImp", lambda v, m: fire_imp(v, m, True)),
     "orc": lambda: foe_guide("orc", orc),
     "yeti": lambda: foe_guide("yeti", yeti),
     "fireImp": lambda: foe_guide("fireImp", fire_imp),

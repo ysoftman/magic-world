@@ -4,9 +4,10 @@
   const P = window.SPRITE_PACK;
   const { SHEETS, foeCards, monsterData, recoloured } = P;
 
-  // Each was asked as its kind's twin and came at its kind's size, so it is
-  // asked so again, beside its kind's new sheets. Its battle ratio is its
-  // kind's too, and it stands on a map as large as its kind does.
+  // Each was asked as its kind's twin and came at its kind's size, so its
+  // battle is asked so again, beside its kind's new sheet, and packed at its
+  // kind's ratio. It stands on a map as large as its kind does, by a guide of
+  // its own build (refs/gait-<id>.png).
   // `same` and `seen` are each one's own: its kind's leave out colours and
   // what the two do not share, so these name it (the CURSED GOBLIN's hood,
   // the AURORA MOTH's bands and its back with no collar).
@@ -30,7 +31,7 @@
       note: {
         battle:
           "슬라임과 같은 배율(전투 10/21)로 넣습니다. 지금 attack 에는 튄 방울 셋이 붙어 왔습니다.",
-        map: "그림 2 는 게임에 든 네 칸짜리 slime-map.png 가 아니라 새로 받은 slime-walk.png 입니다. 지금 side 는 뛰어오른 채 아래에 착지 표시를 그려 와서 표시를 떼고 땅에 세워 씁니다. 새 시트에는 그 표시가 없어야 합니다.",
+        map: "지금 side 는 뛰어오른 채 아래에 착지 표시를 그려 와서 표시를 떼고 땅에 세워 씁니다. 새 시트에는 그 표시가 없어야 합니다.",
       },
     }),
     recoloured(monsterData.slime, {
@@ -52,7 +53,7 @@
       note: {
         battle:
           "슬라임과 같은 배율(전투 10/21)로 넣습니다. 녹은 색만 다르고 불꽃이나 연기는 없어야 합니다.",
-        map: "그림 2 는 게임에 든 네 칸짜리 slime-map.png 가 아니라 새로 받은 slime-walk.png 입니다. 지금 side 는 골든 슬라임처럼 아래에 착지 표시를 그려 왔습니다. 새 시트에는 그 표시가 없어야 합니다.",
+        map: "지금 side 는 골든 슬라임처럼 아래에 착지 표시를 그려 왔습니다. 새 시트에는 그 표시가 없어야 합니다.",
       },
     }),
     recoloured(monsterData.goblin, {
@@ -74,7 +75,7 @@
       note: {
         battle:
           "고블린과 같은 배율(전투 5/13)로 넣습니다. 지금 시트는 눈 높이가 같고 팔다리와 곤봉이 고블린보다 가늘게 왔습니다. 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다.",
-        map: "곤봉이 모든 칸에서 같은 손에 있는지(앞모습은 왼쪽, 뒷모습은 오른쪽, 옆모습은 먼 쪽 손), 뒷모습의 어깨에 고블린의 털 깃이 아니라 접힌 두건이 있는지 봅니다.",
+        map: "곤봉이 모든 칸에서 같은 손에 있는지(앞모습은 왼쪽, 뒷모습은 오른쪽, 옆모습은 먼 쪽 손), 뒷모습의 어깨에 접힌 두건이 있는지, 팔다리와 곤봉이 고블린보다 가는지 봅니다.",
       },
     }),
     recoloured(monsterData.wasp, {
@@ -118,7 +119,7 @@
       note: {
         battle:
           "서리 나방과 같은 배율(전투 10/29)로 넣습니다. 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만, 맵에서 서리 나방과 같은 크기가 되게 둡니다. 날개의 민트색이 초록 배경과 함께 지워지지 않았는지 봅니다.",
-        map: "날개의 색 띠가 칸마다 같은 순서인지, 서리 나방의 눈알 무늬가 옮지 않았는지 봅니다.",
+        map: "날개의 색 띠가 칸마다 같은 순서인지, 뒷모습에 목 털이 없는지 봅니다.",
       },
     }),
     recoloured(monsterData.fireImp, {

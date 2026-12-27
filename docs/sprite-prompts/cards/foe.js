@@ -116,8 +116,8 @@
   // the bold frames; on a map each way's `seen` holds its side)
   const steady = (c, more = "") =>
     `The same size, shape and colours in every frame: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}, by no more than ${c.body === "jelly" ? 3 : 2} art pixels${more}.` : ""}`;
-  const image2New = (name, sheet) =>
-    `IMAGE 2 (attached) is the ${name}'s new ${sheet} sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
+  const image2New = (name) =>
+    `IMAGE 2 (attached) is the ${name}'s new battle sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
 
   // ---- a body at rest in battle: four frames that loop, a title and its four
   // columns. The received idle2 is the idle a little lower, and a flier's two
@@ -226,7 +226,7 @@
     [
       `Pixel-art sprite sheet of ONE game character, its BATTLE ANIMATIONS: ${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`,
       image1Battle(c),
-      ...(c.twinOf ? [image2New(c.twinOf.name, "battle")] : []),
+      ...(c.twinOf ? [image2New(c.twinOf.name)] : []),
       `${c.seen.what.toUpperCase()}, IN ALL 12 FRAMES. At rest, seen from this side, ${stop(c.seen.side)} They leave those places only where a column below says so.`,
       battlePixels(c),
       bodyPlan(c.plan),
@@ -288,10 +288,10 @@
   // pixels for 200 px and not at the `fine` of its battle.
   const mapPixels = (c) => {
     const fine = Math.min(c.fine, Math.round(c.size.map / 3));
-    return `PIXELS: crisp fine pixel art${c.twinOf ? ", as fine as IMAGE 2" : ""}: the character at rest about ${fine} art pixels tall (about ${Math.round(c.size.map / fine)} px each here), a dark outline about one art pixel wide and as thick in every row.`;
+    return `PIXELS: crisp fine pixel art: the character at rest about ${fine} art pixels tall (about ${Math.round(c.size.map / fine)} px each here), a dark outline about one art pixel wide and as thick in every row.`;
   };
   const mapSize = (c, gait) =>
-    `SIZE: one scale for every frame. At rest the character is as tall as the ${c.twinOf ? "one" : "dummy"} in IMAGE 2, about ${c.size.map} px on a ${CANVAS} canvas (more on a larger one). The cells are narrow: the widest pose (${gait.widest}) fits its cell with the gap below, and no frame is drawn larger to fill its row.`;
+    `SIZE: one scale for every frame. At rest the character is as tall as the dummy in IMAGE 2, about ${c.size.map} px on a ${CANVAS} canvas (more on a larger one). The cells are narrow: the widest pose (${gait.widest}) fits its cell with the gap below, and no frame is drawn larger to fill its row.`;
   const restRow = (c, gait) => {
     const rest = { ...gait.rest, ...c.rest };
     return [
@@ -311,10 +311,8 @@
     [
       `Pixel-art sprite sheet of ONE game character: the ${c.en} (${c.boss ? "boss" : "monster"}) ${gait.verb.toUpperCase()} on a map in three directions.`,
       image1Map(c),
-      c.twinOf ? image2New(c.twinOf.name, "map") : image2Guide(c, gait),
-      ...(c.twinOf
-        ? []
-        : [bodyKept(BODIES[c.body].build, BODIES[c.body].wrong)]),
+      image2Guide(c, gait),
+      bodyKept(BODIES[c.body].build, BODIES[c.body].wrong),
       ...seenLines(c),
       mapPixels(c),
       bodyPlan(c.plan),
@@ -363,8 +361,8 @@
       which === "map" && FIRST.includes(c.id)
         ? "먼저 뽑아 볼 네 장(고블린·슬라임·박쥐·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
-      c.twinOf
-        ? `원종 ${c.twinOf.name} 의 새 ${SHEET_KO[which]} 시트(${fileName(c.twinOf[which])})를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
+      c.twinOf && which === "battle"
+        ? `원종 ${c.twinOf.name} 의 새 전투 시트(${fileName(c.twinOf.battle)})를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
         : "",
       what,
       c.done?.[which]
@@ -407,9 +405,6 @@
       en: c.en,
       ref: c.have,
       refLabel: "처음 받은 시트(디자인 기준)",
-      style: twin?.[which],
-      styleLabel: twin && `원종 ${twin.name} 의 새 ${SHEET_KO[which]} 시트`,
-      twin: !!twin,
       have: inGame(c, which),
       redo: !c.done?.[which],
       ...own,
@@ -428,6 +423,10 @@
           `자세마다 한 장이던 전투 그림을 대기 4장, 일격 4장(준비·돌진·타격·거두기), 피격 2장, 웅크림과 격노로 잇는 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
           `대기 네 장이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
         ),
+        ...(twin && {
+          style: twin.battle,
+          styleLabel: `원종 ${twin.name} 의 새 전투 시트`,
+        }),
         frames: BATTLE_FRAMES,
         smeta: { grid: "4x3", game: `전투 ${onScreen(c.h, k)}` },
         sheet: battleSheet(c),
@@ -437,15 +436,13 @@
         note: noteOf(
           c,
           "map",
-          `방향마다 한 장이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 ${twin ? "원종의 새 맵 시트(배치·자세·크기)" : "이 종의 체형으로 그린 자세 안내(배치·자세·크기)"}입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
+          `방향마다 한 장이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
           gait.checkKo,
         ),
         ref: `${REFS}foe-${c.id}.png`,
         refLabel: "크게 뽑은 옆모습과 뒷모습(디자인 기준)",
-        ...(!twin && {
-          style: `${REFS}gait-${c.id}.png`,
-          styleLabel: "이 종의 자세 안내",
-        }),
+        style: `${REFS}gait-${c.id}.png`,
+        styleLabel: "이 종의 자세 안내",
         frames: MAP_FRAMES,
         smeta: { grid: "7x4", game: `맵 ${onScreen(c.h, c.map ?? k / 2)}` },
         sheet: mapSheet(c, gait),
@@ -456,21 +453,20 @@
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
   // A variant is its kind's body, poses and sizes in its own colours, which
-  // only its `look` names, its new sheets asked beside its kind's: the six
-  // came at their kinds' sizes when asked so (the head comment). Its poses
-  // are its IMAGE 2's, so its kind's `fix`, of an IMAGE 1's, is not its own,
-  // and nor are the sheets its kind has in the game.
+  // only its `look` names. Its battle is asked beside its kind's new sheet:
+  // the six came at their kinds' sizes when asked so (the head comment). Its
+  // map has a guide of its own build as every foe's has, as tall as its
+  // kind's, so it waits for no sheet: asked beside its kind's it had no guide
+  // to show until that one was received. Its battle's poses are its IMAGE
+  // 2's, so its kind's `fix`, of an IMAGE 1's, is not its own, and nor are the
+  // sheets its kind has in the game.
   const recoloured = (kind, c) => ({
     ...kind,
     ...VARIANT,
     fix: undefined,
     done: undefined,
     inGame: undefined,
-    twinOf: {
-      name: kind.en,
-      battle: newSheet(kind, "battle"),
-      map: newSheet(kind, "map"),
-    },
+    twinOf: { name: kind.en, battle: newSheet(kind, "battle") },
     ...c,
   });
 

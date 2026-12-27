@@ -217,6 +217,8 @@ class Blade:
     outline: Outline
     # an eyespot, by its place along the wing and across it
     spot: Point | None = None
+    # bands of colour across it, and light dots along its edge
+    banded: bool = False
 
 
 @dataclass(frozen=True)
@@ -230,6 +232,15 @@ class Stiff:
     long: float = 1
     # as Skin's: the front edge on the LEFT, the small wing behind the large
     hung: bool = False
+
+
+def across(outline: Outline, u: float) -> Point:
+    """The lowest and the highest of a wing's outline at `u` along it."""
+    at: list[float] = []
+    for (a, v), (b, w) in zip(outline, outline[1:] + outline[:1], strict=True):
+        if min(a, b) <= u <= max(a, b) and a != b:
+            at.append(v + (w - v) * (u - a) / (b - a))
+    return min(at), max(at)
 
 
 def blade(f: Figure, own: str, root: Joint, b: Blade, pose: Stiff, small: bool) -> None:
@@ -257,6 +268,20 @@ def blade(f: Figure, own: str, root: Joint, b: Blade, pose: Stiff, small: bool) 
             # turned edge on: the thick front edge is what shows of it
             rim = [on(u, v - 0.06) for u, v in b.outline[:4]]
             d.stroke(rim, 4, dim(colour, 0.62))
+        if b.banded:
+            for u, wide, by in ((0.36, 5, 0.8), (0.6, 5, 0.66), (0.8, 6, 0.5)):
+                low, high = across(b.outline, u)
+                ring = [
+                    on(
+                        u + 0.07 * (1 - t * t),
+                        (low + high) / 2 + t * (high - low) / 2.5,
+                    )
+                    for t in (-1, -0.5, 0, 0.5, 1)
+                ]
+                d.stroke(ring, wide, dim(colour, by))
+            for u in (0.5, 0.7, 0.86):
+                x, y = on(u, 0.84 * across(b.outline, u)[0])
+                d.oval((x, y), 2.4, 2.4, FUR, 0)
         if b.spot:
             r = 0.15 * b.broad
             for by, ink in ((1.0, dim(colour, 0.5)), (0.45, colour)):
@@ -394,7 +419,34 @@ def mid_of(points: list[Joint]) -> Joint:
     return float(x), float(y), float(z)
 
 
-WASP_WINGS = Blade(80, 40, LEAF), Blade(60, 31, LEAF)
+@dataclass(frozen=True)
+class Stinger:
+    """What a wasp has of its own: its wings, the abdomen's widths from the
+    chest down, the chest's half sizes, the head's, and how far its feelers
+    reach."""
+
+    wings: tuple[Blade, Blade]
+    widths: list[float]
+    chest: Joint
+    head: float
+    feeler: float
+
+
+WASP = Stinger(
+    (Blade(80, 40, LEAF), Blade(60, 31, LEAF)),
+    [26.0, 48.0, 50.0, 24.0],
+    (20.0, 21.0, 18.0),
+    25.0,
+    1.0,
+)
+# slimmer in the chest and the abdomen, its wings longer and narrower
+SILVER = Stinger(
+    (Blade(80, 35, LEAF), Blade(60, 26, LEAF)),
+    [20.0, 40.0, 44.0, 22.0],
+    (17.0, 18.0, 17.0),
+    23.0,
+    1.12,
+)
 WASP_AHEAD = {
     "stand": Stiff(-14, -50),
     "1": Stiff(64, 20),
@@ -421,7 +473,7 @@ WASP_ASIDE = {
 WASP_ASIDE["blink"] = WASP_ASIDE["stand"]
 
 
-def wasp(view: str, m: Moment) -> Figure:
+def wasp(view: str, m: Moment, k: Stinger = WASP) -> Figure:
     f = Figure(view)
     f.air = True
     aside = view == "side"
@@ -439,13 +491,13 @@ def wasp(view: str, m: Moment) -> Figure:
     else:
         tail = [(0, 100), (-1, 88), (-2, 70), (-2, 50)]
         sting = (-2.0, 0.0, 14.0)
-    widths = [26.0, 48.0, 50.0, 24.0]
+    widths = k.widths
     line = [on((float(x), 0.0, float(z))) for x, z in tail]
     f.taper([line[-1], on(sting)], [17, 1], HORN, -30)
     f.taper(line, widths, BODY, -28 if view != "back" else 6, smooth=True)
     over = -27 if view != "back" else 9
     bands(f, line, widths, [0.36, 0.58, 0.8], 7, dim(BODY, 0.66), over)
-    f.trunk([(on((0, 0, 113)), (20, 21, 18))], dim(HEAD, 0.92), 8 if aside else 5)
+    f.trunk([(on((0, 0, 113)), k.chest)], dim(HEAD, 0.92), 8 if aside else 5)
 
     nod = {"notice": (5.0, 5.0), "alert": (-3.0, 3.0), "alert2": (4.0, -6.0)}
     ahead, up = nod.get(m.name, (0.0, 0.0)) if aside else (0.0, 0.0)
@@ -453,14 +505,14 @@ def wasp(view: str, m: Moment) -> Figure:
         head = on((33.0 + ahead, 0.0, 131.0 + up))
     else:
         head = on((14.0, 0.0, 136.0))
-    r = (25.0, 27.0, 25.0) if view != "back" else (25.0, 25.0, 19.0)
+    r = (k.head, k.head + 2, k.head) if view != "back" else (k.head, k.head, 19.0)
     f.ball(head, r, HEAD, 12 if view != "back" else 2)
-    f.face(head, 25, LOOKS.get(m.name, "open"), 0.5, 0.35, 0.05, 1.35)
+    f.face(head, k.head, LOOKS.get(m.name, "open"), 0.5, 0.35, 0.05, 1.35)
 
     for own in "LR":
         out, far = OUTWARD[own], is_far(view, own)
         root = on((-6.0, out * 13.0, 122.0))
-        for b, small in zip(reversed(WASP_WINGS), (True, False), strict=True):
+        for b, small in zip(reversed(k.wings), (True, False), strict=True):
             blade(f, own, root, b, pose, small)
 
         x, y, z = head
@@ -471,10 +523,10 @@ def wasp(view: str, m: Moment) -> Figure:
                 if not far
                 else [(-2, 20), (2, 44), (20, 53)]
             )
-            feeler = [(x + a, y, z + c) for a, c in bend]
+            feeler = [(x + k.feeler * a, y, z + c) for a, c in bend]
         else:
             bend = [(9, 16), (17, 36), (30, 42)]
-            feeler = [(x, y + out * a, z + c) for a, c in bend]
+            feeler = [(x, y + out * k.feeler * a, z + c) for a, c in bend]
         colour = dim(HAIR) if far else HAIR
         f.taper(feeler, [5, 5, 6.5], colour, 6 - back, smooth=True)
 
@@ -510,6 +562,7 @@ WASP_LEGS: dict[str, list[tuple[Joint, Joint, Joint]]] = {
 }
 
 MOTH_WINGS = Blade(65.5, 58, FORE, (0.68, -0.2)), Blade(55, 48, HIND, (0.64, 0.02))
+AURORA_WINGS = Blade(66, 60, FORE, banded=True), Blade(53, 44, HIND, banded=True)
 MOTH_AHEAD = {
     "stand": Stiff(-4, -57),
     "1": Stiff(68, 8),
@@ -544,7 +597,9 @@ def ruff(r: float, high: float, n: int) -> Outline:
     return [(float(a), float(b)) for a, b in zip(x, y, strict=True)]
 
 
-def moth(view: str, m: Moment) -> Figure:
+def moth(view: str, m: Moment, aurora: bool = False) -> Figure:
+    """`aurora`: the rare one, bands on its wings for the eyespots, the collar
+    fuller in front and none on its back."""
     f = Figure(view)
     f.air = True
     aside = view == "side"
@@ -552,6 +607,7 @@ def moth(view: str, m: Moment) -> Figure:
     middle = (0.0, 0.0, 100.0)
     on = placed(m, middle, bow)
     pose = (MOTH_ASIDE if aside else MOTH_AHEAD)[key(m)]
+    wings = AURORA_WINGS if aurora else MOTH_WINGS
 
     if aside:
         tail = [(-4, 94), (-13, 80), (-22, 62), (-31, 42)]
@@ -571,11 +627,14 @@ def moth(view: str, m: Moment) -> Figure:
     # the collar over the chest from the front, over the nape from behind
     collar = on((3, 0, 101)) if view != "back" else on((-4, 0, 108))
     size = (27, 17, 9) if view != "back" else (22, 18, 10)
-    f.plate(collar, ruff(*size), FUR, 8)
+    if aurora and view != "back":
+        size = (29, 20, 10)
+    if not aurora or view != "back":
+        f.plate(collar, ruff(*size), FUR, 8)
 
     for own in "LR":
         out, far = OUTWARD[own], is_far(view, own)
-        for b, small in zip(reversed(MOTH_WINGS), (True, False), strict=True):
+        for b, small in zip(reversed(wings), (True, False), strict=True):
             # the small one from lower on the back: the four make an X
             root = on((-6.0, out * 13.0, 92.0 if small else 103.0))
             blade(f, own, root, b, pose, small)
@@ -644,4 +703,6 @@ GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "bat": lambda: foe_guide("bat", bat),
     "wasp": lambda: foe_guide("wasp", wasp),
     "frostMoth": lambda: foe_guide("frostMoth", moth),
+    "silverWasp": lambda: foe_guide("silverWasp", lambda v, m: wasp(v, m, SILVER)),
+    "auroraMoth": lambda: foe_guide("auroraMoth", lambda v, m: moth(v, m, True)),
 }

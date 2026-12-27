@@ -99,6 +99,12 @@ TALLS = {
     "yeti": 170,
     "fireImp": 150,
     "salamander": 112,
+    "goldSlime": 140,
+    "magmaSlime": 140,
+    "cursedGoblin": 160,
+    "silverWasp": 150,
+    "auroraMoth": 145,
+    "gildedImp": 150,
 }
 # What the cards ask for between two pictures, so half of it on each side of a
 # column (a picture of 179 px has 20 to the canvas edge), and what is left over

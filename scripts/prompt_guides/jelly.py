@@ -11,7 +11,7 @@ are measured by.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import cv2
 import numpy as np
@@ -132,6 +132,9 @@ class Kind:
     behind: float
     piece: Callable[[Point, float, float], list[tuple[list[Point], Colour]]]
     smooth: bool
+    # darker patches by view: where in shares of its width and height, and
+    # half as wide and as high in px
+    patches: dict[str, list[tuple[Point, Point]]] = field(default_factory=dict)
 
 
 def turned(points: list[Point], about: Point, by: float) -> list[Point]:
@@ -209,6 +212,41 @@ SLIME = Kind(
     behind=0.1,
     piece=drop_tip,
     smooth=True,
+)
+# the SLIME's rare kinds: a fuller drop, its tip nearer upright, the eyes
+# farther to the front and smaller
+GOLD = replace(
+    SLIME,
+    who="goldSlime",
+    wide=142,
+    own=[
+        (0, 0),
+        (0.45, 0),
+        (0.77, 0.02),
+        (0.95, 0.11),
+        (1, 0.27),
+        (0.95, 0.46),
+        (0.82, 0.65),
+        (0.6, 0.83),
+        (0.31, 0.96),
+        (0, 1),
+    ],
+    eye=(7.5, 14),
+    apart=19,
+    beside=(-46, -13),
+    rest_tip=0.3,
+    behind=0.12,
+)
+MAGMA = replace(
+    GOLD,
+    who="magmaSlime",
+    wide=147,
+    beside=(-49, -15),
+    patches={
+        "front": [((0.88, 0.28), (16, 13)), ((0.24, 0.17), (19, 8))],
+        "back": [((0.77, 0.36), (22, 18)), ((0.3, 0.17), (29, 8))],
+        "side": [((0.84, 0.34), (17, 16)), ((0.62, 0.18), (18, 9))],
+    },
 )
 KING = Kind(
     who="king",
@@ -391,6 +429,12 @@ def draw(kind: Kind, view: str, m: Moment) -> Figure:
         bend = 28 - 23 * abs(jelly.tip)
         d.shape(down(joined(whole, bend) if whole else outline), BODY)
         d.shape(down(band_of(jelly, outline)), dim(BODY, 0.86), 0)
+        for (across, up), (rx, ry) in kind.patches.get(view, []):
+            left, right = jelly.edges(outline, up)
+            # as large when the jelly is flat or drawn up, and inside its rim
+            x = min(max(left + across * (right - left), left + rx + 5), right - rx - 5)
+            y = jelly.base + max(up * jelly.high, ry + 5)
+            d.shape(down(disc((x, y), rx, ry)), dim(BODY, 0.62), 0)
         left, right = jelly.edges(outline, 0.8)
         at = left + 0.2 * (right - left), jelly.base + 0.78 * jelly.high
         d.shape(down(disc(at, 8.5, 4.8, -30)), lit(BODY), 0)
@@ -407,5 +451,5 @@ GUIDES: dict[str, Callable[[], np.ndarray]] = {
     kind.who: (
         lambda kind=kind: foe_guide(kind.who, lambda view, m: draw(kind, view, m))
     )
-    for kind in (SLIME, KING)
+    for kind in (SLIME, GOLD, MAGMA, KING)
 }
