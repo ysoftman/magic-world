@@ -79,6 +79,10 @@ NEAR = [
     Leg((9, 42), (46, 71), (48, 0), 1.04, False),
     Leg((14, 46), (67, 75), (80, 1), 1.0, False),
 ]
+# The near first in the crawl. Where it stands it would go over the small eye as
+# it reaches, and with its knee ahead of its root its shin leans over the cheek:
+# so it goes from a little farther back, less far, its knee hardly moving.
+NEAR_FIRST = Leg((0, 40), (2, 64), (-13, 0), 1.0, False)
 FAR = [
     Leg((-22, 48), (-71, 77), (-83, 13), 0.9, True),
     Leg((-18, 54), (-47, 90), (-60, 15), 0.88, True),
@@ -168,7 +172,8 @@ LOOKS = {
         "wide",
         0.4,
         near={
-            0: ((-13, 50), (-43, 0)),
+            # down behind the head, its claw alone forward under the chin
+            0: ((-8, 54), (-37, 0)),
             2: ((36, 80), (34, 0)),
             3: ((58, 86), (60, 1)),
         },
@@ -217,8 +222,9 @@ def moved(leg: Leg, step: Step, view: str, nth: int, body: Body) -> Leg:
     reaching = step.up > 0 and step.ahead > 0
     point = 0.0
     if view == "side":
-        stride = 8.0 if leg.dark and nth < 2 else 11.0
-        tx, kx = tx - stride * step.ahead, kx - 0.55 * stride * step.ahead
+        stride = 8.0 if nth == 0 or (leg.dark and nth == 1) else 11.0
+        knee = 1.0 if nth == 0 and not leg.dark else 0.55 * stride
+        tx, kx = tx - stride * step.ahead, kx - knee * step.ahead
         if leg.dark and nth > 1:
             # it would go up out of sight behind the belly
             lift *= 0.22
@@ -304,6 +310,8 @@ def spider(view: str, m: Moment) -> Figure:
         put = (look.near if own == "L" else look.far) if view == "side" else {}
         # which side of the picture it is on
         way = OUTWARD[own] * (1 if view == "front" else -1)
+        if view == "side" and own == "L" and m.beat:
+            table = [NEAR_FIRST, *table[1:]]
         for nth, stood in enumerate(table):
             leg = moved(stood, step_of(m, own, nth), view, nth, body)
             if nth in put:

@@ -189,6 +189,10 @@ def legs(f: Figure, m: Moment, b: Build, s: Stance) -> None:
                 g.top - (s.chest if fore else s.rump) - s.level,
             )
             knee = bent(root, ankle, g.bone, g.way)
+            if f.view == "front" and fore and lift and step < 0:
+                # a knee bent forward comes down before the foot that hangs
+                # behind it: held up, for the toes to show under it
+                knee = (knee[0], knee[1], max(knee[2], ankle[2] - 1))
             knee = (knee[0], knee[1] + out * b.elbow * (1 if nearer else 0.4), knee[2])
             thin = 1.0 if nearer else 0.84
             leading = leads(own, fore, m)
@@ -614,8 +618,16 @@ def flame_drake(view: str, m: Moment) -> Figure:
                 (-80, 0, 51 + up),
             ]
         else:
-            tail = [(-40, 0, 55), (-52, -22, 65), (-57, -44, 65), (-58, -58, 74)]
-        widths: list[float] = [24, 16, 10, 6] if view == "side" else [19, 14, 9, 6]
+            # over the hip and down past the legs, its end up again under the
+            # wing: lower over the leg it would hide a foot that is folded up
+            tail = [
+                (-40, -2, 54),
+                (-50, -24, 51),
+                (-56, -46, 40),
+                (-58, -61, 33),
+                (-58, -71, 39),
+            ]
+        widths: list[float] = [24, 16, 10, 6] if view == "side" else [19, 15, 11, 8, 6]
         tail = carried(tail, s.x if view == "side" else 0, rear)
         f.taper(tail, widths, BODY, -2 if view == "side" else 20, True)
         point: list[Point] = [(-9, 2), (0, -15), (9, 2), (0, -2)]
