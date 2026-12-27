@@ -60,14 +60,20 @@
 // tall for its 220, the CURSED GOBLIN 264 for 270 (its limbs and club drawn
 // thinner), the SILVER WASP 311 for 290 (its wings drawn higher, its texels
 // 0.98 times the WASP's), the AURORA MOTH 287 for 280 and the GILDED IMP 284
-// for 280. The hero's walk four ways (the hero-walk card), asked beside
-// the original hero.png at its 225, came smaller, its stands 199 to 202, and took the
-// first walk sheet's place; on no lattice found, it is drawn as fine as that
-// one: its height and its outline (5 to 6 sheet px for 8 to 11) both about
-// 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall. Beside
-// that walk sheet, the townsfolk's walks (the walker cards), asked as tall
-// as its hero, came as tall: the FARMER 204 for its 200, the FISHER 196 for
-// its 190 and the TRAVELER 204 for its 200. The town's keepers (the npc
+// for 280. The hero's walk four ways (the hero-walk card), first asked beside
+// the original hero.png at its 225, came smaller, its stands 199 to 202, and
+// took the first walk sheet's place; on no lattice found, it was drawn as fine
+// as that one: its height and its outline (5 to 6 sheet px for 8 to 11) both
+// about 0.56 times that one's, so some 3 sheet px an art pixel, 64 tall.
+// Beside that walk sheet, the townsfolk's walks (the walker cards), asked as
+// tall as its hero, came as tall: the FARMER 204 for its 200, the FISHER 196
+// for its 190 and the TRAVELER 204 for its 200. The hero's walk in the new
+// design, asked beside the pose guide's dummy (WALK_H below), came three times
+// on 2026-12-27, a tenth larger than that 200: 221 to 225 toward the camera,
+// 206 to 209 away from it, 215 to 217 to the right and 226 to 229 to the left,
+// the rows 19 to 35 px apart for the 40 asked; on no lattice either, its
+// outline 3 to 4 px. The sheet in the game is picked from the three
+// (scripts/hero-walk-sheet.py). The town's keepers (the npc
 // cards), asked beside it as tall as their old grids, came about twice as
 // tall, a row of four across a 1774x887 canvas: the ELDER 379 for its 200,
 // the SHOP 425 for 190, the GUARD 458 for 210, the HUNTER 379 for 200, the
@@ -107,14 +113,22 @@ window.SPRITE_PACK = (() => {
   // An ordinary monster's map frames are at half its battle's (off_battle).
   const SLIME_BATTLE = 10 / 21;
   const GOBLIN_BATTLE = 5 / 13;
-  // the hero's walk sheet's (pack-sheets.py heroWalk), which came smaller
-  // than the original hero.png: its stands 71 to 72px on a map, as heroField's are at 5/16
-  const HERO_WALK_MAP = 5 / 14;
+  // the hero's walk sheet's (pack-sheets.py heroWalk): on a map it stands 71px
+  // tall toward the camera, 66 away from it and 69 to a side
+  const HERO_WALK_MAP = 10 / 31;
   // the townsfolk's walk sheets' (pack-sheets.py farmerWalk, fisherWalk and
-  // travelerWalk): they came as tall as the hero's walk sheet, so at its 5/14
-  // they would stand as tall as the hero; at 2/7 they stand 56 to 58px on a
-  // map, their old grids' height, 0.79 to 0.82 times the hero's 71
+  // travelerWalk): their figures are 196 to 204 sheet px tall, which at the
+  // hero's ratio would be 63 to 66px; at 2/7 they stand 56 to 58px on a map,
+  // their old grids' height, 0.79 to 0.82 times the hero's 71
   const VILLAGER_MAP = 2 / 7;
+  // How tall a standing figure is asked on a sheet of 7x4: as the pose guide's
+  // dummy, and as the hero on HERO_SCALE. Four rows of it leave some 45 px
+  // between them; four of the 220 the hero's walk came at would leave 20.
+  const WALK_H = 200;
+  // The hero's walk sheet drawn at that height on the cards' own canvas
+  // (scripts/sprite-prompt-refs.py hero_scale): the sheet itself is 1792x1024,
+  // its hero taller, and a generator takes both from a picture.
+  const HERO_SCALE = "refs/hero-walk-scale.png";
   // the WOLF's (pack-sheets.py WOLF_BATTLE), the GOBLIN's ratio: set by its
   // area and not its height. Its old grid's wolf was long and low (122px by
   // 78 in battle) and the sheet's stands 332 sheet px by 277, so 1.18 times
@@ -162,7 +176,6 @@ window.SPRITE_PACK = (() => {
   // grid's texels, 141px long and 97 tall.
   const SALAMANDER_BATTLE = 5 / 12;
   const CANVAS = "1536x1024";
-  const round10 = (v) => Math.round(v / 10) * 10;
   const onScreen = (h, k) => `${Math.round(h * k)}px`;
 
   // ---- the received sheets a new card's IMAGE 2 is. `h`: its standing
@@ -217,30 +230,29 @@ window.SPRITE_PACK = (() => {
       h: 280,
       k: FIRE_IMP_BATTLE,
     },
-    // the hero's walk four ways: its stands 199 to 202, as fine as the first
-    // walk sheet (the head comment)
+    // the hero's walk four ways, toward the camera (221). On no lattice, so its
+    // `fine` is the 64 it was asked for (the head comment). What is asked
+    // beside it is WALK_H tall.
     walk: {
       src: HERO_WALK_SHEET,
       name: "hero",
-      h: 200,
+      h: 220,
       art: 58,
       fine: 64,
       k: HERO_WALK_MAP,
     },
   };
   // A character beside its IMAGE 2's figure, by their old heights (`art`: art
-  // px of the battle grid; a map grid's px are two of them): its height on the
-  // sheet to the nearest 10, the art pixels it is drawn tall, and the words for
-  // it.
-  // An art pixel in sheet px: the hero's walk's about 3, the hero's 4.5 to 5,
-  // the BAT's 5.4, the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's about 6,
-  // the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10 (the
-  // WOLF's and the WASP's sheets keep to none). A generator sets the px (the
-  // head comment), so a card names the art pixels its standing figure is tall
-  // instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
+  // px of the battle grid; a map grid's px are two of them): the art pixels it
+  // is drawn tall, and the words for its height.
+  // An art pixel in sheet px: the hero's 2.7 (the original hero.png's 4.5 to
+  // 5), the BAT's 5.4, the SLIME's 5.5, the GOBLIN's 6.2, the KING SLIME's
+  // about 6, the FLAME DRAKE's 7 to 8, the TROLL KING's and the MOSS GOLEM's 10
+  // (the hero's walk, the WOLF's and the WASP's sheets keep to none). A
+  // generator sets the px (the head comment), so a card names the art pixels
+  // its standing figure is tall instead, by its IMAGE 2's: a SLIME drawn as coarsely as the bosses (32 to
   // 46 art pixels for the 72 to 85 of their old grids) would be some 20 tall
-  // beside the hero's 48.
-  const sized = (art, like) => round10((art / like.art) * like.h);
+  // beside the original hero's 48.
   const fineness = (art, like) => Math.round((art / like.art) * like.fine);
   const times = (r) =>
     Math.abs(r - 1) < 0.05
@@ -313,6 +325,8 @@ window.SPRITE_PACK = (() => {
     GOBLIN_BATTLE,
     HERO_WALK_MAP,
     VILLAGER_MAP,
+    WALK_H,
+    HERO_SCALE,
     WOLF_BATTLE,
     BAT_BATTLE,
     WASP_BATTLE,
@@ -324,10 +338,8 @@ window.SPRITE_PACK = (() => {
     YETI_BATTLE,
     SALAMANDER_BATTLE,
     CANVAS,
-    round10,
     onScreen,
     LIKE,
-    sized,
     fineness,
     times,
     IMAGE1_GAME,

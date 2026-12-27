@@ -6,10 +6,12 @@
   const {
     CANVAS,
     HERO_PLAN,
+    HERO_SCALE,
     IMAGE1_GAME,
     LIKE,
     NO_EFFECTS,
     SHEETS,
+    WALK_H,
     background,
     bodyPlan,
     checkNote,
@@ -27,7 +29,7 @@
   // - "shoulders a little lower" hardly moved a body: of its 1500 to 1900
   //   texels on a map idle2 changed 31 of the ELDER's, 45 of the GUARD's, 79
   //   of the GAMBLER's, 94 of the SHOP's and 101 of the ARENA's, about the
-  //   eyes. The walk sheets' "about 2 art pixels" came in the hero's front (7
+  //   eyes. The walk sheets' "about 2 art pixels" came in the hero's first front (7
   //   sheet px) and the TRAVELER's four rows (4 to 7), in part in the
   //   FISHER's, not in the FARMER's: so the breath is in art pixels, part by
   //   part, the head less than the shoulders.
@@ -53,6 +55,8 @@
   // across, 49 from the next at seven columns and 22 at eight; a fifth row
   // would leave 165 px, some 55 art pixels for the map's 56 to 60. Four rows
   // of 200 leave about 45 px between them, so nothing goes over the head.
+  // The hero's walk sheet in the game now stands 221, so IMAGE 2 is that sheet
+  // drawn at the 200 (common.js HERO_SCALE).
   //
   // One side only, to the LEFT, as the eight's front leans: the walk sheets'
   // two side rows never came alike, so the game mirrors one. The names keep
@@ -123,7 +127,7 @@
       "VIEW: rows 1 to 3 face the camera, turned a little (3/4) to the LEFT of the picture, as IMAGE 1 stands. Row 4 is turned as it says. Not top-down, not isometric. LEFT and RIGHT are always the picture's, never the character's own.",
       "",
       sheetLine("7 columns x 4 rows of frames, one action in each row"),
-      `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is as tall as the hero in IMAGE 2: about ${like.h} px on a ${CANVAS} canvas, from the top of ${c.top} to the soles (scale it up with a larger canvas). Nothing is ever raised above ${c.top}, and an arm or a prop reaches out to a side by no more than a hand's length.`,
+      `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is as tall as the hero in IMAGE 2: about ${WALK_H} px on a ${CANVAS} canvas, from the top of ${c.top} to the soles (scale it up with a larger canvas). Nothing is ever raised above ${c.top}, and an arm or a prop reaches out to a side by no more than a hand's length.`,
       `FEET: in every row both feet stand flat on one level line, the character centred over them. In rows 1 to 3 the feet stay in the very same place and are drawn the same in all 21 frames: no step, no lifted heel, no crouch.${held?.rest ? ` ${held.rest}` : ""}`,
       STANDING_SPACING,
       `${background(c.bg)}${c.redo && c.was !== c.bg ? ` IMAGE 1 stands on ${COLOUR[c.was]}; this sheet does not: its background is ${COLOUR[c.bg]}, ${c.bg}.` : ""}`,
@@ -178,7 +182,7 @@
       ko: c.ko,
       en: c.en,
       ref: c.have,
-      style: like.src,
+      style: HERO_SCALE,
       styleLabel: "크기·칸 배치 기준 시트",
       have: c.have,
       redo: c.redo,
@@ -187,7 +191,7 @@
       smeta: {
         canvas: CANVAS,
         grid: "7x4",
-        height: `${like.h}px`,
+        height: `${WALK_H}px`,
         // as tall as its old grid (`art`: half its px on a map)
         game: `맵 약 ${c.art * 2}px`,
         bg: c.bg,
@@ -233,7 +237,6 @@
       en: c.en,
       role: "an NPC walking on a map in its four directions",
       art: c.art,
-      h: LIKE.walk.h,
       ref: `refs/npc-${c.id}-design.png`,
       refLabel: "서 있는 한 칸을 크게 뽑은 그림(디자인만 따름)",
       bg: c.bg,

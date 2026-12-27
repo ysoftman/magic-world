@@ -11,6 +11,7 @@
     HERO_PLAN,
     HERO_SHEET,
     HERO_WALK_MAP,
+    HERO_WALK_SHEET,
     LIKE,
     MAP,
     NO_EFFECTS,
@@ -18,6 +19,7 @@
     SHEETS,
     SPACING,
     VILLAGER_MAP,
+    WALK_H,
     background,
     bodyKept,
     bodyPlan,
@@ -26,7 +28,6 @@
     onScreen,
     sheetLine,
     sizeLine,
-    sized,
     times,
   } = P;
 
@@ -64,6 +65,14 @@
   // model. Both are scripts/sprite-prompt-refs.py's; the guide's poses and
   // WALK_ROWS are the same twenty-eight, so change them together.
   //
+  // The hero's three sheets of 2026-12-27, asked with that guide, came with row
+  // 2's two steps and row 3's six poses, but row 1 turned its back to the
+  // viewer from column 5 on (the second sheet in column 6 alone), and the same
+  // foot was in front in nearly all of its frames before that. "With the sides
+  // swapped" had not said which sides, so row 1 says that it is seen from the
+  // front to its end and that it is the two legs that swap, and WALK_CHECK
+  // asks for the face again. Not tried yet.
+  //
   // The rows need not be at the same step in the same column: the hero's
   // walk starts over at every turn. Row 4 is row 3 mirrored, as the game
   // mirrors the one of the two that came better for the other.
@@ -84,12 +93,12 @@
   const theWalk = (who) =>
     `THE WALK: column 1 is a picture of its own, ${who} standing still. Columns 2 to 7 are one walk cycle of six frames caught in mid-walk, and column 7 leads straight back into column 2: the cycle does not start from the standing pose and does not come to rest in it, so no column from 2 to 7 has its feet side by side. Columns 2, 3 and 4 are a step with one foot (step, weight, passing). Columns 5, 6 and 7 are the same three with the OTHER foot: the legs and the arms of columns 2, 3 and 4 swapped, everything else as it was. Below, LEFT and RIGHT are the sides of the picture, not the character's own.`;
   const WALK_ROWS = [
-    "ROW 1, facing the camera, walking toward the viewer. Seen from here a foot in front is lower in the picture, larger and whole; a foot behind is higher, smaller, darker and half hidden by the other leg.",
+    "ROW 1, facing the camera, walking toward the viewer, in ALL SEVEN columns: the face, both eyes and the chest are seen in columns 5, 6 and 7 just as in columns 1 to 4. No frame of this row is seen from behind; the back of the head is drawn in row 2 alone. Seen from here a foot in front is lower in the picture, larger and whole; a foot behind is higher, smaller, darker and half hidden by the other leg.",
     "Column 1: standing, both feet side by side, the arms hanging.",
     "Column 2, step: the RIGHT foot well out in front, low and large, its toe toward the viewer; the LEFT foot well behind, only its toe on the ground. The LEFT hand swung forward in front of the belly, the RIGHT hand back beside the hip, half hidden.",
     "Column 3, weight: the RIGHT leg still in front, its knee bent, its foot flat; the LEFT foot off the ground behind it, small. The body at its lowest, the arms swinging back toward the sides.",
     "Column 4, passing: the RIGHT leg straight under the body, its foot the only one on the ground; the LEFT knee lifted in front of the body, its foot hanging clear of the ground beside the other shin. The body at its highest, both arms at the sides.",
-    "Columns 5 step, 6 weight, 7 passing: as 2, 3 and 4 with the sides swapped. Now the LEFT foot is the low, large one on the ground, and the RIGHT leg is behind it, then off the ground, then its knee lifted; in column 5 the RIGHT hand is forward and the LEFT one back.",
+    "Columns 5 step, 6 weight, 7 passing: still facing the camera, as 2, 3 and 4 with the LEFT and the RIGHT leg swapped, and the arms with them; the body does not turn round. Now the LEFT foot is the low, large one on the ground, and the RIGHT leg is behind it, then off the ground, then its knee lifted; in column 5 the RIGHT hand is forward and the LEFT one back.",
     "",
     "ROW 2, seen from behind, walking away from the viewer. Seen from here it is the other way round: a foot in front is farther off, so higher in the picture and smaller; a foot left behind is nearer, so lower and larger, its heel up and its sole showing.",
     "Column 1: standing, both feet side by side, the arms hanging.",
@@ -124,7 +133,7 @@
   const heldLine = ({ what, how }) =>
     `HELD: ${what} is in every frame, in one hand all along a row: in row 1 the hand on the LEFT of the picture, in row 2 the hand on the RIGHT, in rows 3 and 4 the FAR hand, before the body on the side it walks to. ${how} Whatever the rows above say of the arm that holds it, that arm keeps its place and only goes up and down with the body; the other swings as written.`;
   const WALK_CHECK =
-    "CHECK before finishing, in rows 1 and 2: in columns 2, 3 and 4 one foot carries the body, in columns 5, 6 and 7 the other; no two columns have the same legs; none but column 1 stands with its feet together.";
+    "CHECK before finishing: the face is seen in all seven columns of row 1 and in none of row 2. In rows 1 and 2: in columns 2, 3 and 4 one foot carries the body, in columns 5, 6 and 7 the other; no two columns have the same legs; none but column 1 stands with its feet together.";
 
   // the lines of every walk card from its layout down. `beside`: the figure
   // it stands as tall as (common.js sizeLine).
@@ -153,7 +162,7 @@
   const REDO_NOTE =
     "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트에서 서 있는 칸만 남긴 것이고(3·4행은 게임이 쓰는 쪽과 그것을 뒤집은 것), 그림 2 는 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
   const checkNote = (loose) =>
-    `받으면 볼 것: (1) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (2) 2열과 7열이 서 있는 그림이 아닌지, (3) 두 발이 다 뜬 칸이 없는지, (4) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (5) ${loose} 모양이 칸마다 튀지 않는지, (6) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (7) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
+    `받으면 볼 것: (1) 1행 일곱 칸에 모두 얼굴이 보이는지(주인공은 세 장 모두 5~7열에 뒷모습이 섞여 왔습니다), (2) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (3) 2열과 7열이 서 있는 그림이 아닌지, (4) 두 발이 다 뜬 칸이 없는지, (5) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (6) ${loose} 모양이 칸마다 튀지 않는지, (7) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (8) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
   // IMAGE 1 where no walk sheet has the design: a picture of it drawn large
   // (scripts/sprite-prompt-refs.py). `views`: what it shows, `same`: the parts
@@ -174,15 +183,14 @@
   // and steps. One with a walk sheet in the game (`have`) is drawn again from
   // its stands (`stands`); one without from a picture of its one stand (`ref`;
   // `same`, image1Design's), so what it wears is said by row: `worn`, `what`
-  // is in every frame, the `first` of it in full and the `rows`. It stands as
-  // tall as the guide's dummy, which is as tall as the hero's walk sheet
-  // (LIKE.walk).
+  // is in every frame, the `first` of it in full and the `rows`. It is asked
+  // as tall as the guide's dummy (WALK_H).
   // `group` and `role`: the page's group and what the prompt calls it. `gait`,
   // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines): a
   // villager's where not given.
   function walker(c) {
     const like = LIKE.walk;
-    const h = c.h ?? sized(c.art * 2, like);
+    const h = c.h ?? WALK_H;
     const images = c.have
       ? [IMAGE1_STANDS, IMAGE2_GUIDE]
       : [
@@ -258,7 +266,7 @@
     en: "HERO",
     ref: HERO_SHEET,
     have: HERO_SHEET,
-    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트가 안 불릴 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 걷기(다리가 거의 안 움직임)와 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
+    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트를 쓸 수 없을 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 칸(둘째 걸음은 목 아래를 좌우로 뒤집은 것)과 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -290,27 +298,26 @@
     ].join("\n"),
   };
   // The hero on a map, one sheet for the four ways it walks. The one in the
-  // game was asked on the original hero.png's own grid (7x4) at its 225 px
-  // with the first walk sheet, down and up in four steps, as its IMAGE 2. It
-  // came smaller, its stands 199 to 202 sheet px (LIKE.walk), so it packs at
-  // 5/14 (HERO_WALK_MAP) to stand 71px on a map as heroField's hero does. Its
-  // left row came in profile and 2% taller, where the right is turned three
-  // quarters with the chest's silver showing, so the game mirrors the right
-  // (pack-sheets.py WALK), and so does the picture of its stands.
+  // game is put together from the three this card gave on 2026-12-27
+  // (art-src/sheets/hero-walk-1.png to -3.png, scripts/hero-walk-sheet.py): no
+  // one of them walks by itself, their first rows as the walk's comment says.
+  // Toward the camera its second step is the first with the body turned under
+  // the head. The side rows came as a run for the walk asked; the left stands
+  // 5% taller and kicks its foot up to the belt, so the game mirrors the right
+  // (pack-sheets.py WALK).
   // It is asked for long steps where a villager strolls: it goes 240px a
-  // second, 60px of ground a step at the walk's 12 pictures a second, and the
-  // widest stride of the sheet in the game is 28px from toe to heel. (A
+  // second, 60px of ground a step at the walk's 12 pictures a second. (A
   // villager's step covers 12.)
-  // That sheet is of the hero before it was drawn anew (hero.png,
-  // 2026-12-17), so the game does not use it (sheetLooks.ts setWalkDressed)
-  // and the card takes the design from hero.png (refs/hero-design.png).
+  // The design is hero.png's (refs/hero-design.png), as it was for the three:
+  // the walk sheet attached whole would lend a new one its turned step.
   const IMAGE1_DESIGN = image1Design({
     views:
       "from three sides: from the front, from behind and from the right side (there in a fighting stance)",
     same: "hair, face, scarf, cape, shoulder plates, coat, red belt, trousers and boots",
     not: "poses or its size",
   });
-  // The new design wears the cape on both sides of the body.
+  // The design wears the cape on both sides of the body, and in all three
+  // sheets it came so in every frame.
   const HERO_CAPE = wornLines({
     title: "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES.",
     who: "the hero",
@@ -331,14 +338,13 @@
     refLabel: "지금 주인공의 앞·뒤·옆(디자인 기준)",
     style: GUIDE,
     styleLabel: GUIDE_LABEL,
-    have: HERO_SHEET,
-    redo: true,
-    note: `지금 디자인의 걷기 시트가 없어 새로 뽑습니다. 게임은 전투 시트(hero.png)의 앞·뒤 칸을 목 아래만 좌우로 뒤집어 두 걸음으로 쓰고, 옆은 달리기 칸으로 걷습니다. 그림 1 은 그 시트에서 앞·뒤·옆 한 칸씩을 크게 뽑은 것이고, 그림 2 는 걸음 자세 안내입니다. 전투 시트를 통째로 첨부하면 네 칸 모두 같은 발을 내민 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 옛 디자인의 걷기 시트(hero-walk.png)도 첨부하지 않습니다. 걸음과 망토 문구는 옛 디자인으로 뽑아 통한 것이고, 지금 디자인으로는 아직 뽑아 보지 않았습니다. 받으면 art-src/sheets/hero-walk.png 를 바꾸고 게임이 걷기 시트를 쓰게 켭니다(sheetLooks.ts 의 setWalkDressed). ${checkNote("망토·스카프·머리")}`,
+    have: HERO_WALK_SHEET,
+    note: `받은 시트가 맵에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 이 카드로 뽑은 세 장(art-src/sheets/hero-walk-1.png, hero-walk-2.png, hero-walk-3.png)은 모두 1행 뒤쪽이 뒷모습으로 왔고(5~7열, 둘째 장은 6열만) 앞모습 칸들도 거의 같은 발이라, 한 장만으로는 걸음이 되지 않았습니다. 그래서 scripts/hero-walk-sheet.py 가 세 장에서 칸을 골라 hero-walk.png 로 조립했습니다. 앞모습의 둘째 걸음은 첫 걸음의 목 아래를 좌우로 뒤집은 것이고, 왼쪽은 오른쪽을 뒤집어 씁니다(4행은 키가 5% 크고 발을 허리까지 차올림). 서 있는 키는 요청한 200px 보다 크게 와서(앞 221·뒤 206·옆 215px) 맵 10/31 로 넣었습니다. 1행은 끝까지 앞모습이라는 문장은 그 뒤에 넣은 것이라 아직 뽑아 보지 않았습니다. 그림 1 은 전투 시트(hero.png)에서 앞·뒤·옆 한 칸씩을 크게 뽑은 것이고, 그림 2 는 걸음 자세 안내입니다. 전투 시트나 지금 걷기 시트를 통째로 첨부하면 그 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 다시 받은 시트는 hero-walk-4.png 처럼 다음 번호로 저장하고 그 스크립트의 PICKS 표에서 칸을 고릅니다. hero-walk.png 는 조립한 결과라 직접 덮어쓰지 않습니다. ${checkNote("망토·스카프·머리")} 더 볼 것: 옆 행이 달리기가 아니라 걷기인지(세 장 모두 달리기에 가까웠습니다).`,
     frames: WALK_FRAMES,
     smeta: {
       canvas: CANVAS,
       grid: "7x4",
-      height: `${LIKE.walk.h}px`,
+      height: `${WALK_H}px`,
       game: `맵 ${onScreen(LIKE.walk.h, HERO_WALK_MAP)}`,
       bg: "#00FF00",
     },
@@ -351,7 +357,7 @@
       bodyPlan(HERO_PLAN),
       ...walkLines({
         who: "the hero",
-        h: LIKE.walk.h,
+        h: WALK_H,
         beside: "as tall as the standing dummy in IMAGE 2",
         bg: "#00FF00",
         gait: "a brisk, springy walk with long steps and the knees lifted well up",
@@ -375,7 +381,7 @@
       h: 204,
       bg: "#FF00FF",
       look: "the village farm boy: shaggy brown hair, a green tunic laced orange at the neck, olive trousers, brown boots",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 주인공만 하게 와서 맵 2/7 로 줄여 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. ${checkNote("머리·옷")}`,
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. ${checkNote("머리·옷")}`,
     }),
     // Its left row came 4.5% taller than the right, so the game packs the
     // right and mirrors it for the left

@@ -686,7 +686,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 그림만
     남긴 것(`<who>-walk-stands.png`, `foe-<id>.png`, 주인공은 `hero.png` 에서 뽑은 `hero-design.png`)과 걸음 자세 안내(`walk-guide.png`, 다리로 걷는 종의 `gait-<body>.png`).
     `scripts/sprite-prompt-refs.py` 가 만드니 시트를 새로 받으면 다시 돌리고, 안내 그림의 자세를 바꾸면 `cards/walk.js` 의
-    `WALK_ROWS`·`cards/foe.js` 의 `GAITS` 도 같이 고친다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
+    `WALK_ROWS`·`cards/foe.js` 의 `GAITS` 도 같이 고친다. 서 있는 NPC 카드의 그림 2 는 `hero-walk.png` 를 안내 인형의
+    키(200px, `common.js` 의 `WALK_H`)와 1536x1024 로 놓은 `hero-walk-scale.png` 다(시트 그대로면 캔버스와 키가 문구와
+    어긋난다). `hero-walk.png` 를 다시 조립해도 이 스크립트를 돌린다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
+  - 걷기 카드 1행은 "일곱 칸 모두 앞모습" 을 못 박는다: 받은 주인공 세 장이 모두 1행 뒤쪽 칸을 뒷모습으로 그렸다. "with the
+    sides swapped" 처럼 몸을 돌리라는 말로 읽힐 문구는 쓰지 않는다.
   - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 4x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 이동
     문구는 몸 구조(`GAITS`)마다 한 벌이라 종 데이터에 어느 다리가 앞인지 쓰지 않는다. 변종은 원종 데이터(`monsterData`)를
     물려받으니 색은 `look` 에만 쓰고, 원종의 새 시트를 먼저 받아 그림 2 로 붙인다.

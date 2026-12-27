@@ -8,9 +8,15 @@ docs/sprite-prompts/refs/walk-guide.png  the pose guide (IMAGE 2 of every walk
     own layout, its left limbs blue and its right limbs orange
 docs/sprite-prompts/refs/hero-design.png  the hero as it is now, from the front,
     from behind and from the side, cut from its battle sheet at twice its size
-    (IMAGE 1 of the hero's walk card). Its walk sheet is of the hero before it
-    was drawn anew, and the battle sheet attached whole would lend the walk
-    its steps, the same foot in front in all four.
+    (IMAGE 1 of the hero's walk card). The battle sheet attached whole would
+    lend the walk its steps, the same foot in front in all four, and the walk
+    sheet its second step toward the camera, the first with the body turned
+    (hero-walk-sheet.py).
+docs/sprite-prompts/refs/hero-walk-scale.png  the hero's walk sheet drawn as
+    tall as the guide's dummy, on the guide's canvas and rows (IMAGE 2 of the
+    standing NPCs' cards, npcs.js: the layout and the scale). The sheet itself
+    is wider and its hero taller, its rows nearer each other than the 40 px a
+    card asks for.
 docs/sprite-prompts/refs/npc-<id>-design.png  an NPC's stand alone, cut from its
     received row of four (art-src/sheets/npc-<id>.png) at twice its size, on its
     walk card's background (IMAGE 1 of that card). The row has no side and no
@@ -21,7 +27,7 @@ docs/sprite-prompts/refs/<who>-walk-stands.png  a villager's received walk sheet
     rows the one the game does not pack (pack-sheets.py `only`: it came in
     profile or at another height) is the other one's stand mirrored.
 
-Why pictures and not words alone. The four walk sheets were asked in words
+Why pictures and not words alone. The first four walk sheets were asked in words
 which foot leads in which column, and none of their eight rows seen from the
 front or the back came as a step with one foot and then the same with the
 other: one foot led both steps, and the first came near the stand again. A
@@ -96,12 +102,14 @@ SLIVERS = {
     "peddler": [(123, 369, 8, 11)],
 }
 
-# ---- the guide. Its canvas, rows and columns are the received sheets' own
-# (the hero's feet lines are 233, 470, 711 and 957 px down), its dummy 200 px
-# tall standing, as the hero's walk sheet is (cards/common.js LIKE.walk).
+# ---- the guide. Its canvas, rows and columns are the first walk sheets' own
+# (the first hero's feet lines were 233, 470, 711 and 957 px down), its dummy
+# as tall standing as the hero was there, which is what the cards ask for
+# (cards/common.js WALK_H).
 WIDTH, HEIGHT = 1536, 1024
 COLS, ROWS = 7, 4
 GROUND = [232, 471, 712, 957]
+TALL = 200
 # drawn this many times larger and brought down once
 FINE = 4
 
@@ -722,6 +730,42 @@ def hero_design(pack: ModuleType) -> np.ndarray:
     return out
 
 
+def hero_scale(pack: ModuleType) -> np.ndarray:
+    """The hero's walk sheet with its stand toward the camera TALL px high, every
+    frame at that one scale, on the guide's canvas, rows and columns; the row
+    to the left is the right's mirrored, as in the game (its own is taller)."""
+    spec = pack.SHEETS["heroWalk"]
+    names: list[str] = spec["names"]
+    rgba = pack.load(
+        pack.SRC / spec["file"],
+        spec.get("despill", 0),
+        spec.get("key_hue", 0),
+        spec.get("refill", 0),
+    )
+    masks = pack.frames_of(rgba, len(names), spec["cols"])
+    boxes = [cv2.boundingRect(largest(m & (rgba[..., 3] >= 0.5))) for m in masks]
+    scale = TALL / boxes[names.index("down0")][3]
+    cell = rgba.shape[1] / COLS
+    out = plain("#00FF00")
+    for ground, way in zip(GROUND, ("down", "up", "right", "left"), strict=True):
+        drawn = "right" if way == "left" else way
+        frames = [names.index(f"{drawn}{col}") for col in range(COLS)]
+        line = max(boxes[i][1] + boxes[i][3] for i in frames)
+        for col, i in enumerate(frames):
+            x, y, wide, high = boxes[i]
+            size = round(wide * scale), round(high * scale)
+            figure = cv2.resize(
+                alone(rgba, masks[i], None), size, interpolation=cv2.INTER_AREA
+            )
+            aside = x + wide / 2 - cell * (col + 0.5)
+            if way == "left":
+                figure, aside = figure[:, ::-1], -aside
+            middle = WIDTH / COLS * (col + 0.5) + aside * scale
+            over = round((line - y - high) * scale)
+            lay(out, figure, round(middle - size[0] / 2), ground - over - size[1])
+    return picture(out)
+
+
 def npc_design(pack: ModuleType, who: str) -> np.ndarray:
     """An NPC's `idle` alone at twice its size, in the middle of its walk
     card's background. The canvas is the walk sheet's: a generator takes an
@@ -888,6 +932,7 @@ def main() -> None:
     pack = packer()
     pictures = {f"{who}-walk-stands": stands(pack, key) for key, who in WALKERS.items()}
     pictures["hero-design"] = hero_design(pack)
+    pictures["hero-walk-scale"] = hero_scale(pack)
     pictures |= {f"npc-{who}-design": npc_design(pack, who) for who in NPCS}
     pictures["walk-guide"] = guide()
     pictures |= {f"gait-{body}": gait(body) for body in BODIES}
