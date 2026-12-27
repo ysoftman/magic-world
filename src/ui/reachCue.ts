@@ -46,8 +46,8 @@ const HERO_INSET_TOP = 2;
  * while its own place would meet it. The tag's alpha is set at the frame's
  * UPDATE, before every POST_UPDATE, so whilePanelUp's hiding and dimming
  * (POST_UPDATE, from that alpha) go on top of it whatever order the two
- * were built in. `at` and the tag are read each frame: the PEDDLER walks
- * about with his (npcWalk.ts).
+ * were built in. `at` and the tag's place are read each frame: the PEDDLER
+ * walks about with his (npcWalk.ts), and the cue goes with it.
  */
 export function addReachCue(
   scene: Phaser.Scene,
@@ -57,12 +57,25 @@ export function addReachCue(
   reach: number,
   blocked: () => boolean = () => false,
 ): PixelText {
+  // where the tag was last seen: the cue's own place is worked out again only
+  // when it has moved, so over a stone, or a PEDDLER who stands, a frame costs
+  // two comparisons
+  let [tagX, tagY] = [tag.x, tag.y];
+  let cueY = tag.getBounds().y - CUE_GAP;
   const cue = scene.add
-    .pixelText(tag.x, tag.getBounds().y - CUE_GAP, "Z", retroStyle(CUE_SIZE, CUE_COLOR))
+    .pixelText(tagX, cueY, "Z", retroStyle(CUE_SIZE, CUE_COLOR))
     .setOrigin(0.5, 1)
     .setStroke("#1a1028", 4)
     .setDepth(tag.depth)
     .setVisible(false);
+  // the cue's own place, where it stands unless the hero is in it
+  const home = cue.getBounds();
+  const follow = (): void => {
+    if (tag.x === tagX && tag.y === tagY) return;
+    [tagX, tagY] = [tag.x, tag.y];
+    cueY = tag.getBounds(home).y - CUE_GAP;
+    cue.setPosition(tagX, cueY).getBounds(home);
+  };
   const body = new Phaser.Geom.Rectangle();
   const box = new Phaser.Geom.Rectangle();
   const heroBox = (): Phaser.Geom.Rectangle => {
@@ -75,10 +88,9 @@ export function addReachCue(
   const onUpdate = (): void => {
     const near = Math.hypot(at.x - hero.x, at.y - hero.y) <= reach;
     cue.setVisible(near && !blocked() && !justBackFromFight(scene));
-    // its own place over the tag, unless the hero is in it
-    cue.setPosition(tag.x, tag.getBounds(box).y - CUE_GAP);
+    follow();
     const head = heroBox();
-    if (meets(head, cue.getBounds(box))) cue.setY(head.y - CUE_GAP);
+    cue.setY(meets(head, home) ? head.y - CUE_GAP : cueY);
   };
   scene.events.on(Phaser.Scenes.Events.UPDATE, onFrame);
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onUpdate);
