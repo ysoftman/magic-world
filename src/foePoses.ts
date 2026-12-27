@@ -167,6 +167,65 @@ export function blowPoses(
   return { cue: null, dash: "attack", contact: "attack", home: null };
 }
 
+/** The poses of a companion's blow: drawn back, on its way, landed, and as it starts home (null: its map picture). */
+export interface PetBlow {
+  readonly back: FoePose;
+  readonly dash: FoePose;
+  readonly contact: FoePose;
+  readonly home: FoePose | null;
+}
+
+/**
+ * A companion's blow in the poses its species strikes in as a foe
+ * (blowPoses). It draws back in its wind-up whatever its `blow`: a foe such
+ * as the KING SLIME keeps that for a CHG, so that it reads as one, and a
+ * companion has none.
+ */
+export function petBlow(kind: string, has: (pose: FoePose) => boolean): PetBlow {
+  const { cue, dash, contact, home } = blowPoses(kind, has);
+  return { back: cue ?? "charge", dash, contact, home };
+}
+
+/**
+ * The map picture's scale over the battle texture's. The map's sheet is the
+ * battle's packed again at half the size (sheetMonsters.ts), so for 22 of
+ * the 23 species the plain battle picture at half size is the map picture:
+ * as many texels, within a texel in height and in where its middle is,
+ * measured. The TROLL KING's battle sheet alone is packed smaller
+ * (scripts/pack-sheets.py TROLL_BATTLE, 20/37 where its map's is 5/16), so
+ * its poses are halved by less.
+ */
+const PET_HALF = 1 / 2;
+const PET_SCALE: Readonly<Record<string, number>> = { troll: 5 / 16 / (20 / 37) };
+
+/** A packed sheet's cell and the empty rows under its feet (sheets.json). */
+export interface SheetCell {
+  readonly cell: readonly number[];
+  readonly foot: number;
+}
+
+/** Where a companion's pose is drawn on its own canvas, centred on the map picture's middle and on its foot line. */
+export interface PetCell {
+  readonly w: number;
+  readonly h: number;
+  readonly x: number;
+  readonly y: number;
+  readonly drawnW: number;
+  readonly drawnH: number;
+}
+
+/** The cell of `kind`'s poses as a companion, off its battle sheet's and its map sheet's. */
+export function petCell(kind: string, battle: SheetCell, map: SheetCell): PetCell {
+  const k = PET_SCALE[kind] ?? PET_HALF;
+  const [drawnW, drawnH] = [battle.cell[0] * k, battle.cell[1] * k];
+  // from the middle down to the line it stands on, as drawn and as it is to be
+  const drop = map.cell[1] / 2 - map.foot - (battle.cell[1] / 2 - battle.foot) * k;
+  // a whole and even side, so its middle is the sprite's origin between two texels
+  const w = 2 * Math.ceil(drawnW / 2);
+  const h = 2 * Math.ceil(drawnH / 2 + Math.abs(drop));
+  return { w, h, x: (w - drawnW) / 2, y: (h - drawnH) / 2 + drop, drawnW, drawnH };
+}
+
 /** The poses worn only on the way to the hero and back, never where the foe stands (BattleScene speakerBody). */
 export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>(["lunge", "attack", "recover"]);
 

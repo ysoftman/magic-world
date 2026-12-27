@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { BATTLE_BODIES } from "./art/monsters";
-import { type FoePose, poseSourceOf, poseTexture } from "./foePoses";
+import packed from "./assets/sheets/sheets.json";
+import { type FoePose, petBlow, petCell, poseSourceOf, poseTexture, type SheetCell } from "./foePoses";
 import { ART_PX, readableCanvas, scale2x, texelsOf } from "./pixelart";
 import { sheetBody } from "./sheets";
 
@@ -168,51 +169,48 @@ export function battleTexture(scene: Phaser.Scene, key: string): string {
   return hd;
 }
 
-// a companion's blow, in its order
-const PET_POSES = ["charge", "lunge", "attack", "recover"] as const satisfies readonly FoePose[];
-export type PetPose = (typeof PET_POSES)[number];
+const SHEETS: Readonly<Record<string, SheetCell>> = packed;
 
-// how far under its middle a picture's lowest opaque row ends, in its px
-function footOf(texture: Phaser.Textures.Texture): number | null {
-  const art = texture.getSourceImage();
-  if (!(art instanceof HTMLCanvasElement || art instanceof HTMLImageElement)) return null;
-  const { width: w, height: h } = art;
-  const px = texelsOf(art, 0, 0, w, h);
-  if (!px) return null;
-  for (let i = px.length - 1; i >= 0; i -= 4) if (px[i] >= 128) return Math.floor(i / 4 / w) + 1 - h / 2;
-  return null;
-}
+/** A companion's pictures: the one it stands in, and its blow's (home null: that one at once). */
+export type PetPictures = Readonly<{ stands: string; back: string; dash: string; contact: string; home: string | null }>;
 
 /**
- * The pictures a companion strikes in, for a species whose battle sheet draws
- * a blow in four (foePoses.ts, a 4x3 sheet's): "<key>@pet-<pose>", its foe's
- * own poses at half the size, as its map picture `stands` is half its foe's
- * (sheetMonsters.ts), on that picture's foot line. Halved here, two texels to
- * one each way, rather than drawn at half scale: that drops every other
- * texel, and its outline came and went. Four half cells, drawn once. Null
- * without all four, and it dashes in the one picture as it did.
+ * The pictures a companion of `kind` strikes in (BattleScene companionLunge
+ * and companionCast), the texture of each beat of its blow (foePoses.ts
+ * petBlow): its species' battle poses at the size of the map picture
+ * `stands` it stands in, on that picture's foot line (petCell), under
+ * "<key>@pet-<pose>", baked the first time (two to four small cells). It
+ * breathes and walks home in its map picture. Null, and it dashes in that
+ * one picture as it did, where either is no sheet's: a grid beside a sheet
+ * is another drawing at another size.
  */
-export function petPoses(scene: Phaser.Scene, key: string, stands: string): ReadonlyMap<PetPose, string> | null {
-  const poses = new Map(PET_POSES.map((pose) => [pose, `${key}@pet-${pose}`]));
-  const missing = PET_POSES.filter((pose) => !scene.textures.exists(`${key}@pet-${pose}`));
-  if (missing.length === 0) return poses;
-  if (!PET_POSES.every((pose) => scene.textures.exists(poseTexture(key, pose)))) return null;
-  // a sheet's poses stand on one line, its plain picture's
-  const [ours, theirs] = [footOf(scene.textures.get(stands)), footOf(scene.textures.get(key + HD))];
-  if (ours === null || theirs === null) return null;
-  const drop = Math.round(ours - theirs / 2);
-  for (const pose of missing) {
-    const art = scene.textures.get(poseTexture(key, pose)).getSourceImage() as HTMLCanvasElement;
-    const [w, h] = [art.width / 2, art.height / 2];
-    // its middle kept the middle, so it is set by the same origin
-    const canvas = readableCanvas(w, h + 2 * Math.abs(drop));
+export function petPoses(scene: Phaser.Scene, kind: string, stands: string): PetPictures | null {
+  const [battle, map] = [SHEETS[kind], SHEETS[`${kind}Field`]];
+  const { textures } = scene;
+  if (!battle || !map || !sheetBody(kind) || !textures.exists(stands)) return null;
+  const { realWidth, realHeight } = textures.getFrame(stands);
+  if (realWidth !== map.cell[0] || realHeight !== map.cell[1]) return null;
+  const cell = petCell(kind, battle, map);
+  const blow = petBlow(kind, (pose) => textures.exists(poseTexture(kind, pose)));
+  const bake = (pose: FoePose | null): string | null => {
+    if (!pose) return null;
+    const key = `${kind}@pet-${pose}`;
+    if (textures.exists(key)) return key;
+    if (!textures.exists(poseTexture(kind, pose))) return null;
+    const canvas = readableCanvas(cell.w, cell.h);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+    // two texels to one each way: at half scale the sprite would drop every
+    // other one, and the outline came and went
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(art, 0, Math.abs(drop) + drop, w, h);
-    scene.textures.addCanvas(`${key}@pet-${pose}`, canvas);
-  }
-  return poses;
+    ctx.imageSmoothingQuality = "high";
+    const art = textures.get(poseTexture(kind, pose)).getSourceImage() as HTMLCanvasElement;
+    ctx.drawImage(art, cell.x, cell.y, cell.drawnW, cell.drawnH);
+    textures.addCanvas(key, canvas);
+    return key;
+  };
+  const [back, dash, contact] = [bake(blow.back), bake(blow.dash), bake(blow.contact)];
+  return back && dash && contact ? { stands, back, dash, contact, home: bake(blow.home) } : null;
 }
 
 /**

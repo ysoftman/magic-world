@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import packed from "../../../src/assets/sheets/sheets.json";
 import {
   AWAY_POSES,
   atRest,
@@ -11,14 +12,18 @@ import {
   type FoePose,
   flashTakes,
   MOVE_POSES,
+  type PetCell,
   POSED_FOES,
   type PoseState,
+  petBlow,
+  petCell,
   poseBody,
   poseNow,
   poseSourceOf,
   posesDrawn,
   poseTexture,
   SHEET_POSES,
+  type SheetCell,
 } from "../../../src/foePoses";
 
 const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
@@ -221,6 +226,76 @@ describe("blowPoses", () => {
 
   test("a 4x2 sheet's frames leave every species' blow as it was", () => {
     for (const kind of Object.keys(POSED_FOES)) expect(blowPoses(kind, only(...ALL))).toEqual(blowPoses(kind));
+  });
+});
+
+// every posed species' packed sheets, as a companion's blow reads them
+const SHEETS: Readonly<Record<string, SheetCell & { frames: readonly string[] }>> = packed;
+const KINDS = Object.keys(POSED_FOES);
+const framesOf =
+  (kind: string) =>
+  (pose: FoePose): boolean =>
+    SHEETS[kind].frames.includes(pose);
+const petCellOf = (kind: string): PetCell => petCell(kind, SHEETS[kind], SHEETS[`${kind}Field`]);
+
+describe("petBlow", () => {
+  test("every species draws back, whatever its blow as a foe", () => {
+    for (const kind of KINDS) expect(petBlow(kind, framesOf(kind)).back).toBe("charge");
+  });
+
+  test("a weapon stays raised through the dash, a body is thrown from it", () => {
+    const old = (pose: FoePose): boolean => ["idle2", "charge", "attack", "hurt", "rage"].includes(pose);
+    expect(petBlow("troll", old)).toEqual({ back: "charge", dash: "charge", contact: "attack", home: null });
+    expect(petBlow("wolf", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
+    expect(petBlow("king", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
+  });
+
+  test("a blow drawn in four is struck in four", () => {
+    expect(petBlow("goblin", () => true)).toEqual({ back: "charge", dash: "lunge", contact: "attack", home: "recover" });
+  });
+
+  test("every species' own sheet has the poses its blow asks for", () => {
+    for (const kind of KINDS) {
+      const { back, dash, contact, home } = petBlow(kind, framesOf(kind));
+      for (const pose of [back, dash, contact, home]) if (pose) expect(SHEETS[kind].frames).toContain(pose);
+    }
+  });
+});
+
+describe("petCell", () => {
+  test("every species has one, a whole even canvas about the sprite's middle", () => {
+    expect(KINDS.length).toBe(23);
+    for (const kind of KINDS) {
+      const cell = petCellOf(kind);
+      expect(cell.w % 2).toBe(0);
+      expect(cell.h % 2).toBe(0);
+      expect(cell.x + cell.drawnW / 2).toBeCloseTo(cell.w / 2, 6);
+      // none of it off the canvas
+      expect(cell.x).toBeGreaterThanOrEqual(0);
+      expect(cell.y).toBeGreaterThanOrEqual(-1e-6);
+      expect(cell.y + cell.drawnH).toBeLessThanOrEqual(cell.h + 1e-6);
+    }
+  });
+
+  test("its feet on the map picture's line", () => {
+    for (const kind of KINDS) {
+      const cell = petCellOf(kind);
+      const { cell: battle, foot } = SHEETS[kind];
+      const { cell: map, foot: under } = SHEETS[`${kind}Field`];
+      const line = cell.y + ((battle[1] - foot) * cell.drawnH) / battle[1] - cell.h / 2;
+      expect(line).toBeCloseTo(map[1] / 2 - under, 6);
+    }
+  });
+
+  test("two texels to one, on whole texels, for all but the TROLL KING", () => {
+    for (const kind of KINDS) {
+      const cell = petCellOf(kind);
+      if (kind === "troll") continue;
+      expect(cell.drawnW).toBe(SHEETS[kind].cell[0] / 2);
+      expect(Number.isInteger(cell.x)).toBe(true);
+      expect(Number.isInteger(cell.y)).toBe(true);
+    }
+    expect(petCellOf("troll").drawnW / SHEETS.troll.cell[0]).toBeCloseTo(37 / 64, 6);
   });
 });
 

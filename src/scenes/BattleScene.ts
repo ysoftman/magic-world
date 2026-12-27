@@ -15,7 +15,7 @@ import {
 } from "../atb";
 import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
-import { battleSource, battleTexture, type PetPose, petPoses } from "../battleHd";
+import { battleSource, battleTexture, type PetPictures, petPoses } from "../battleHd";
 import {
   EXHALE_MS,
   EXHALE_WAIT_MS,
@@ -1514,8 +1514,8 @@ export class BattleScene extends Phaser.Scene {
 
   private pendingSpell!: Spell;
   private companionSprite?: Phaser.GameObjects.Sprite;
-  // the pictures its blow is drawn in, where its species' sheet has them (petPoses)
-  private companionPoses: ReadonlyMap<PetPose, string> | null = null;
+  // the pictures its blow is drawn in (battleHd.ts petPoses), null: its one map picture
+  private companionPoses: PetPictures | null = null;
   // the breathing tweens (idleBob), stopped when their fighter falls and
   // paused while the hero is frozen or the companion dashes
   private heroIdle?: Phaser.Tweens.Tween;
@@ -5635,20 +5635,22 @@ export class BattleScene extends Phaser.Scene {
   // At 130ms out, 50 held and 130 back it was over before the eye found it.
   // Resolved as the freeze ends, as FIGHT's lunge is: the walk home plays on
   // under the next action (tail), a DOUBLE BITE's second dash waiting for it.
-  // Where its species' blow is drawn (petPoses) it is in those pictures, by
-  // the beats a foe's are (enemyLunge), and home in its own.
+  // It is in its blow's pictures (petPoses) by the beats a foe's is in its
+  // poses (enemyLunge), and home in its own, from where its body leaves the
+  // freeze (or, drawn in a recover, RECOVER_SHARE of the way).
   private async companionLunge(onHit: () => void): Promise<void> {
     const sprite = this.companionSprite;
     if (!sprite) return;
     await this.clearTail(sprite);
     this.companionIdle?.pause();
     const home = COMPANION_X;
-    const stands = sprite.texture.key;
-    const pose = (p: PetPose): void => {
-      const key = this.companionPoses?.get(p);
-      if (key) sprite.setTexture(key);
+    const poses = this.companionPoses;
+    // not what it wears: a last tail cut short by a slow frame would leave it in a pose
+    const stands = poses?.stands ?? sprite.texture.key;
+    const wear = (key: string | null | undefined): void => {
+      if (key && sprite.texture.key !== key) sprite.setTexture(key);
     };
-    pose("charge");
+    wear(poses?.back);
     await this.tweenPromise(sprite, { x: home - COMPANION_WINDUP_PX, ease: "Sine.easeOut" }, this.anim(WINDUP_MS, WINDUP_MIN_MS));
     // at the foe's place, which it may still be walking home to (homeX), and
     // is at by the contact
@@ -5659,14 +5661,15 @@ export class BattleScene extends Phaser.Scene {
     // four: its next cell or its reel's end came 3 frames before the bite
     const struck = this.foe;
     if (struck.breath) struck.incoming = true;
-    pose("lunge");
+    wear(poses?.dash);
     await this.tweenPromise(sprite, { x: to, ease: this.dashEase(to - sprite.x, dash) }, dash, this.ghostTrail(sprite));
     struck.incoming = false;
-    pose("attack");
+    wear(poses?.contact);
     onHit();
     await this.wait(this.hitStop(false));
     const back = this.homeMs(home - sprite.x);
-    pose("recover");
+    const recover = poses?.home;
+    const left = sprite.x;
     this.tail(
       sprite,
       this.tweens.add({
@@ -5676,10 +5679,11 @@ export class BattleScene extends Phaser.Scene {
         ease: "Sine.easeInOut",
         onUpdate: (tween) => {
           const d = tween.data[0] as Phaser.Tweens.TweenData;
-          if (d.elapsed >= d.duration * RECOVER_SHARE && sprite.texture.key !== stands) sprite.setTexture(stands);
+          if (Math.abs(sprite.x - left) < POSE_MOVE_PX) return;
+          wear(recover && d.elapsed < d.duration * RECOVER_SHARE ? recover : stands);
         },
         onComplete: () => {
-          if (sprite.texture.key !== stands) sprite.setTexture(stands);
+          wear(stands);
           this.companionIdle?.resume();
         },
       }),
@@ -5737,7 +5741,12 @@ export class BattleScene extends Phaser.Scene {
     if (!sprite) return;
     const foe = this.enemySprite;
     const [x, y] = [sprite.x + COMPANION_SHOT_X, sprite.y];
-    this.tail(sprite, this.tweens.add({ targets: sprite, x: sprite.x + 16, duration: this.anim(90), yoyo: true }), 2 * this.anim(90));
+    // thrown in its blow's picture, worn for the whole hop: half of it is 3
+    // frames at BATTLE SPEED 2
+    const stands = this.companionPoses?.stands ?? sprite.texture.key;
+    if (this.companionPoses) sprite.setTexture(this.companionPoses.contact);
+    const hop = { targets: sprite, x: sprite.x + 16, duration: this.anim(90), yoyo: true, onComplete: () => sprite.setTexture(stands) };
+    this.tail(sprite, this.tweens.add(hop), 2 * this.anim(90));
     // at the foe's place, which it may still be walking home to (homeX)
     const [toX, toY] = [this.homeX(foe), foe.y];
     const shot = loopFx(this, "fx-fireball", x, y, this.anim(30), COMPANION_SCALE).setRotation(Math.atan2(toY - y, toX - x));

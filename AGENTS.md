@@ -1222,8 +1222,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 숨 네 칸은 `idleBob` 의 위상으로 고른다(`breathOf`·`breathWorn`). `idle3` 가 `idle` 과 같은 키로 오면 오를 때 `idle1` 을
     거친다(GOBLIN 은 한 프레임에 10px 튀었다). 나는 종·불꽃·젤리의 네 칸은 숨이 아니니 시트를 받으면 박자를 따로 정한다.
   - 접촉 자리는 칸 폭으로 정해진다(`enemyLunge` 의 `targetX`). 새 시트는 칸 폭과 `attack` 이 뻗는 길이를 같이 본다.
-- 전투의 동료는 맵 그림이고, 맵 시트에 걷기가 있는 종은 `<키>-side` 를 쓴다(`petPicture`, 새 맵 시트의 `idle` 은 정면). 4x3 전투
-  시트가 있는 종은 일격을 `<키>@pet-<자세>`(전투 칸의 절반, `battleHd.ts` 의 `petPoses`)로 친다.
+- 전투의 동료는 맵 그림이고, 맵 시트에 걷기가 있는 종은 `<키>-side` 를 쓴다(`petPicture`, 새 맵 시트의 `idle` 은 정면). 일격은
+  23종 모두 `<키>@pet-<자세>` 로 친다(`battleHd.ts` 의 `petPoses`: 전투 자세를 맵 그림의 크기와 발 줄로 줄여 굽는다). 뒤로 뺄
+  때는 어느 종이든 `charge` 이고(동료는 CHG 가 없다), 그 뒤는 적의 `blowPoses` 를 따른다.
+- 동료 자세의 배율은 절반이고 TROLL KING 만 37/64 다(`foePoses.ts` 의 `PET_SCALE`, 전투 시트만 20/37 로 묶여서). 패커의 전투·맵
+  배율을 종마다 다르게 바꾸면 이 표도 고친다. 전투나 맵 시트가 안 불린 종은 맵 그림 하나로 돌진한다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
   빼기 `charge`) > 순간(`flashPose`: HP 가 줄면 `hurt`, 격노 한 박동 `rage`) > CHG 예고 `charge` > 숨이 내려갈 때 `idle2`.
   쓰러짐·포획·결판이면 원래 그림(`restPose`), 격노 뒤 기본 자세는 그대로다(큰 그림이 그림자·시트와 어긋남).
