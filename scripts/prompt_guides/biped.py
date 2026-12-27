@@ -52,11 +52,12 @@ TURN = np.radians(45)
 
 
 class Turned(Figure):
-    """A figure whose side view is a 3/4 one; `turn` 0 is a profile again."""
+    """A figure whose side view is a 3/4 one, turned by `turn`; 0 is a profile
+    again."""
 
-    def __init__(self, view: str) -> None:
+    def __init__(self, view: str, turn: float = TURN) -> None:
         super().__init__(view)
-        self.turn = float(TURN) if view == "side" else 0.0
+        self.turn = float(turn) if view == "side" else 0.0
 
     def depth(self, p: Joint) -> float:
         if self.view != "side":
@@ -126,8 +127,15 @@ class Build:
     rest: float = 10  # how far back it hangs at rest, from the side
     claws: bool = False
     # how far behind the lifted foot of the weight is from the side, in
-    # `reach`: more where a big fist would hide it
+    # `reach`: more where the big near fist would hide the far one
     trail: float = 0.95
+    # how far its body turns to the viewer from the side, where TURN leaves it
+    # narrower than its design (the legs keep to TURN: their steps are read)
+    turn: float = float(TURN)
+    # the far fist from the side, for a design that hangs both alike: how far
+    # out and how much lower and larger than the slope and the distance of the
+    # picture leave it
+    far: tuple[float, float, float] = (0, 0, 1)
 
 
 # How far down the body is (by `sink`), how far over the leading foot (by
@@ -168,7 +176,7 @@ class Walker:
     holds are put on it by the foe's own function, through `at` and `head`."""
 
     def __init__(self, view: str, m: Moment, b: Build) -> None:
-        self.f, self.view, self.m, self.b = Turned(view), view, m, b
+        self.f, self.view, self.m, self.b = Turned(view, b.turn), view, m, b
         down, over, self.bow, self.up, self.ahead = STANCE[m.phase]
         self.over = over * OUTWARD.get(m.lead, 0)
         self.hips: Joint = (0.0, 0.03 * b.hip * self.over, b.hip - down * b.sink)
@@ -234,13 +242,19 @@ class Walker:
             # from behind clear of the other ankle, from the front under the hem
             sole = (0.24 if side else 0.4 if back else 0.2) * long
             size = 1.0 if side else 0.96 if back else 0.8
-            trail = b.trail if side else 0.95
+            # the near leg is seen whole, so it is not drawn out as far
+            trail = (b.trail if own == "R" else min(b.trail, 1.5)) if side else 0.95
             return Step(-trail * far, 1.25 * track, sole, -58, size)
         if phase == "passing":
             if leads:
                 return Step(-0.05 * far, 0.75 * track)
             if back:
                 return Step(-0.6 * far, 1.35 * track, 0.75 * long, -62, 0.9)
+            if side:
+                # a little ahead of its hip, so that the bones reach it with
+                # the knee bent and still under the hip
+                ahead = self._swung(own) + 0.08 * far
+                return Step(ahead, 1.4 * track, 0.42 * long, -16)
             return Step(0.42 * far, 1.4 * track, 0.5 * long, -16)
         if phase == "alert":
             return Step(1.35 * apart, stance)
@@ -249,6 +263,11 @@ class Walker:
                 return Step(0.5 * b.reach, stance)
             return Step(-min(1.3 * b.reach, 54), stance, toe=-42)
         return Step(apart * side, stance)
+
+    def _swung(self, own: str) -> float:
+        """How far ahead, from the side, the hip of the leg is that goes by the
+        other: the near one comes round with it, or its knee would be behind."""
+        return float(np.sin(TURN)) * self.b.hips * (1.0 if own == "R" else 0.5)
 
     def _low(self, step: Step) -> float:
         """How low on the picture a foot comes."""
@@ -271,17 +290,22 @@ class Walker:
             dark = (phase == "step" and leads == back) or (
                 not leads and phase == ("passing" if back else "weight")
             )
-        # A lifted knee is over the body from the front and on the near side.
-        # From behind its foot is, the leg going up under the body's edge.
-        knee_up = phase == "passing" and not leads and not back
-        over = 40.0 if knee_up and (own == "L" or not side) else -90.0
+        # A lifted knee is over the body from the front. From the side it goes
+        # up under the belly and the skirt as every thigh there does, and from
+        # behind its foot is over the body, the leg under the body's edge.
+        passes = phase == "passing" and not leads
+        knee_up = passes and self.view == "front"
+        over = 40.0 if knee_up else -90.0
         sole = 60.0 if back and not leads and phase in ("weight", "passing") else over
 
         root = (0.0, self.hips[1] + out * b.hips, self.hips[2])
         if side:
             # in profile from here on, the hips where the turned body has them
+            f.turn = float(TURN)
             root = f.profile(root)
             f.turn = 0.0
+            if passes:
+                root = (self._swung(own), root[1], root[2])
         knee = bent(root, ankle, (b.hip - b.foot[2]) / 2 + 2, 1)
         if not side and phase == "weight" and leads:
             # bent, which from here is outward
@@ -309,7 +333,7 @@ class Walker:
             claws=b.claws,
             over=sole + 25,
         )
-        f.turn = float(TURN) if side else 0.0
+        f.turn = b.turn if side else 0.0
 
     # -- the arms
 
@@ -324,9 +348,13 @@ class Walker:
         # not hide the knee that goes by
         swing = by * b.swing - (b.rest if side and own == "L" and not by else 0)
         bend, flare = 16.0 + b.crook * max(by, 0), b.flare
-        if side and own == "L" and m.phase == "weight" and by < 0 and b.trail > 1:
-            # the big fist off the far foot, which is lifted behind it
-            swing, bend = 0, 55
+        if side and own == "L" and by and b.trail > 1:
+            # the big fist off the foot that is behind it: over the far one,
+            # and well ahead of its own
+            if by > 0:
+                bend = 55
+            elif m.phase == "weight":
+                swing, bend = 0, 55
         if m.name == "notice":
             swing, bend, flare = 4, 38, 1.5 * b.flare
         elif m.name == "alert":
@@ -341,21 +369,42 @@ class Walker:
         inward = 0 if side else 1.5 * max(by, 0) * b.fist
         wrist = hung(elbow, swing + bend, b.arm[1], -out * inward)
         dark = own == "R" if side else by < 0 if self.view == "front" else by > 0
-        self._arm(own, (shoulder, elbow, wrist), dark)
+        size = 1.0
+        if side and own == "R":
+            wide, low, size = b.far
+            if m.phase.startswith("alert"):
+                # raised, and ahead of the body as it is: no farther for its size
+                wide, low = -2 * (size - 1) * b.fist, 0
+            elbow = (elbow[0], elbow[1] - wide / 2, elbow[2] - low / 2)
+            wrist = (wrist[0], wrist[1] - wide, wrist[2] - low)
+        self._arm(own, (shoulder, elbow, wrist), dark, size)
         return elbow, wrist, dark
 
-    def _arm(self, own: str, joints: tuple[Joint, Joint, Joint], dark: bool) -> None:
+    def _arm(
+        self,
+        own: str,
+        joints: tuple[Joint, Joint, Joint],
+        dark: bool,
+        size: float = 1,
+    ) -> None:
         # over the body, or behind it and its legs
         over = -130.0 if dark else 45.0
-        self.f.member(own, [*joints], [*self.b.wide], over, dark)
-        self._fist(joints[2], own, dark, over + 8)
+        hand = over + 8
+        if self.f.turn > TURN:
+            # over what hangs from the head too, and the fist over its arm
+            # though so far out it is deeper in the picture
+            over += 25 * (not dark)
+            deep = self.f.depth(joints[1]) - self.f.depth(joints[2])
+            hand = over + 8 + max(deep, 0)
+        self.f.member(own, [*joints], [size * w for w in self.b.wide], over, dark)
+        self._fist(joints[2], own, dark, hand, size)
 
-    def _fist(self, p: Joint, own: str, dark: bool, over: float) -> None:
+    def _fist(self, p: Joint, own: str, dark: bool, over: float, size: float) -> None:
         """A fist: the thumb toward the body from the front and forward from the
         side, the knuckles below; its back alone from behind."""
         f = self.f
         ink = LIMB[own][int(dark)]
-        (x, y), r = f.flat(p), self.b.fist * f.size(p)
+        (x, y), r = f.flat(p), size * self.b.fist * f.size(p)
         # which way on the picture the thumb is
         way = -OUTWARD[own] if self.view == "front" else -1
 
@@ -406,7 +455,8 @@ class Walker:
         for n in range(7):
             x = half * (1 - n / 3)
             rags.append((x, drop * (0.72 if n % 2 else 1)))
-        self.f.plate(top, rags, CLOTH, 2)
+        # over the belly, which leans away from the viewer on the far foot
+        self.f.plate(top, rags, CLOTH, 3)
 
     def ears(
         self,
@@ -570,6 +620,7 @@ ORC = Build(
     swing=33,
     crook=6,
     rest=16,
+    trail=1.4,
 )
 
 
@@ -634,7 +685,10 @@ YETI = Build(
     swing=26,
     flare=13,
     crook=6,
-    rest=24,
+    rest=30,
+    trail=1.7,
+    turn=float(np.radians(55)),
+    far=(16, 12, 1.12),
 )
 
 
@@ -839,7 +893,9 @@ MOSS_GOLEM = Build(
     flare=9,
     crook=-4,
     rest=24,
-    trail=1.75,
+    trail=2.0,
+    turn=float(np.radians(54)),
+    far=(10, 16, 1.2),
 )
 
 
@@ -882,10 +938,31 @@ def ice_golem(view: str, m: Moment) -> Figure:
         far = view == "side" and own == "R"
         elbow, wrist, dark = w.arm(own)
         ink = dim(HORN) if dark else HORN
-        # on the outside of the forearm, up from the wrist
-        spike = (elbow[0] - 8, elbow[1] + out * 23, elbow[2] + 16)
-        root = (wrist[0] - 4, wrist[1] + out * 18, wrist[2] + 10)
-        crystal(w, root, spike, 17, -125 if dark else 60, ink)
+        # On the outside of the forearm, up from the wrist: the back shows one
+        # long one, the other sides a second below it. From the side the near
+        # two are on the arm's rear edge, and the far arm hides its own but for
+        # the tips.
+        x, y, z = wrist
+        tip = (elbow[0] - 8, elbow[1] + out * 23, elbow[2] + 16)
+        edge = -190 if far else -125 if dark else 60
+        if view == "back":
+            crystal(w, (x - 4, y + out * 18, z + 10), tip, 17, edge, ink)
+        elif view == "side" and not far:
+            # rigid on the arm, however it bends
+            up = np.subtract(elbow, wrist) / ICE_GOLEM.arm[1]
+            for ahead, high, long, lie, wide in (
+                (-11, 9, 32, (-0.35, 0, 0.25), 18),
+                (-13, -7, 27, (-0.6, 0, 0.1), 16),
+            ):
+                foot = (x + ahead, y + 12, z + high)
+                end = np.add(foot, long * (up + lie))
+                crystal(w, foot, (end[0], end[1], end[2]), wide, 130 - high / 9, ink)
+        else:
+            y_far = 9 * far
+            tip = (tip[0], tip[1] + out * y_far, tip[2])
+            crystal(w, (x - 6, y + out * 14, z + 18), tip, 18, edge, ink)
+            low = (x - 8, y + out * (25 + y_far), z + 20 + y_far)
+            crystal(w, (x - 8, y + out * 15, z - 8), low, 15, edge + 1, ink)
         for x, y, z, wide in ((-10, 76, 172, 22), (-10, 54, 184, 22)):
             crystal(
                 w,
@@ -934,7 +1011,9 @@ ICE_GOLEM = Build(
     flare=14,
     crook=-4,
     rest=22,
-    trail=1.55,
+    trail=1.6,
+    turn=float(np.radians(49)),
+    far=(8, 14, 1.2),
 )
 
 
