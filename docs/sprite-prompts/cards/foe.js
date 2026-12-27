@@ -8,6 +8,7 @@
     CANVAS,
     NO_EFFECTS,
     background,
+    bodyKept,
     bodyPlan,
     onScreen,
     sheetLine,
@@ -275,12 +276,7 @@
     `IMAGE 2 (attached) is the ${name}'s new ${sheet} sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
   const IMAGE2_GUIDE =
     "IMAGE 2 (attached) is a pose guide in the very same layout, not a character: a grey dummy, the limbs of its own left side blue, those of its own right side orange, a limb behind the body darker. Copy its legs frame by frame: which foot is in front, which is off the ground and how high, how high the body stands on them. Take nothing else from it: not its colours, its thin limbs, its shapes or its smooth lines; the body, its proportions and its limbs' thickness are IMAGE 1's.";
-  // The GOBLIN's first map sheet (2026-12-26, Antigravity's generator) stepped
-  // as asked but in the dummy's build, slim on long legs, and only its stands
-  // in the goblin's own. Said as the hero's cape is (walk.js HERO_CAPE), which
-  // that generator then kept; this line is not tried yet.
-  const BODY_KEPT =
-    "THE BODY IS IMAGE 1's IN ALL 16 FRAMES. The dummy of IMAGE 2 is slimmer and longer in the leg than this character: in rows 1 to 3 the head is as large, the body as wide and the legs as short and as thick as in IMAGE 1 and in row 4, the head's share of the height the same. A walking frame slimmer or longer in the leg than the standing ones is wrong.";
+  const BODY_KEPT = bodyKept(16, "rows 1 to 3", "row 4");
   // Told only to sway, a cape came drawn anew in every frame: so how far.
   const motion = (c, rows, how, more) =>
     `MOTION: the frames of ${rows} are played one after the other: each is a clearly different drawing of the next moment, never the same drawing twice. ${how} The same size, shape and colours in every frame: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}; each keeps the shape and the side it has in the first frame of the row and moves by no more than ${c.body === "jelly" ? 3 : 2} art pixels${more}.` : ""}`;

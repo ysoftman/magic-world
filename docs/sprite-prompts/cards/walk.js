@@ -1,5 +1,5 @@
 // Load order: after common.js. The walk's lines, the hero's two cards and the
-// walking townsfolk's.
+// walking townsfolk's; `walker` makes the walk cards of npcs.js too.
 // "The head comment" in here is cards/common.js's.
 (() => {
   const P = window.SPRITE_PACK;
@@ -19,6 +19,7 @@
     SPACING,
     VILLAGER_MAP,
     background,
+    bodyKept,
     bodyPlan,
     fineness,
     image1Sheet,
@@ -115,8 +116,13 @@
   // first sheet shows one foot alone in most of its rows 1 and 2.
   const skirtLine = (skirt) =>
     `SKIRT: the ${skirt} hides the knees, so the step shows at its hem: both feet are seen under it in every frame of rows 1 and 2, the foot in front with the hem pushed up over it, the lifted foot off the ground. A lifted knee pushes the front of the ${skirt} out a little; its length and its width stay as in column 1.`;
-  const heldLine = (held) =>
-    `HELD: the ${held} stays in the same hand in every frame, clear of the legs; the arm that holds it hardly swings, the other swings as written.`;
+  // `what` it carries, `how`. The hands are the NPCs' (npcs.js), who all hold
+  // theirs on the LEFT of the picture. From the side it is the far hand both
+  // ways, as on their standing sheets: the game mirrors one side for the
+  // other, and there it stands before the body and hides neither the legs nor
+  // the arm that swings.
+  const heldLine = ({ what, how }) =>
+    `HELD: ${what} is in every frame, in one hand all along a row: in row 1 the hand on the LEFT of the picture, in row 2 the hand on the RIGHT, in rows 3 and 4 the FAR hand, before the body on the side it walks to. ${how} Whatever the rows above say of the arm that holds it, that arm keeps its place and only goes up and down with the body; the other swings as written.`;
   const WALK_CHECK =
     "CHECK before finishing, in rows 1 and 2: in columns 2, 3 and 4 one foot carries the body, in columns 5, 6 and 7 the other; no two columns have the same legs; none but column 1 stands with its feet together.";
 
@@ -149,11 +155,28 @@
   const checkNote = (loose) =>
     `받으면 볼 것: (1) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (2) 2열과 7열이 서 있는 그림이 아닌지, (3) 두 발이 다 뜬 칸이 없는지, (4) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (5) ${loose} 모양이 칸마다 튀지 않는지, (6) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (7) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
+  // IMAGE 1 where no walk sheet has the design: a picture of it drawn large
+  // (scripts/sprite-prompt-refs.py). `views`: what it shows, `same`: the parts
+  // to keep, `not`: what of it is not to be copied.
+  const image1Design = ({ views, same, not, more = "" }) =>
+    `IMAGE 1 (attached) is this character's design, drawn large, ${views}. Every one of the 28 frames is this same character in this same design: the same ${same}, the same colours, the same two-head-tall body, drawn as crisp pixel art in the same style. Do not copy its ${not}.${more}`;
+  // What the character wears and the guide's dummy does not, by row. The
+  // hero's card with the design before (2026-12-26, Antigravity's generator):
+  // the steps came as asked at the first try, but the walking frames had no
+  // cape, as the dummy has none. Asked for by row it came in all 28 frames and
+  // changed sides with the legs, until told that it does not.
+  const wornLines = ({ title, who, first, stays, rows }) => [
+    `${title} The dummy of IMAGE 2 wears nothing, ${who} does: every frame wears the whole outfit of IMAGE 1, ${first} first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, ${stays}.`,
+    ...rows.map((row) => `- ${row}`),
+  ];
+
   // Someone who walks about a map as the hero does, the hero's layout, rows
   // and steps. One with a walk sheet in the game (`have`) is drawn again from
-  // its stands (`stands`); one without is asked from the sheet it has
-  // (`ref`, and `image1`, what that picture is), as tall as the guide's
-  // dummy, which stands as tall as the hero's walk sheet (LIKE.walk).
+  // its stands (`stands`); one without from a picture of its one stand (`ref`;
+  // `same`, image1Design's), so what it wears is said by row: `worn`, `what`
+  // is in every frame, the `first` of it in full and the `rows`. It stands as
+  // tall as the guide's dummy, which is as tall as the hero's walk sheet
+  // (LIKE.walk).
   // `group` and `role`: the page's group and what the prompt calls it. `gait`,
   // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines): a
   // villager's where not given.
@@ -163,9 +186,22 @@
     const images = c.have
       ? [IMAGE1_STANDS, IMAGE2_GUIDE]
       : [
-          c.image1 ??
-            "IMAGE 1 (attached) is this character's sprite sheet in the game, standing and facing the camera. Keep its design, its drawing style, its dark outline and its shading, and draw it seen from its four sides, standing and walking.",
+          image1Design({
+            views:
+              "one figure alone, standing, seen from the front and turned a little to the LEFT",
+            same: c.same,
+            not: "pose, its turn or its size",
+            more: " It shows neither a side nor the back: for rows 2, 3 and 4 turn this same design round, the whole body and not the head alone, with every part that is seen from there.",
+          }),
           IMAGE2_GUIDE,
+          bodyKept(28, "columns 2 to 7", "column 1"),
+          ...wornLines({
+            title: `${c.worn.what.toUpperCase()} ARE IN ALL 28 FRAMES AND NEVER CHANGE SIDES WITHIN A ROW.`,
+            who: "this character",
+            first: c.worn.first,
+            stays: `${c.worn.what} stay exactly where they were`,
+            rows: c.worn.rows,
+          }),
           `PIXELS: crisp pixel art, never chunkier than IMAGE 1: the standing character about ${fineness(c.art * 2, like)} art pixels tall, a dark outline about one art pixel wide.`,
         ];
     const sheet = [
@@ -203,7 +239,10 @@
         canvas: CANVAS,
         grid: "7x4",
         height: `${h}px`,
-        game: `맵 ${c.have ? "" : "약 "}${onScreen(h, VILLAGER_MAP)}`,
+        // one without a sheet: as tall as its old grid (`art`: half its px)
+        game: c.have
+          ? `맵 ${onScreen(h, VILLAGER_MAP)}`
+          : `맵 약 ${c.art * 2}px`,
         bg: c.bg,
       },
       sheet,
@@ -265,19 +304,24 @@
   // That sheet is of the hero before it was drawn anew (hero.png,
   // 2026-12-17), so the game does not use it (sheetLooks.ts setWalkDressed)
   // and the card takes the design from hero.png (refs/hero-design.png).
-  const IMAGE1_DESIGN =
-    "IMAGE 1 (attached) is this character's design, drawn large, from three sides: from the front, from behind and from the right side (there in a fighting stance). Every one of the 28 frames is this same character in this same design: the same hair, face, scarf, cape, shoulder plates, coat, red belt, trousers and boots, the same colours, the same two-head-tall body, drawn as crisp pixel art in the same style. Do not copy its poses or its size.";
-  // The card drawn with the design before (2026-12-26, Antigravity's
-  // generator): the steps came as asked at the first try, but the walking
-  // frames had no cape, as the guide's dummy has none. Asked for by row it
-  // came in all 28 frames and changed sides with the legs, until told that it
-  // does not. The new design wears it on both sides of the body.
-  const HERO_CAPE = [
-    "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES. The dummy of IMAGE 2 wears nothing, the hero does: every frame wears the whole outfit of IMAGE 1, the red cape lined in dark navy first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, the cape stays exactly where it was.",
-    "- Row 1: in all seven columns the cape hangs behind the body and shows on BOTH sides of it, a red edge with navy lining left and right of the hips, the same on both sides, as in IMAGE 1's front view.",
-    "- Row 2: in all seven columns the red cape covers the whole back from the scarf to the knees and flares evenly to both sides, as in IMAGE 1's back view. No chest plate or belt is seen on the back.",
-    "- Row 3: in all seven columns the cape hangs from the shoulders behind the back, its tail to the LEFT. Row 4: in all seven columns to the RIGHT.",
-  ];
+  const IMAGE1_DESIGN = image1Design({
+    views:
+      "from three sides: from the front, from behind and from the right side (there in a fighting stance)",
+    same: "hair, face, scarf, cape, shoulder plates, coat, red belt, trousers and boots",
+    not: "poses or its size",
+  });
+  // The new design wears the cape on both sides of the body.
+  const HERO_CAPE = wornLines({
+    title: "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES.",
+    who: "the hero",
+    first: "the red cape lined in dark navy",
+    stays: "the cape stays exactly where it was",
+    rows: [
+      "Row 1: in all seven columns the cape hangs behind the body and shows on BOTH sides of it, a red edge with navy lining left and right of the hips, the same on both sides, as in IMAGE 1's front view.",
+      "Row 2: in all seven columns the red cape covers the whole back from the scarf to the knees and flares evenly to both sides, as in IMAGE 1's back view. No chest plate or belt is seen on the back.",
+      "Row 3: in all seven columns the cape hangs from the shoulders behind the back, its tail to the LEFT. Row 4: in all seven columns to the RIGHT.",
+    ],
+  });
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
@@ -368,5 +412,5 @@
     }),
   ];
 
-  Object.assign(P, { walker, hero, heroWalk, villagers });
+  Object.assign(P, { checkNote, walker, hero, heroWalk, villagers });
 })();

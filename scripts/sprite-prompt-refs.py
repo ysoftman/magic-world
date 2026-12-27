@@ -11,6 +11,10 @@ docs/sprite-prompts/refs/hero-design.png  the hero as it is now, from the front,
     (IMAGE 1 of the hero's walk card). Its walk sheet is of the hero before it
     was drawn anew, and the battle sheet attached whole would lend the walk
     its steps, the same foot in front in all four.
+docs/sprite-prompts/refs/npc-<id>-design.png  an NPC's stand alone, cut from its
+    received row of four (art-src/sheets/npc-<id>.png) at twice its size, on its
+    walk card's background (IMAGE 1 of that card). The row has no side and no
+    back view, and attached whole it would lend the walk its raised hand.
 docs/sprite-prompts/refs/<who>-walk-stands.png  a villager's received walk sheet
     (art-src/sheets, read only) with its first column alone, the character
     standing seen from its four sides (IMAGE 1 of its card). Of its two side
@@ -38,8 +42,9 @@ docs/sprite-prompts/refs/foe-<id>.png  a received foe sheet's `back` and
     would be a model for every step, so it is left out. A generator also takes
     an attached figure's size, so these are drawn at the height the card asks.
 
-Run it again when a walk or foe sheet is received again (the stands are cut
-from it), a card's height or background changes (FOES), or a pose here does.
+Run it again when a walk, foe or NPC sheet is received again (the stands are
+cut from it), a card's height or background changes (FOES, NPCS), or a pose here
+does.
 The guides' poses and the cards' words for them go together: walk.js
 WALK_ROWS, foe.js GAITS.
 
@@ -66,6 +71,29 @@ WALKERS = {
     "farmerWalk": "farmer",
     "fisherWalk": "fisher",
     "travelerWalk": "traveler",
+}
+
+GREEN, BLUE, MAGENTA = "#00FF00", "#0000FF", "#FF00FF"
+# the NPCs who walk (pack-sheets.py `<id>Npc`), by the background their cards ask
+# for (cards/npcs.js `bg`), which is not always the one their sheets came on
+NPCS = {
+    "elder": GREEN,
+    "shop": GREEN,
+    "guard": GREEN,
+    "hunter": MAGENTA,
+    "gambler": GREEN,
+    "arena": GREEN,
+    "blacksmith": GREEN,
+    "peddler": GREEN,
+}
+# What the backgrounds left in those stands (x, y, width and height in sheet
+# px), which drawn large would pass for the design: a dark blob between the
+# GUARD's spear and his belt, taken out, and pink slivers in the GAMBLER's and
+# the PEDDLER's hair, painted over with the hair round them.
+BLOB = {"guard": (133, 537, 18, 32)}
+SLIVERS = {
+    "gambler": [(123, 430, 12, 38), (94, 516, 8, 11), (371, 522, 13, 34)],
+    "peddler": [(123, 369, 8, 11)],
 }
 
 # ---- the guide. Its canvas, rows and columns are the received sheets' own
@@ -694,17 +722,66 @@ def hero_design(pack: ModuleType) -> np.ndarray:
     return out
 
 
+def npc_design(pack: ModuleType, who: str) -> np.ndarray:
+    """An NPC's `idle` alone at twice its size, in the middle of its walk
+    card's background. The canvas is the walk sheet's: a generator takes an
+    attached picture's proportions for its own."""
+    key = f"{who}Npc"
+    spec = pack.SHEETS[key]
+    names: list[str] = spec["names"]
+    rgba = pack.load(
+        pack.SRC / spec["file"],
+        spec.get("despill", 0),
+        KEY_HUE.get(key, spec.get("key_hue", 0)),
+        spec.get("refill", 0),
+    )
+    if who in BLOB:
+        x, y, wide, high = BLOB[who]
+        rgba[y : y + high, x : x + wide, 3] = 0
+    for x, y, wide, high in SLIVERS.get(who, []):
+        # bluer than green, as no brown is, and no outline
+        part = rgba[y : y + high, x : x + wide]
+        pink = (part[..., 2] > part[..., 1] + 0.02) & (part[..., 0] > 0.4)
+        spot = cv2.dilate(pink.astype(np.uint8), np.ones((3, 3), np.uint8))
+        flat = np.round(part[..., :3] * 255).astype(np.uint8)
+        part[..., :3] = cv2.inpaint(flat, spot, 3, cv2.INPAINT_TELEA) / 255.0
+    masks = pack.frames_of(rgba, len(names), spec["cols"])
+    figure = alone(rgba, masks[names.index("idle")], None)
+    figure = figure.repeat(2, axis=0).repeat(2, axis=1)
+    high, wide = figure.shape[:2]
+    out = plain(NPCS[who])
+    lay(out, figure, (WIDTH - wide) // 2, (HEIGHT - high) // 2)
+    return picture(out)
+
+
 def head(ys: np.ndarray, xs: np.ndarray) -> int:
     """The middle column of a figure's head, the top 40% of its px's height."""
     top = ys < ys.min() + (ys.max() - ys.min()) * 0.4
     return round(float(xs[top].mean()))
 
 
+def plain(colour: str) -> np.ndarray:
+    """The canvas in one colour ("#RRGGBB"), RGB 0..1."""
+    out = np.empty((HEIGHT, WIDTH, 3), np.float32)
+    out[:] = np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+    return out
+
+
+def lay(out: np.ndarray, figure: np.ndarray, x: int, y: int) -> None:
+    """A premultiplied figure over the canvas, its top left at (x, y)."""
+    high, wide = figure.shape[:2]
+    under = out[y : y + high, x : x + wide]
+    under[:] = figure[..., :3] + under * (1 - figure[..., 3:])
+
+
+def picture(out: np.ndarray) -> np.ndarray:
+    return np.round(out[..., ::-1] * 255).clip(0, 255).astype(np.uint8)
+
+
 # ---- the foes' stands. By their keys in pack-sheets.py, which are the cards'
 # ids: how tall the card asks the foe to stand (`size.map`) and its sheet's
 # background (`bg`, RGB), in docs/sprite-prompts/cards/ (a variant stands as
 # tall as its kind).
-GREEN, BLUE, MAGENTA = "#00FF00", "#0000FF", "#FF00FF"
 FOES: dict[str, tuple[int, str]] = {
     "king": (160, GREEN),
     "troll": (200, BLUE),
@@ -736,8 +813,9 @@ FOES: dict[str, tuple[int, str]] = {
 # a figure than its mark (the tip of a flame, a claw) stay.
 STUCK = {"wisp": (9, 500), "iceGolem": (7, 50), "fireImp": (3, 30)}
 # pack-sheets.py `key_hue`, for a sheet the game packs without it: FLAME DRAKE's
-# `back` has the background's green, darkened, between the head and the wings
-KEY_HUE = {"flameDrake": 0.1}
+# `back` has the background's green, darkened, between the head and the wings,
+# and the ELDER's hair a few dull green px between its strands
+KEY_HUE = {"flameDrake": 0.1, "elderNpc": 0.1}
 
 
 def foe(pack: ModuleType, key: str) -> np.ndarray:
@@ -758,19 +836,15 @@ def foe(pack: ModuleType, key: str) -> np.ndarray:
         name: alone(rgba, masks[names.index(name)], stuck) for name in ("back", "idle")
     }
     scale = tall / figures["idle"].shape[0]
-    paper = np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
-    out = np.empty((HEIGHT, WIDTH, 3), np.float32)
-    out[:] = paper
+    out = plain(colour)
     for name, col in (("back", 1), ("idle", 2)):
         figure = figures[name]
         high, wide = (max(1, round(n * scale)) for n in figure.shape[:2])
         # premultiplied, so that no colour of a clear px comes into an edge
         small = cv2.resize(figure, (wide, high), interpolation=cv2.INTER_AREA)
         x = round(WIDTH / MAP_COLS * (col + 0.5) - wide / 2)
-        y = MAP_GROUND[-1] - high
-        clear = 1 - small[..., 3:]
-        out[y : y + high, x : x + wide] = small[..., :3] + paper * clear
-    return np.round(out[..., ::-1] * 255).clip(0, 255).astype(np.uint8)
+        lay(out, small, x, MAP_GROUND[-1] - high)
+    return picture(out)
 
 
 def largest(mask: np.ndarray) -> np.ndarray:
@@ -814,6 +888,7 @@ def main() -> None:
     pack = packer()
     pictures = {f"{who}-walk-stands": stands(pack, key) for key, who in WALKERS.items()}
     pictures["hero-design"] = hero_design(pack)
+    pictures |= {f"npc-{who}-design": npc_design(pack, who) for who in NPCS}
     pictures["walk-guide"] = guide()
     pictures |= {f"gait-{body}": gait(body) for body in BODIES}
     pictures |= {f"foe-{key}": foe(pack, key) for key in FOES}

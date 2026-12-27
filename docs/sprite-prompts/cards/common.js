@@ -287,6 +287,15 @@ window.SPRITE_PACK = (() => {
   const NO_EFFECTS =
     "NO EFFECTS: no slash trails, fire, breath, sparks, magic, dust, speed lines, ground shadows, text or watermark.";
 
+  // A guide's dummy lends its build with its steps. The GOBLIN's first map
+  // sheet (2026-12-26, Antigravity's generator) stepped as asked but slim on
+  // long legs, and only its stands in the goblin's own build. Said as the
+  // hero's cape is (walk.js wornLines), which that generator then kept; this
+  // line is not tried yet. `moving`: the frames the guide poses, `stand`: the
+  // ones that stand.
+  const bodyKept = (frames, moving, stand) =>
+    `THE BODY IS IMAGE 1's IN ALL ${frames} FRAMES. The dummy of IMAGE 2 is slimmer and longer in the leg than this character: in ${moving} the head is as large, the body as wide and the legs as short and as thick as in IMAGE 1 and in ${stand}, the head's share of the height the same. A walking frame slimmer or longer in the leg than the standing ones is wrong.`;
+
   // ---- the hero
   const HERO_LOOK =
     "a young two-head-tall chibi fighter: big feathery brown hair, big blue eyes, a red scarf, a red cape lined in dark navy, silver shoulder plates edged in gold, a dark navy coat with gold trim and a short flared skirt over a white chest plate, a red belt with a gold buckle, dark grey-brown trousers, brown boots with gold straps, bare hands (no sword, no shield)";
@@ -331,6 +340,7 @@ window.SPRITE_PACK = (() => {
     SPACING,
     background,
     NO_EFFECTS,
+    bodyKept,
     HERO_LOOK,
     HERO_PLAN,
   };
