@@ -11,7 +11,6 @@
     HERO_PLAN,
     HERO_SHEET,
     HERO_WALK_MAP,
-    HERO_WALK_SHEET,
     LIKE,
     MAP,
     NO_EFFECTS,
@@ -263,28 +262,34 @@
   // second, 60px of ground a step at the walk's 12 pictures a second, and the
   // widest stride of the sheet in the game is 28px from toe to heel. (A
   // villager's step covers 12.)
-  // Drawn with this card (2026-12-26, Antigravity's generator): the steps came
-  // as asked at the first try, but the walking frames had no cape, as the
-  // guide's dummy has none. Asked for by row it came in all 28 frames, and
-  // changed sides with the legs, until told that it does not (HERO_CAPE).
+  // That sheet is of the hero before it was drawn anew (hero.png,
+  // 2026-12-17), so the game does not use it (sheetLooks.ts setWalkDressed)
+  // and the card takes the design from hero.png (refs/hero-design.png).
+  const IMAGE1_DESIGN =
+    "IMAGE 1 (attached) is this character's design, drawn large, from three sides: from the front, from behind and from the right side (there in a fighting stance). Every one of the 28 frames is this same character in this same design: the same hair, face, scarf, cape, shoulder plates, coat, red belt, trousers and boots, the same colours, the same two-head-tall body, drawn as crisp pixel art in the same style. Do not copy its poses or its size.";
+  // The card drawn with the design before (2026-12-26, Antigravity's
+  // generator): the steps came as asked at the first try, but the walking
+  // frames had no cape, as the guide's dummy has none. Asked for by row it
+  // came in all 28 frames and changed sides with the legs, until told that it
+  // does not. The new design wears it on both sides of the body.
   const HERO_CAPE = [
-    "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES. The dummy of IMAGE 2 wears nothing, the hero does: every walking frame wears the whole outfit of column 1 of its own row, the red cape lined in dark navy first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, the cape stays exactly where it was.",
-    "- Row 1: in all seven columns the cape's tail is out to the RIGHT of the body, the same shape as in column 1; nothing of the cape shows to the left of the body.",
-    "- Row 2: in all seven columns the red cape covers the whole back from the scarf to the knees, the same shape as in column 1: its left edge falls straight down, its tail flares to the RIGHT. No armour plate, chest plate or belt is seen on the back.",
-    "- Row 3: in all seven columns the cape's tail is to the LEFT. Row 4: in all seven columns to the RIGHT.",
+    "THE CAPE IS IN ALL 28 FRAMES AND NEVER CHANGES SIDES. The dummy of IMAGE 2 wears nothing, the hero does: every frame wears the whole outfit of IMAGE 1, the red cape lined in dark navy first of all. Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the arms and legs swap, the cape stays exactly where it was.",
+    "- Row 1: in all seven columns the cape hangs behind the body and shows on BOTH sides of it, a red edge with navy lining left and right of the hips, the same on both sides, as in IMAGE 1's front view.",
+    "- Row 2: in all seven columns the red cape covers the whole back from the scarf to the knees and flares evenly to both sides, as in IMAGE 1's back view. No chest plate or belt is seen on the back.",
+    "- Row 3: in all seven columns the cape hangs from the shoulders behind the back, its tail to the LEFT. Row 4: in all seven columns to the RIGHT.",
   ];
   const heroWalk = {
     id: "hero-walk",
     group: "주인공",
     ko: "주인공 (맵 걷기 4방향)",
     en: "HERO",
-    ref: `${REFS}hero-walk-stands.png`,
-    refLabel: STANDS_LABEL,
+    ref: `${REFS}hero-design.png`,
+    refLabel: "지금 주인공의 앞·뒤·옆(디자인 기준)",
     style: GUIDE,
     styleLabel: GUIDE_LABEL,
-    have: HERO_WALK_SHEET,
+    have: HERO_SHEET,
     redo: true,
-    note: `${REDO_NOTE} 아래로 걸을 때는 2열이 거의 서 있는 그림이고, 두 발이 다 뜬 칸이 있고, 망토가 한쪽에서 양쪽으로 튀는 것까지 겹쳐 더 어색했습니다. 걸음이 빠른 주인공만 보폭이 크고 무릎이 높은 걸음을 요청합니다. 지난번에는 서 있는 키 약 200px 로 와서 맵 5/14(71px)로 넣었고, 4행이 옆모습으로 와서 3행을 뒤집어 썼습니다. ${checkNote("망토·스카프·머리")}`,
+    note: `지금 디자인의 걷기 시트가 없어 새로 뽑습니다. 게임은 전투 시트(hero.png)의 앞·뒤 칸을 목 아래만 좌우로 뒤집어 두 걸음으로 쓰고, 옆은 달리기 칸으로 걷습니다. 그림 1 은 그 시트에서 앞·뒤·옆 한 칸씩을 크게 뽑은 것이고, 그림 2 는 걸음 자세 안내입니다. 전투 시트를 통째로 첨부하면 네 칸 모두 같은 발을 내민 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 옛 디자인의 걷기 시트(hero-walk.png)도 첨부하지 않습니다. 걸음과 망토 문구는 옛 디자인으로 뽑아 통한 것이고, 지금 디자인으로는 아직 뽑아 보지 않았습니다. 받으면 art-src/sheets/hero-walk.png 를 바꾸고 게임이 걷기 시트를 쓰게 켭니다(sheetLooks.ts 의 setWalkDressed). ${checkNote("망토·스카프·머리")}`,
     frames: WALK_FRAMES,
     smeta: {
       canvas: CANVAS,
@@ -295,15 +300,15 @@
     },
     sheet: [
       `Pixel-art sprite sheet of ONE game character: the HERO walking on a map in its four directions, ${HERO_LOOK}.`,
-      IMAGE1_STANDS,
+      IMAGE1_DESIGN,
       IMAGE2_GUIDE,
       ...HERO_CAPE,
-      `PIXELS: crisp pixel art as fine as IMAGE 1, never chunkier: the standing hero about ${LIKE.walk.fine} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
+      `PIXELS: crisp fine pixel art: the standing hero about ${LIKE.walk.fine} art pixels tall, a dark outline about one art pixel wide and as thick in every row.`,
       bodyPlan(HERO_PLAN),
       ...walkLines({
         who: "the hero",
         h: LIKE.walk.h,
-        beside: AS_IMAGE1,
+        beside: "as tall as the standing dummy in IMAGE 2",
         bg: "#00FF00",
         gait: "a brisk, springy walk with long steps and the knees lifted well up",
         sway: "The hair, the scarf's tail and the cape",

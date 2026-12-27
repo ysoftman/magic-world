@@ -6,7 +6,12 @@
 docs/sprite-prompts/refs/walk-guide.png  the pose guide (IMAGE 2 of every walk
     card, docs/sprite-prompts/cards/walk.js): a grey dummy on the walk sheets'
     own layout, its left limbs blue and its right limbs orange
-docs/sprite-prompts/refs/<who>-walk-stands.png  a received walk sheet
+docs/sprite-prompts/refs/hero-design.png  the hero as it is now, from the front,
+    from behind and from the side, cut from its battle sheet at twice its size
+    (IMAGE 1 of the hero's walk card). Its walk sheet is of the hero before it
+    was drawn anew, and the battle sheet attached whole would lend the walk
+    its steps, the same foot in front in all four.
+docs/sprite-prompts/refs/<who>-walk-stands.png  a villager's received walk sheet
     (art-src/sheets, read only) with its first column alone, the character
     standing seen from its four sides (IMAGE 1 of its card). Of its two side
     rows the one the game does not pack (pack-sheets.py `only`: it came in
@@ -58,7 +63,6 @@ OUT = ROOT / "docs" / "sprite-prompts" / "refs"
 
 # the walk sheets (pack-sheets.py SHEETS) and their files' names here
 WALKERS = {
-    "heroWalk": "hero",
     "farmerWalk": "farmer",
     "fisherWalk": "fisher",
     "travelerWalk": "traveler",
@@ -667,6 +671,29 @@ def stands(pack: ModuleType, key: str) -> np.ndarray:
     return out
 
 
+def hero_design(pack: ModuleType) -> np.ndarray:
+    """The hero's battle sheet's frame toward the camera, the one away from
+    it and its guard to the right, side by side at twice their size."""
+    spec = pack.SHEETS["hero"]
+    sheet = cv2.imread(str(pack.SRC / spec["file"]))
+    if sheet is None:
+        sys.exit(f"cannot read {spec['file']}")
+    names: list[str] = spec["names"]
+    rgba = pack.load(pack.SRC / spec["file"], spec.get("despill", 0))
+    masks = pack.frames_of(rgba, len(names), spec["cols"])
+    out = np.empty((HEIGHT, WIDTH, 3), np.uint8)
+    out[:] = (0, 255, 0)
+    for i, name in enumerate(("down0", "up0", "atk6")):
+        ys, xs = np.where(masks[names.index(name)])
+        cut = np.s_[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1]
+        figure = sheet[cut].repeat(2, axis=0).repeat(2, axis=1)
+        solid = masks[names.index(name)][cut].repeat(2, axis=0).repeat(2, axis=1)
+        h, w = solid.shape
+        x, y = WIDTH * (2 * i + 1) // 6 - w // 2, 740 - h
+        out[y : y + h, x : x + w][solid] = figure[solid]
+    return out
+
+
 def head(ys: np.ndarray, xs: np.ndarray) -> int:
     """The middle column of a figure's head, the top 40% of its px's height."""
     top = ys < ys.min() + (ys.max() - ys.min()) * 0.4
@@ -786,6 +813,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     pack = packer()
     pictures = {f"{who}-walk-stands": stands(pack, key) for key, who in WALKERS.items()}
+    pictures["hero-design"] = hero_design(pack)
     pictures["walk-guide"] = guide()
     pictures |= {f"gait-{body}": gait(body) for body in BODIES}
     pictures |= {f"foe-{key}": foe(pack, key) for key in FOES}

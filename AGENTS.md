@@ -686,7 +686,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     픽셀 수로 적는다.
   - 좌우는 화면 기준(LEFT/RIGHT, 옆모습은 near/far)으로 적는다: "left hand"·"left foot" 은 행마다 다르게 그려져 왔다.
   - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 그림만
-    남긴 것(`<who>-walk-stands.png`, `foe-<id>.png`)과 걸음 자세 안내(`walk-guide.png`, 다리로 걷는 종의 `gait-<body>.png`).
+    남긴 것(`<who>-walk-stands.png`, `foe-<id>.png`, 주인공은 `hero.png` 에서 뽑은 `hero-design.png`)과 걸음 자세 안내(`walk-guide.png`, 다리로 걷는 종의 `gait-<body>.png`).
     `scripts/sprite-prompt-refs.py` 가 만드니 시트를 새로 받으면 다시 돌리고, 안내 그림의 자세를 바꾸면 `cards/walk.js` 의
     `WALK_ROWS`·`cards/foe.js` 의 `GAITS` 도 같이 고친다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
   - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 4x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 이동

@@ -289,7 +289,7 @@ window.SPRITE_PACK = (() => {
 
   // ---- the hero
   const HERO_LOOK =
-    "a young two-head-tall chibi fighter: big spiky brown hair, big blue eyes, a red scarf, a red cape lined in dark navy, blue-grey segmented armour with gold trim over a white chest plate, brown boots with gold cuffs, bare fists (no sword, no shield)";
+    "a young two-head-tall chibi fighter: big feathery brown hair, big blue eyes, a red scarf, a red cape lined in dark navy, silver shoulder plates edged in gold, a dark navy coat with gold trim and a short flared skirt over a white chest plate, a red belt with a gold buckle, dark grey-brown trousers, brown boots with gold straps, bare hands (no sword, no shield)";
   const HERO_PLAN =
     "A two-head-tall chibi: the head about half the height, short body and legs.";
 
