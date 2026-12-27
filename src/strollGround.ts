@@ -193,8 +193,11 @@ export function leavesWay(level: readonly (readonly number[])[], cells: Readonly
 // lies east of him and the slimes' ring a tile west, and half way there his
 // picture still ends where a slime's at its box's edge begins.
 const PACES = [1, 0.5];
-const GROUNDS: Readonly<Record<PeddlerRegion, { build: () => number[][]; zones: readonly MonsterZone[] }>> = {
-  dungeon: { build: buildDungeon, zones: DUNGEON_ZONES },
+// `west`: never east of his spot. In the cave's view on the way in, on touch,
+// his tag there ends 1px short of the menu column's discs (TouchControls), and
+// a step east put it under them and off the screen's edge.
+const GROUNDS: Readonly<Record<PeddlerRegion, { build: () => number[][]; zones: readonly MonsterZone[]; west?: boolean }>> = {
+  dungeon: { build: buildDungeon, zones: DUNGEON_ZONES, west: true },
   forest: { build: buildForest, zones: FOREST_ZONES },
   snow: { build: buildSnow, zones: SNOW_ZONES },
   volcano: { build: buildVolcano, zones: VOLCANO_ZONES },
@@ -207,10 +210,11 @@ const GROUNDS: Readonly<Record<PeddlerRegion, { build: () => number[][]; zones: 
  * still get by everywhere with him stopped half way.
  */
 export function pacing(region: PeddlerRegion, home: { x: number; y: number }, sideways: boolean): Route[] {
-  const { build, zones } = GROUNDS[region];
+  const { build, zones, west } = GROUNDS[region];
   const level = build();
   const [tx, ty] = [Math.floor(home.x / TILE), Math.floor(home.y / TILE)];
-  const open = (x: number, y: number): boolean => keeperStands(x, y, home, { level, avoid: [], zones, labels: [] });
+  const open = (x: number, y: number): boolean =>
+    !(west && x > home.x) && keeperStands(x, y, home, { level, avoid: [], zones, labels: [] });
   const ways = PACES.map((pace) =>
     strollRoutes(
       ({ dx, dy }) =>

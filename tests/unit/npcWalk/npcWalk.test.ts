@@ -132,7 +132,9 @@ describe("where a keeper may stroll", () => {
   });
 
   test("the PEDDLER paces in every field, half a tile in the volcano", () => {
-    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, true))).toEqual(["-1,0", "1,0"]);
+    // not east in the cave: his tag went under the touch menu on the way in
+    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, true))).toEqual(["-1,0"]);
+    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1"]);
     expect(ends(pacing("forest", FOREST_PEDDLER_POS, true))).toEqual(["-1,0", "1,0"]);
     expect(ends(pacing("snow", SNOW_PEDDLER_POS, true))).toEqual(["-1,0"]);
     expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS, true))).toEqual(["-0.5,0"]);
