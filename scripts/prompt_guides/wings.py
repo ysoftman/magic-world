@@ -243,7 +243,16 @@ def across(outline: Outline, u: float) -> Point:
     return min(at), max(at)
 
 
-def blade(f: Figure, own: str, root: Joint, b: Blade, pose: Stiff, small: bool) -> None:
+def blade(
+    f: Figure,
+    own: str,
+    root: Joint,
+    b: Blade,
+    pose: Stiff,
+    small: bool,
+    lap: int = -1,
+) -> None:
+    """`lap`: whether the small wing is behind the large (-1) or before it (1)."""
     way, far = way_of(f.view, own), is_far(f.view, own)
     angle = pose.small if small else pose.large
     # as in `skin_wing`
@@ -292,7 +301,7 @@ def blade(f: Figure, own: str, root: Joint, b: Blade, pose: Stiff, small: bool) 
                 ]
                 d.shape([on(u, b.spot[1] + v) for u, v in ring], ink, 0)
 
-    f.paint(layer(f.view, own) - (1 if small else 0), draw)
+    f.paint(layer(f.view, own) + (lap if small else 0), draw)
 
 
 # ---- the bodies
@@ -365,12 +374,16 @@ def bat(view: str, m: Moment) -> Figure:
         heel = on((-26.0 if aside else -8.0, out * 14.0, 58.0 if aside else 53.0))
         skin_wing(f, own, root, heel, pose)
 
-        # an ear: a point, its hollow toward the front
+        # an ear: a point, its hollow toward the front; the far one ahead of the
+        # near one and narrower, its foot still inside the head
         x, y, z = head
-        far_off = -4.0 if far else 0.0
-        base = (x - 2 + far_off * 2, y + out * 13.0, z + 12)
-        tip = (x - 9 + far_off * 2, y + out * 23.0, z + 47)
-        sides = [(base[0] + a, base[1] + out * b, base[2] + c) for a, b, c in EAR_FOOT]
+        ahead_by, broad = (15.0, 0.7) if far else (0.0, 1.0)
+        base = (x - 2 + ahead_by, y + out * 13.0, z + (9 if far else 12))
+        tip = (x - 9 + ahead_by, y + out * 23.0, z + 47)
+        sides = [
+            (base[0] + broad * a, base[1] + out * b, base[2] + c)
+            for a, b, c in EAR_FOOT
+        ]
         shown = [sides[0], tip, sides[1]]
         over = 0 if view != "side" else (16 if own == "L" else 4)
         f.shape(shown, dim(EAR, 0.86) if far else EAR, over - out * 16 * aside)
@@ -451,8 +464,10 @@ WASP_AHEAD = {
     "stand": Stiff(-14, -50),
     "1": Stiff(64, 20),
     "2": Stiff(6, -32),
-    "3": Stiff(-54, -80),
-    "4": Stiff(-36, -62, 0.42, 0.88),
+    # no lower: the legs, which hang over the wings from the front, hid the small
+    # pair at -80 and -62
+    "3": Stiff(-48, -66),
+    "4": Stiff(-30, -50, 0.42, 0.88),
     "5": Stiff(4, -28, 0.42, 0.74),
     "6": Stiff(36, -2, 0.74, 0.92),
     "breath": Stiff(-24, -60),
@@ -513,7 +528,8 @@ def wasp(view: str, m: Moment, k: Stinger = WASP) -> Figure:
         out, far = OUTWARD[own], is_far(view, own)
         root = on((-6.0, out * 13.0, 122.0))
         for b, small in zip(reversed(k.wings), (True, False), strict=True):
-            blade(f, own, root, b, pose, small)
+            # the small pair is on the belly's side of the large
+            blade(f, own, root, b, pose, small, 1 if view == "front" else -1)
 
         x, y, z = head
         back = 9.0 if far else 0.0
