@@ -26,7 +26,7 @@ import waspUrl from "./assets/sheets/wasp.png";
 import wispUrl from "./assets/sheets/wisp.png";
 import wolfUrl from "./assets/sheets/wolf.png";
 import yetiUrl from "./assets/sheets/yeti.png";
-import { ART_PX, readableCanvas } from "./pixelart";
+import { ART_PX, readableCanvas, texelsOf } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
 // PNG cell (scripts/pack-sheets.py cuts them out of art-src/sheets and sets
@@ -131,13 +131,21 @@ const FIELD_WALKS: FieldWalks = {
   side: { sheet: WALK_SHEET, frames: STEPS.map((i) => `right${i}`), rate: 12, idle: "right0" },
 };
 // Where the walk sheet did not load, or cannot wear the looks
-// (walkDressed): the first sheet's own walks, down and up barely moving the
-// legs (the one up is three frames, the middle one between the two steps).
+// (walkDressed): the first sheet's own walks. That sheet steps with the same
+// foot in all four of its frames down and in two of its three up, so the
+// hero hopped along on it: here the second step is the first's with the
+// body turned under the head (TURNED), the feet, the arms and the cape's
+// sway on the other side.
+const TURNED = "~";
 const FIRST_WALKS: FieldWalks = {
-  down: { sheet: FIELD_SHEET, frames: ["down0", "down1", "down2", "down3"], rate: 8, idle: "down0" },
-  up: { sheet: FIELD_SHEET, frames: ["up0", "up1", "up0", "up2"], rate: 8, idle: "up0" },
+  down: { sheet: FIELD_SHEET, frames: ["down0", "down3", `down0${TURNED}`, `down3${TURNED}`], rate: 8, idle: "down0" },
+  up: { sheet: FIELD_SHEET, frames: ["up0", "up1", `up0${TURNED}`, `up1${TURNED}`], rate: 8, idle: "up0" },
   side: { sheet: FIELD_SHEET, frames: ["run0", "run1", "run2", "run3", "run4", "run5", "run6"], rate: 12, idle: "atk0" },
 };
+// The row of a "heroField" cell the body is turned from: the scarf, under
+// the chin and the ears, where the two halves' outlines meet within a px in
+// all four frames (from 42 to 48 of 100).
+const NECK_ROW = 46;
 // the walks the map hero has: set when its frames bake (bakeFieldHero)
 let fieldWalks: FieldWalks = FIELD_WALKS;
 // Whether the walk sheet's frames take a look as the first sheet's do
@@ -289,6 +297,55 @@ function centred(frame: HTMLCanvasElement, w: number, h: number): HTMLCanvasElem
   return canvas;
 }
 
+// `frame` moved sideways so its head (the top 40% of the figure) is over the
+// canvas's middle. The first sheet's frames down and up are packed on their
+// feet, and its heads went 5px from side to side between two steps up.
+function headCentred(frame: HTMLCanvasElement): HTMLCanvasElement {
+  const { width: w, height: h } = frame;
+  const data = texelsOf(frame, 0, 0, w, h);
+  if (!data) return frame;
+  const solid = (i: number): boolean => data[i * 4 + 3] >= 128;
+  let top = -1;
+  let foot = -1;
+  for (let i = 0; i < w * h; i++) {
+    if (!solid(i)) continue;
+    foot = Math.floor(i / w);
+    if (top < 0) top = foot;
+  }
+  let sum = 0;
+  let count = 0;
+  for (let i = Math.max(0, top) * w; i < (top + Math.floor((foot - top + 1) * 0.4)) * w; i++) {
+    if (!solid(i)) continue;
+    sum += (i % w) + 0.5;
+    count++;
+  }
+  const dx = count ? Math.round(w / 2 - sum / count) : 0;
+  if (!dx) return frame;
+  const canvas = readableCanvas(w, h);
+  canvas.getContext("2d")?.drawImage(frame, dx, 0);
+  return canvas;
+}
+
+// `frame` with what is under its neck mirrored left to right, the head as it is
+function turnedBody(frame: HTMLCanvasElement): HTMLCanvasElement {
+  const { width: w, height: h } = frame;
+  const canvas = readableCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  ctx?.drawImage(frame, 0, 0, w, NECK_ROW, 0, 0, w, NECK_ROW);
+  ctx?.drawImage(mirrored(frame), 0, NECK_ROW, w, h - NECK_ROW, 0, NECK_ROW, w, h - NECK_ROW);
+  return canvas;
+}
+
+// A frame of the map hero's walk `way` as its walk names it (FieldWalks),
+// or null where the sheet has none.
+function walkFrame(scene: Phaser.Scene, sheet: string, way: string, name: string): HTMLCanvasElement | null {
+  const turned = name.endsWith(TURNED);
+  const frame = frameOf(scene, sheet, turned ? name.slice(0, -TURNED.length) : name);
+  if (!frame || sheet !== FIELD_SHEET || way === "side") return frame;
+  const straight = headCentred(frame);
+  return turned ? turnedBody(straight) : straight;
+}
+
 // The map hero's frames, a texture each as they are and, of the side's, one
 // mirrored: those its walks show (fieldWalks), the walk sheet's where it
 // loaded and the first sheet's without it.
@@ -313,7 +370,7 @@ function bakeFieldHero(scene: Phaser.Scene): void {
   const [w, h] = [0, 1].map((side) => Math.max(...cells.map((cell) => cell[side])));
   for (const [way, walk] of Object.entries(fieldWalks)) {
     for (const name of new Set([...walk.frames, walk.idle])) {
-      const frame = frameOf(scene, walk.sheet, name);
+      const frame = walkFrame(scene, walk.sheet, way, name);
       if (!frame) continue;
       const cell = centred(frame, w, h);
       put(scene, fieldKey(walk.sheet, "right", name), cell);

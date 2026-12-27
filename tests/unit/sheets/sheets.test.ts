@@ -37,6 +37,12 @@ class FakeContext {
     const [sx, sy, w, h, dx, dy] = at.length === 2 ? [0, 0, image.width, image.height, ...at] : at;
     this.#paint(dx, dy, w, h, (i, j) => image.pixel(sx + i, sy + j));
   }
+  // the alpha alone: solid where a pixel has a number
+  getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray } {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i++) data[i * 4 + 3] = this.#canvas.pixel(x + (i % w), y + Math.floor(i / w)) ? 255 : 0;
+    return { data };
+  }
   #paint(x: number, y: number, w: number, h: number, of: (i: number, j: number) => number): void {
     const { sx, sy, x: ox, y: oy } = this.#at;
     for (let j = 0; j < h; j++) {
@@ -72,13 +78,19 @@ function fakeTexture(canvas: FakeCanvas) {
   return { width, height, canvas, context: canvas.getContext(), refresh: () => {}, getSourceImage: () => canvas };
 }
 
-// a scene whose one loaded sheet is the hero's first at the maps' size, no two of its pixels alike
-function sceneWithHeroField() {
+// a scene whose one loaded sheet is the hero's first at the maps' size, no
+// two of its pixels alike, those `solid` has at (x, y) of a frame's cell
+function sceneWithHeroField(solid: (frame: string, x: number, y: number) => boolean = () => true) {
   const { cell, cols, frames } = packed.heroField;
   const sheet = new FakeCanvas();
   sheet.width = cols * cell[0];
   sheet.height = Math.ceil(frames.length / cols) * cell[1];
-  for (let y = 0; y < sheet.height; y++) for (let x = 0; x < sheet.width; x++) sheet.set(x, y, 1 + y * sheet.width + x);
+  for (let y = 0; y < sheet.height; y++) {
+    for (let x = 0; x < sheet.width; x++) {
+      const frame = frames[Math.floor(y / cell[1]) * cols + Math.floor(x / cell[0])] ?? "";
+      if (solid(frame, x % cell[0], y % cell[1])) sheet.set(x, y, 1 + y * sheet.width + x);
+    }
+  }
 
   const made = new Map([[sourceKey("heroField"), fakeTexture(sheet)]]);
   const textures = {
@@ -105,15 +117,25 @@ function notMirrored(made: ReadonlyMap<string, { canvas: FakeCanvas }>): string[
   });
 }
 
-describe("the map hero's side frames", () => {
-  const own = Object.getOwnPropertyDescriptor(globalThis, "document");
+// the browser's canvas, for the time of a suite
+function withFakeCanvas(): void {
+  const names = ["document", "HTMLCanvasElement"] as const;
+  const own = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
   beforeAll(() => {
     Object.defineProperty(globalThis, "document", { value: { createElement: () => new FakeCanvas() }, configurable: true });
+    Object.defineProperty(globalThis, "HTMLCanvasElement", { value: FakeCanvas, configurable: true });
   });
   afterAll(() => {
-    if (own) Object.defineProperty(globalThis, "document", own);
-    else Reflect.deleteProperty(globalThis, "document");
+    for (const [at, name] of names.entries()) {
+      const was = own[at];
+      if (was) Object.defineProperty(globalThis, name, was);
+      else Reflect.deleteProperty(globalThis, name);
+    }
   });
+}
+
+describe("the map hero's side frames", () => {
+  withFakeCanvas();
 
   test("the left's are the right's mirrored", () => {
     const { scene, made } = sceneWithHeroField();
@@ -129,5 +151,45 @@ describe("the map hero's side frames", () => {
     bakeHeroSheets(scene);
     for (const [at, key] of sideKeys("left").entries()) expect(made.get(key) === first[at]).toBe(true);
     expect(notMirrored(made)).toEqual([]);
+  });
+});
+
+// The first sheet steps with one foot down and in two of its three frames up:
+// the second step is the first with the body turned under the head.
+describe("the map hero's walks down and up on its first sheet", () => {
+  withFakeCanvas();
+
+  for (const way of ["down", "up"] as const) {
+    test(`${way}: the second step is the first, its body mirrored under the same head`, () => {
+      const { scene, made } = sceneWithHeroField();
+      bakeHeroSheets(scene);
+      const { frames } = fieldHeroWalk(way);
+      expect(frames).toHaveLength(4);
+      for (const at of [0, 1]) {
+        const [first, second] = [made.get(frames[at])?.canvas, made.get(frames[at + 2])?.canvas];
+        if (!first || !second) throw new Error(`${frames[at]} or ${frames[at + 2]} is not baked`);
+        const { width, height } = first;
+        // rows as the first has them, then rows mirrored, and nothing else
+        const same = (y: number): boolean => [...Array(width).keys()].every((x) => second.pixel(x, y) === first.pixel(x, y));
+        const turned = (y: number): boolean => [...Array(width).keys()].every((x) => second.pixel(x, y) === first.pixel(width - 1 - x, y));
+        const neck = [...Array(height).keys()].findIndex((y) => !same(y));
+        expect(neck).toBeGreaterThan(height * 0.4);
+        expect(neck).toBeLessThan(height * 0.5);
+        expect([...Array(height).keys()].slice(neck).every(turned)).toBe(true);
+      }
+    });
+  }
+
+  test("every frame's head is over the middle, wherever the sheet has it", () => {
+    // a figure 20 wide, further left in up0 than in up1
+    const left = (frame: string): number => (frame === "up0" ? 22 : 31);
+    const { scene, made } = sceneWithHeroField((frame, x, y) => y >= 10 && y < 80 && x >= left(frame) && x < left(frame) + 20);
+    bakeHeroSheets(scene);
+    for (const key of [...fieldHeroWalk("up").frames, fieldHeroIdle("up")]) {
+      const canvas = made.get(key)?.canvas;
+      if (!canvas) throw new Error(`${key} is not baked`);
+      const solid = [...Array(canvas.width).keys()].filter((x) => canvas.pixel(x, 20));
+      expect([solid[0], solid.length]).toEqual([canvas.width / 2 - 10, 20]);
+    }
   });
 });
