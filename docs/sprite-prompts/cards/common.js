@@ -293,8 +293,9 @@ window.SPRITE_PACK = (() => {
   // and the BLACKSMITH, asked on green, came on magenta, and the key took
   // part of the GAMBLER's violet eyes, near it (pack-sheets.py `refill` takes
   // them back).
-  const background = (bg) =>
-    `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. Every gap inside a figure (between its wings, between its legs, under an arm) is that same flat ${bg} right up to the outline, never a darker or mixed shade of it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
+  // `gaps`: where a figure of the card's kind has them.
+  const background = (bg, gaps = "between its legs, under an arm") =>
+    `BACKGROUND: one flat colour ${bg} everywhere outside the figures, the top-left corner included: no gradient, texture, floor, shadow, frame or vignette, and nothing on the character in that colour or close to it. Every gap inside a figure (${gaps}) is that same flat ${bg} right up to the outline, never a darker or mixed shade of it. A truly transparent background (real alpha, not a drawn checkerboard) works as well.`;
   const NO_EFFECTS =
     "NO EFFECTS: no slash trails, fire, breath, sparks, magic, dust, speed lines, ground shadows, text or watermark.";
 

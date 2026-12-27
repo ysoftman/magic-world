@@ -146,7 +146,9 @@
     "; the background shows between the two feet, a foot's length or more";
   // The arms go against the legs. Of one who holds something the other arm
   // alone is told of, by row (the hand it holds with: heldLine), and no line
-  // has to take back what these say of both.
+  // has to take back what these say of both. From behind a hand swung back would
+  // lie on the cape that covers the back, so it is told out past its edge
+  // (`cape`: what covers it, a word).
   const FREE = { front: "RIGHT", back: "LEFT", side: "NEAR" };
   const SWING = {
     front: {
@@ -155,7 +157,8 @@
     },
     back: {
       fore: (x) => `the ${x} arm forward, mostly hidden by the body`,
-      aft: (x) => `The ${x} hand swung back toward the viewer`,
+      aft: (x, cape) =>
+        `The ${x} hand swung back toward the viewer${cape ? `, just past the ${cape}'s edge` : ""}`,
     },
     side: {
       fore: (x) => `The ${x} arm forward`,
@@ -163,29 +166,29 @@
     },
   };
   const capital = (s) => s[0].toUpperCase() + s.slice(1);
-  function arms(view, held) {
+  function arms(view, held, cape) {
     const free = FREE[view];
     const { fore, aft } = SWING[view];
     return {
       stand: held ? `the ${free} arm hanging` : "the arms hanging",
       step: (a, b) =>
         held
-          ? `${capital(free === a ? aft(a) : fore(b))}.`
+          ? `${capital(free === a ? aft(a, cape) : fore(b))}.`
           : view === "back"
-            ? `${aft(a)}, ${fore(b)}.`
+            ? `${aft(a, cape)}, ${fore(b)}.`
             : `${fore(b)}, ${aft(a)}.`,
       weight: held
-        ? `the ${free} arm swinging back toward the side`
-        : "the arms swinging back toward the sides",
+        ? `the ${free} arm returning to the side`
+        : "the arms returning to the sides",
       passing: held ? `the ${free} arm at the side` : "both arms at the sides",
     };
   }
   const LOW = (arm) => `The body at its lowest, ${arm}.`;
   const HIGH = (arm) => `The body at its highest, ${arm}.`;
   // A row's columns from `from` on: three with `a` in front
-  const stepOf = (view, held, from, a, b, opening = ["", "", ""]) => {
+  const stepOf = (view, held, from, a, b, opening = ["", "", ""], cape) => {
     const legs = LEGS[view];
-    const arm = arms(view, held);
+    const arm = arms(view, held, cape);
     const gap = view === "side" ? (from === 2 ? `${GAP}.` : ".") : "";
     return [
       `Column ${from}, step: ${opening[0]}${legs.step(a, b)}${gap} ${arm.step(a, b)}`,
@@ -222,7 +225,7 @@
     ROW4,
   ];
   // Everyone else's, every column told in full
-  const walkRows = (held) => {
+  const walkRows = (held, cape) => {
     const stand = (view, feet) =>
       `Column 1: standing, ${feet}, ${arms(view, held).stand}.`;
     return [
@@ -237,8 +240,8 @@
       "",
       ROW2,
       stand("back", "both feet side by side"),
-      ...stepOf("back", held, 2, "LEFT", "RIGHT"),
-      ...stepOf("back", held, 5, "RIGHT", "LEFT", ["now ", "", ""]),
+      ...stepOf("back", held, 2, "LEFT", "RIGHT", ["", "", ""], cape),
+      ...stepOf("back", held, 5, "RIGHT", "LEFT", ["now ", "", ""], cape),
       "",
       ROW3,
       stand("side", "the feet together"),
@@ -299,6 +302,11 @@
   // sheet that comes (`loose`: what must not jump from frame to frame)
   const REDO_NOTE =
     "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트의 서 있는 칸에서 앞·뒤·옆을 크게 뽑은 디자인이고, 그림 2 는 이 사람의 옷을 회색으로 입힌 인형의 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
+  // The sheet that comes goes beside the one the game packs (`have`), not over it
+  const saveNote = (have) => {
+    const name = have.split("/").pop();
+    return `받은 그림은 art-src/sheets/${name.replace(/\.png$/, "-2.png")} 로 저장합니다. 지금 게임이 쓰는 ${name} 는 덮어쓰지 않습니다.`;
+  };
   const checkNote = (loose) =>
     `받으면 볼 것: (1) 1행 일곱 칸에 모두 얼굴이 보이는지(주인공은 세 장 모두 5~7열에 뒷모습이 섞여 왔습니다), (2) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (3) 2열과 7열이 서 있는 그림이 아닌지, (4) 두 발이 다 뜬 칸이 없는지, (5) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (6) ${loose} 모양이 칸마다 튀지 않는지, (7) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (8) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
@@ -330,7 +338,8 @@
   // `same`: image1Design's. `he`: its pronoun. `guide`: whose dummy, where its
   // `id` is not. `came`: how tall its sheet in the game stands. `group` and
   // `role`: the page's group and what the prompt calls it. `gait`, `manner`,
-  // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines).
+  // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines). `cape`: what
+  // it wears over the back and the arms, a word (SWING).
   function walker(c) {
     const he = c.he ?? "he";
     const held = !!c.held;
@@ -379,7 +388,7 @@
         beside: "as tall as the standing dummy in IMAGE 2",
         spacing: FIGURE_SPACING,
         bg: c.bg,
-        rows: walkRows(held),
+        rows: walkRows(held, c.cape),
         gait: c.gait,
         manner: c.manner,
         sway: c.sway,
@@ -425,7 +434,7 @@
     en: "HERO",
     ref: HERO_SHEET,
     have: HERO_SHEET,
-    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트를 쓸 수 없을 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 칸(둘째 걸음은 목 아래를 좌우로 뒤집은 것)과 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
+    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 다시 받은 그림은 art-src/sheets/hero-2.png 로 저장합니다. 지금 전투와 걷기 카드의 디자인 그림이 쓰는 hero.png 는 덮어쓰지 않습니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트를 쓸 수 없을 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 칸(둘째 걸음은 목 아래를 좌우로 뒤집은 것)과 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -450,7 +459,7 @@
       NO_EFFECTS,
       "",
       "FRAMES, left to right:",
-      "Row 1: facing the camera, a walk toward the viewer in 4 frames (standing, left foot forward, standing, right foot forward) | seen from behind, a walk away in 3 frames (standing, left foot forward, right foot forward)",
+      "Row 1: facing the camera, a walk toward the viewer in 4 frames (standing, the foot on the LEFT of the picture forward, standing, the foot on the RIGHT of the picture forward) | seen from behind, a walk away in 3 frames (standing, the foot on the LEFT of the picture forward, the foot on the RIGHT of the picture forward)",
       "Row 2, side view facing RIGHT: a running cycle in 7 frames",
       "Row 3, side view facing RIGHT, fighting with bare fists: ready stance (fists up, knees bent) | crouch (low, weight back, about to spring) | cast (one arm thrust forward, palm open) | punch (fist thrust forward, body behind it) | flying knee kick (off the ground) | stepping back (recovering) | guard (fists high)",
       "Row 4: struck (flinching back, eyes shut, mouth open) | knocked down (sitting hard on the ground) | falling back | getting up (crouched, one hand down) | lying face down | lying face down, slumped | lying still",
@@ -519,6 +528,7 @@
         who: "the hero",
         h: WALK_H,
         beside: "as tall as the standing dummy in IMAGE 2",
+        spacing: FIGURE_SPACING,
         bg: "#00FF00",
         gait: "a brisk, springy walk with long steps and the knees lifted well up",
         sway: "The hair, the scarf's tail and the cape",
@@ -560,7 +570,7 @@
         "Each boot comes down on its heel and rolls flat as his weight goes over it, the knee behind it bending softly; the arms swing freely from the shoulders, the fists half open.",
       sway: "The tips of the hair and the tunic's hem",
       kept: "the tunic, the belt and the wraps",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}farmer-walk.png`)} ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
     }),
     // Its left row came 4.5% taller than the right, so the game packs the
     // right and mirrors it for the left
@@ -593,7 +603,7 @@
         "Each boot comes down on its heel, then lies flat under his whole weight; the arms swing low, close to the jacket, and the hat stays level.",
       sway: "The hair and the ends of the neckerchief",
       kept: "the hat, its brim and the jacket",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}fisher-walk.png`)} ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
     }),
     // Its left row came 2% taller than the right, so the game packs the right
     // and mirrors it for the left; the right is set on its body's box, as its
@@ -629,7 +639,7 @@
       sway: "The hair, the veil and the habit's hem",
       kept: "the headband, the collar and the cross",
       skirt: "habit",
-      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${checkNote("베일·수도복 자락")} 더 볼 것: 베일이 1행에서 양쪽 같은 폭이고 3·4행에서 늘 등 쪽에 있는지, 흰 깃과 십자가가 2행에 나오지 않는지.`,
+      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}traveler-walk.png`)} ${checkNote("베일·수도복 자락")} 더 볼 것: 베일이 1행에서 양쪽 같은 폭이고 3·4행에서 늘 등 쪽에 있는지, 흰 깃과 십자가가 2행에 나오지 않는지.`,
     }),
   ];
 

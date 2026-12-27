@@ -118,6 +118,12 @@ class Person:
     cloaked = False
     # how far out a hand swings back beside a pack, which is in its way
     pack: float = 0
+    # Its cape covers the back and the arms from behind, and the hands show past
+    # its edges alone: how far out one hangs and one swings back (0: no cape)
+    past: tuple[float, float] = (0, 0)
+    # its cape hangs over both arms from the front too, open in the middle: the
+    # hands show inside its edges
+    draped = False
     # How far its pictures stand from the middle of their columns (front, back,
     # side), where a thing held out would come too near the canvas edge
     aside: tuple[float, float, float] = (0, 0, 0)
@@ -280,6 +286,15 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
             r = 9 - m
         else:
             elbow, hand, r = (s * 38.0, hip - 22.0), (s * 39.0, hip - 5.0), 9.5
+        if back and who.past[0] and not away:
+            hand = (s * who.past[int(near)], hand[1])
+        elif who.draped and not back:
+            # nearer the middle, where the cape is open, and clear of the clasp
+            # and of a lifted knee
+            x, y = 27 - 2 * m, hand[1] - 7 * (phase == "passing")
+            if near:
+                x, y = 27 - 11 * m, hip - 16.0
+            elbow, hand = (s * 36.0, elbow[1]), (s * x, y)
         d.limb([shoulder, elbow, hand], 14, LIMB[own][int(away)])
         who.sleeve(c, own, [shoulder, elbow, hand])
         d.oval(hand, r, r, LIMB[own][int(away)], 2.5)
@@ -305,8 +320,12 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
     if who.grip:
         del swings["R"]
     behind = [own for own in swings if swings[own] and (swings[own] > 0) == back]
-    for own in behind:
-        arm(own, swings[own])
+    # An arm under a cape is drawn before the cape: from behind that is the
+    # body's to draw, from the front the mantle's
+    covered = back and bool(who.past[0])
+    if not who.draped or back:
+        for own in behind:
+            arm(own, swings[own])
     if phase == "stand":
         for own in "LR":
             leg(own, ((16, -12), 1, (15, -30)), 0, False)
@@ -324,6 +343,11 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
         first, second = FRONT[phase]
         leg(trail, second, 1, False)
         leg(lead, first, 0, False)
+    front = sorted((own for own in swings if own not in behind), key=swings.__getitem__)
+    if covered:
+        for own in front:
+            arm(own, swings[own])
+        front = []
     who.body(c)
     if phase == "passing" and not back and not who.gown:
         d.oval((side[trail] * 16, hip + 8), 11, 11, LIMB[trail][0], 2.5)
@@ -331,7 +355,9 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
         who.head(c)
     if who.grip and not back:
         holding(who.grip, True)
-    front = sorted((own for own in swings if own not in behind), key=swings.__getitem__)
+    if who.draped and not back:
+        for own in behind:
+            arm(own, swings[own])
     hang = [own for own in front if not swings[own]]
     for own in hang:
         arm(own, 0)
@@ -563,14 +589,16 @@ class Elder(Person):
     def body(self, c: Cell) -> None:
         if c.view == "side":
             line = side_hem(c, -30, 30, 18)
-            side_skirt(
-                c,
-                [(18, -50), (23, -30), (25, -6)],
-                [(-20, -50), (-25, -30), (-27, -6)],
-                line,
-                CLOTH_DARK,
-            )
-            c.d.stroke([(x, y - 6) for x, y in line], 2)
+            front: list[Point] = [(18, -50), (23, -30), (25, -6)]
+            back: list[Point] = [(-20, -50), (-25, -30), (-27, -6)]
+            side_skirt(c, front, back, line, CLOTH_DARK)
+            # the robe is open in front: a strip of what is under it
+            edge = [(p[0], p[1]) for p in curve([*c.up(front), line[0]], False)]
+            wide = 9
+            end = [p for p in line if p[0] > line[0][0] - wide]
+            inner = [(x - wide, y) for x, y in reversed(edge[:-1])]
+            c.d.shape([*edge[:-1], *end, *inner], PALE)
+            c.d.stroke([(x, y - 6) for x, y in line if x < end[-1][0] - 5], 2)
             return
         line = skirt(c, [(27, -50), (34, -36), (38, -8)], 43, 18, CLOTH_DARK)
         if c.view == "front":
@@ -879,6 +907,7 @@ class Hunter(Person):
 
     grip, grip_side = (61, -32), (62, -32)
     cloaked = True
+    past = (47, 49)
     aside = (4, -4, -5)
 
     def under(self, c: Cell) -> None:
@@ -1119,12 +1148,13 @@ class Arena(Person):
     """A cape with a short layer over the shoulders, a tunic, pointed ears."""
 
     cloaked = True
+    draped = True
+    past = (50, 52)
 
     def under(self, c: Cell) -> None:
         if c.view == "front":
-            cape(c, [(26, -50), (42, -28), (50, -6)], 60, 25, CLOTH_DARK)
-            for s in (-1, 1):
-                c.d.stroke([*c.up([(s * 33, -20), (s * 40, 0)]), (s * 47.0, -29.0)], 2)
+            # the inside of the cape, behind the legs
+            cape(c, [(26, -50), (42, -28), (48, -6)], 54, 27, DARK)
         elif c.view == "side":
             side_cape(c, [(-10, -50), (-28, -40), (-40, -12)], 54, 25, CLOTH_DARK)
 
@@ -1152,6 +1182,15 @@ class Arena(Person):
             )
             c.oval((21, -44), 5, 5, PALE)
             return
+        if c.view == "front":
+            # over both arms, open from the clasp down
+            for s in (-1, 1):
+                out = curve([*c.up([(30, -52), (44, -30), (52, -6)]), (60, -25)], False)
+                within = curve(
+                    [(39, -20), *c.up([(30, -2), (21, -24), (8, -46)])], False
+                )
+                c.d.shape([(s * p[0], p[1]) for p in [*out, *within]], CLOTH_DARK)
+                c.d.stroke([(s * 57.0, -31.0), (s * 37.0, -27.0)], 2)
         c.both(
             [(0, -58), (26, -56), (42, -42), (45, -32), (22, -30), (0, -34)], CLOTH_DARK
         )
@@ -1388,12 +1427,12 @@ class Peddler(Person):
         torso(c, CLOTH_DARK)
         if c.view == "side":
             side_skirt(c, [(22, -6)], [(-21, -6)], side_hem(c, -26, 26, 37), CLOTH_DARK)
-            c.band([(-21, -8), (22, -8)], 6, PALE)
+            c.band([(-21, -8), (22, -8)], 6, WOOD)
             return
         skirt(c, [(27, -6)], 32, 38, CLOTH_DARK)
-        c.band([(-26, -8), (26, -8)], 6, PALE)
+        c.band([(-26, -8), (26, -8)], 6, WOOD)
         if c.view == "front":
-            c.d.shape(c.up([(-6, -13), (6, -13), (6, -3), (-6, -3)]), WOOD)
+            c.d.shape(c.up([(-6, -13), (6, -13), (6, -3), (-6, -3)]), PALE)
             for s in (-1, 1):
                 c.band([(s * 19, -49), (s * 20, -30), (s * 25, -16)], 6, WOOD)
 

@@ -380,11 +380,11 @@
       views: {
         front:
           "the helmet covers the head down to the brows, its slotted visor pushed up over the forehead, a gold disc at each side of it, a few locks of brown hair under its rim; the red plume stands on the middle of its top and falls a little to the RIGHT; a round plate lies on each shoulder, a layered one on each hip, the gold buckle in the middle of the belt.",
-        back: "the round steel back of the helmet and its flared neck guard hide the hair, the red plume falls down the middle of it, and the back plate, the belt and the hip plates are steel blue edged in gold. No face, no visor and no buckle are seen on the back.",
+        back: "the round steel back of the helmet and its flared neck guard hide the hair, the red plume falls down the middle of it; the back plate and the hip plates are steel blue edged in gold, the dark brown belt between them. No face, no visor and no buckle are seen on the back.",
         side: (fore, aft) =>
           `the red plume trails from the top of the helmet on ${aft}, the slotted visor juts out over the brow on ${fore}, its gold disc on the near side of the helmet; the round near shoulder plate lies over the near arm, the layered hip plate over the thigh.`,
       },
-      look: "the town guard, a knight: a steel-blue helmet with a red plume, open at the face, steel-blue plate armour with gold rivets and a gold belt",
+      look: "the town guard, a knight: a steel-blue helmet with a red plume, open at the face, steel-blue plate armour edged in gold, a dark brown belt with a gold buckle",
       held: {
         look: "a short spear",
         what: "the spear",
@@ -410,7 +410,7 @@
       },
       note: "3행은 투구 챙에 손을 대는 경례입니다. 지난 시트는 말하기 칸의 노란 '!' 를 패커가 떼었고(bare), 투구 곁·다리 사이·창 곁에 남은 초록 얼룩을 지웠습니다(key_hue). 그런 짙은 초록 얼룩이 없는지, 창이 1~3행에서 땅에 선 채 움직이지 않는지도 봅니다(발 곁에 서 있어 흔들리면 몸 전체가 밀립니다).",
       walk: {
-        same: "helmet, red plume, face, steel-blue plates with their gold edges, belt, boots and spear",
+        same: "helmet, red plume, face, steel-blue plates with their gold edges, dark brown belt, boots and spear",
         worn: {
           what: "the helmet, its plume and the spear",
           first: "the helmet with its red plume and the short spear",
@@ -450,7 +450,10 @@
       held: {
         look: "a wooden bow",
         what: "the bow",
-        breath: "the bow sinks with the hand that holds it",
+        // its lower tip hangs 2 px over the soles, so sinking 9 with the hand it
+        // went under the feet
+        rest: "The bow's lower tip stays just above that line in every frame, never under it.",
+        breath: "the bow stays where it was, the hand lower on it",
         side: "The bow is upright before him in the far hand.",
         back: "The bow is now at the RIGHT of the picture.",
       },
@@ -469,13 +472,14 @@
         ],
         keep: "No arrow is laid on the string. The bow stays upright and keeps one length, its string one thin line from tip to tip.",
       },
-      note: "3행은 활을 앞으로 들어 시위를 조금 당겼다 놓는 동작입니다(화살은 없습니다). 망토가 초록이라 자홍 배경을 씁니다. 활 끝과 망토 자락이 발 높이까지 내려와, 지난 시트는 발이 아니라 머리를 기준으로 세웠습니다. 활 길이가 칸마다 같은지도 봅니다.",
+      note: "3행은 활을 앞으로 들어 시위를 조금 당겼다 놓는 동작입니다(화살은 없습니다). 망토가 초록이라 자홍 배경을 씁니다. 활 끝과 망토 자락이 발 높이까지 내려와, 지난 시트는 발이 아니라 머리를 기준으로 세웠습니다. 활 길이가 칸마다 같은지, 숨 칸에서 활 아래 끝이 발밑으로 내려가지 않는지도 봅니다.",
       walk: {
         same: "blond hair, pointed ears, face, green hood and cloak, leather tunic, boots, arrows and bow",
         worn: {
           what: "the cloak, the arrows and the bow",
           first: "the green cloak, the quiver and the wooden bow",
         },
+        cape: "cloak",
         gait: "a hunter's light, quiet walk with clear steps",
         manner:
           "Each boot rolls down softly from heel to toe, the knees springy; the shoulders hardly move, and the free arm swings close to the body.",
@@ -565,7 +569,7 @@
       he: "he",
       views: {
         front:
-          "the blue cape lies over both shoulders, a short layer over the long one, closed by the gold clasp at the neck, and hangs open to the calves, a gold-edged side of it on BOTH sides of the body, as wide on one side as on the other; between them the blue tunic, the belt and the dark trousers, a hand just inside each edge. A pointed ear is out of the hair at each side.",
+          "the blue cape lies over both shoulders and both upper arms, a short layer over the long one, closed by the gold clasp at the neck, and hangs open to the calves, a gold-edged side of it on BOTH sides of the body, as wide on one side as on the other; between them the blue tunic, the belt and the dark trousers, a hand just inside each edge. A pointed ear is out of the hair at each side.",
         back: "the blue cape covers the whole back from the neck to the calves and flares evenly to both sides, its short layer over the shoulders, gold trim along both hems, a hand just past each edge, the boots under it, the tip of a pointed ear at each side of the fluffy hair. No face, no clasp and no belt are seen on the back.",
         side: (fore, aft) =>
           `the cape hangs from the shoulders down his back to the calves, all of it on ${aft}, its short layer round the near shoulder; the front of the tunic, the belt, the near arm and both legs are clear of it on ${fore}, the near pointed ear out of the hair.`,
@@ -593,9 +597,10 @@
           what: "the cape and its gold trim",
           first: "the long blue cape",
         },
+        cape: "cape",
         gait: "a young noble's proud, easy walk with clear steps",
         manner:
-          "Each boot is set down on its heel with the back straight and the chin level, the weight rolling smoothly over it; the hands swing evenly just inside the cape's edges and never throw it open.",
+          "Each boot is set down on its heel with the back straight and the chin level, the weight rolling smoothly over it; the hands swing evenly at the cape's edges and never throw it open.",
         sway: "The hair and the cape",
         kept: "the tunic, the belt and the clasp",
         loose: "망토·머리",
@@ -620,7 +625,7 @@
         side: (fore, aft) =>
           `the beard is on ${fore}, the knot of the cap on ${aft}; the apron covers the front of the body alone, on ${fore}, a strap of it over the near shoulder, the grey shirt and the dark trousers seen behind it. The glove is on the NEAR hand, under a bare forearm and a rolled sleeve.`,
       },
-      look: "the blacksmith: a tan cloth cap, a full red-brown beard, grey sleeves rolled over bare forearms, a leather apron to the knees",
+      look: "the blacksmith: a tan cloth cap, a full red-brown beard, grey sleeves rolled over bare forearms, a dark leather band on the hammer hand's wrist, a leather apron to the knees",
       glove: "a brown work glove",
       held: {
         look: "a hammer held upright",
@@ -685,7 +690,7 @@
         side: (fore, aft) =>
           `the pack with the bedroll on top sticks out behind his back on ${aft}, as large as in IMAGE 1, the round end of the bedroll to the camera, a strap over the near shoulder; the knot of the bandana is at the back of the head on ${aft}, the brown hair over the brow on ${fore}.`,
       },
-      look: "the travelling peddler, a boy: a red bandana knotted at the side, brown hair, blue eyes, a brown belted tunic over rolled white sleeves, brown gloves, a big pack with a bedroll on his back",
+      look: "the travelling peddler, a boy: a red bandana knotted at the side, brown hair, blue eyes, a brown belted tunic over rolled white sleeves, brown fingerless gloves, a big pack with a bedroll on his back",
       held: {
         look: "a small corked bottle of pink potion",
         what: "the pack, the potion bottle",
