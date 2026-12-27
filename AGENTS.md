@@ -677,30 +677,37 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 캐릭터 그림을 외부 생성기로 뽑는 프롬프트 묶음은 `docs/sprite-prompts/` 다(`index.html` 을 브라우저로 연다). 아티팩트였던
   것을 옮긴 것이라 원본은 이 저장소다(사용자 결정, 2026-12-07). `dist` 배포에 들지 않고 biome 대상도 아니라
   `index.html`·`cards.js`·`cards/*.js` 는 `bunx prettier --write` 로 맞춘다.
-  - 카드는 `cards/` 의 단위별 파일(`walk.js`·`bosses.js`·`monsters.js`·`variants.js`·`npcs.js`, 공용 `common.js`)에 있고
-    `cards.js` 가 순서대로 조립한다. 필드의 뜻과 문구의 까닭은 그 파일들의 주석이다.
+  - 카드는 `cards/` 의 단위별 파일(`walk.js`·`bosses.js`·`monsters.js`·`variants.js`·`npcs.js`, 공용 `common.js`·`foe.js`,
+    몬스터의 이동 문구 `gaits/<body>.js`)에 있고 `cards.js` 가 순서대로 조립한다. 필드의 뜻과 문구의 까닭은 그 파일들의 주석이다.
   - 카드는 크기·색 제한 대신 패커(`scripts/pack-sheets.py`)가 읽는 조건(배경, 그림 사이 간격, 같은 배율, 발 줄, 프레임 순서)을
     적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니 크기는 첨부한 그림이나 칸과 견줘 적고, 고운 정도는 서 있는 키의 art
     픽셀 수로 적는다.
   - 좌우는 화면 기준(LEFT/RIGHT, 옆모습은 near/far)으로 적는다: "left hand"·"left foot" 은 행마다 다르게 그려져 왔다.
-  - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 그림만
-    남긴 것(`<who>-walk-stands.png`, `foe-<id>.png`, 주인공은 `hero.png` 에서 뽑은 `hero-design.png`)과 걸음 자세 안내(`walk-guide.png`, 다리로 걷는 종의 `gait-<body>.png`).
-    `scripts/sprite-prompt-refs.py` 가 만드니 시트를 새로 받으면 다시 돌리고, 안내 그림의 자세를 바꾸면 `cards/walk.js` 의
-    `WALK_ROWS`·`cards/foe.js` 의 `GAITS` 도 같이 고친다. 서 있는 NPC 카드의 그림 2 는 `hero-walk.png` 를 안내 인형의
+  - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 모습만
+    크게 뽑은 디자인(`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`)과 자세
+    안내(주인공 `walk-guide.png`, 옷·물건을 회색으로 입힌 마을 사람·NPC 의 `walk-guide-<id>.png`, 그 종의 체형으로 그린 몬스터의
+    `gait-<id>.png`). `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
+    새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 스물여덟 칸이니 같이 고친다(`people.py` 와
+    `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`). 몸 구조마다 인형 하나를 쓰던 때 GOBLIN 이 인형처럼 홀쭉하게 와서
+    종마다 그린다. 서 있는 NPC 카드의 그림 2 는 `hero-walk.png` 를 안내 인형의
     키(200px, `common.js` 의 `WALK_H`)와 1536x1024 로 놓은 `hero-walk-scale.png` 다(시트 그대로면 캔버스와 키가 문구와
     어긋난다). `hero-walk.png` 를 다시 조립해도 이 스크립트를 돌린다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
   - 걷기 카드 1행은 "일곱 칸 모두 앞모습" 을 못 박는다: 받은 주인공 세 장이 모두 1행 뒤쪽 칸을 뒷모습으로 그렸다. "with the
     sides swapped" 처럼 몸을 돌리라는 말로 읽힐 문구는 쓰지 않는다.
-  - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 4x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 이동
-    문구는 몸 구조(`GAITS`)마다 한 벌이라 종 데이터에 어느 다리가 앞인지 쓰지 않는다. 변종은 원종 데이터(`monsterData`)를
-    물려받으니 색은 `look` 에만 쓰고, 원종의 새 시트를 먼저 받아 그림 2 로 붙인다.
+  - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 7x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 맵의
+    1~3행은 앞·뒤·왼쪽 옆의 서 있는 한 칸과 여섯 걸음, 4행은 걷지 않는 그림(숨 셋, 눈 감기, 알아챔 셋)이다. 이동 문구는 몸
+    구조(`cards/gaits/`)마다 한 벌이라 종 데이터에 어느 다리가 앞인지 쓰지 않고, 종에만 있는 것(무기·귀·꼬리)이 보는 쪽마다
+    어디 있는지는 데이터의 `seen` 에 쓴다. 변종은 원종 데이터(`monsterData`)를 물려받아 `look`·`same`·`seen` 만 제 것이고,
+    원종의 새 시트를 먼저 받아 그림 2 로 붙인다.
+  - 프롬프트 길이는 걷기·맵 카드 12,500자(SPIDER 만 13,000자), 전투 카드 8,000자 안이다: 받아 본 가장 긴 카드가 주인공 걷기(약
+    1만 자)라 그보다 많이 길면 칸별 문구가 지켜지는지 모른다. 늘려야 하면 다른 줄이 이미 말한 것부터 뺀다.
   - 서 있는 NPC(PEDDLER 포함)는 카드가 둘이다: 서 있는 시트 `<id>`(7x4, 숨·눈 감기 / 말하기 / 고유 동작 / 왼쪽 옆·뒤. 게임은 아직
     한 줄 네 칸 시트를 쓰니 `idle idle2 blink talk` 이름을 새 배치에도 남긴다)와 걷기 시트 `<id>-walk`(주인공·마을 사람과 같은
     7x4, 받는 파일 `npc-<id>-walk.png`). 걷기의 그림 1 은 서 있는 한 칸을 크게 뽑은 `refs/npc-<id>-design.png` 다. 안내 인형이
     입지 않은 옷·소품은 걷는 칸에서 사라지므로 행마다 어디에 보이는지 적고(`worn`), 든 물건은 1행 왼쪽·2행 오른쪽·3·4행 먼 쪽
     손이다(`heldLine`).
   - `redo` 는 받은 시트가 있지만 다시 뽑을 카드다. 배치가 바뀌는 시트(몬스터·NPC)는 패커와 게임이 새 배치를 읽기 전까지 지금
-    시트(`have`)를 덮어쓰지 않는다. 새 시트는 `art-src/sheets/<지금 이름>-battle.png`·`-map.png`(몬스터),
+    시트(`have`)를 덮어쓰지 않는다. 새 시트는 `art-src/sheets/<지금 이름>-battle.png`·`-walk.png`(몬스터),
     `<지금 이름>-motion.png`(NPC)로 받는다.
   - 게임 안 크기는 패커의 시트별 `scale` 이 정하니, 패커의 배율·프레임 이름이 바뀌거나 시트를 새로 받으면 카드의 그
     값(`cards/common.js` 의 `*_BATTLE`·`LIKE`, 카드 데이터의 `have`·`h`)을 같이 고치고, 게임에 넣은 카드의 `redo` 를 지운다.
@@ -841,12 +848,13 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다. 받은 프레임 중 일부만 쓰면 `only` 에 쓸 프레임을
   적는다(주인공·FISHER·TRAVELER 걷기의 왼쪽 행, FARMER 걷기의 오른쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를,
   이것은 프레임을 고른다).
-- 새 배치의 시트는 패커의 `BATTLES`(전투 4x3, `<지금 이름>-battle.png`)·`MAPS`(맵 4x4, `<지금 이름>-map.png`)·`WALKS`(서 있는 NPC
-  의 걷기 7x4, `npc-<id>-walk.png` → `<id>Walk`)에 한 줄씩 넣는다. 예전 여덟 자세 항목(`SHEETS`)은 지우지 않는다: 새 시트가 없는
+- 새 배치의 시트는 패커의 `BATTLES`(전투 4x3, `<지금 이름>-battle.png`)·`MAPS`(맵 7x4, `<지금 이름>-walk.png`)·`WALKS`(서 있는 NPC
+  의 걷기 7x4, `npc-<id>-walk.png` → `<id>Walk`)에 한 줄씩 넣는다. 첫 배치(4x4, 네 걸음)로 받은 SLIME 맵 `slime-map.png` 만 그 줄에
+  `MAP_OF_FOUR` 를 넣어 읽는다. 예전 여덟 자세 항목(`SHEETS`)은 지우지 않는다: 새 시트가 없는
   쪽(고블린의 맵)과 배율 맞추기, `sprite-prompt-refs.py` 가 읽는다. 실제로 묶는 표는 둘을 합친 `PACKED` 다.
   - `scale` 을 빼고 `--only <키>` 로 돌리면 지금 키와 같아지는 배율 후보를 찍고 멈춘다. 아이콘·발 줄·칸은 자동이다. 지금은 GOBLIN
-    전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px)이다. 한 줄에 네 칸이라 `sheets.json` 의 `cols` 가 4 이니 칸 위치는 늘
-    `cols` 로 계산한다.
+    전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px)이다. 한 줄의 칸 수가 배치마다 다르니(`sheets.json` 의 `cols`) 칸
+    위치는 늘 `cols` 로 계산한다.
   - 맵 시트는 한 행이 한 지면선을 써서 뛰는 높이가 그림에 남는다(게임의 hop 을 겹치면 두 번 뛴다). 바닥에 닿은 무기가 발로 잡히는
     칸은 `stand` 에 발이 있는 시트 열 범위를 적는다(GOBLIN 의 `attack`). 팔·무기가 흔들려 몸이 좌우로 밀리는 칸은 `head` 에 넣는다.
   - 새 맵 시트가 없는 종의 `<키>Field` 는 `src/monsterSteps.ts` 가 지금 칸의 px 좌표로 휘어 걸음을 만든다. `SHEETS` 의 배율·
@@ -1070,10 +1078,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   묶인다(같은 자리 SLIME·GOBLIN·BAT 11~15·26~32%, 주인공 걷기 11·24%, 상인 격자 0). 고칠 방안은 `TODO.md`, 수치는 패커
   `peddlerNpc` 위 주석이다.
 - 맵 몬스터의 걸음(`src/monsterWalk.ts`)은 로머·러너·동료가 같이 쓴다(`mapLook` → `faceByHeading` → `stepOn`, `!` 는
-  `startled`). 맵 시트에 `down1..4 up1..4 side1..4` 와 `idle back side` 가 다 있으면 그 칸을(지금은 SLIME 만), 없으면
+  `startled`). 맵 시트에 `down1..6 up1..6 side1..6`(SLIME 은 1..4)과 `idle back side` 가 다 있으면 그 칸을(지금은 SLIME 만), 없으면
   `src/monsterSteps.ts` 가 세 그림을 휘어 만든 네 칸을, 둘 다 안 되면(시트가 안 불림) 한 장 + hop(`hopUnlessWalking`)을 쓴다.
-  - 다리와 뛰기는 간 거리로(`PACES` 의 px, 칸당 최소 `MIN_STEP_MS`), 날개와 불꽃은 시간으로 돌고 서 있어도 멈추지 않는다. 동작
+  - 다리와 뛰기는 간 거리로(`PACES` 의 px, 한 바퀴의 1/4 당 최소 `MIN_STEP_MS`), 날개와 불꽃은 시간으로 돌고 서 있어도 멈추지 않는다. 동작
     줄이기면 다리만 걷는다. 새 종은 `PACES` 한 줄을 넣는다.
+  - 한 바퀴의 거리와 시간은 네 칸이든 여섯 칸이든 같다(`stepsDrawn`). 새 맵 시트의 4행 중 게임이 쓰는 것은 아직 `alert` 뿐이다.
   - 새 맵 시트의 앞 그림은 정면이라 뒤집지 않고 `side`·`alert` 만 뒤집는다. `MONSTER_STEPS` 의 좌표는 묶인 칸의 px 라 칸 크기가
     바뀌면 다시 읽고(그 전에는 hop 으로 돌고 단위 테스트가 실패한다), 새 시트를 받은 종의 줄은 지운다.
   - 휜 걸음은 그 방향으로 처음 걸을 때 한 프레임에 한 방향씩 굽는다(`<키>@walk-<방향>`, 대체로 1~4ms). 로머의 종은

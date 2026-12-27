@@ -1,5 +1,5 @@
-// Load order: common → walk → foe → bosses, monsters, variants → npcs → ../cards.js. First: it makes
-// window.SPRITE_PACK, which the others take their names from and add theirs to.
+// Load order: common → walk → gaits/* → foe → bosses, monsters, variants → npcs → ../cards.js. First:
+// it makes window.SPRITE_PACK, which the others take their names from and add theirs to.
 //
 // Cards of the Sprite Prompt Pack (index.html reads this).
 //
@@ -301,12 +301,12 @@ window.SPRITE_PACK = (() => {
 
   // A guide's dummy lends its build with its steps. The GOBLIN's first map
   // sheet (2026-12-26, Antigravity's generator) stepped as asked but slim on
-  // long legs, and only its stands in the goblin's own build. Said as the
-  // hero's cape is (walk.js wornLines), which that generator then kept; this
-  // line is not tried yet. `moving`: the frames the guide poses, `stand`: the
-  // ones that stand.
-  const bodyKept = (frames, moving, stand) =>
-    `THE BODY IS IMAGE 1's IN ALL ${frames} FRAMES. The dummy of IMAGE 2 is slimmer and longer in the leg than this character: in ${moving} the head is as large, the body as wide and the legs as short and as thick as in IMAGE 1 and in ${stand}, the head's share of the height the same. A walking frame slimmer or longer in the leg than the standing ones is wrong.`;
+  // long legs, and only its stands in the goblin's own build. A foe's guide is
+  // a dummy of its own build now, and the line stays: not tried yet. `build`:
+  // what of a moving frame is as in the standing one, `wrong`: how it goes
+  // wrong.
+  const bodyKept = (build, wrong) =>
+    `THE BODY IS IMAGE 1's IN ALL 28 FRAMES: in columns 2 to 7 ${build} as in column 1. A moving frame ${wrong} than the standing one is wrong.`;
 
   // ---- the hero
   const HERO_LOOK =

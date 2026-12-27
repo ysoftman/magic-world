@@ -1,12 +1,14 @@
-// Load order: after common.js. The builder of a foe's cards (bosses.js,
-// monsters.js and variants.js call it).
+// Load order: after common.js and gaits/*.js (`P.GAITS`). The builder of a
+// foe's cards (bosses.js, monsters.js and variants.js call it).
 // "The head comment" in here is cards/common.js's.
 (() => {
   const P = window.SPRITE_PACK;
   const {
     BATTLE,
     CANVAS,
+    GAITS,
     NO_EFFECTS,
+    SHEETS,
     background,
     bodyKept,
     bodyPlan,
@@ -16,403 +18,400 @@
 
   // ---- a foe's two sheets, its battle and its walks on a map
   // The received sheets are 4x2: a picture a pose, and on a map one a way,
-  // hopped along. These two ask for movements. Two sheets, not one: the 28
+  // hopped along. These two ask for movements. Two sheets, not one: the 40
   // frames on one canvas would leave a boss less than a sheet px a screen px
   // in battle. In a cell less the 40 px gap, the received sheets' largest
   // poses leave 1.3 to 1.55 (the bosses) and 2.1 to 2.9 (the others) in
-  // battle at 4x3. On a map, at half its size, they are asked at 1.8 to 2.0
-  // and 2.9 to 4.6 at 4x4, where the canvas's height is what holds every one
-  // of them: four rows and the five gaps leave 206 px a row. Every row is
-  // full, as the packer reads them, and the old eight names stay among the
-  // new, so what reads those frames goes on finding them: `idle` to `rage`
-  // on the battle's, `idle`, `back` and `side` on the map's.
-  // The map's standing pictures have a row of their own: a stand at the head
-  // of a walk's row had the first step drawn after it (the walk sheets).
+  // battle at 4x3. Every row is full, as the packer reads them, and the old
+  // eight names stay among the new, so what reads those frames goes on finding
+  // them: `idle` to `rage` on the battle's, `idle`, `back` and `side` on the
+  // map's (whose side breathed out is `sideOut`: `side2` is a step).
+  //
+  // The map's is the walk cards' 7x4 (walk.js): a stand and a cycle of six.
+  // It was asked at 4x4 first, four moments a way, as the first walk sheets
+  // had come with two or three poses a row that tell apart. The hero's three
+  // of 2026-12-27, asked a line a column beside a guide that shows every one,
+  // came with six in their side rows and both steps from behind, so a foe is
+  // asked so too. Seven columns leave a figure 179 px across, so its width
+  // sets the scale: 1.4 to 1.6 sheet px a screen px (the bosses) and 2.3 to
+  // 3.8 (the others).
   const BATTLE_FRAMES = [
     "idle idle1 idle2 idle3",
     "charge lunge attack recover",
     "hurt reel gather rage",
   ];
   const MAP_FRAMES = [
-    "down1 down2 down3 down4",
-    "up1 up2 up3 up4",
-    "side1 side2 side3 side4",
-    "idle back side alert",
+    "idle down1 down2 down3 down4 down5 down6",
+    "back up1 up2 up3 up4 up5 up6",
+    "side side1 side2 side3 side4 side5 side6",
+    "idle2 back2 sideOut sideBlink notice alert alert2",
   ];
 
-  // ---- how each kind of body moves on a map (`body`)
-  // Four moments of a walk, not six: the walk sheets asked for six came with
-  // two or three poses a row that tell apart, and no front or back row of
-  // theirs came as three frames on one foot and three on the other. Drawn 52
-  // to 100 px tall, the frames between would differ by a pixel.
-  //
-  // What the walk sheets taught the lines:
-  // - A side is the picture's LEFT or RIGHT, and in side view the NEAR or the
-  //   FAR leg: "the left foot" was read another way in each row.
-  // - A row is told by what its own side shows. Coming, the foot that steps
-  //   is the lowest and largest; going, the one left behind is, its sole
-  //   showing. "Heel down" is a side view's.
-  // - The cycle is told as a loop with no standing pose in it: the first
-  //   step came 78 to 87% the standing picture, a row drawn as a start, a
-  //   walk and a stop. The second half is the first with the legs exchanged.
-  // - Words did not get the legs to take turns, so they are shown too, on a
-  //   pose guide (refs/gait-<body>.png, scripts/sprite-prompt-refs.py): its
-  //   poses and these lines are the same, so change them together.
-  // Facing LEFT, the NEAR leg is the one on the RIGHT from the front and on
-  // the LEFT from behind, so a column is one moment in all three rows.
-  // `still`: the standing pictures (row 4); `tallest`: the pose that sets the
-  // sheet's scale.
-  const LOOP =
-    "The four frames of a row are ONE full turn of the movement, and it loops: frame 4 leads straight back into frame 1.";
-  const ALERT = "the head up, the eyes wide, the body tensed";
+  // a line of the data or of a gait ends in a full stop once, whoever wrote it
+  const stop = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+  const stopKo = (text) =>
+    text.endsWith("지") ? `${text} 봅니다.` : stop(text);
+  const columns = (list) =>
+    list.map((text, i) => `Column ${i + 1}: ${stop(text)}`);
+
+  // ---- what is said by the kind of body (`body`), but for how it moves on a
+  // map (gaits/<body>.js)
+  // `build`: what of a walking frame must be as in the standing one, and
+  // `wrong`: how it goes wrong (bodyKept); `rest`: what row 4 of a map does.
   const LEGS = {
-    guide: true,
-    cycle: `${LOOP} It does not set off from the standing pose and does not come to rest in it: no frame of these rows stands still, and frame 1 is already in the middle of the movement. Frames 3 and 4 are frames 1 and 2 with the legs of the two sides exchanged, as clearly apart from them as a mirror image.`,
-    feet: "FEET: the lowest foot of every frame stands on one level line along the row; a lifted foot is clearly above it, and no frame has every foot in the air.",
-    tallest: "the body at its highest",
-    alert: ALERT,
-    check:
-      "1~3행마다 네 칸이 서로 다른 자세인지, 3·4열이 1·2열과 다리가 좌우로 바뀌었는지, 1~3행에 서 있는 그림이 끼지 않았는지 봅니다.",
+    build:
+      "the head is as large, the body as wide and the legs as short and as thick",
+    wrong: "slimmer or longer in the leg",
   };
-  const GAITS = {
+  const BODIES = {
     biped: {
       ...LEGS,
-      verb: "walking",
-      still: "standing, both feet flat under the body",
-      front: [
-        "the leg on the RIGHT steps toward the viewer, its foot lowest on the canvas and largest; the leg on the LEFT is behind, its foot higher up, smaller, darker and half hidden; the body at its lowest",
-        "all the weight on the leg on the RIGHT, straight under the body; the knee on the LEFT raised, its foot off the ground; the body at its highest, leaning a little to the RIGHT",
-        "the leg on the LEFT steps toward the viewer, its foot lowest and largest; the leg on the RIGHT is behind, its foot higher up, smaller, darker and half hidden; the body at its lowest",
-        "all the weight on the leg on the LEFT, straight under the body; the knee on the RIGHT raised, its foot off the ground; the body at its highest, leaning a little to the LEFT",
-      ],
-      back: [
-        "the leg on the LEFT steps away, its foot higher up, smaller and half hidden; the leg on the RIGHT is left behind, its foot lowest and largest, up on its toes with the sole showing; the body at its lowest",
-        "all the weight on the leg on the LEFT, straight under the body; the foot on the RIGHT lifted, its sole toward the viewer; the body at its highest, leaning a little to the LEFT",
-        "the leg on the RIGHT steps away, its foot higher up, smaller and half hidden; the leg on the LEFT is left behind, its foot lowest and largest, up on its toes with the sole showing; the body at its lowest",
-        "all the weight on the leg on the RIGHT, straight under the body; the foot on the LEFT lifted, its sole toward the viewer; the body at its highest, leaning a little to the RIGHT",
-      ],
-      side: [
-        "the NEAR leg stretched forward, heel down; the FAR leg stretched back, up on its toes; the legs open in a wide triangle; the body at its lowest",
-        "the NEAR leg straight under the body with all the weight on it; the FAR knee lifted forward, its foot off the ground; the body at its highest",
-        "the FAR leg stretched forward, heel down; the NEAR leg stretched back, up on its toes; the legs open in a wide triangle; the body at its lowest",
-        "the FAR leg straight under the body with all the weight on it; the NEAR knee lifted forward in front of it, its foot off the ground; the body at its highest",
-      ],
+      rest: "standing on both feet",
     },
-    // a trot: the legs in diagonal pairs, so the hind leg that steps is the
-    // other side's
     quadruped: {
       ...LEGS,
-      verb: "walking on four legs",
-      still:
-        "standing square on all four feet, all four legs seen from the side",
-      front: [
-        "the head and chest toward the viewer, the rump small behind them; the foreleg on the RIGHT steps toward the viewer, its foot lowest and largest; the foreleg on the LEFT is behind, higher up, smaller and darker; the body at its lowest",
-        "standing on the foreleg on the RIGHT; the one on the LEFT folded, its foot off the ground; the body at its highest",
-        "the foreleg on the LEFT steps toward the viewer, its foot lowest and largest; the foreleg on the RIGHT is behind, higher up, smaller and darker; the body at its lowest",
-        "standing on the foreleg on the LEFT; the one on the RIGHT folded, its foot off the ground; the body at its highest",
-      ],
-      back: [
-        "the rump and tail toward the viewer, the head beyond them; the hind leg on the RIGHT steps away, its foot higher up and smaller; the one on the LEFT is left behind, its foot lowest and largest, the sole showing; the body at its lowest",
-        "standing on the hind leg on the RIGHT; the hind foot on the LEFT lifted, its sole toward the viewer; the body at its highest",
-        "the hind leg on the LEFT steps away, its foot higher up and smaller; the one on the RIGHT is left behind, its foot lowest and largest, the sole showing; the body at its lowest",
-        "standing on the hind leg on the LEFT; the hind foot on the RIGHT lifted, its sole toward the viewer; the body at its highest",
-      ],
-      side: [
-        "the NEAR foreleg and the FAR hind leg stretched forward, the FAR foreleg and the NEAR hind leg stretched back, both pairs open wide; the body at its lowest",
-        "the NEAR foreleg and the FAR hind leg straight under the body; the FAR foreleg and the NEAR hind leg folded, their feet off the ground; the body at its highest",
-        "the FAR foreleg and the NEAR hind leg stretched forward, the NEAR foreleg and the FAR hind leg stretched back, both pairs open wide; the body at its lowest",
-        "the FAR foreleg and the NEAR hind leg straight under the body; the NEAR foreleg and the FAR hind leg folded, their feet off the ground; the body at its highest",
-      ],
+      build:
+        "the head is as large, the trunk as long and as deep and the legs as short and as thick",
+      rest: "standing square on its four feet",
     },
-    // the legs in two sets of four, each side's first and third with the
-    // other's second and fourth
     spider: {
-      ...LEGS,
-      verb: "crawling",
-      still: "standing on all eight feet, the legs spread evenly",
-      tallest: "the lifted legs' knees at their highest",
-      front: [
-        "the face toward the viewer; counted from the head, the first and third legs on the RIGHT and the second and fourth on the LEFT are lifted, their knees high, their tips off the ground; the other four stand",
-        "those four are set down toward the viewer, the other four stretched back; all eight tips on the ground, the legs in uneven bunches; the body at its lowest",
-        "the first and third legs on the LEFT and the second and fourth on the RIGHT are lifted, their knees high, their tips off the ground; the other four stand",
-        "those four are set down toward the viewer, the other four stretched back; all eight tips on the ground, the legs in uneven bunches; the body at its lowest",
-      ],
-      back: [
-        "the abdomen toward the viewer, the head hidden beyond it; the first and third legs on the LEFT and the second and fourth on the RIGHT are lifted, their knees high, their tips off the ground; the other four stand",
-        "those four are set down away from the viewer, the other four stretched toward the viewer; all eight tips on the ground; the body at its lowest",
-        "the first and third legs on the RIGHT and the second and fourth on the LEFT are lifted, their knees high, their tips off the ground; the other four stand",
-        "those four are set down away from the viewer, the other four stretched toward the viewer; all eight tips on the ground; the body at its lowest",
-      ],
-      side: [
-        "the first and third NEAR legs and the second and fourth FAR legs are lifted and reach forward, their knees high, their tips off the ground; the other four stand",
-        "those four are set down far forward, the other four stretched far back; all eight tips on the ground; the body at its lowest",
-        "the second and fourth NEAR legs and the first and third FAR legs are lifted and reach forward, their knees high, their tips off the ground; the other four stand",
-        "those four are set down far forward, the other four stretched far back; all eight tips on the ground; the body at its lowest",
-      ],
+      build:
+        "the head and the abdomen are as large and the eight legs as long and as thick",
+      wrong: "smaller in the body or thinner in the legs",
+      rest: "standing on all eight feet",
     },
-    // the same four moments from every side, told once
-    // One frame of four in the air: the packer takes a row's ground from the
-    // middle of its frames' lowest points (`ground`), so it stays up there.
     jelly: {
-      verb: "hopping",
-      cycle: `${LOOP} The jelly keeps its volume: flatter is wider, taller is narrower.`,
-      feet: "FEET: the base sits on one level line in frames 1, 2 and 4 of a row; only frame 3 is above it.",
-      tallest: "the frame in the air, measured from the row's line",
-      still: "at rest, its own shape, the base flat on the ground",
-      alert: "drawn up a little taller, the eyes wide",
-      moments: [
-        "squash: pressed down to about three quarters of its height and wider, the base spread",
-        "spring: stretched up to about a fifth taller and narrower, the base still touching the ground",
-        "in the air: the whole body off the ground by about a quarter of its height, rounded, only the background under it",
-        "landing: the base down again, a little lower than at rest, bulging at the rim",
-      ],
-      front: "both eyes level",
-      back: "no face, only the jelly and its shine",
-      check:
-        "1~3행에서 3열만 땅에서 떠 있는지, 납작한 칸은 넓고 솟은 칸은 좁은지, 곁에 튀는 방울이나 착지 표시가 없는지 봅니다.",
+      build: "the jelly has the same volume and the face is as large",
+      wrong: "smaller, or with a smaller face,",
+      rest: "sitting still on its base",
     },
     wings: {
-      verb: "flying",
-      cycle: `${LOOP} Only the wings travel; the head and the body hang still.`,
-      feet: "HEIGHT: it stands on nothing: the head and the body are drawn at one height in every frame of a row, whatever the wings do.",
-      tallest: "the top of the wings' beat",
-      still: "hanging in the air, the wings half way down",
-      alert: ALERT,
-      moments: [
-        "the wings half way down, spread wide and level",
-        "the bottom of the beat: the wings swept down, their tips below the body",
-        "coming up: the wings folded at the joint, close to the body and narrow",
-        "the top of the beat: the wings raised high, their tips above the head",
-      ],
-      front: "a wing to each side, the two always alike",
-      back: "no face, a wing to each side, the two always alike",
-      check:
-        "1~3행에서 네 칸의 날개가 서로 다른지, 머리와 몸이 한 행에서 같은 높이인지 봅니다.",
+      build:
+        "the head and the body are as large and a wing, where it is open, as long and as broad",
+      wrong: "smaller in the body or shorter in the wing",
+      rest: "hanging still in the air",
     },
     flame: {
-      verb: "floating",
-      cycle: `${LOOP} Only the flame's tongues travel; the bright core hangs still.`,
-      feet: "HEIGHT: it stands on nothing: the core is drawn at one height and one size in every frame of a row.",
-      tallest: "the tall tip straight up",
-      still: "hanging in the air, the tall tip straight up",
-      alert: "drawn up a little taller, the eyes wide",
-      moments: [
-        "the tall tip straight up, short tongues at its sides",
-        "the tip bent to the RIGHT, the tongue on the LEFT rising",
-        "the tip broken: shorter and forked, the flame at its broadest",
-        "the tip bent to the LEFT, the tongue on the RIGHT rising",
-      ],
-      front: "the face in the core",
-      back: "no face, only the fire",
-      check:
-        "1~3행에서 불꽃 끝이 칸마다 다른지, 얼굴이 한 행에서 같은 자리·같은 크기인지, 몸에서 떨어진 불씨가 없는지 봅니다.",
+      build: "the core is as large and the face on it as large",
+      wrong: "smaller in the core or the face",
+      rest: "hanging still in the air",
     },
   };
+  const hasLegs = (c) => ["biped", "quadruped", "spider"].includes(c.body);
+  const hovers = (c) => c.body === "wings" || c.body === "flame";
+  // its whole outline moves, the jelly's top piece and the flame's tongues
+  // from side to side with it
+  const reshapes = (c) => c.body === "jelly" || c.body === "flame";
 
-  // ---- a body at rest in battle, four frames that loop. The received idle2
-  // is the idle a little lower, and a flier's two hold their wings alike.
-  const BREATH = (loose) =>
-    `one slow breath in four frames that loops, the feet planted on the same spots: idle (breathed in, the body at its tallest) | half way down (the body a little lower; ${loose ? `${loose} still up` : "the shoulders sinking, the chest still full"}) | breathed out (the body at its lowest, about 3 art pixels down, the knees giving, drawn in; not wider, not moved sideways) | half way up (the body rising; ${loose ? `${loose} still down` : "the chest filling, the shoulders still low"})`;
+  // ---- the lines of both sheets
+  // common.js SPACING's last line asks for the small marks that belong to a
+  // frame. Of the 23 received hurts 20 came with two ticks by the head, and
+  // the slimes' leaps with loose drops: these sheets ask for none.
+  // Seven figures 179 px wide and 40 px apart leave a map's outer ones 20 px
+  // (its guide's do too).
+  const apart = (edge) =>
+    `SPACING: each frame is one figure on its own: no two touch or overlap (tails, wings and weapons included), with a clear gap of 40 px or more between them and ${edge}from the canvas edge. If a wide or tall pose would not leave it, draw every frame smaller, never closer.`;
+  const ONLY_BODY = `${NO_EFFECTS} No marks beside a figure either: no exclamation mark, sweat drops, stars, impact or landing lines, splashes or loose drops. A frame holds the character's own body and nothing else.`;
+  // `more`: what else is said of what trails (a battle's: how far it goes in
+  // the bold frames; on a map each way's `seen` holds its side)
+  const steady = (c, more = "") =>
+    `The same size, shape and colours in every frame: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}, by no more than ${c.body === "jelly" ? 3 : 2} art pixels${more}.` : ""}`;
+  const image2New = (name, sheet) =>
+    `IMAGE 2 (attached) is the ${name}'s new ${sheet} sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
+
+  // ---- a body at rest in battle: four frames that loop, a title and its four
+  // columns. The received idle2 is the idle a little lower, and a flier's two
+  // hold their wings alike. The GOBLIN's first 4x3 sheet came with its fourth
+  // frame as tall as its first, 10px over the third: so the way up is told by
+  // the height of the way down.
+  const andLoose = (c, how) => (c.loose ? `; ${c.loose} ${how}` : "");
+  const breath = ({ sinks, give, rises, feet }) => ({
+    title: `ROW 1, AT REST: one slow breath in four frames that loops, column 4 leading straight back into column 1. ${feet} stay planted on the same spots and are drawn the same in all four.`,
+    columns: (c) => [
+      "idle, breathed in: the stand of IMAGE 1's first frame, the body at its tallest, the eyes open and on the hero",
+      `idle1, half way down: the body a little lower than in column 1, ${sinks}${andLoose(c, "still up")}`,
+      `idle2, breathed out: the body at its lowest, about 3 art pixels lower than in column 1, ${give}; not wider, not moved sideways${andLoose(c, "down with it")}`,
+      `idle3, half way up: the body as low as in column 2 and not yet as tall as in column 1, ${rises}${andLoose(c, "still down")}`,
+    ],
+  });
   const RESTS = {
-    biped: BREATH,
-    quadruped: BREATH,
-    spider: BREATH,
-    jelly: (loose) =>
-      `one slow wobble in four frames that loops, the base on the same spot: idle (its own shape) | sinking (a little lower, the rim bulging; ${loose} still up) | the lowest (about 3 art pixels down, a touch wider) | rising (a little taller and narrower than at first; ${loose} still down)`,
-    wings: () =>
-      "one beat of the wings in four frames that loops, the head and the body still: idle (the wings half way down, spread wide) | the bottom of the beat (the wings swept down, their tips below the body) | coming up (the wings folded at the joint, close and narrow) | the top of the beat (the wings raised high)",
-    flame: () =>
-      "one flicker in four frames that loops, the core still: idle (the tall tip straight up) | the tip bent to the right | the tip shorter and forked, the flame at its broadest | the tip bent to the left",
+    biped: breath({
+      feet: "The feet",
+      sinks: "the shoulders sinking first, the chest still full",
+      give: "the shoulders down, the chest drawn in, the knees giving a little",
+      rises: "the chest filling first, the shoulders still low",
+    }),
+    quadruped: breath({
+      feet: "The four feet",
+      sinks: "the back sinking first, the chest still full",
+      give: "the back and the belly down, the head with them, the legs giving a little",
+      rises: "the chest filling first, the back still low",
+    }),
+    spider: breath({
+      feet: "The eight feet",
+      sinks: "the head sinking first",
+      give: "the body hung low between the knees, the knees standing out a little",
+      rises: "the head rising first",
+    }),
+    jelly: {
+      title:
+        "ROW 1, AT REST: one slow wobble in four frames that loops, column 4 leading straight back into column 1. The base stays on the same spot, and the jelly keeps its volume: lower is wider, taller is narrower.",
+      columns: (c) => [
+        "idle: its own shape, as in IMAGE 1's first frame, the base flat, the eyes open and on the hero",
+        `idle1, sinking: a little lower than in column 1, the rim bulging${andLoose(c, "still up")}`,
+        `idle2, the lowest: about 3 art pixels lower than in column 1 and a touch wider, the face down with it${andLoose(c, "down with it")}`,
+        `idle3, rising: drawn up a little taller and narrower than in column 1, the rim pulled in${andLoose(c, "still down")}`,
+      ],
+    },
+    wings: {
+      title:
+        "ROW 1, AT REST: one beat of the wings in four frames that loops, column 4 leading straight back into column 1. The head and the body hang still, drawn the same and at one height in all four; only the wings travel.",
+      columns: () => [
+        "idle, half way down: the wings spread wide and level, as broad as they ever are, the eyes on the hero",
+        "idle1, the bottom of the beat: the wings swept down, their tips below the body",
+        "idle2, coming up: the wings folded at the joint, close to the body and narrow, the tips trailing below the joint",
+        "idle3, the top of the beat: the wings raised high, their tips above the head",
+      ],
+    },
+    flame: {
+      title:
+        "ROW 1, AT REST: one flicker in four frames that loops, column 4 leading straight back into column 1. The core and the face hang still, drawn the same and at one height in all four; only the tongues of the fire travel.",
+      columns: () => [
+        "idle: the tall tip straight up, a short tongue at each side, the eyes on the hero",
+        "idle1: the tip bent to the RIGHT, the tongue on the LEFT rising",
+        "idle2: the tip broken, shorter and forked, the fire at its broadest",
+        "idle3: the tip bent to the LEFT, the tongue on the RIGHT rising",
+      ],
+    },
   };
   const GATHERS = {
     jelly: "sunk low and dense, the rim pulled in",
     wings: "the wings folded close, the head down",
-    flame: "the flame sunk low and dense",
+    flame: "the fire sunk low and dense round the core",
   };
-  const hovers = (c) => c.body === "wings" || c.body === "flame";
   const battleFeet = (c) =>
     hovers(c)
-      ? "HEIGHT: it stands on nothing: in a row the head and the body are drawn at one height; only the lunge and the attack may dip."
-      : `FEET: every frame of a row stands on one level line, the character centred over it. Only the lunge (row 2, frame 2) may leave the ground; in the attack ${c.body === "jelly" ? "the base" : "at least one foot"} is down on the line.`;
+      ? `HEIGHT: it stands on nothing: in a row ${c.body === "flame" ? "the core is" : "the head and the body are"} drawn at one height; only the lunge and the attack may dip.`
+      : `FEET: every frame of a row stands on one level line, the character centred over it. Only the lunge (row 2, column 2) may leave the ground; in the attack ${c.body === "jelly" ? "the base" : "at least one foot"} is down on the line.`;
 
-  // ---- the lines of both sheets
-  // The largest pose sets the scale and the px is what comes of it: asked
-  // for a height alone, the received figures came to fill their cells, as
-  // close as 8 px to each other.
-  const sizeBy = (px, largest) =>
-    `SIZE: one scale for every frame, never zoomed in or out, set by the largest pose (${largest}): that one fits its cell with the gap below, and every other frame is drawn at the same scale. At rest the character then comes about ${px} px tall on a ${CANVAS} canvas (scale it up with a larger canvas).`;
-  // common.js SPACING's last line asks for the small marks that belong to a
-  // frame. Of the 23 received hurts 20 came with two ticks by the head, and
-  // the slimes' leaps with loose drops: these sheets ask for none.
-  const APART =
-    "SPACING: each frame is one figure on its own: no two figures touch or overlap (tails, wings and weapons included), with a clear gap of 40 px or more between them and from the canvas edge. If a wide or tall pose would not leave that gap, draw every frame smaller, never closer.";
-  const ONLY_BODY = `${NO_EFFECTS} No marks beside a figure either: no sweat drops, stars, impact or landing lines, splashes or loose drops. A frame holds the character's own body and nothing else.`;
+  // ---- the battle card's lines
+  const DESIGN =
+    "Take the design from it: silhouette, proportions, face, props, colours, drawing style and outline";
+  const OLD_FRAMES =
+    "top row idle, breathing out, charge, attack; bottom row hurt, rage, walking, seen from behind";
+  // An attached sheet's poses are followed, not only its design. In battle
+  // that is wanted, its poses being the movements' own; not for a variant,
+  // whose poses are its kind's (its IMAGE 2).
+  const image1Battle = (c) =>
+    `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses${c.twinOf ? "" : `: ${OLD_FRAMES}`}. ${DESIGN}, with the same ${c.same} in all 12 frames. ${
+      c.twinOf
+        ? "Take no pose and no layout from it: those are IMAGE 2's."
+        : "Its idle, charge, attack, hurt and rage are the key poses of the new sheet, corrected as the lines below say."
+    } Leave out the marks and loose drops beside its figures.`;
   // Four of the bosses (`coarse`) came 33 to 47 art pixels tall, where the
   // hero beside them is 48 and stands 0.7 times their height, so they are
   // asked for finer; the others as fine as they stand beside the GOBLIN in a
   // pack.
-  const finenessLine = (c) =>
+  const battlePixels = (c) =>
     `PIXELS: crisp pixel art, ${c.twinOf ? "as fine as IMAGE 2" : c.coarse ? "finer than IMAGE 1, whose pixels are coarse" : "as fine as IMAGE 1 or finer, never chunkier"}: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`;
-  const DESIGN =
-    "Take the design from it: silhouette, proportions, face, props, colours, drawing style and outline.";
-  const OLD_FRAMES =
-    "top row idle, breathing out, charge, attack; bottom row hurt, rage, walking, seen from behind";
-  // An attached sheet's poses are followed, not only its design. In battle
-  // that is wanted, its poses being the movements' own; on a map it is not,
-  // nor for a variant, whose poses are its kind's (its IMAGE 2).
-  const IMAGE1_BATTLE = `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses: ${OLD_FRAMES}. ${DESIGN} Its idle, charge, attack, hurt and rage are the key poses of the new sheet, corrected as the lines below say; the frames between them are new drawings. Leave out the marks and loose drops beside its figures.`;
-  // On a map IMAGE 1 is the new sheet with the two stands it has a drawing of
-  // set in their cells (scripts/sprite-prompt-refs.py): the received sheet's
-  // walking picture is one frozen moment, and every step would come like it.
-  const TWO_STANDS =
-    "on this sheet's own layout, with only two frames of row 4 drawn: seen from behind (frame 2) and from the side (frame 3)";
-  // The backs of the TROLL KING, the GOBLIN, the ORC and the WOLF came in
-  // mid-step and the SALAMANDER's idle with a foreleg up.
-  const image1Map = (legs) =>
-    `IMAGE 1 (attached) is this character ${TWO_STANDS}. ${DESIGN} Take the size and the places from it too. Draw those two again there, as row 4 says${legs ? " (every foot flat on the ground, also one that is lifted or shows its sole in IMAGE 1)" : ""}, and fill the other fourteen frames.`;
-  const IMAGE1_TWIN = `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses. ${DESIGN} Take no pose and no layout from it: those are IMAGE 2's. Leave out the marks and loose drops beside its figures.`;
-  const IMAGE1_TWIN_MAP = `IMAGE 1 (attached) is this character ${TWO_STANDS}. ${DESIGN} Take no pose from it: the poses are IMAGE 2's.`;
-  const image2New = (name, sheet) =>
-    `IMAGE 2 (attached) is the ${name}'s new ${sheet} sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1.`;
-  const IMAGE2_GUIDE =
-    "IMAGE 2 (attached) is a pose guide in the very same layout, not a character: a grey dummy, the limbs of its own left side blue, those of its own right side orange, a limb behind the body darker. Copy its legs frame by frame: which foot is in front, which is off the ground and how high, how high the body stands on them. Take nothing else from it: not its colours, its thin limbs, its shapes or its smooth lines; the body, its proportions and its limbs' thickness are IMAGE 1's.";
-  const BODY_KEPT = bodyKept(16, "rows 1 to 3", "row 4");
-  // Told only to sway, a cape came drawn anew in every frame: so how far.
-  const motion = (c, rows, how, more) =>
-    `MOTION: the frames of ${rows} are played one after the other: each is a clearly different drawing of the next moment, never the same drawing twice. ${how} The same size, shape and colours in every frame: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}; each keeps the shape and the side it has in the first frame of the row and moves by no more than ${c.body === "jelly" ? 3 : 2} art pixels${more}.` : ""}`;
+  // The largest pose sets the scale and the px is what comes of it: asked
+  // for a height alone, the received figures came to fill their cells, as
+  // close as 8 px to each other.
+  const battleSize = (c) =>
+    `SIZE: one scale for every frame, never zoomed in or out, set by the largest pose (${c.largest}): that one fits its cell with the gap below, and every other frame keeps its scale. At rest the character then comes about ${c.size.battle} px tall on a ${CANVAS} canvas (scale it up with a larger canvas).`;
+  const BATTLE_CHECK =
+    "CHECK before finishing: the four frames of row 1 are four different drawings; in row 2 the blow is still on its way in column 2 and lands in column 3; the character is one size in all 12 frames, no smaller where it stretches and no larger where it crouches; every frame has all of its parts and nothing is drawn beside it.";
+
+  const battleSheet = (c) =>
+    [
+      `Pixel-art sprite sheet of ONE game character, its BATTLE ANIMATIONS: ${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`,
+      image1Battle(c),
+      ...(c.twinOf ? [image2New(c.twinOf.name, "battle")] : []),
+      `${c.seen.what.toUpperCase()}, IN ALL 12 FRAMES. At rest, seen from this side, ${stop(c.seen.side)} They leave those places only where a column below says so.`,
+      battlePixels(c),
+      bodyPlan(c.plan),
+      "VIEW: side view, slightly turned (3/4), facing LEFT toward the hero in every frame. Not top-down, not isometric. LEFT and RIGHT are the sides of the picture; NEAR is the side of the body toward the viewer, FAR the other, its limbs a shade darker.",
+      "",
+      sheetLine("4 columns x 3 rows of frames (12 frames)"),
+      battleSize(c),
+      battleFeet(c),
+      apart(""),
+      background(c.bg),
+      ONLY_BODY,
+      "",
+      RESTS[c.body].title,
+      ...columns(RESTS[c.body].columns(c)),
+      "",
+      `ROW 2, ONE BLOW in four frames, the pose changing boldly from each to the next.${c.fix ? ` Unlike IMAGE 1, ${stop(c.fix)}` : ""}`,
+      ...columns([
+        `charge, drawn back, the moment before: ${c.blow.charge}`,
+        `lunge, on its way and not there yet: ${c.blow.lunge}`,
+        `attack, the moment the blow lands: ${c.blow.attack}`,
+        `recover, just after: ${c.blow.recover}`,
+      ]),
+      "",
+      "ROW 3, two movements of two frames each: struck and catching itself, then gathering itself and raging.",
+      ...columns([
+        `hurt, ${c.hurt ?? "struck: the head and body thrown back to the RIGHT, eyes squeezed shut"}`,
+        `reel, still off balance: ${c.reel ?? "the body swaying back upright, one eye opening"}`,
+        `gather, drawing itself together: ${c.gather ?? `${GATHERS[c.body] ?? "crouched low, the weight back, the head down"}, the eyes fixed on the hero`}`,
+        `rage: ${c.rage}`,
+      ]),
+      "",
+      `MOTION: the frames of a row are played one after the other: each is a clearly different drawing of the next moment, never the same drawing twice. ${steady(c, ", further only in row 2, keeping the shape and the side of the row's first frame")}`,
+      BATTLE_CHECK,
+    ].join("\n");
+
+  // ---- the map card's lines, in the order of the hero's walk card (walk.js)
+  // IMAGE 1 is the design drawn large and in no layout, as the hero's is: on
+  // the new sheet's own layout its two stands gave the size and the places
+  // too, and a guide of the species' own build gives those now. The backs of
+  // the TROLL KING, the GOBLIN, the ORC and the WOLF came in mid-step and the
+  // SALAMANDER's idle with a foreleg up.
+  const image1Map = (c) =>
+    `IMAGE 1 (attached) is this character's design, drawn large, from two sides: at rest in side view, facing LEFT, and from behind. Every one of the 28 frames is this same character: the same ${c.same}, the same colours and proportions, crisp pixel art in the same style. Do not copy its size or its poses${hasLegs(c) ? " (a foot lifted there stands flat in this sheet's standing frames)" : ""}. It does not show the front: for row 1 turn this same design round to face the viewer, the whole body and not the head alone.`;
+  // A guide of the species' own (refs/gait-<id>.png, scripts/prompt_guides/):
+  // its poses and the gait's columns are the same twenty-eight, so change them
+  // together. The first ones had one build for every biped, and the GOBLIN's
+  // first map sheet walked in it, slim on long legs.
+  // A body with no legs has a line of its own (`guide` in its gait).
+  const image2Guide = (c, gait) =>
+    gait.guide ??
+    `IMAGE 2 (attached) is a pose guide in the same layout, not a character: a grey dummy of this character's build, the limbs of its own left side blue, those of its own right side orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, how low the body sinks${c.body === "biped" ? ", which arm swings forward" : ""}. Take nothing else from it: not its colours, its simple shapes or its smooth lines. Its other parts show only where a part is; how it looks is IMAGE 1's.`;
+  const seenLines = (c) => [
+    `${c.seen.what.toUpperCase()}, IN ALL 28 FRAMES, ${reshapes(c) ? "in these places except where a column below moves them" : "and never on another side from one column to the next"}.${hasLegs(c) ? ` Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the ${c.body === "biped" ? "arms and legs" : "legs"} change places.` : ""}`,
+    `- From the front (row 1; row 4, column 1) ${stop(c.seen.front)}`,
+    `- From behind (row 2; row 4, column 2) ${stop(c.seen.back)}`,
+    `- From the side (row 3; row 4, columns 3 to 7) ${stop(c.seen.side)}`,
+  ];
+  // The cells are narrow, so a map's figures are asked at the hero's 64 art
+  // pixels for 200 px and not at the `fine` of its battle.
+  const mapPixels = (c) => {
+    const fine = Math.min(c.fine, Math.round(c.size.map / 3));
+    return `PIXELS: crisp fine pixel art${c.twinOf ? ", as fine as IMAGE 2" : ""}: the character at rest about ${fine} art pixels tall (about ${Math.round(c.size.map / fine)} px each here), a dark outline about one art pixel wide and as thick in every row.`;
+  };
+  const mapSize = (c, gait) =>
+    `SIZE: one scale for every frame. At rest the character is as tall as the ${c.twinOf ? "one" : "dummy"} in IMAGE 2, about ${c.size.map} px on a ${CANVAS} canvas (more on a larger one). The cells are narrow: the widest pose (${gait.widest}) fits its cell with the gap below, and no frame is drawn larger to fill its row.`;
+  const restRow = (c, gait) => {
+    const rest = { ...gait.rest, ...c.rest };
+    return [
+      `ROW 4, seven separate pictures and NOT part of the movement: the character ${BODIES[c.body].rest}. Columns 3 to 7 are side views facing LEFT, the last three as it notices someone.`,
+      ...columns([
+        `row 1's column 1 a moment later, breathed out: ${rest.breath.replace(/^breathed out: /, "")}`,
+        "row 2's column 1 a moment later, breathed out likewise",
+        "row 3's column 1 a moment later, breathed out likewise",
+        `row 3's column 1 once more: ${rest.blink}`,
+        `notice: ${rest.notice}`,
+        `alert: ${rest.alert}`,
+        `alert2: ${rest.alert2}`,
+      ]),
+    ];
+  };
+  const mapSheet = (c, gait) =>
+    [
+      `Pixel-art sprite sheet of ONE game character: the ${c.en} (${c.boss ? "boss" : "monster"}) ${gait.verb.toUpperCase()} on a map in three directions.`,
+      image1Map(c),
+      c.twinOf ? image2New(c.twinOf.name, "map") : image2Guide(c, gait),
+      ...(c.twinOf
+        ? []
+        : [bodyKept(BODIES[c.body].build, BODIES[c.body].wrong)]),
+      ...seenLines(c),
+      mapPixels(c),
+      bodyPlan(c.plan),
+      "VIEW: row 1 straight from the front and row 2 straight from behind, the body turned to neither side; row 3 from the side, turned a little (3/4) toward the viewer, never a flat profile. Not top-down, not isometric.",
+      "",
+      sheetLine(
+        "7 columns x 4 rows of frames (28 frames), one direction in each of rows 1 to 3",
+      ),
+      mapSize(c, gait),
+      gait.feet,
+      apart("20 px or more "),
+      background(c.bg),
+      ONLY_BODY,
+      "",
+      gait.cycle,
+      "",
+      ...["front", "back", "side"].flatMap((way) => [
+        gait.rows[way].title,
+        ...columns(gait.rows[way].columns),
+        "",
+      ]),
+      ...restRow(c, gait),
+      "",
+      `${gait.motion} ${c.manner} ${steady(reshapes(c) ? { ...c, loose: "", kept: `${c.kept} (the eyes larger only where row 4 says so)` } : c)}`,
+      gait.check,
+    ].join("\n");
 
   // ---- the new sheets' files: beside the present one, which the game goes
-  // on using (`have`), and not over it
+  // on using (`have`), and not over it. A map's is named as every walk sheet
+  // is; the SLIME's 4x4 in the game is slime-map.png.
   const REFS = "refs/";
-  const newSheet = (c, which) => c.have.replace(/\.png$/, `-${which}.png`);
+  const FILE = { battle: "battle", map: "walk" };
+  const newSheet = (c, which) =>
+    c.have.replace(/\.png$/, `-${FILE[which]}.png`);
   const fileName = (path) => path.split("/").pop();
   const SHEET_KO = { battle: "전투", map: "맵 이동" };
-  // One card of each kind of movement, to look at before the others are made:
-  // no card of these layouts has been through a generator yet.
-  const FIRST = [
-    "goblin battle",
-    "goblin map",
-    "slime map",
-    "bat map",
-    "wolf map",
-  ];
-  const noteOf = (c, which, what, check) =>
-    [
-      FIRST.includes(`${c.id} ${which}`)
-        ? "먼저 뽑아 볼 다섯 장(고블린 전투·맵, 슬라임·박쥐·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
+  // One map card of each kind of movement, to look at before the others are
+  // made: no card of the 7x4 has been through a generator yet.
+  const FIRST = ["goblin", "slime", "bat", "wolf"];
+  const noteOf = (c, which, what, check) => {
+    const file = fileName(newSheet(c, which));
+    return [
+      c.done?.[which]
+        ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다.`
+        : "",
+      which === "map" && FIRST.includes(c.id)
+        ? "먼저 뽑아 볼 네 장(고블린·슬라임·박쥐·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
       c.twinOf
         ? `원종 ${c.twinOf.name} 의 새 ${SHEET_KO[which]} 시트(${fileName(c.twinOf[which])})를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
         : "",
       what,
-      `받은 그림은 art-src/sheets/${fileName(newSheet(c, which))} 로 저장합니다. 지금 게임이 쓰는 ${fileName(c.have)} 는 덮어쓰지 않습니다.`,
-      `받으면 ${check}`,
+      c.done?.[which]
+        ? ""
+        : `받은 그림은 art-src/sheets/${file} 로 저장합니다. 지금 게임이 쓰는 ${fileName(inGame(c, which))} 는 덮어쓰지 않습니다.`,
+      `받으면 볼 것: ${stopKo(check)}`,
       c.note[which],
     ]
       .filter(Boolean)
       .join(" ");
+  };
+  // the sheet its frames in the game are packed from
+  const inGame = (c, which) => {
+    const own = c.done?.[which] ?? c.inGame?.[which];
+    return own ? `${SHEETS}${own}` : c.have;
+  };
 
   // ---- a foe's two cards: its battle (`id`) and its walks (`id`-map)
-  // `body`: its GAITS; `fine`: the art pixels it is tall, `coarse`: its
-  // present sheet has far fewer; `size`: its height at rest on each sheet;
-  // `largest`: the pose that sets the battle sheet's scale (a map's is its
-  // gait's `tallest`); `kept`: what never changes, `loose`: what trails, if
-  // anything does; `manner`: how this one moves; `held`: the hand its weapon
-  // is in, or where its tail goes, by view (row 4 has all three); `blow`: the
-  // four frames of its blow; `rage`; `hurt` and `alert`, where the common one
-  // does not fit the body; `fix`: what its present battle poses have wrong;
-  // `note`: what is this one's only; `twinOf`: a variant's kind (recoloured).
+  // `body`: its gait (gaits/<body>.js); `fine`: the art pixels it is tall,
+  // `coarse`: its present sheet has far fewer; `size`: its height at rest on
+  // each sheet; `largest`: the pose that sets the battle sheet's scale (a
+  // map's is its gait's `widest`); `same`: the parts of its design to keep;
+  // `seen`: `what` it has beside a plain body, and where that is from the
+  // `front`, the `back` and the `side`; `kept`: what never changes, `loose`:
+  // what trails, if anything does; `manner`: how this one moves; `blow`: the
+  // four frames of its blow; `hurt`, `reel`, `gather`, `rage`: the third row,
+  // the first three where the common one does not fit; `rest`: likewise of row
+  // 4 of its map; `fix`: what its present battle poses have wrong; `note`:
+  // what is this one's only; `done`: its sheets of these layouts already in
+  // the game, `inGame`: one of another layout there; `twinOf`: a variant's
+  // kind (recoloured).
   function foeCards(c) {
     const gait = GAITS[c.body];
-    const who = `${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`;
     const twin = c.twinOf;
-    // a variant's poses are its kind's new sheet's
-    const guide = gait.guide && !twin;
-    const numbered = (list) =>
-      list.map((t, i) => `(${i + 1}) ${t}`).join(" | ");
-    const row = (n, way, view) =>
-      gait.moments
-        ? `Row ${n}, ${view}${gait[way] ? `, ${gait[way]}` : ""}.`
-        : `Row ${n}, ${view}: ${numbered(gait[way])}.`;
-    const battle = [
-      `Pixel-art sprite sheet of ONE game character, its BATTLE ANIMATIONS: ${who}`,
-      ...(twin
-        ? [IMAGE1_TWIN, image2New(twin.name, "battle")]
-        : [IMAGE1_BATTLE]),
-      finenessLine(c),
-      bodyPlan(c.plan),
-      "VIEW: side view, slightly turned (3/4), facing LEFT toward the hero in every frame. Not top-down, not isometric.",
-      "",
-      sheetLine("4 columns x 3 rows of frames (12 frames)"),
-      sizeBy(c.size.battle, c.largest),
-      battleFeet(c),
-      APART,
-      background(c.bg),
-      ONLY_BODY,
-      "",
-      "ROWS, each read left to right:",
-      `Row 1, AT REST, ${RESTS[c.body](c.loose)}.`,
-      `Row 2, ONE BLOW in four frames: charge (wound up, the moment before: ${c.blow.charge}) | lunge (on its way, not there yet: ${c.blow.lunge}) | attack (the moment the blow lands: ${c.blow.attack}) | recover (just after: ${c.blow.recover}).${c.fix ? ` Unlike IMAGE 1, ${c.fix}.` : ""}`,
-      `Row 3, two short movements: hurt (${c.hurt ?? "struck: the head and body thrown back to the right, eyes squeezed shut"}) | reel (still off balance: the body swaying back upright, one eye opening) | gather (drawing itself together: ${GATHERS[c.body] ?? "crouched low, the weight back, the head down"}, the eyes fixed on the hero) | rage (${c.rage}).`,
-      "",
-      motion(
-        c,
-        "a row",
-        "Row 1 is quiet and even; in row 2 the pose changes boldly from frame to frame.",
-        ", further only in row 2",
-      ),
-    ].join("\n");
-    const map = [
-      `Pixel-art sprite sheet of ONE game character ${gait.verb.toUpperCase()} on a map in three directions: ${who}`,
-      ...(twin
-        ? [IMAGE1_TWIN_MAP, image2New(twin.name, "map")]
-        : guide
-          ? [image1Map(true), IMAGE2_GUIDE, BODY_KEPT]
-          : [image1Map(false)]),
-      finenessLine(c),
-      bodyPlan(c.plan),
-      "VIEW: row 1 straight from the front and row 2 straight from behind, the body turned to neither side; row 3 from the side, turned a little (3/4) toward the viewer, never a flat profile. Not top-down, not isometric.",
-      "",
-      sheetLine("4 columns x 4 rows of frames (16 frames)"),
-      sizeBy(c.size.map, gait.tallest),
-      gait.feet,
-      APART,
-      background(c.bg),
-      ONLY_BODY,
-      "",
-      `CYCLE: rows 1 to 3 are the same movement seen from three sides, the same moment in the same column. ${gait.cycle}`,
-      ...(gait.moments ? [`The four moments: ${numbered(gait.moments)}.`] : []),
-      "",
-      "ROWS, each read left to right (LEFT and RIGHT are the sides of the picture):",
-      row(1, "front", "coming toward the viewer, seen straight from the front"),
-      row(2, "back", "going away, seen straight from behind"),
-      row(3, "side", "going to the LEFT, side view facing LEFT"),
-      ...(gait.moments
-        ? []
-        : [
-            "In side view (rows 3 and 4) NEAR is the side of the body toward the viewer, FAR the other, its limbs a shade darker.",
-          ]),
-      `Row 4, NOT part of the movement: four separate pictures. Three are the character ${gait.still}: (1) from the front, as row 1 sees it | (2) from behind, as row 2 sees it | (3) from the side facing LEFT, as row 3 sees it. The last, (4), is the side view again the moment it notices someone on the LEFT: ${c.alert ?? gait.alert}; no exclamation mark is drawn.`,
-      ...(c.held ? [c.held] : []),
-      "",
-      motion(
-        c,
-        "each of rows 1 to 3",
-        `${c.manner} It moves in place: the body stays over the middle of its frame and does not travel along the row.`,
-        "",
-      ),
-    ].join("\n");
+    const k = c.battle ?? BATTLE;
     const card = (which, own) => ({
       id: c.id,
       group: c.group,
       ko: `${c.ko} · ${SHEET_KO[which]}`,
       en: c.en,
       ref: c.have,
+      refLabel: "처음 받은 시트(디자인 기준)",
       style: twin?.[which],
       styleLabel: twin && `원종 ${twin.name} 의 새 ${SHEET_KO[which]} 시트`,
       twin: !!twin,
-      have: c.have,
-      redo: true,
+      have: inGame(c, which),
+      redo: !c.done?.[which],
       ...own,
       smeta: {
         canvas: CANVAS,
@@ -421,36 +420,35 @@
         ...own.smeta,
       },
     });
-    const k = c.battle ?? BATTLE;
     return [
       card("battle", {
         note: noteOf(
           c,
           "battle",
-          `자세마다 한 장이던 전투 그림을 대기 4장, 일격 4장(준비·돌진·타격·회수), 피격 2장, 격노 2장으로 잇는 새 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
-          `대기 네 장이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
+          `자세마다 한 장이던 전투 그림을 대기 4장, 일격 4장(준비·돌진·타격·거두기), 피격 2장, 웅크림과 격노로 잇는 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
+          `대기 네 장이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
         ),
         frames: BATTLE_FRAMES,
         smeta: { grid: "4x3", game: `전투 ${onScreen(c.h, k)}` },
-        sheet: battle,
+        sheet: battleSheet(c),
       }),
       card("map", {
         id: `${c.id}-map`,
         note: noteOf(
           c,
           "map",
-          `방향마다 한 장이던 맵 그림을 앞·뒤·왼쪽 옆 네 칸씩의 이동 주기와 서 있는 그림 네 칸(앞, 뒤, 옆, 막 알아챈 순간)으로 늘린 새 배치입니다. 그림 1 은 새 배치에 지금 시트의 뒷모습과 서 있는 옆모습만 놓은 것${guide ? "이고, 그림 2 는 걸음 자세 안내입니다" : "입니다"}. 지금 게임의 시트는 걷는 칸이 굳은 한 순간이라 첨부하지 않습니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
-          `${gait.check}${guide ? " 안내 그림의 파랑·주황이나 가는 다리가 옮지 않았는지도 봅니다." : ""}`,
+          `방향마다 한 장이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 ${twin ? "원종의 새 맵 시트(배치·자세·크기)" : "이 종의 체형으로 그린 자세 안내(배치·자세·크기)"}입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
+          gait.checkKo,
         ),
         ref: `${REFS}foe-${c.id}.png`,
-        refLabel: "서 있는 두 칸만 놓은 새 배치(디자인·크기 기준)",
-        ...(guide && {
-          style: `${REFS}gait-${c.body}.png`,
-          styleLabel: "걸음 자세 안내",
+        refLabel: "크게 뽑은 옆모습과 뒷모습(디자인 기준)",
+        ...(!twin && {
+          style: `${REFS}gait-${c.id}.png`,
+          styleLabel: "이 종의 자세 안내",
         }),
         frames: MAP_FRAMES,
-        smeta: { grid: "4x4", game: `맵 ${onScreen(c.h, c.map ?? k / 2)}` },
-        sheet: map,
+        smeta: { grid: "7x4", game: `맵 ${onScreen(c.h, c.map ?? k / 2)}` },
+        sheet: mapSheet(c, gait),
       }),
     ];
   }
@@ -460,11 +458,14 @@
   // A variant is its kind's body, poses and sizes in its own colours, which
   // only its `look` names, its new sheets asked beside its kind's: the six
   // came at their kinds' sizes when asked so (the head comment). Its poses
-  // are its IMAGE 2's, so its kind's `fix`, of an IMAGE 1's, is not its own.
+  // are its IMAGE 2's, so its kind's `fix`, of an IMAGE 1's, is not its own,
+  // and nor are the sheets its kind has in the game.
   const recoloured = (kind, c) => ({
     ...kind,
     ...VARIANT,
     fix: undefined,
+    done: undefined,
+    inGame: undefined,
     twinOf: {
       name: kind.en,
       battle: newSheet(kind, "battle"),
