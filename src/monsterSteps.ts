@@ -12,7 +12,7 @@
 
 export type Way = "down" | "up" | "side";
 export const WAYS: readonly Way[] = ["down", "up", "side"];
-/** frames in a walk, whoever drew it */
+/** frames in a bent walk, a quarter of its round each (monsterWalk.ts nextPhase counts in them) */
 export const STEPS = 4;
 
 /** A cell's texels, four bytes each. */

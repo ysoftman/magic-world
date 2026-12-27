@@ -9,12 +9,13 @@ import { frameOf, sourceKey } from "./sheets";
 // (ui/CompanionSprite.ts), all by the same rules here.
 //
 // Its picture is by the way it goes (faceByHeading), and as it goes it is one
-// of that way's four frames (stepOn). Those are, by what its map sheet has:
+// of that way's frames (stepOn). Those are, by what its map sheet has:
 //
-// - "sheet": the sheet's own walks (down1..4 up1..4 side1..4, with a stand a
-//   way, idle back side, and `alert` for the moment it sees the hero). The
-//   front is drawn square to the camera and never mirrored; the side faces
-//   left and is mirrored to go right.
+// - "sheet": the sheet's own walks (down1..6 up1..6 side1..6, or 1..4 as the
+//   SLIME's came, with a stand a way, idle back side, and `alert` for the
+//   moment it sees the hero). A round of six covers the ground of a round of
+//   four in its time. The front is drawn square to the camera and never
+//   mirrored; the side faces left and is mirrored to go right.
 // - "bent": a sheet with one picture a way, bent into four (monsterSteps.ts).
 //   Its front is three quarters turned, so it mirrors to the way it goes.
 // - "none": no steps. Its one picture a way, hopping (sceneCommon
@@ -42,7 +43,17 @@ const PACKED = packed as Readonly<Record<string, PackedSheet>>;
 const fieldSheet = (monster: string): string => `${monster}Field`;
 // a map sheet's frame for each way a monster stands
 const STANDS: Readonly<Record<Way, string>> = { down: "idle", up: "back", side: "side" };
-const stepNames = (way: Way): string[] => Array.from({ length: STEPS }, (_, i) => `${way}${i + 1}`);
+const stepNames = (way: Way, count: number): string[] => Array.from({ length: count }, (_, i) => `${way}${i + 1}`);
+const STEP_NAME = new RegExp(`^(${WAYS.join("|")})\\d$`);
+
+/**
+ * The steps a way a map sheet of these frames draws, 0 where a way lacks one
+ * of them: the rest are no round (a walk of six on its first four limps).
+ */
+export function stepsDrawn(frames: readonly string[]): number {
+  const count = frames.filter((name) => STEP_NAME.test(name)).length / WAYS.length;
+  return Number.isInteger(count) && WAYS.every((way) => stepNames(way, count).every((name) => frames.includes(name))) ? count : 0;
+}
 
 /** What `monster` (its EnemyDef texture) steps with, by the sheets as packed. */
 export function walkArt(monster: string, sheets: Readonly<Record<string, PackedSheet>> = PACKED): WalkArt {
@@ -50,14 +61,15 @@ export function walkArt(monster: string, sheets: Readonly<Record<string, PackedS
   if (!sheet) return "none";
   const has = (name: string): boolean => sheet.frames.includes(name);
   if (!WAYS.every((way) => has(STANDS[way]))) return "none";
-  if (WAYS.every((way) => stepNames(way).every(has))) return "sheet";
+  if (stepsDrawn(sheet.frames) > 0) return "sheet";
   const cell = MONSTER_STEPS[monster]?.cell;
   return cell && cell[0] === sheet.cell[0] && cell[1] === sheet.cell[1] ? "bent" : "none";
 }
 
 /**
- * How fast its four frames go by: the px it covers in them (two steps on
- * legs; a hop, which `bounces`), or the ms each is shown (wings, a flame).
+ * How fast a round of its frames goes by: the px it covers in one (two steps
+ * on legs; a hop, which `bounces`), or the ms of a quarter of one (wings, a
+ * flame), a frame of four's.
  */
 export type Pace = { px: number; bounces?: true } | { ms: number };
 const legs = (px: number): Pace => ({ px });
@@ -91,15 +103,19 @@ export const PACES: Readonly<Record<string, Pace>> = {
   wisp: beats(150),
 };
 const PLAIN_PACE = legs(44);
-// No frame is shown for less: a chase or a companion at the hero's heels would
-// have its legs a blur, so it strides longer than it is drawn instead.
+// No quarter of a round goes by in less: a chase or a companion at the hero's
+// heels would have its legs a blur, so it strides longer than it is drawn
+// instead.
 export const MIN_STEP_MS = 70;
 
-/** Where in its four frames (0 up to STEPS) one at `phase` is after `px` and `ms`. */
+/** Where in its round, in quarters (0 up to STEPS) whatever its frames, one at `phase` is after `px` and `ms`. */
 export function nextPhase(phase: number, pace: Pace, px: number, ms: number): number {
   const steps = "ms" in pace ? ms / pace.ms : Math.min((px * STEPS) / pace.px, ms / MIN_STEP_MS);
   return (phase + steps) % STEPS;
 }
+
+/** Which of the `count` frames of a round is shown at `phase`. */
+export const stepAt = (phase: number, count: number): number => Math.floor((phase * count) / STEPS);
 
 // Between the side and the front or back the other axis must lead by this
 // (about 8 degrees either side of the diagonal), so one going near 45 degrees
@@ -127,7 +143,7 @@ interface Pictures {
   stand: Readonly<Record<Way, Phaser.Textures.Frame>>;
   /** whether a way's pictures turn by mirroring */
   mirrors: Readonly<Record<Way, boolean>>;
-  /** a way's four, once it has gone that way; empty where there are none */
+  /** a way's round, once it has gone that way; empty where there is none */
   steps: Partial<Record<Way, readonly Phaser.Textures.Frame[]>>;
   alert: Phaser.Textures.Frame | null;
 }
@@ -247,7 +263,7 @@ function bendFrames(scene: Phaser.Scene, monster: string, way: Way): Phaser.Text
     scene.textures.addCanvas(key, canvas);
   }
   const texture = scene.textures.get(key);
-  return stepNames(way).map((name, i) => {
+  return stepNames(way, STEPS).map((name, i) => {
     if (!texture.has(name)) texture.add(name, 0, i * w, 0, w, h);
     return texture.get(name);
   });
@@ -266,7 +282,9 @@ function stepsOf(scene: Phaser.Scene, of: Pictures, way: Way): readonly Phaser.T
     if (frame === bentAt) return [];
     bentAt = frame;
   }
-  const steps = art === "sheet" ? sheetFrames(scene, monster, stepNames(way)) : art === "bent" ? bendFrames(scene, monster, way) : [];
+  let steps: readonly Phaser.Textures.Frame[] = [];
+  if (art === "sheet") steps = sheetFrames(scene, monster, stepNames(way, stepsDrawn(PACKED[fieldSheet(monster)].frames)));
+  else if (art === "bent") steps = bendFrames(scene, monster, way);
   of.steps[way] = steps;
   return steps;
 }
@@ -296,7 +314,7 @@ export function stepOn(s: Phaser.GameObjects.Sprite, look: MapLook, going: boole
     wear(s, of.stand[way]);
     return;
   }
-  wear(s, steps[Math.floor(look.phase)]);
+  wear(s, steps[stepAt(look.phase, steps.length)]);
   look.phase = nextPhase(look.phase, of.pace, px, ms);
 }
 

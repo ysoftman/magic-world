@@ -1524,9 +1524,9 @@ for _monster, _feet in MONSTER_FEET.items():
     SHEETS.update(off_battle(_monster, _feet))
 
 # A monster's new sheets, drawn to move: one for its battle (4x3) and one for
-# the maps (4x4), each taking the place of what the eight poses above packed
+# the maps (7x4), each taking the place of what the eight poses above packed
 # for it once it is here (BATTLES, MAPS). The names are the game's (foePoses.ts,
-# sheetMonsters.ts) and the cards' (docs/sprite-prompts/cards/foe.js
+# monsterWalk.ts) and the cards' (docs/sprite-prompts/cards/foe.js
 # BATTLE_FRAMES, MAP_FRAMES), in reading order; a side faces left.
 BATTLE = [
     "idle",
@@ -1542,16 +1542,36 @@ BATTLE = [
     "gather",
     "rage",
 ]
-MAP = [f"{way}{i}" for way in ("down", "up", "side") for i in range(1, 5)] + [
+# A row a way, its stand and the six steps of its walk, and the stands that are
+# no walk: each way's breath let out, the side's eyes shut, and the hero seen.
+# Of those the game shows `alert` alone so far.
+MAP = [
     "idle",
+    *(f"down{i}" for i in range(1, 7)),
     "back",
+    *(f"up{i}" for i in range(1, 7)),
     "side",
+    *(f"side{i}" for i in range(1, 7)),
+    "idle2",
+    "back2",
+    "sideOut",
+    "sideBlink",
+    "notice",
     "alert",
+    "alert2",
 ]
+# The first map cards' layout, 4x4 with four steps a way, which the SLIME's
+# sheet came in: its line takes this in place of MAP's (new_sheets).
+MAP_OF_FOUR = {
+    "cols": 4,
+    "across": 4,
+    "names": [f"{way}{i}" for way in ("down", "up", "side") for i in range(1, 5)]
+    + ["idle", "back", "side", "alert"],
+}
 # Another monster's is a line: its key, and the `scale` its idle stands as
 # tall at as the eight poses' does. Left out, a run names the nearest ratios
 # (nearest_ratios) and stops. The file is the eight poses' name and "-battle"
-# or "-map"; what else a sheet needs (`stand`, `flat`, `own`) goes in the line.
+# or "-walk"; what else a sheet needs (`stand`, `flat`, `own`) goes in the line.
 #
 # The GOBLIN's: 104px tall and 110 wide at rest as its eight poses' (269 sheet
 # px at 5/13; 219 here), its texels 1.02 times theirs. On its feet in every
@@ -1577,7 +1597,7 @@ BATTLES: dict[str, dict] = {
 # the sheet's magenta by over 0.1; none with it, (60, 3, 73) to (3, 3, 16) on
 # average. Its greens never have red and blue over green.
 MAPS: dict[str, dict] = {
-    "slime": {"scale": (3, 8)},
+    "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
 }
 # A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the
 # townsfolk's (WALK) in npc-<id>-walk.png, its right row packed (`only`) and
@@ -1590,14 +1610,15 @@ def new_sheets(monster: str) -> dict[str, dict]:
     """What `monster`'s new sheets pack, by the keys they take over."""
     eight = SHEETS[monster]
     stem = eight["file"].removesuffix(".png")
-    shared = {"cols": 4, "across": 4, "despill": True}
     out: dict[str, dict] = {}
     if monster in BATTLES:
         battle = {
-            **shared,
             "file": f"{stem}-battle.png",
+            "cols": 4,
+            "across": 4,
             "rows": 3,
             "names": BATTLE,
+            "despill": True,
             **BATTLES[monster],
         }
         out[monster] = battle
@@ -1616,13 +1637,16 @@ def new_sheets(monster: str) -> dict[str, dict]:
             }
     if monster in MAPS:
         line = MAPS[monster]
+        head = line.get("head", [])
         field = {
-            **shared,
-            "file": f"{stem}-map.png",
+            "file": f"{stem}-walk.png",
+            "cols": 7,
+            "across": 7,
             "rows": 4,
             "names": MAP,
             "ground": "row",
-            "flat": [name for name in MAP if name not in line.get("head", [])],
+            "flat": [name for name in line.get("names", MAP) if name not in head],
+            "despill": True,
             **line,
         }
         out[f"{monster}Field"] = on_feet(field, SHEETS[f"{monster}Field"]["feet"])
