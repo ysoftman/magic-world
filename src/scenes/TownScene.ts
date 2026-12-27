@@ -90,6 +90,7 @@ import {
   HeroWalk,
   heroIdleTexture,
   holdFightsForToast,
+  hopUnlessWalking,
   isLandingCell,
   isWalkableCell,
   meetFoe,
@@ -2700,15 +2701,8 @@ export class TownScene extends Phaser.Scene {
         headX: 0,
         headY: 0,
       });
-      this.tweens.add({
-        targets: sprite,
-        scaleX: 1.075,
-        scaleY: 0.925,
-        duration: 280,
-        yoyo: true,
-        repeat: -1,
-        ease: "Sine.easeInOut",
-      });
+      // it walks as every map monster does; its squash drew its cells uneven
+      hopUnlessWalking(this, sprite);
     }
 
     if (isNight()) this.spawnNightWisp();
