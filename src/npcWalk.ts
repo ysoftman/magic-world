@@ -148,6 +148,8 @@ export class NpcStrolls {
         s.wait = Math.max(s.wait, RESUME_MS);
         continue;
       }
+      // out of its own act first
+      if (this.life.acting(s.sprite)) continue;
       // stopped on its way by a hero now gone: a beat, then on
       if (s.going !== 0 && s.wait > 0) {
         s.wait -= delta;

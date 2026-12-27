@@ -8,6 +8,21 @@ import hunterNpcUrl from "./assets/sheets/hunterNpc.png";
 import peddlerNpcUrl from "./assets/sheets/peddlerNpc.png";
 import packed from "./assets/sheets/sheets.json";
 import shopNpcUrl from "./assets/sheets/shopNpc.png";
+import {
+  actFrame,
+  actMs,
+  blinkFrame,
+  breathHold,
+  LID_MS,
+  type MotionFrame,
+  type MotionRows,
+  motionRows,
+  NO_ROWS,
+  nextActGap,
+  rowFrames,
+  TALK_TAIL_MS,
+  talkFrame,
+} from "./npcMotion";
 import { paintSteps, STAND_IN_FRAME_MS, STAND_IN_SPEED, STAND_INS } from "./npcSteps";
 import { frameOf, put, sourceKey } from "./sheets";
 import { bakeWalkSheet, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
@@ -31,6 +46,9 @@ import { bakeWalkSheet, STROLL_SPEED, type VillagerWay, type WayFrames } from ".
 //   plate types a page. The OS's reduced-motion setting keeps it still
 //   but for that talk, as the battle's fighters keep still (BattleScene
 //   idleBob).
+// - A sheet of 28 frames packed in place of its four (npcMotion.ts) breathes
+//   in four pictures, blinks through half-shut lids, moves its mouth as it
+//   talks and has an act of its own now and then, each by the row it has.
 // - Now and then it takes a few steps from its place and back (npcWalk.ts),
 //   in the pictures of its walk (npcWalk): its walk sheet's ("<id>Walk",
 //   WALK_URLS) where that has come, else a walk cut from its stand
@@ -73,7 +91,7 @@ export const npcIdOf = (label: string): NpcId | null => IDS.find((id) => id === 
 /** The packed sheet of a keeper. */
 export const npcSheet = (id: NpcId): string => `${id}Npc`;
 /** The texture of a keeper's frame. */
-export const npcTexture = (id: NpcId, frame: NpcFrame): string => `${npcSheet(id)}-${frame}`;
+export const npcTexture = (id: NpcId, frame: NpcFrame | MotionFrame): string => `${npcSheet(id)}-${frame}`;
 
 // The half of its breath a keeper's blink shows in, null for either. A
 // blink is drawn on a breath's pose; where the two poses' faces stand apart
@@ -112,9 +130,11 @@ export const BLINK_ON: Readonly<Record<NpcId, BreathPose | null>> = {
   peddler: "idle2",
 };
 
-/** How a keeper is drawn from its sheet: a texture a frame, the sprite's origin down its texture, and the half of its breath it blinks in (BLINK_ON). */
+/** How a keeper is drawn from its sheet: a texture a frame, the rows of a full sheet it has whole (npcMotion.ts), the sprite's origin down its texture, and the half of its breath it blinks in (BLINK_ON; either where the sheet drew a blink on both). */
 export interface NpcLook {
-  frames: Readonly<Record<NpcFrame, string>>;
+  id: NpcId;
+  frames: Readonly<Record<NpcFrame, string> & Partial<Record<MotionFrame, string>>>;
+  rows: MotionRows;
   originY: number;
   blinkOn: BreathPose | null;
 }
@@ -127,11 +147,14 @@ export interface NpcLook {
 export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly number[], foot: number): NpcLook | null {
   if (!NPC_FRAMES.every((frame) => frames.includes(frame))) return null;
   const height = cell[1];
+  const rows = motionRows(frames);
   return {
-    frames: Object.fromEntries(NPC_FRAMES.map((frame) => [frame, npcTexture(id, frame)])) as Record<NpcFrame, string>,
+    id,
+    frames: Object.fromEntries([...NPC_FRAMES, ...rowFrames(rows)].map((frame) => [frame, npcTexture(id, frame)])) as NpcLook["frames"],
+    rows,
     // the feet line (`foot` rows over the cell's bottom) NPC_FEET under the sprite's y
     originY: (height - foot - NPC_FEET) / height,
-    blinkOn: BLINK_ON[id],
+    blinkOn: rows.breath ? null : BLINK_ON[id],
   };
 }
 
@@ -183,7 +206,7 @@ function bakeWalk(scene: Phaser.Scene, id: NpcId, look: NpcLook): NpcWalk | null
   return standInWalk(id, look, steps.length);
 }
 
-/** A texture of each of a keeper's four frames, and of its walk's, for each keeper whose sheet loaded with them all (BootScene, after the grids). */
+/** A texture of each of a keeper's frames, and of its walk's, for each keeper whose sheet loaded with them all (BootScene, after the grids). */
 export function bakeNpcSheets(scene: Phaser.Scene): void {
   for (const id of IDS) {
     const sheet = npcSheet(id);
@@ -191,7 +214,7 @@ export function bakeNpcSheets(scene: Phaser.Scene): void {
     const look = meta && sheetLook(id, meta.frames, meta.cell, meta.foot);
     if (!look) continue;
     // not one put unless every one is there
-    const frames = NPC_FRAMES.map((frame) => [look.frames[frame], frameOf(scene, sheet, frame, null)] as const);
+    const frames = Object.entries(look.frames).map(([frame, key]) => [key, frameOf(scene, sheet, frame, null)] as const);
     if (frames.some(([, canvas]) => !canvas)) continue;
     for (const [key, canvas] of frames) if (canvas) put(scene, key, canvas);
     baked.set(id, look);
@@ -251,10 +274,20 @@ export function breathOf(index: number): { periodMs: number; phaseMs: number } {
 }
 
 /** Which half of its breath a keeper is in at `time`: in (idle) for the first half, out (idle2) for the second. */
-export function breathFrame(time: number, periodMs: number, phaseMs: number): BreathPose {
+export function breathFrame(time: number, periodMs: number, phaseMs: number): BreathPose;
+/** The same, each half ending on its way to the other (fall, rise) where its sheet draws that. */
+export function breathFrame(time: number, periodMs: number, phaseMs: number, rows: MotionRows): BreathPose | "fall" | "rise";
+export function breathFrame(time: number, periodMs: number, phaseMs: number, rows = NO_ROWS): BreathPose | "fall" | "rise" {
+  const half = periodMs / 2;
   const at = (((time + phaseMs) % periodMs) + periodMs) % periodMs;
-  return at < periodMs / 2 ? "idle" : "idle2";
+  const held = at % half < breathHold(half, rows);
+  if (at < half) return held ? "idle" : "fall";
+  return held ? "idle2" : "rise";
 }
+/** The phase of a breath that starts, breathed in, at `time`. */
+export const breathFrom = (time: number, periodMs: number): number => (periodMs - (time % periodMs)) % periodMs;
+/** A blink's length from its first lid to its last: its eyes shut, and the lids' way there and back where a sheet draws it. */
+export const blinkLength = (rows: MotionRows): number => (rows.breath ? BLINK_MS + 2 * LID_MS : BLINK_MS);
 
 /** The time to a keeper's next blink, from a roll in 0..1. */
 export const nextBlinkGap = (roll: number): number => BLINK_GAP_MIN_MS + (BLINK_GAP_MAX_MS - BLINK_GAP_MIN_MS) * roll;
@@ -264,21 +297,28 @@ export const nextBlinkGap = (roll: number): number => BLINK_GAP_MIN_MS + (BLINK_
  * breath `on` (its own, BLINK_ON; null for either) BLINK_CLEAR_MS clear of
  * both its turns, else `roll` (0..1) along where it would in the next such
  * half (not at its first point each time: the blinks put off would all come
- * with the turn).
+ * with the turn). Where the sheet draws the breath's ways between, a half is
+ * the part its body is still for.
  */
-export function blinkAt(due: number, periodMs: number, phaseMs: number, on: BreathPose | null, roll: number): number {
+export function blinkAt(due: number, periodMs: number, phaseMs: number, on: BreathPose | null, roll: number, rows = NO_ROWS): number {
   const half = periodMs / 2;
   // a half of `on` comes once a breath, a half of either each half
   const cycle = on ? periodMs : half;
   // how far into such a half the breath is at `due`, and where in a half a blink may start
   const into = (((due + phaseMs - (on === "idle2" ? half : 0)) % cycle) + cycle) % cycle;
-  const [first, last] = [BLINK_CLEAR_MS, half - BLINK_CLEAR_MS - BLINK_MS];
+  const [first, last] = [BLINK_CLEAR_MS, breathHold(half, rows) - BLINK_CLEAR_MS - blinkLength(rows)];
   if (into >= first && into <= last) return due;
   const start = due - into + (into < first ? 0 : cycle);
   return start + first + roll * (last - first);
 }
 
-/** What a keeper's state shows at `time`: `talk` while it speaks, else a blink in its own breath (`blinkOn`, null for either), else its breath; still (no breath, no blink) under reduced motion. */
+/**
+ * What a keeper's state shows at `time`: `talk` while it speaks, else its act,
+ * else a blink in its own breath (`blinkOn`, null for either), else its
+ * breath; still (no breath, no blink, no act, the mouth as `talk` has it)
+ * under reduced motion. With the rows of a full sheet, each in its pictures:
+ * the talk from `talkFrom`, the act of `act.id` from `act.from`.
+ */
 export function npcFrameAt(o: {
   time: number;
   periodMs: number;
@@ -287,12 +327,22 @@ export function npcFrameAt(o: {
   blinkUntil: number;
   talkUntil: number;
   still: boolean;
-}): NpcFrame {
-  if (o.time < o.talkUntil) return "talk";
+  rows?: MotionRows;
+  talkFrom?: number;
+  act?: { id: NpcId; from: number } | null;
+}): NpcFrame | MotionFrame {
+  const { time, rows = NO_ROWS } = o;
+  const blinking = time < o.blinkUntil;
+  if (time < o.talkUntil) {
+    return rows.talk && !o.still ? talkFrame(time - (o.talkFrom ?? time), o.talkUntil - time, blinking) : "talk";
+  }
   if (o.still) return "idle";
-  const breath = breathFrame(o.time, o.periodMs, o.phaseMs);
+  const act = rows.act && o.act ? actFrame(o.act.id, time - o.act.from) : null;
+  if (act) return act;
+  const breath = breathFrame(time, o.periodMs, o.phaseMs, rows);
   // a frame late past its half's end, it is cut short rather than shown on the other breath
-  return o.time < o.blinkUntil && (o.blinkOn === null || breath === o.blinkOn) ? "blink" : breath;
+  if (!blinking || (o.blinkOn !== null && breath !== o.blinkOn) || breath === "fall" || breath === "rise") return breath;
+  return rows.breath ? blinkFrame(time - (o.blinkUntil - blinkLength(rows)), BLINK_MS, breath) : "blink";
 }
 
 /** The talk open in the town: the name on its plate ("" for none) and whether its page is still typing. */
@@ -306,7 +356,11 @@ interface Keeper {
   phaseMs: number;
   nextBlink: number;
   blinkUntil: number;
+  talkFrom: number;
   talkUntil: number;
+  // when its own act is next due, and when the one it is in began (null in none)
+  nextAct: number;
+  actFrom: number | null;
   // the picture of its walk it is in (NpcLife.walk), null while it stands
   step: string | null;
 }
@@ -346,9 +400,12 @@ export class NpcLife {
       look,
       periodMs,
       phaseMs,
-      nextBlink: blinkAt(now + nextBlinkGap(Math.random()), periodMs, phaseMs, look.blinkOn, Math.random()),
+      nextBlink: blinkAt(now + nextBlinkGap(Math.random()), periodMs, phaseMs, look.blinkOn, Math.random(), look.rows),
       blinkUntil: 0,
+      talkFrom: 0,
       talkUntil: 0,
+      nextAct: now + nextActGap(Math.random()),
+      actFrom: null,
       step: null,
     };
     this.keepers.push(keeper);
@@ -359,9 +416,25 @@ export class NpcLife {
   walk(sprite: Phaser.GameObjects.Sprite, step: { texture: string; originY: number } | null): void {
     const keeper = this.keepers.find((k) => k.sprite === sprite);
     if (!keeper || (!step && !keeper.step)) return;
+    const now = this.scene.time.now;
     keeper.step = step?.texture ?? null;
+    if (!step) this.breatheIn(keeper, now);
     sprite.setOrigin(0.5, step?.originY ?? keeper.look.originY);
-    this.show(keeper, this.frameOf(keeper, this.scene.time.now, reducedMotion()));
+    this.show(keeper, this.frameOf(keeper, now, reducedMotion()));
+  }
+
+  /** Whether `sprite` is in its own act, not to be walked off out of it (npcWalk.ts). */
+  acting(sprite: Phaser.GameObjects.Sprite): boolean {
+    return this.keepers.some((k) => k.sprite === sprite && k.actFrom !== null);
+  }
+
+  // Its breath started over from in, as its walk, its talk and its act leave
+  // it: each ends by the stand's first picture, and on the breath out the
+  // body dropped there in one.
+  private breatheIn(k: Keeper, time: number): void {
+    k.phaseMs = breathFrom(time, k.periodMs);
+    k.blinkUntil = 0;
+    k.nextBlink = blinkAt(Math.max(k.nextBlink, time), k.periodMs, k.phaseMs, k.look.blinkOn, Math.random(), k.look.rows);
   }
 
   private update(time: number): void {
@@ -369,24 +442,55 @@ export class NpcLife {
     const still = reducedMotion();
     const { name, typing } = this.speaking();
     for (const k of this.keepers) {
-      if (typing && name === k.label) k.talkUntil = time + TALK_HOLD_MS;
+      const { rows, blinkOn, id } = k.look;
+      if (typing && name === k.label) {
+        if (time >= k.talkUntil) k.talkFrom = time;
+        k.talkUntil = time + (rows.talk ? TALK_TAIL_MS : TALK_HOLD_MS);
+      }
+      const talks = time < k.talkUntil;
+      if (!talks && k.talkFrom > 0) {
+        k.talkFrom = 0;
+        this.breatheIn(k, time);
+      }
+      this.act(k, time, talks || still, actMs(id));
       if (time >= k.nextBlink) {
-        // none while it talks: the blink's hand is down and its mouth shut. To
-        // its end as placed, a frame late or not, so it stays clear of the turn
-        if (time >= k.talkUntil) k.blinkUntil = k.nextBlink + BLINK_MS;
-        k.nextBlink = blinkAt(time + nextBlinkGap(Math.random()), k.periodMs, k.phaseMs, k.look.blinkOn, Math.random());
+        // none while it talks, but where the sheet drew one there: the blink's
+        // hand is down and its mouth shut. To its end as placed, a frame late
+        // or not, so it stays clear of the turn
+        if (!talks || rows.talk) k.blinkUntil = k.nextBlink + blinkLength(rows);
+        k.nextBlink = blinkAt(time + nextBlinkGap(Math.random()), k.periodMs, k.phaseMs, blinkOn, Math.random(), rows);
       }
       this.show(k, this.frameOf(k, time, still));
     }
   }
 
-  private frameOf(k: Keeper, time: number, still: boolean): NpcFrame {
-    const { periodMs, phaseMs, blinkUntil, talkUntil } = k;
-    return npcFrameAt({ time, periodMs, phaseMs, blinkOn: k.look.blinkOn, blinkUntil, talkUntil, still });
+  // Its act begun where one is due, a beat into the breath in, which its first
+  // picture leaves; never in a talk or on its feet (`held`, `step`), where the
+  // act due waits for it to stand again. Over, or cut by a talk, the next
+  // one's time is drawn.
+  private act(k: Keeper, time: number, held: boolean, ms: number): void {
+    if (!k.look.rows.act) return;
+    if (k.actFrom !== null) {
+      if (!held && !k.step && time < k.actFrom + ms) return;
+      k.actFrom = null;
+      k.nextAct = time + nextActGap(Math.random());
+      if (!held) this.breatheIn(k, time);
+      return;
+    }
+    if (held || k.step || time < k.nextAct || time < k.blinkUntil) return;
+    const stands = [time - BLINK_CLEAR_MS, time].every((t) => breathFrame(t, k.periodMs, k.phaseMs, k.look.rows) === "idle");
+    if (stands) k.actFrom = time;
   }
 
-  private show(k: Keeper, frame: NpcFrame): void {
-    const key = k.step ?? k.look.frames[frame];
+  private frameOf(k: Keeper, time: number, still: boolean): NpcFrame | MotionFrame {
+    const { periodMs, phaseMs, blinkUntil, talkFrom, talkUntil } = k;
+    const { id, rows, blinkOn } = k.look;
+    const act = k.actFrom === null ? null : { id, from: k.actFrom };
+    return npcFrameAt({ time, periodMs, phaseMs, blinkOn, blinkUntil, talkFrom, talkUntil, still, rows, act });
+  }
+
+  private show(k: Keeper, frame: NpcFrame | MotionFrame): void {
+    const key = k.step ?? k.look.frames[frame] ?? k.look.frames.idle;
     // the texture alone: the flip it was turned to the hero with stays
     if (k.sprite.texture.key !== key) k.sprite.setTexture(key);
   }

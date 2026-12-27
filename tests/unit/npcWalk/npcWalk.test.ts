@@ -20,7 +20,7 @@ import {
   TILE,
   VOLCANO_PEDDLER_POS,
 } from "../../../src/levels";
-import { type NpcId, type NpcLife, npcSheet, sheetLook, standInWalk } from "../../../src/npcSheets";
+import { type NpcId, type NpcLife, npcSheet, npcWalkSheet, sheetLook, standInWalk } from "../../../src/npcSheets";
 import { STAND_IN_SPEED, STAND_INS, STRIDE, standInSteps } from "../../../src/npcSteps";
 import { HEED_REACH, NpcStrolls } from "../../../src/npcWalk";
 import { keeperStands, leavesWay, type Offset, pacing, type Route, strollRoutes } from "../../../src/strollGround";
@@ -31,8 +31,9 @@ const at = (tx: number, ty: number): { x: number; y: number } => ({ x: tx * TILE
 const ends = (routes: Route[]): string[] => routes.map((r) => `${r[r.length - 1].dx},${r[r.length - 1].dy}`).sort();
 
 describe("the walk cut from a keeper's stand", () => {
-  test("every keeper's was read off the cell its sheet is packed in", () => {
-    for (const id of IDS) expect({ id, cell: [...STAND_INS[id].cell] }).toEqual({ id, cell: PACKED[npcSheet(id)].cell });
+  test("every keeper's was read off the cell its sheet is packed in, till a walk sheet takes its place", () => {
+    for (const id of IDS.filter((id) => !(npcWalkSheet(id) in PACKED)))
+      expect({ id, cell: [...STAND_INS[id].cell] }).toEqual({ id, cell: PACKED[npcSheet(id)].cell });
   });
 
   test("its feet are two boxes apart, over the feet line", () => {
@@ -161,6 +162,7 @@ describe("a stroll", () => {
   let events: EventEmitter;
   let hero: { x: number; y: number };
   let busy: boolean;
+  let acting: boolean;
   let shown: string | null;
   let sprite: { x: number; y: number; flipX: boolean };
   let shadow: { x: number; y: number };
@@ -183,6 +185,7 @@ describe("a stroll", () => {
     Object.defineProperty(globalThis, "window", { configurable: true, value: { matchMedia: () => ({ matches: still }) } });
     hero = { ...FAR };
     busy = false;
+    acting = false;
     shown = null;
     sprite = { x: 500, y: 300, flipX: false };
     shadow = { x: 500, y: 328 };
@@ -194,6 +197,7 @@ describe("a stroll", () => {
       walk: (_: unknown, step: { texture: string } | null) => {
         shown = step?.texture ?? null;
       },
+      acting: () => acting,
     };
     strolls = new NpcStrolls(
       { events } as unknown as Phaser.Scene,
@@ -301,6 +305,15 @@ describe("a stroll", () => {
     run(5000);
     expect(sprite.x).toBe(x);
     expect(shown).toBeNull();
+  });
+
+  test("ends its own act before it walks on", () => {
+    acting = true;
+    run(20000);
+    expect(sprite.x).toBe(500);
+    acting = false;
+    run(5000);
+    expect(sprite.x).toBeGreaterThan(500);
   });
 
   test("is put back at its place for the map editor, and lives where that sets it down", () => {
