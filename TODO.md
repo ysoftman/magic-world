@@ -36,11 +36,16 @@
   - 보스 시트 셋(TROLL KING·MOSS GOLEM·FLAME DRAKE)은 아직 패커 `despill` 을 안 켰다(받은 시트의 테두리에 키 색이 남은 px:
     14393·13063·8920, GOBLIN 은 켜기 전 14548). 켜고 전투·맵에서 키 색이 남은 테두리 텍셀 수와 외곽선 색을 전·후로 견준다.
 
-- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 58장). 프롬프트는 끝났고 받은 시트는 아직 없다. 먼저
-  주인공 걷기와 다섯 장(GOBLIN 전투·맵, SLIME·BAT·WOLF 맵)을 뽑아 걸음이 이어지는지 보고 나머지를 뽑는다. 변종은 원종의 새
-  시트를 받은 뒤다. 받은 다음 할 일:
-  - 걷기(주인공·마을 사람): 배치가 그대로라 패커를 다시 돌려 쓸 옆 행(`only`)·배율을 보고, 주인공은 `hero-regions.py`,
-    둘 다 `sprite-prompt-refs.py` 를 돌린다.
+- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 58장). 받은 것은 `goblin-battle.png`·`slime-map.png` 둘이고
+  (1248x832, 아직 게임에 안 넣음) 나머지는 없다. 다음은 주인공 걷기, 그다음 GOBLIN·BAT·WOLF 맵이다. 변종은 원종의 새 시트를 받은
+  뒤다. 생성은 sprite-gen(`gen --provider antigravity` 또는 `codex --model gpt-6-luna`)으로 카드의 프롬프트와 그림 1·2 를 그대로
+  넘기면 된다. 무료 한도: codex 는 2026-12-29 12:55 뒤, Antigravity 는 2027-01-03 쯤 풀린다.
+  - GOBLIN 맵의 첫 시트는 걸음은 맞았지만 걷는 칸이 자세 안내 인형처럼 홀쭉했다. 카드에 체형 문구(`BODY_KEPT`)를 더했고 아직
+    통하는지 모른다. 통하면 다른 다리 달린 종도 그대로 뽑는다.
+  - 걷기: 주인공은 새 디자인 시트를 받으면 `hero-walk.png` 를 바꾸고 `sheetLooks.ts` 의 `setWalkDressed` 조건을 풀어 걷기 시트를
+    쓰게 하고(지금은 `heroField` 의 뒤집은 걸음), 패커의 배율·`key_hue`, `hero-regions.py`(`drawn()` 이 `key_hue` 를 안 읽는다)를
+    본다. 1248x832 로 오면 서 있는 키가 163px 쯤이라 10/23 이 71px 이고 칸이 70x100 그대로다. 마을 사람은 패커를 다시 돌려
+    쓸 옆 행(`only`)·배율을 보고 `sprite-prompt-refs.py` 를 돌린다.
   - NPC(7x4): 패커 여덟 항목의 배율·`step`·세우는 기준, `npcSheets.ts` 의 숨 네 칸·반쯤 감기·입 여닫기·고유 동작·옆과 뒤,
     `BLINK_ON` 다시 재기. 새 프레임이 없으면 지금의 네 칸으로 돈다.
   - 몬스터 전투(4x3): `foePoses.ts` 의 새 이름, 대기 네 칸 순환, `lunge recover reel gather` 를 보일 때(`gather` 가 PARRY 큐로
