@@ -17,6 +17,11 @@
 // end, and columns 5 to 7 name every leg again (cards/walk.js: what the first
 // walk sheets drew when they did not).
 //
+// Row 2 says where the forelegs are not: the first WOLF sheet of these words
+// came with a wolf upright on two legs in all seven, its forelegs held out as
+// arms. The guide had the forefeet outside the hind ones then. It has them so
+// only for the elbows that stand out (the lizard's), which the title allows.
+//
 // All of it is held to 6,500 characters, a longer card being followed less
 // closely: what a row's title or the cycle has said is not said in a cell.
 //
@@ -47,9 +52,9 @@
       },
       back: {
         title:
-          "ROW 2, straight from behind, walking away, the rump nearest and no face in ALL SEVEN columns. The HIND LEGS are nearest: in front is higher, smaller, darker, behind lower and larger. The FOREFEET show small and dark just outside them.",
+          "ROW 2, straight from behind, walking away on all fours, no face in ALL SEVEN columns. The HIND LEGS are nearest: in front is higher, smaller, darker, behind lower and larger. The body hides the forelegs: only the FOREFEET show, small and dark, BETWEEN the hind feet (just outside them if the elbows stand out). Beside the hind legs: background and the tail, never a foreleg like an arm.",
         columns: [
-          "standing square: both hind legs straight down, the hind feet side by side, heels toward the viewer; a forefoot flat beyond, outside each.",
+          "standing square: both hind legs straight down, the hind feet side by side; a forefoot flat beyond each.",
           "step: the RIGHT hind leg reaches away, foot flat, higher up; the LEFT is stretched back on its toes, sole showing. LEFT forefoot far ahead, RIGHT left behind.",
           "weight: the RIGHT hind leg bent under the rump, foot flat; the LEFT hind foot just off the ground, sole showing. LEFT forefoot flat, RIGHT just lifted. Body lowest.",
           "passing: the RIGHT hind leg straight under the hip; the LEFT folded under the rump, foot a third of the way up, sole showing. LEFT forefoot down, RIGHT lifted, hardly seen. Body highest.",
@@ -86,8 +91,8 @@
     motion:
       "MOTION: an even walk on the spot, not travelling along the row, the back level, neither a gallop nor a hop. Only the four legs change, and plainly in every frame. The head and the body sink about 2 art pixels in columns 3 and 6 and rise in 4 and 7, chest and rump together, never tilted. Head, body and tail keep one size, shape and turn along a row; only the tail's tip sways.",
     check:
-      "CHECK before finishing: the face in all seven columns of row 1, none in row 2. In rows 1 and 2 the nearest pair stands on its RIGHT leg in columns 2 to 4, on its LEFT in 5 to 7. In row 3 the FAR feet meet under the belly in column 2, the NEAR in 5. Four legs in every frame, never all in the air.",
+      "CHECK before finishing: the face in all seven columns of row 1; none in row 2, and no arms. In rows 1 and 2 the nearest pair stands on its RIGHT leg in columns 2 to 4, on its LEFT in 5 to 7. In row 3 the FAR feet meet under the belly in column 2, the NEAR in 5. Four legs in rows 1 and 3, never all in the air.",
     checkKo:
-      "(1) 1행 일곱 칸에 모두 얼굴이 보이고 5~7열이 뒷모습으로 돌아가지 않았는지, (2) 1행은 앞다리, 2행은 뒷다리가 2~4열에서 오른쪽, 5~7열에서 왼쪽으로 몸을 받치는지, (3) 3행에서 배 밑에 모이는 두 발이 2열은 먼 쪽(어두움), 5열은 가까운 쪽인지(둘 다 같은 쪽이면 다리가 번갈아 나오지 않은 것입니다), (4) 다리가 늘 넷인지(셋이나 다섯이 아닌지), (5) 2열과 7열이 서 있는 그림이 아닌지, (6) 네 발이 다 뜬 칸이 없는지, (7) 2행과 3행의 꼬리가 모두 오른쪽이고 뒷다리를 가리지 않는지, (8) 등 높이가 3·6열에서만 조금 내려가고 몸이 앞뒤로 기울지 않는지 봅니다.",
+      "(1) 1행 일곱 칸에 모두 얼굴이 보이고 5~7열이 뒷모습으로 돌아가지 않았는지, (2) 1행은 앞다리, 2행은 뒷다리가 2~4열에서 오른쪽, 5~7열에서 왼쪽으로 몸을 받치는지, (3) 3행에서 배 밑에 모이는 두 발이 2열은 먼 쪽(어두움), 5열은 가까운 쪽인지(둘 다 같은 쪽이면 다리가 번갈아 나오지 않은 것입니다), (4) 다리가 늘 넷인지(셋이나 다섯이 아닌지. 2행은 앞발만 작게 보이고, 두 발로 서서 앞다리를 팔처럼 벌린 칸이 없어야 합니다), (5) 2열과 7열이 서 있는 그림이 아닌지, (6) 네 발이 다 뜬 칸이 없는지, (7) 2행과 3행의 꼬리가 모두 오른쪽이고 뒷다리를 가리지 않는지, (8) 등 높이가 3·6열에서만 조금 내려가고 몸이 앞뒤로 기울지 않는지 봅니다.",
   };
 })();

@@ -14,6 +14,11 @@ would be hidden behind the nearer pair from the front and from behind. And there
 a foot that comes nearer is lower on the picture, which would lift the body off
 the line with it: the body is let down as much (`Stance.level`), so it sinks and
 rises with the steps as it does from the side.
+
+From behind that is so of the SALAMANDER alone, whose elbows do stand out. The
+other two carry their legs under them, and a foreleg beside the rump reads as an
+arm there: the first WOLF map sheet came with a wolf upright on two legs in all
+of row 2, its forelegs held out. Theirs show between the hind feet (`tucked`).
 """
 
 from __future__ import annotations
@@ -68,6 +73,8 @@ class Girdle:
     # come out from behind the near one, or a short-legged foe shows three
     trail: float
     swing: float
+    # how far out the foot is while it swings past, if nearer than it stands
+    folded: float | None = None
 
 
 @dataclass(frozen=True)
@@ -87,6 +94,21 @@ class Build:
     # the air: the share of its lift it has, how much farther back a forefoot is
     low: float
     clear: float
+
+
+def tucked(b: Build, thin: tuple[float, float, float], folded: float) -> Build:
+    """The legs from behind of a body that has them under it: the forefeet small
+    and dark between the hind feet, which stand wider for it, nothing of a
+    foreleg beside the rump. `thin`: how thick the forelegs are there; `folded`:
+    a hind foot off the ground stays under the hip, or it hangs beside it as a
+    hand does. The hind feet stand as wide as the whole did with the forelegs
+    beside them: `foe_guide` puts every back view in its cell by that."""
+    return replace(
+        b,
+        fore=replace(b.fore, out=10, foot_out=12, widths=thin),
+        hind=replace(b.hind, out=21, foot_out=30, folded=folded),
+        peek=0,
+    )
 
 
 @dataclass(frozen=True)
@@ -178,9 +200,10 @@ def legs(f: Figure, m: Moment, b: Build, s: Stance) -> None:
             # from the side the far feet show beside the near ones that stand
             still = not m.beat or m.phase == "passing"
             by = f.aside(own, 0.62 * long) if still else f.aside(own, 2)
+            passes = m.phase == "passing" and lift > 0 and g.folded is not None
             ankle = (
                 g.x + step + by,
-                out * (g.foot_out + aside),
+                out * ((g.folded if passes else g.foot_out) + aside),
                 ankle_up(b, lift, toe),
             )
             root = (
@@ -290,6 +313,7 @@ WOLF = Build(
     low=0.6,
     clear=4,
 )
+WOLF_BEHIND = tucked(WOLF, (18, 16, 14), 24)
 
 
 # its mane round the head from the front and from behind, in tufts that hang
@@ -312,7 +336,7 @@ MANE: list[Point] = [
 def wolf(view: str, m: Moment) -> Figure:
     f = Figure(view)
     s = stance_of(WOLF, view, m)
-    legs(f, m, WOLF, s)
+    legs(f, m, WOLF_BEHIND if view == "back" else WOLF, s)
     front, rear = -s.chest - s.level, -s.rump - s.level
     head = (37 + s.x + s.head[0], 0.0, 83 + front + s.head[1])
     hx, _, hz = head
@@ -507,6 +531,8 @@ DRAKE = Build(
     low=0.3,
     clear=9,
 )
+# its folded foot nearer yet, out from under the tail
+DRAKE_BEHIND = tucked(DRAKE, (20, 17, 15), 20)
 
 
 def drake_wing(f: Figure, own: str, at: Point, spread: float, far: bool) -> None:
@@ -536,7 +562,7 @@ def drake_wing(f: Figure, own: str, at: Point, spread: float, far: bool) -> None
 def flame_drake(view: str, m: Moment) -> Figure:
     f = Figure(view)
     s = stance_of(DRAKE, view, m)
-    legs(f, m, DRAKE, s)
+    legs(f, m, DRAKE_BEHIND if view == "back" else DRAKE, s)
     front, rear = -s.chest - s.level, -s.rump - s.level
     head = (40 + s.x + s.head[0], 0.0, 87 + front + s.head[1])
     hx, _, hz = head
