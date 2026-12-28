@@ -58,6 +58,12 @@
 // longest (a breath's cell 600-900ms, a wind-up's 700, seven changes a second
 // on screen, measured), so most of them are a rest's. A beat takes no longer
 // for them: its cells share it (each function below, `has` one or not).
+//
+// DRAWN_POSES are a generator's, drawn between two of those where turning the
+// parts showed most (scripts/battle_cuts/drawn.py): the TROLL KING's club from
+// one hand into two, the MOSS GOLEM's fists over its head, the FLAME DRAKE's
+// neck coming down. A species has the few it was drawn, two a gap, each named
+// for the one before it (dashA dashB: from draw straight off, a "dash" blow's).
 
 export type FoePose =
   | "idle"
@@ -94,7 +100,17 @@ export type FoePose =
   | "swing2"
   | "gather2"
   | "uncurl2"
-  | "steady2";
+  | "steady2"
+  | "drawA"
+  | "drawB"
+  | "dashA"
+  | "dashB"
+  | "pushA"
+  | "pushB"
+  | "swingA"
+  | "swingB"
+  | "attackA"
+  | "attackB";
 
 /** The frames only a 4x3 battle sheet has. */
 export const MOVE_POSES: readonly FoePose[] = ["idle1", "idle3", "lunge", "recover", "reel", "gather"];
@@ -128,6 +144,20 @@ export const FINE_POSES: readonly FoePose[] = [
   "gather2",
   "uncurl2",
   "steady2",
+];
+
+/** Two drawn between draw and draw2, draw and push, push and lunge, swing and swing2, attack and follow: a few species', a gap or two each. */
+export const DRAWN_POSES: readonly FoePose[] = [
+  "drawA",
+  "drawB",
+  "dashA",
+  "dashB",
+  "pushA",
+  "pushB",
+  "swingA",
+  "swingB",
+  "attackA",
+  "attackB",
 ];
 
 /** The frames a battle sheet may have besides its plain "idle": a texture and a body each, where it has them (sheets.ts). */
@@ -232,7 +262,7 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
 export function posesDrawn(kind: string, baked: (pose: FoePose) => boolean): FoePose[] {
   const row = POSED_FOES[kind];
   if (!row) return [];
-  const poses = [...row.poses, ...MOVE_POSES, ...BETWEEN_POSES, ...FINE_POSES].filter(baked);
+  const poses = [...row.poses, ...MOVE_POSES, ...BETWEEN_POSES, ...FINE_POSES, ...DRAWN_POSES].filter(baked);
   return (["idle1", "idle2", "idle3"] as const).every((p) => poses.includes(p)) ? ["idle", ...poses] : poses;
 }
 
@@ -293,29 +323,50 @@ export interface BlowCells {
 // two frames of the PARRY's cue at least for each of them
 const windUp = (has: (pose: FoePose) => boolean): Cells =>
   cellsOf(
-    has("draw2")
+    has("drawA")
       ? [
-          [0.24, "draw"],
-          [0.48, "draw2"],
-          [0.74, "charge"],
+          [0.25, "draw"],
+          [0.5, "drawA"],
+          [0.75, "drawB"],
           [1, "coil"],
         ]
-      : [
-          [0.4, "draw"],
-          [0.75, "charge"],
-          [1, "coil"],
-        ],
+      : has("draw2")
+        ? [
+            [0.24, "draw"],
+            [0.48, "draw2"],
+            [0.74, "charge"],
+            [1, "coil"],
+          ]
+        : [
+            [0.4, "draw"],
+            [0.75, "charge"],
+            [1, "coil"],
+          ],
     has,
   );
 
 /** Whether a foe in `pose` is wound up already (a CHG's), not to be drawn back anew. */
 export const isWound = (pose: FoePose | null): pose is FoePose => pose === "charge" || pose === "coil" || pose === "coil2";
 
+const WINDING: readonly FoePose[] = ["draw", "drawA", "drawB", "draw2"];
+
 /** `cue` of one already wound up in `at` (a CHG's strike): not drawn back anew. */
 export function woundUp(cue: Cells, at: FoePose): Cells {
-  const on = cue.filter(([, pose]) => pose !== "draw" && pose !== "draw2");
+  const on = cue.filter(([, pose]) => !WINDING.includes(pose));
   return on.length > 0 ? on : [[1, at]];
 }
+
+// a dash with some of it drawn: six cells of FOE_DASH_MS at the most. The first
+// is on a frame before the dash's clock starts, so it has less of it, and the
+// rest their two frames and a little: at two to the ms one in three was seen
+// for one (playtest, 2026-12-28).
+const DASH_FIRST = 0.125;
+const DASH: readonly FoePose[] = ["dashA", "dashB", "push", "pushA", "pushB", "lunge", "swing", "swingA", "swingB", "swing2"];
+const drawnDash = (has: (pose: FoePose) => boolean): Cells | null => {
+  if (!DASH.some((pose) => DRAWN_POSES.includes(pose) && has(pose))) return null;
+  const cells = DASH.filter(has);
+  return cells.map((pose, i) => [DASH_FIRST + ((1 - DASH_FIRST) * i) / (cells.length - 1), pose]);
+};
 
 /**
  * blowPoses in cells: each beat's pose, with the drawings that go between
@@ -331,30 +382,41 @@ export function blowCells(kind: string, has: (pose: FoePose) => boolean = () => 
     // one whose wind-up is its CHG's word (a "dash" blow) only sets off for
     // it here: at the wind-up itself, every blow would read as a CHG's
     cue: POSED_FOES[kind]?.blow || !has("draw") ? windUp(has) : [[1, "draw"]],
-    dash: cellsOf(
-      has("swing2")
-        ? [
-            [0.3, "push"],
-            [0.6, "lunge"],
-            [0.81, "swing"],
-            [1, "swing2"],
-          ]
-        : [
-            [0.35, "push"],
-            [0.75, "lunge"],
-            [1, "swing"],
-          ],
-      has,
-    ),
+    dash:
+      drawnDash(has) ??
+      cellsOf(
+        has("swing2")
+          ? [
+              [0.3, "push"],
+              [0.6, "lunge"],
+              [0.81, "swing"],
+              [1, "swing2"],
+            ]
+          : [
+              [0.35, "push"],
+              [0.75, "lunge"],
+              [1, "swing"],
+            ],
+        has,
+      ),
     contact,
     home:
       home &&
       cellsOf(
-        [
-          [settles ? 0.25 : 0.15, "follow"],
-          [settles ? 0.52 : RECOVER_SHARE, "recover"],
-          [settles ? SETTLE_SHARE : RECOVER_SHARE, "settle"],
-        ],
+        has("attackA")
+          ? [
+              // the first is on only once the body has left (BattleScene POSE_MOVE_PX)
+              [0.21, "attackA"],
+              [0.35, "attackB"],
+              [0.49, "follow"],
+              [0.64, "recover"],
+              [SETTLE_SHARE, "settle"],
+            ]
+          : [
+              [settles ? 0.25 : 0.15, "follow"],
+              [settles ? 0.52 : RECOVER_SHARE, "recover"],
+              [settles ? SETTLE_SHARE : RECOVER_SHARE, "settle"],
+            ],
         has,
       ),
   };
@@ -366,6 +428,7 @@ const rocked = (ms: number, round: number, cells: readonly FoePose[]): FoePose =
 
 /** A CHG's wind-up `ms` after it began: drawn back once, then rocking on the end of it till it strikes. */
 export function windUpCell(ms: number, has: (pose: FoePose) => boolean): FoePose {
+  if (ms < 2 * DRAW_MS && has("drawA")) return DRAWING[Math.floor(ms / (DRAW_MS / 2))];
   if (ms < DRAW_MS && has("draw")) return "draw";
   const drawn = DRAW_MS + (has("draw2") ? DRAW_MS : 0);
   if (ms < drawn) return has("draw2") ? "draw2" : "charge";
@@ -373,6 +436,7 @@ export function windUpCell(ms: number, has: (pose: FoePose) => boolean): FoePose
   return rocked(ms - drawn, COIL_ROUND_MS, has("coil2") ? ["charge", "coil2", "coil", "coil2"] : ["charge", "coil"]);
 }
 const DRAW_MS = 90;
+const DRAWING: readonly FoePose[] = ["draw", "drawA", "drawB", "draw2"];
 const COIL_ROUND_MS = 520;
 
 /** A moment's pose (`flash`) `p` of the way through it: a hurt thrown on as far as it goes, a reel nearly upright. */
@@ -476,11 +540,19 @@ export function petCell(kind: string, battle: SheetCell, map: SheetCell): PetCel
 
 /** The poses worn only on the way to the hero and back, never where the foe stands (BattleScene speakerBody). */
 export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>([
+  "dashA",
+  "dashB",
   "push",
+  "pushA",
+  "pushB",
   "lunge",
   "swing",
+  "swingA",
+  "swingB",
   "swing2",
   "attack",
+  "attackA",
+  "attackB",
   "follow",
   "recover",
   "settle",

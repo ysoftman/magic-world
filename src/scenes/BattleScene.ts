@@ -7415,7 +7415,7 @@ export class BattleScene extends Phaser.Scene {
         : breathOf((pose) => this.tall(f.poses?.get(pose) ?? f.plain), has);
   }
 
-  // The drawings between `who`'s poses (sheets.ts bakeCuts: up to 29 of
+  // The drawings between `who`'s poses (sheets.ts bakeCuts: up to 33 of
   // 1-3ms, a species), over the opening's frames in the same queue as its
   // sheets and before the rest of it once their picture is here; until they
   // are in it moves in the poses it has. The companion strikes in its
