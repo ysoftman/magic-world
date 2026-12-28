@@ -586,13 +586,15 @@ class Figure:
         dark: bool | None = None,
         toes: int = 0,
         claws: bool = False,
+        fan: bool = False,
         over: float = 3,
     ) -> None:
         """A foot whose toe is up by `toe` degrees (less than 0: its heel is,
         on tiptoe or in the air). `long` from the ankle to the toe's tip,
         `heel` behind the ankle, `high` from the sole to the ankle, `wide`
         across. A shoe with a toe cap, or bare with that many `toes`, `claws`
-        on them. From the front the instep and the toe show, from behind the
+        on them; from the side the first of them alone, or all with `fan`.
+        From the front the instep and the toe show, from behind the
         heel, and the sole of a foot whose heel is up."""
         if dark is None:
             dark = self.behind(own, ankle)
@@ -613,7 +615,7 @@ class Figure:
         depth = self.depth(ankle) + over
         if self.view == "side":
             sizes = (long, back, high, thick, across)
-            self._foot_side(depth, on, sizes, ink, toes, claws)
+            self._foot_side(depth, on, sizes, ink, toes, claws, fan)
             return
 
         x = self.flat(ankle)[0]
@@ -684,6 +686,7 @@ class Figure:
         ink: Colour,
         toes: int,
         claws: bool,
+        fan: bool,
     ) -> None:
         long, back, high, thick, across = sizes
         neck = min(0.36 * across, 0.9 * back)
@@ -698,7 +701,10 @@ class Figure:
             (long, -high),
         ]
         points = [self.flat(on(u, n)) for u, n in profile]
-        tip = self.flat(on(long - 0.45 * thick, 0.42 * thick - high))
+        tips = [
+            self.flat(on(long - (0.45 + 0.85 * n) * thick, 0.42 * thick - high))
+            for n in range(max(toes, 1) if fan else 1)
+        ]
         nail = [
             self.flat(on(long + u * thick, n * thick - high))
             for u, n in ((-0.1, 0.75), (0.75, 0), (-0.1, 0.1))
@@ -710,7 +716,8 @@ class Figure:
                 d.shape(nail, HORN, 1.6)
             d.shape(points, ink)
             if toes:
-                d.oval(tip, 0.52 * thick, 0.42 * thick, lit(ink), 1.8)
+                for tip in tips:
+                    d.oval(tip, 0.52 * thick, 0.42 * thick, lit(ink), 1.8)
             else:
                 d.stroke(gap, 1.8)
 

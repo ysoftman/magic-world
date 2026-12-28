@@ -109,7 +109,7 @@
         front:
           "an ear stands out to each side of the head, both alike, the tuft on the middle of the top. The folded hood lies round the neck, the silver buckle in the middle of the belt; the club is in the fist on the LEFT, its thick head up and out to the LEFT, clear of the body, and the fist on the RIGHT is empty.",
         back: "the head has the tuft on top and an ear out to each side, no face. The folded hood lies between the shoulders, the belt has no buckle; the club is in the fist on the RIGHT, its thick head up and out to the RIGHT, and the fist on the LEFT is empty.",
-        side: "the face is on the LEFT, the NEAR ear swept back to the RIGHT, only the tip of the FAR one past the brow. The hood lies behind the neck; the club is in the FAR hand ahead of the body, its thick head up and out to the LEFT, and the NEAR fist is empty.",
+        side: "the face is on the LEFT, the NEAR ear swept back to the RIGHT. The FAR ear is as broad at its root as in IMAGE 1, a pointed ear leaning out to the LEFT from the side of the head, never a thin horn on the crown; the hair is one tuft swept back, not a crown of points. The hood lies behind the neck; the club is in the FAR hand ahead of the body, its thick head up and out to the LEFT, and the NEAR fist is empty.",
       },
       fill: {
         who: "small violet goblin: the big head with a tuft of violet hair and two long pointed ears, glowing golden eyes under angry brows, one small fang, the ragged dark purple-grey hooded tunic, the leather belt with its square silver buckle, wristbands, bare feet, the chipped ashen-grey stone club",

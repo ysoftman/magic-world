@@ -132,6 +132,11 @@ class Build:
     # how far its body turns to the viewer from the side, where TURN leaves it
     # narrower than its design (the legs keep to TURN: their steps are read)
     turn: float = float(TURN)
+    # From the side the near arm of the weight is half way from the step's to
+    # the passing's, whatever foot its fist covers, and every toe shows. Five
+    # came with neither (ORC, YETI, TROLL KING, the golems): that one arm jumped
+    # ahead of both, and a foot stretched back was a thin plate with no toes.
+    even: bool = False
     # the far fist from the side, for a design that hangs both alike: how far
     # out and how much lower and larger than the slope and the distance of the
     # picture leave it
@@ -331,6 +336,7 @@ class Walker:
             dark=dark,
             toes=b.toes,
             claws=b.claws,
+            fan=b.even,
             over=sole + 25,
         )
         f.turn = b.turn if side else 0.0
@@ -355,6 +361,9 @@ class Walker:
                 bend = 55
             elif m.phase == "weight":
                 swing, bend = 0, 55
+        if side and own == "L" and b.even and m.phase == "weight":
+            swing = (np.sign(by) * b.swing - b.rest) / 2
+            bend = (16 + (55 if by > 0 else 16)) / 2
         if m.name == "notice":
             swing, bend, flare = 4, 38, 1.5 * b.flare
         elif m.name == "alert":
@@ -514,6 +523,13 @@ class Walker:
             inner = [tuple(mid + 0.52 * (np.array(c) - mid)) for c in corners]
             self.f.shape([(c[0], c[1], c[2]) for c in inner], dim(EAR), over + 1, rim=0)
 
+    def far_ear(self, corners: list[Joint]) -> None:
+        """From the side the far ear by corners of its own (`placed`), for one
+        that stands out past the face (`ears`, `hidden`)."""
+        if self.view == "side":
+            far = self.ear("R", [self.head(*p) for p in corners])
+            self.f.shape(far, dim(EAR), -160)
+
     def eyes(
         self, x: float, z: float, r: float, apart: float, ahead: float, size: float
     ) -> None:
@@ -548,6 +564,14 @@ class Walker:
             self.plate(at, horn, HORN, self.order(at, over), 1.8)
 
 
+def placed(right: float, up: float, ahead: float = 0) -> Joint:
+    """A place on the standing figure by where the side view, turned by TURN,
+    has it: to the right of the body's middle, and up."""
+    sin, cos = float(np.sin(TURN)), float(np.cos(TURN))
+    out = (right + ahead * cos) / sin
+    return ahead, out, up + TILT * (ahead * sin + out * cos)
+
+
 # ---- the seven
 
 
@@ -558,7 +582,9 @@ def goblin(view: str, m: Moment, cursed: bool = False) -> Figure:
 def goblin_on(w: Walker, cursed: bool = False) -> Figure:
     """A head half of its height between ears wider than its shoulders, a
     small body, short legs; the club up beside the head. `cursed`: the rare
-    one, thinner in the limbs and the club, a folded hood round its neck."""
+    one, thinner in the limbs and the club, a folded hood round its neck, its
+    hair one tuft swept back. Its first side sheet had the dummy's head: the
+    far ear a thin horn on the crown, the tuft a crown of three points."""
     f = w.f
     w.trunk([(w.at(-2, 0, 72), (26, 36, 22)), (w.at(-2, 0, 100), (28, 43, 22))])
     w.cloth(72, 40, 31, 43)
@@ -568,12 +594,19 @@ def goblin_on(w: Walker, cursed: bool = False) -> Figure:
         hood = w.at(-16, 0, 112), (22, 37, 15)
         f.trunk([hood], CLOTH, 40 if w.view == "back" else 6, False)
     w.arm("L")
-    w.ears((-6, 34, 154), 46, (-20, 80, 188), 9, 62)
+    w.ears((-6, 34, 154), 46, (-20, 80, 188), 9, 62, cursed)
     skull, jaw = w.head(4, 0, 150), w.head(16, 0, 130)
-    tuft = [(-9, -34), (-12, -50), (-1, -44), (6, -53), (10, -34)]
-    w.plate(skull, [*tuft], HAIR, 60)
-    f.trunk([(skull, (43, 43, 39)), (jaw, (36, 38, 26))], HEAD, 80, True)
-    w.nose(54, 131, 9, 7)
+    tuft: list[Point] = [(-9, -34), (-12, -50), (-1, -44), (6, -53), (10, -34)]
+    face = [(skull, (43.0, 43.0, 39.0)), (jaw, (36.0, 38.0, 26.0))]
+    if cursed:
+        w.far_ear([placed(-28, 180), placed(-74, 186), placed(-44, 156)])
+        tuft = CURSED_TUFT[w.view]
+        if w.view == "side":
+            face.append((w.head(*placed(-43, 131, 30)), (7, 7, 6)))
+    else:
+        w.nose(54, 131, 9, 7)
+    w.plate(skull, tuft, HAIR, 60)
+    f.trunk(face, HEAD, 80, True)
     w.eyes(8, 143, 42, 0.42, 0.42, 0.95)
     return f
 
@@ -597,7 +630,18 @@ GOBLIN = Build(
 )
 
 
-CURSED = replace(GOBLIN, leg=(24, 19), arm=(18, 18), wide=(21, 19, 18), fist=14)
+CURSED = replace(
+    GOBLIN, leg=(24, 19), arm=(18, 18), wide=(21, 19, 18), fist=14, even=True
+)
+# swept to the back of the head, a stray lock before it
+CURSED_TUFT: dict[str, list[Point]] = {
+    "front": [(-16, -30), (-8, -45), (9, -54), (12, -43), (27, -43), (20, -28)],
+    "back": [(16, -30), (8, -45), (-9, -54), (-12, -43), (-27, -43), (-20, -28)],
+    "side": [
+        *[(-26, -24), (-17, -36), (-12, -46), (-7, -41), (20, -54), (46, -49)],
+        *[(37, -40), (49, -31), (38, -26), (30, -10)],
+    ],
+}
 
 
 def orc(view: str, m: Moment) -> Figure:
@@ -779,25 +823,32 @@ def fire_imp_on(w: Walker, gilded: bool = False) -> Figure:
         w.arm(own)
     w.ears((-8, 35, 112), 24, (-20, 60, 122), 7, 62)
     skull, jaw = w.head(6, 0, 118), w.head(16, 0, 98)
+    face = [(skull, (40.0, 40.0, 36.0)), (jaw, (32.0, 34.0, 22.0))]
+    if view == "side":
+        # the nose a low point of the face's outline, no ball
+        face.append((w.head(*placed(-40, 104, 28)), (6, 6, 5)))
     for own in "LR":
         out = OUTWARD[own]
         far = view == "side" and own == "R"
-        horn = [
-            w.head(-2, out * 25, 138),
-            w.head(-6, out * 42, 156),
-            w.head(0, out * 34, 178),
-        ]
+        horn = [(-2, out * 25, 138), (-6, out * 42, 156), (0, out * 34, 178)]
+        if view == "side":
+            # each from its own side of the crown, out and in again
+            horn = [placed(*p) for p in IMP_HORNS[own]]
+        horn = [w.head(*p) for p in horn]
         ink = dim(HORN) if far else HORN
         f.taper(horn, [30, 23, 4] if gilded else [25, 18, 3], ink, 86, True)
     if gilded:
         spike: list[Point] = [(-9, -34), (-3, -53), (9, -34)]
         f.plate(skull, spike, HEAD, 78)
-    f.trunk([(skull, (40, 40, 36)), (jaw, (32, 34, 22))], HEAD, 80, True)
-    w.nose(50, 102, 7, 5)
+    f.trunk(face, HEAD, 80, True)
     w.eyes(8, 113, 40, 0.42, 0.42, 0.9)
     return f
 
 
+IMP_HORNS: dict[str, list[Point]] = {
+    "L": [(26, 138), (40, 156), (32, 180)],
+    "R": [(-25, 138), (-38, 156), (-21, 180)],
+}
 FIRE_IMP = Build(
     hip=52,
     hips=18,
@@ -816,7 +867,8 @@ FIRE_IMP = Build(
     swing=44,
     flare=11,
     claws=True,
-    trail=1.3,
+    trail=1.7,
+    even=True,
 )
 
 

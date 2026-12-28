@@ -97,8 +97,9 @@
   // NEAR from the side); `near`, what NEAR is said of; `keeps` and `sinks`
   // (SIZE); `gaps`, where the background shows; `check` and `checkKo`; and by
   // the way it is seen: `seen`, `wrong` and `feet`, what tells the rows apart
-  // at a glance. `plan`: its foe's own is said too, for a crest like fire and
-  // for legs that came off the body.
+  // at a glance; `tells`, what else came wrong seen that way. `plan`: its
+  // foe's own is said too, for a crest like fire and for legs that came off
+  // the body.
   const BODIES = {
     biped: {
       parts: "head, face, colours, clothes, outline and pixel-art style",
@@ -113,6 +114,12 @@
         front:
           "the same foot ahead in both rows. Row 2 is not a mirror image of row 1: what it holds and wears stays on its side, only the arms and legs change places.",
         side: "the NEAR leg in front in row 2 too.",
+      },
+      // five side sheets (the ORC's to the golems') came with the FAR leg of
+      // row 2 as bright as the NEAR one, which reads as row 1 again, and with
+      // the foot behind as a thin plate
+      tells: {
+        side: "In row 2 the leg ahead is the FAR one and dark, the leg behind the NEAR one and bright. In row 2 column 3 the NEAR leg is the lifted one, whole and bright, drawn over the darker FAR leg that stands. The foot stretched back or lifted is the same thick foot as one that stands, toes and all, never a thin plate.",
       },
       near: "arm or leg",
       more: "An arm that holds something does not swing, whatever is said of it below.",
@@ -222,7 +229,10 @@
       lines(body.seen[way]?.replace("ALL", `ALL ${n}`), layered(title)),
       `IN EVERY PICTURE, on the same side from one to the next: ${stop(c.seen[way])}`,
       "",
-      `${body.legs.replaceAll("SIDE", side ? "NEAR" : "RIGHT")} WRONG: ${body.wrong[way] ?? body.wrong.front}`,
+      lines(
+        `${body.legs.replaceAll("SIDE", side ? "NEAR" : "RIGHT")} WRONG: ${body.wrong[way] ?? body.wrong.front}`,
+        body.tells?.[way],
+      ),
       lines(
         `LEFT and RIGHT are the sides of the picture${side ? `; NEAR is the ${body.near} toward the viewer, FAR the other` : ""}.`,
         body.more,
