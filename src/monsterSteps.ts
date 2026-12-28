@@ -448,14 +448,6 @@ export const MONSTER_STEPS: Readonly<Record<string, Steps>> = {
       ),
     },
   },
-  bat: {
-    cell: [64, 72],
-    walks: {
-      down: beat([wing("right", 0, 8, 17, 42), wing("left", 38, 8, 64, 42)], 8, 8),
-      up: beat([wing("right", 0, 8, 22, 42), wing("left", 40, 8, 64, 42)], 8, 8),
-      side: beat([wing("left", 31, 2, 62, 34)], 14, 2),
-    },
-  },
   wasp: {
     cell: [70, 80],
     walks: {

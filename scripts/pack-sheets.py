@@ -1588,6 +1588,9 @@ BATTLES: dict[str, dict] = {
 # A row's frames share a ground line, so a hop's height is the sheet's, and
 # are centred on their body's box; one whose arms, club or cape swing that box
 # is steadier on its head coming and going (WALK): those frames in `head`.
+# One whose wings swing it past either stands on a point of the sheet given
+# for it (`at`: its column, and the row its feet line lies on), and a frame
+# drawn larger or smaller than the rest has a ratio of its own (`scales`).
 #
 # The SLIME's: 52px tall and 56 wide at rest as its eight poses' (220 sheet px
 # at 5/21; 139 here), its feet line where theirs was. It leaves the ground by
@@ -1596,8 +1599,64 @@ BATTLES: dict[str, dict] = {
 # `despill`: of the 16259 opaque texels within two of the empty, 11101 kept
 # the sheet's magenta by over 0.1; none with it, (60, 3, 73) to (3, 3, 16) on
 # average. Its greens never have red and blue over green.
+#
+# The BAT's: 37px tall from its ears to its feet and 59 wide at rest, its
+# eight poses' 36 and 60 (216 sheet px at 1/6; 134 here), its feet line where
+# theirs was. Its fourth row came as the side's beat over again, not the
+# stands asked for: of it the second alone is packed, the largest, reared up
+# with its wing flung over its head, for `alert`.
+# `scales`: the side is drawn larger than the front, 167 sheet px from its
+# ears to its feet, and would swell by a quarter at every turn; at 3/14 its
+# ears stand as high over its eyes as the front's do. In three its head is
+# drawn at 0.92 of the others', so 3/13.
+# `at`: centred on its span, which a wing swings, its eyes went 5.3px to and
+# fro through the side's beat (at the front's ratio) and 2.7 through the
+# front's, and 1.2 up and down. Each stands by its head instead (its eyes,
+# the back's by its fur, as the row's first head fits over it): the eyes keep
+# within 0.2px in the side and 0.9 in the front, 0.3 up and down, 16 over the
+# line from either.
+# `refill`: the key took the violet shade under its chin in part, nine texels
+# of down1 85% opaque. None of the gaps it takes back is the background: the
+# nearest is 0.37 from it.
+# `despill`: of the 38749 opaque texels within two of the empty, 23681 kept
+# the sheet's blue by over 0.1; none with it, (2, 2, 51) to (2, 2, 3) on
+# average. Its violet lies further in than that rim, under its outline.
 MAPS: dict[str, dict] = {
     "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
+    "bat": {
+        "names": [*MAP[:21], "beat1", "alert", *(f"beat{i}" for i in range(3, 8))],
+        "only": [*MAP[:21], "alert"],
+        "scale": (3, 11),
+        "scales": {
+            **dict.fromkeys(["side", "side2", "side3", "side4", "side6"], (3, 14)),
+            **dict.fromkeys(["side1", "side5", "alert"], (3, 13)),
+        },
+        "at": {
+            "idle": (121, 212),
+            "down1": (350, 210),
+            "down2": (567, 212),
+            "down3": (774, 214),
+            "down4": (986, 214),
+            "down5": (1205, 210),
+            "down6": (1425, 210),
+            "back": (121, 431),
+            "up1": (351, 431),
+            "up2": (570, 433),
+            "up3": (779, 434),
+            "up4": (990, 433),
+            "up5": (1207, 433),
+            "up6": (1427, 433),
+            "side": (130, 696),
+            "side1": (340, 686),
+            "side2": (570, 695),
+            "side3": (786, 694),
+            "side4": (1012, 695),
+            "side5": (1212, 689),
+            "side6": (1441, 691),
+            "alert": (340, 928),
+        },
+        "refill": 0.35,
+    },
 }
 # A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the
 # townsfolk's (WALK) in npc-<id>-walk.png, its right row packed (`only`) and
@@ -1908,6 +1967,7 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         )
     height = float(np.median([b[3] - b[1] for b in boxes]))
 
+    num, den = spec.get("scale", (NUM, DEN))
     placed = []
     for i, (name, m, b) in enumerate(zip(names, masks, boxes)):
         row = range(i - i % cols, min(len(names), i - i % cols + cols))
@@ -1936,6 +1996,9 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
                 left, right = spec["stand"][name]
                 xs = xs[(xs >= left) & (xs < right)]
             ax = float(xs.min() + xs.max() + 1) / 2 if len(xs) else (b[0] + b[2]) / 2
+        if name in spec.get("at", {}):
+            ax, ground = spec["at"][name]
+        n, d = spec.get("scales", {}).get(name, (num, den))
         placed.append(
             {
                 "name": name,
@@ -1944,16 +2007,21 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
                 "box": b,
                 "ground": ground,
                 "ax": round(ax),
+                "ratio": (n, d),
+                # its size in the cell over the rest's
+                "k": (n * den) / (d * num),
             }
         )
 
     if "only" in spec:
         placed = [p for p in placed if p["name"] in spec["only"]]
-    num, den = spec.get("scale", (NUM, DEN))
     step = spec.get("step", CELL_STEP)
-    half = max(max(p["ax"] - p["box"][0], p["box"][2] - p["ax"]) for p in placed) + PAD
-    up = max(p["ground"] - p["box"][1] for p in placed) + PAD
-    down = max(max(p["box"][3] - p["ground"], 0) for p in placed) + PAD
+    half = (
+        max(max(p["ax"] - p["box"][0], p["box"][2] - p["ax"]) * p["k"] for p in placed)
+        + PAD
+    )
+    up = max((p["ground"] - p["box"][1]) * p["k"] for p in placed) + PAD
+    down = max(max(p["box"][3] - p["ground"], 0) * p["k"] for p in placed) + PAD
 
     def cell(px: float) -> int:
         return int(np.ceil(px * num / den / step) * step)
@@ -1969,16 +2037,18 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         # the empty rows under the feet, whole body cells of the battle's
         foot = cell(down)
         ch = cell(up) + foot
-    # the cell in sheet px, the feet's middle on its centre column
-    sw, sh = cw * den // num, ch * den // num
-    ground_src = sh - foot * den // num
-    if sw * num != cw * den or sh * num != ch * den or (foot * den) % num:
-        sys.exit(f"{key}: a {cw}x{ch} cell is not whole sheet px at {num}/{den}")
+    for n, d in {p["ratio"] for p in placed}:
+        if any(px * d % n for px in (cw, ch, foot)):
+            sys.exit(f"{key}: a {cw}x{ch} cell is not whole sheet px at {n}/{d}")
 
     per_row = spec.get("across", 8)
     rows = -(-len(placed) // per_row)
     sheet = np.zeros((rows * ch, per_row * cw, 4), np.float32)
     for i, p in enumerate(placed):
+        # the cell in sheet px, the feet's middle on its centre column
+        n, d = p["ratio"]
+        sw, sh = cw * d // n, ch * d // n
+        ground_src = sh - foot * d // n
         src = np.zeros((sh, sw, 4), np.float32)
         x0, y0, x1, y1 = p["box"]
         # every texel of the frame that is its own (soft edges included)

@@ -452,10 +452,33 @@
     "frames": ["idle"]
   },
   "batField": {
-    "cell": [64, 72],
-    "foot": 30,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [66, 84],
+    "foot": 36,
+    "cols": 7,
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "batIcon": {
     "cell": [32, 22],

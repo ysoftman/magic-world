@@ -95,7 +95,8 @@ export const PACES: Readonly<Record<string, Pace>> = {
   mossGolem: legs(58),
   iceGolem: legs(58),
   flameDrake: legs(60),
-  bat: beats(85),
+  // its sheet's six at 50ms each, three frames of a 60Hz screen: at 85 they went by in 50 and 67 by turns
+  bat: beats(75),
   wasp: beats(50),
   silverWasp: beats(50),
   frostMoth: beats(115),

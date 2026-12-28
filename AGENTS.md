@@ -806,7 +806,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - `--only 키[,키...]` 는 그 키와 `<키>Field`·`<키>Icon` 만 묶어 `sheets.json` 에 합친다(다른 키는 그대로, 합치기는 잠금 아래
   한 번에 하나, 그때 `SHEETS` 를 파일에서 다시 읽는다). 여럿이 동시에 시트를 넣을 때는 모두 `--only` 로 제 키만 묶는다:
   `--only` 없이 돌리면 잠금 없이 모든 시트를 다시 묶어 `sheets.json` 을 통째로 쓰니, 그 사이 다른 실행이 넣은 키가 빠진다.
-- 새 배치로 받은 시트는 둘이고(GOBLIN 전투, SLIME 맵. 아래 "새 배치의 시트" 항목), 처음 배치로 받은 것은 서른여섯 장이다(주인공,
+- 새 배치로 받은 시트는 셋이고(GOBLIN 전투, SLIME·BAT 맵. 아래 "새 배치의 시트" 항목), 처음 배치로 받은 것은 서른여섯 장이다(주인공,
   주인공 네 방향 걷기, KING SLIME, TROLL KING, MOSS GOLEM, GLACIER GOLEM, FLAME DRAKE,
   SLIME, GOLDEN SLIME, MAGMA SLIME, GOBLIN, CURSED GOBLIN, BAT, WOLF, WASP, SILVER WASP, SPIDER, ORC, NIGHT WISP, FROST MOTH,
   AURORA MOTH, YETI, FIRE IMP, GILDED IMP, SALAMANDER, 마을 사람 FARMER·FISHER·TRAVELER 의 걷기, 서 있는 NPC ELDER·SHOP·GUARD·
@@ -853,10 +853,14 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `MAP_OF_FOUR` 를 넣어 읽는다. 예전 여덟 자세 항목(`SHEETS`)은 지우지 않는다: 새 시트가 없는
   쪽(고블린의 맵)과 배율 맞추기, `sprite-prompt-refs.py` 가 읽는다. 실제로 묶는 표는 둘을 합친 `PACKED` 다.
   - `scale` 을 빼고 `--only <키>` 로 돌리면 지금 키와 같아지는 배율 후보를 찍고 멈춘다. 아이콘·발 줄·칸은 자동이다. 지금은 GOBLIN
-    전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px)이다. 한 줄의 칸 수가 배치마다 다르니(`sheets.json` 의 `cols`) 칸
+    전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px), BAT 맵 3/11(키 37px, 발 줄 6px)이다. 한 줄의 칸 수가 배치마다 다르니(`sheets.json` 의 `cols`) 칸
     위치는 늘 `cols` 로 계산한다.
   - 맵 시트는 한 행이 한 지면선을 써서 뛰는 높이가 그림에 남는다(게임의 hop 을 겹치면 두 번 뛴다). 바닥에 닿은 무기가 발로 잡히는
     칸은 `stand` 에 발이 있는 시트 열 범위를 적는다(GOBLIN 의 `attack`). 팔·무기가 흔들려 몸이 좌우로 밀리는 칸은 `head` 에 넣는다.
+    날개 때문에 `flat`·`head` 가 다 흔들리는 종은 칸마다 세울 점을 `at`(시트의 열과 발 줄의 행)으로 적고, 한 방향이 다른 크기로
+    그려져 왔으면 그 칸들의 배율을 `scales` 에 따로 적는다(BAT 의 옆모습은 앞보다 1.25배 커서 3/14, 그대로면 돌 때마다 커진다).
+  - 4행이 요청과 다른 그림으로 오면 그 칸에 카드의 이름을 붙이지 않고 쓸 칸만 묶는다(`names`·`only`. BAT 의 4행은 옆 날갯짓의
+    되풀이라 날개를 든 둘째 칸만 `alert` 다).
   - 새 맵 시트가 없는 종의 `<키>Field` 는 `src/monsterSteps.ts` 가 지금 칸의 px 좌표로 휘어 걸음을 만든다. `SHEETS` 의 배율·
     `MONSTER_FEET`·세우는 기준을 고치면 그 좌표도 다시 맞춘다(칸 크기가 같고 그림만 옮겨지면 단위 테스트가 못 잡는다).
 - 프레임을 세우는 기준은 기본이 발(아래 1/8 에서 불투명한 폭의 가운데)이고, `flat` 은 몸 상자 가운데, `head` 는 몸 위 40% 의
@@ -1078,7 +1082,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   묶인다(같은 자리 SLIME·GOBLIN·BAT 11~15·26~32%, 주인공 걷기 11·24%, 상인 격자 0). 고칠 방안은 `TODO.md`, 수치는 패커
   `peddlerNpc` 위 주석이다.
 - 맵 몬스터의 걸음(`src/monsterWalk.ts`)은 로머·러너·동료가 같이 쓴다(`mapLook` → `faceByHeading` → `stepOn`, `!` 는
-  `startled`). 맵 시트에 `down1..6 up1..6 side1..6`(SLIME 은 1..4)과 `idle back side` 가 다 있으면 그 칸을(지금은 SLIME 만), 없으면
+  `startled`). 맵 시트에 `down1..6 up1..6 side1..6`(SLIME 은 1..4)과 `idle back side` 가 다 있으면 그 칸을(지금은 SLIME·BAT), 없으면
   `src/monsterSteps.ts` 가 세 그림을 휘어 만든 네 칸을, 둘 다 안 되면(시트가 안 불림) 한 장 + hop(`hopUnlessWalking`)을 쓴다.
   - 다리와 뛰기는 간 거리로(`PACES` 의 px, 한 바퀴의 1/4 당 최소 `MIN_STEP_MS`), 날개와 불꽃은 시간으로 돌고 서 있어도 멈추지 않는다. 동작
     줄이기면 다리만 걷는다. 새 종은 `PACES` 한 줄을 넣는다.
@@ -1092,7 +1096,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   (SLIME·GOLDEN SLIME·MAGMA SLIME 32, GOBLIN·CURSED GOBLIN 28, BAT 6, WASP·SILVER WASP 28, WOLF 24, SPIDER 26, ORC 26, NIGHT
   WISP 32, FROST MOTH·AURORA MOTH 20, YETI 28, FIRE IMP·GILDED IMP 30, SALAMANDER 20)를 시트 px 정수로 맞춘 줄(SLIME·GOLDEN·MAGMA
   SLIME·GOBLIN·CURSED GOBLIN·WASP·SILVER WASP·YETI 30px, WOLF·SPIDER 25px 아래)·아이콘은 맵 배율의 절반에 가장 가까운 1/n
-  이다(GOLDEN·MAGMA SLIME 맵 5/21·아이콘 1/8, BAT 맵 1/6·아이콘 1/12, WASP·SILVER WASP·FROST MOTH·AURORA MOTH 맵 5/29·아이콘
+  이다(GOLDEN·MAGMA SLIME 맵 5/21·아이콘 1/8, BAT 맵 1/6(예전 여덟 자세. 지금은 새 맵 시트)·아이콘 1/12, WASP·SILVER WASP·FROST MOTH·AURORA MOTH 맵 5/29·아이콘
   1/12, WOLF·CURSED GOBLIN 맵 5/26·아이콘 1/10, SPIDER·SALAMANDER 맵 5/24·아이콘 1/10, ORC 맵 2/11·아이콘 1/11, NIGHT WISP 맵
   1/6·아이콘 1/12, YETI 맵 5/23·아이콘 1/9, FIRE IMP·GILDED IMP 맵 2/9·아이콘 1/9). `MONSTER_FEET` 는 대신한 격자 그림의 발
   줄에서 정한다(로머 히트박스가 칸 가운데 기준이라 발에서 끝난다). 예외는 시트의 옆·뒤가 앞보다 키가 커 `!`(칸 가운데에서 40px
