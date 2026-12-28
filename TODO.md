@@ -34,12 +34,13 @@
 
 - 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 53장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
   `bat-walk.png`·`goblin-walk-1.png`·`wolf-walk-*.png` 다섯 종류이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 그 뒤 몬스터 맵 카드를 주인공 걷기와 같은 7x4(여섯 걸음)로 바꿔 네 걸음인
-  `slime-map.png` 도 다시 뽑는다. 다음은 맵 시트가 없는 종의 걷기를 한 방향씩 뽑는 것이다. 생성은 ChatGPT·Gemini 무료 한도와 ego
-  lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). ChatGPT 무료 한도는 2026-12-29 12:33 뒤에 풀린다.
+  `slime-map.png` 도 다시 뽑는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
+  lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). ChatGPT 무료 한도는 2026-12-29 12:33 뒤에 풀린다. 2026-12-28 밤부터 Gemini 로 남은
+  123장을 뽑는 중이다: 전투 → 사이 컷 → 한 방향 걷기 → 7x4 맵(젤리·나는 종·불꽃)과 서 있는 NPC 순서이고, 받은 카드는
+  `cards/came.js` 에 있다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만
     GOBLIN·WOLF 의 발이 틀렸다: 앞·뒤의 여섯 걸음이 거의 같은 발이고, 옆은 가까운 다리가 늘 앞이다. 4행도 앞의 두 칸이 옆모습으로 왔다. 발의
     순서부터 보고, 조립할 수 없는 행만 짧은 프롬프트(한 방향, 큰 칸 여덟)로 다시 뽑는다: WOLF 의 뒤와 옆이 그렇게 맞게 왔다.
-    한 방향씩 뽑는 카드는 두 발로 걷는 종만 된다(`cards/ways.js` 의 `P.WAYS` 에 종을 더한다). 네 발·거미는 문구를 따로 써야 한다.
   - ORC·YETI 의 맵 걸음을 한 방향씩 받는 중이다(2026-12-28). `orc-walk-side.png`(5x2)·`orc-walk-back.png`(4x2)·`yeti-walk-side.png`
     (5x2)는 첫 장에 발 순서까지 맞게 왔고 게임에는 아직 넣지 않았다. ORC 의 앞, YETI 의 앞과 뒤를 받으면 `wolf-walk-sheet.py` 처럼
     8x3 으로 조립한다(5x2 의 4·5열은 서 있기, `alert`, 눈 감기, 서 있기).
