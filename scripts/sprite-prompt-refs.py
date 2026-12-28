@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the pictures the cards of the sprite prompt pack attach
 (docs/sprite-prompts/refs/). A card has two: IMAGE 1, the design, and IMAGE 2, a
-dummy that shows the poses.
+dummy that shows the poses. A foe's battle card has one, its own poses.
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/sprite-prompt-refs.py
     ... scripts/sprite-prompt-refs.py --only gait-goblin,foe-goblin
@@ -24,6 +24,13 @@ foe-<id>.png  a foe's `idle` (it stands seen from the side) and its `back`. Its
     `side` is one frozen step and would be a model for every step, so it is
     left out.
 
+A foe's battle sheet to be filled in:
+
+fill-<id>.png  the six poses the game has, each in its cell of the 4x3, and six
+    empty cells (prompt_guides/fill.py). The GOBLIN has none: its sheet is in
+    the game. Twelve battle sheets asked with a dummy came like the dummy, plain
+    in the face and thin in the outline.
+
 The pose guides, drawn by scripts/prompt_guides/ (base.py: how), a grey dummy on
 the sheets' own layout, its left limbs blue and its right limbs orange, as tall
 as the card asks its figure to be:
@@ -35,7 +42,7 @@ way-<id>-<way>.png  one way of that movement alone, on larger cells: a foe's
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
 battle-<id>.png  the twelve frames of a foe's battle sheet, the same dummy
-    (battle.py: how; battle_<body>.py)
+    (battle.py: how; battle_<body>.py). Only the GOBLIN's card attaches its own.
 motion-<id>.png  its second battle sheet, the frames between those twelve
     (battle.py MOTION)
 stand-guide-<id>.png  a standing NPC's sheet (stand.py)
@@ -55,8 +62,10 @@ and the place of every row from the guide.
 Run it again when a walk, foe or NPC sheet is received again (the designs are cut
 from it), a card's background (FOES, NPCS, WALKERS) or height (prompt_guides/base.py
 and battle.py TALLS) changes, or a pose does. The guides' poses and the cards'
-words for them go together: walk.js WALK_ROWS, cards/gaits/<body>.js, the battle
-cards' columns in monsters.js, bosses.js and variants.js.
+words for them go together: walk.js WALK_ROWS, cards/gaits/<body>.js, the
+GOBLIN's battle columns in monsters.js. A battle sheet that is received again
+changes its fill-<id>.png, and the words for it (`fill` in monsters.js, bosses.js
+and variants.js) and its MENDS (prompt_guides/fill.py) are read off that picture.
 
 Needs numpy and opencv-python.
 """
@@ -115,17 +124,22 @@ SLIVERS = {
 
 
 @functools.cache
-def packer() -> ModuleType:
-    """pack-sheets.py as a module: its table of the sheets, how it keys a
-    sheet's background away and finds its frames."""
+def script(name: str) -> ModuleType:
+    """A script beside this one as a module."""
     spec = importlib.util.spec_from_file_location(
-        "pack_sheets", ROOT / "scripts" / "pack-sheets.py"
+        name.replace("-", "_"), ROOT / "scripts" / f"{name}.py"
     )
     if spec is None or spec.loader is None:
-        sys.exit("cannot load scripts/pack-sheets.py")
+        sys.exit(f"cannot load scripts/{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def packer() -> ModuleType:
+    """pack-sheets.py: its table of the sheets, how it keys a sheet's background
+    away and finds its frames."""
+    return script("pack-sheets")
 
 
 def opened(pack: ModuleType, key: str) -> np.ndarray:
@@ -405,12 +419,12 @@ def largest(mask: np.ndarray) -> np.ndarray:
     return (pieces == piece).astype(np.uint8)
 
 
-def alone(
-    rgba: np.ndarray, mask: np.ndarray, stuck: tuple[int, int] | None
-) -> np.ndarray:
-    """The figure of a frame cut to its solid px, premultiplied: its largest
-    piece, without the marks, drops and embers beside it or `stuck` to it."""
-    solid = mask & (rgba[..., 3] >= 0.5)
+def unmarked(
+    rgba: np.ndarray, solid: np.ndarray, stuck: tuple[int, int] | None
+) -> tuple[np.ndarray, np.ndarray]:
+    """A frame's figure, its largest piece, without the marks, drops and embers
+    beside it or `stuck` to it: its solid px, and the picture with its soft
+    edge."""
     own = largest(solid)
     if stuck:
         join, least = stuck
@@ -425,11 +439,40 @@ def alone(
         own = largest(own)
     # its soft edge with it, and nothing of what was left out
     soft = cv2.dilate(own, np.ones((5, 5), np.uint8)) > 0
-    figure = np.where((soft & ~(solid & (own == 0)))[..., None], rgba, 0)
+    return own, np.where((soft & ~(solid & (own == 0)))[..., None], rgba, 0)
+
+
+def alone(
+    rgba: np.ndarray, mask: np.ndarray, stuck: tuple[int, int] | None
+) -> np.ndarray:
+    """The figure of a frame (`unmarked`) cut to its solid px, premultiplied."""
+    own, figure = unmarked(rgba, mask & (rgba[..., 3] >= 0.5), stuck)
     figure = figure.astype(np.float32)
     figure[..., :3] *= figure[..., 3:]
     x, y, wide, high = cv2.boundingRect(own)
     return figure[y : y + high, x : x + wide]
+
+
+# ---- a battle sheet of a foe's own poses, the rest of its cells left empty
+
+# The WASP's sheet was drawn over a picture where its struck pose stood in the
+# middle of itself and its marks together.
+ASIDE = {"wasp": {"hurt": 5}}
+
+
+def filled(key: str) -> np.ndarray:
+    """`key`'s present poses in their cells (prompt_guides/fill.py)."""
+    cuts, fill = script("battle-cuts"), importlib.import_module("prompt_guides.fill")
+    poses, _ = cuts.poses_of(key, vars(packer()))
+    return picture(
+        fill.sheet(
+            fill.mended(key, poses),
+            cuts.FEET[1],
+            plain(FOES[key])[0, 0],
+            lambda pic: unmarked(pic, pic[..., 3] >= 0.5, STUCK.get(key))[1],
+            ASIDE.get(key, {}),
+        )
+    )
 
 
 # ---- what there is to make
@@ -487,6 +530,9 @@ def makers() -> dict[str, Make]:
     make |= guides("hero_battle")
     for key in FOES:
         make[f"foe-{key}"] = lambda key=key: foe(packer(), key)
+        # the GOBLIN's battle sheet of that layout is in the game
+        if key != "goblin":
+            make[f"fill-{key}"] = lambda key=key: filled(key)
     for key in ONE_WAY:
         for way in WAYS:
             make[f"way-{key}-{way}"] = lambda key=key, way=way: way_guide(

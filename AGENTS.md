@@ -685,14 +685,17 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 좌우는 화면 기준(LEFT/RIGHT, 옆모습은 near/far)으로 적는다: "left hand"·"left foot" 은 행마다 다르게 그려져 왔다.
   - 카드마다 그림 둘을 붙인다: 그림 1 은 디자인, 그림 2 는 그 카드의 배치대로 그린 자세 안내다. 걷기와 몬스터 맵 카드의 그림 1 은
     지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림이다: 서 있는 모습만 크게 뽑은 디자인
-    (`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`). 전투와 서 있는 NPC 카드의 그림 1 은
+    (`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`). 서 있는 NPC 카드의 그림 1 은
     `art-src/sheets/` 의 처음 받은 시트다.
+  - 몬스터 전투 카드(GOBLIN 빼고 22종)는 그림이 하나다: 게임의 지금 자세 여섯을 제 칸에 놓고 나머지 여섯 칸(`idle1 idle3 lunge recover reel
+    gather`)을 비운 `refs/fill-<id>.png` 이고, 생성기는 빈칸만 채운다. `scripts/prompt_guides/fill.py` 가 만들고(그림의 흠을 지우는 표는
+    `MENDS`) 칸별 문구는 종 데이터의 `fill` 이라 같이 고친다. 변종에도 제 `fill` 이 있어야 한다(없으면 원종의 문구가 나온다).
   - 자세 안내는 걷기 `walk-guide.png`(주인공)·`walk-guide-<id>.png`(마을 사람·NPC, 옷·물건을 회색으로 입힘), 서 있는 NPC
-    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-<id>.png` 이고 몬스터는
+    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-<id>.png`(지금은 GOBLIN 카드만 쓴다) 이고 몬스터는
     변종까지 제 체형으로 그린다. `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
     새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 칸이니 같이 고친다: `people.py` 와
     `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`, `stand.py`(1·2·4행)·`stand_<id>.py`(3행 고유 동작)와 `cards/npcs.js`,
-    `battle_*.py` 의 자세 표와 카드 데이터의 `blow`·`hurt`·`reel`·`gather`·`rage`(가장 큰 자세가 바뀌면 `largest` 도), `hero_battle.py` 와
+    GOBLIN 의 `battle_biped.py` 자세 표와 카드 데이터의 `blow`·`hurt`·`reel`·`gather`·`rage`·`largest`, `hero_battle.py` 와
     `cards/walk.js`. 몸 구조마다 인형 하나를 쓰던 때 GOBLIN 이 인형처럼 홀쭉하게 와서 종마다 그린다.
   - 걷기 카드 1행은 "일곱 칸 모두 앞모습" 을 못 박는다: 받은 주인공 세 장이 모두 1행 뒤쪽 칸을 뒷모습으로 그렸다. "with the
     sides swapped" 처럼 몸을 돌리라는 말로 읽힐 문구는 쓰지 않는다.
@@ -842,10 +845,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   않고 다시 받는다. `중지` 버튼은 그리는 중에도 잠깐 사라진다.
 - 걷기는 7x4 한 장보다 **한 방향씩 4x2 로** 뽑는다(그림 1 디자인, 그림 2 그 방향의 자세 안내, 1248x832). 7x4 로 받은 GOBLIN·WOLF 는
   다리가 번갈지 않았는데 한 방향만 뽑은 WOLF 의 뒤와 옆은 첫 장에서 여섯 걸음이 다 맞았다.
-- 전투 4x3 을 카드의 안내 인형(`refs/battle-<id>.png`)과 처음 시트로 뽑으면 캐릭터가 인형을 닮는 일이 많다(2026-12-28, 열두 장): WASP 은
-  얼굴 가면이 없는 둥근 머리로, ORC 는 별 모양 상투에 배띠 없이, SPIDER·NIGHT WISP·BAT·GLACIER GOLEM·FLAME DRAKE 도 인형의 머리나
-  몸으로 왔다. WOLF·SLIME·KING SLIME·TROLL KING·MOSS GOLEM 은 같은 캐릭터지만 외곽선이 처음 시트보다 얇다(SLIME 은 키의 4.9% →
-  2.5%). 전투 카드를 고치기 전에는 그대로 보내지 않는다. 그림 1 이 크게 뽑은 디자인 하나인 한 방향 걷기 카드는 같은 캐릭터로 왔다.
+- 전투 4x3 은 안내 인형이 아니라 **게임의 지금 자세 여섯을 둔 시트의 빈칸을 채우게** 한다(`refs/fill-<id>.png`, 2026-12-28 시험 세 장이 모두
+  맞았다: 두었던 칸은 그대로 돌아오고 새 칸은 같은 얼굴·크기·발 줄). 안내 인형(`refs/battle-<id>.png`)으로 뽑은 열두 장은 일곱이 인형의
+  머리나 몸으로, 다섯이 얇은 외곽선으로 와서 버렸다. `-motion` 카드는 아직 인형 안내라 같은 방식으로 다시 쓰기 전에는 보내지 않는다.
+- 그림 1 이 크게 뽑은 디자인 하나인 한 방향 걷기 카드도 안내 인형의 생김새(코·손·귀·머리털·발목 띠)를 베낀다. 안내에는 디자인에 없는
+  모양을 그리지 않는다. 받은 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 적고, 게임에 넣으면 그 줄을 지운다.
 - 새로운 배치나 문구는 한 장을 받아 처음 시트와 나란히 크게 놓고 본 뒤에 나머지를 보낸다. 축소판으로는 얼굴과 외곽선이 달라진 것이
   보이지 않는다(그래서 한 창의 한도 열두 장을 버렸다).
 - ChatGPT 는 로그인만 확인했고 그날 한도가 차서 ego lite 로는 아직 뽑아 보지 않았다. 처음 성공하면 순서를 여기에 적는다.
