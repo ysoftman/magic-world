@@ -387,14 +387,14 @@ FIELD = (
 # stand and six steps, put together from the three sheets handed over
 # (hero-walk-sheet.py: none had every step toward the camera). Its stand is
 # 221 sheet px tall toward the camera, 71px on a map at 10/31, the height the
-# first map sheet's has ("heroField", 69); 66 away from it (its walk 66-69)
-# and 69 to a side (the run 66-67), as those were drawn. Its cells, 70x100,
+# first map sheet's has ("heroField", 69); 66 away from it (its walk 66-68)
+# and 69 to a side (the run 66, 68 in the air). Its cells, 70x100,
 # are under heroField's 80x100, the size sheets.ts bakes every map frame to.
 # Its left row is not packed (`only`; sheets.ts mirrors the right): it stands
 # 5% taller (226 sheet px for 215) and kicks its foot up to the belt.
 # Down and up are centred on the head (`head`) and the right on its body's
-# box (`flat`): over a row's seven frames the head stays within 0.1px down
-# and 0.3 up, and within 1.3 over the run, 3px ahead of the stand's as the
+# box (`flat`): over a row's seven frames the head stays within 0.2px down
+# and 0.3 up, and within 1.4 over the run, 3px ahead of the stand's as the
 # run leans. The cape swings the box down and up; on the head the right's
 # feet would be behind the middle, where the shadow is. A row's frames on
 # one ground line: a foot lifted toward the camera hangs under it.
