@@ -1625,15 +1625,20 @@ BATTLES: dict[str, dict] = {
 # stands asked for: of it the second alone is packed, the largest, reared up
 # with its wing flung over its head, for `alert`.
 # `scales`: the side is drawn larger than the front, 167 sheet px from its
-# ears to its feet, and would swell by a quarter at every turn; at 3/14 its
-# ears stand as high over its eyes as the front's do. In three its head is
-# drawn at 0.92 of the others', so 3/13.
+# ears to its feet, but shows one wing where the front spreads two. At 3/14
+# its ears stand as high over its eyes as the front's do (20px), and it shrank
+# at every turn: its steps' texels are 0.68 times the front's there, 0.79 at
+# 3/13 and 0.93 at 3/12, where what isn't the wings' pink is as much as the
+# front's (868 to 869; 739 at 3/13). Its ears are 3px higher over its eyes
+# for it, as in the battle's blow, which a companion turns to from its side.
+# In three its head is drawn at 0.92 of the others', so 3/11.
 # `at`: centred on its span, which a wing swings, its eyes went 5.3px to and
 # fro through the side's beat (at the front's ratio) and 2.7 through the
 # front's, and 1.2 up and down. Each stands by its head instead (its eyes,
 # the back's by its fur, as the row's first head fits over it): the eyes keep
-# within 0.2px in the side and 0.9 in the front, 0.3 up and down, 16 over the
-# line from either.
+# within 0.3px in the side and 0.9 in the front, 0.3 up and down, 16 over the
+# line from either. The side's beat lies over the cell's middle on average, as
+# the front does. `alert`, the tallest, ends 5px under the "!"'s ink.
 # `refill`: the key took the violet shade under its chin in part, nine texels
 # of down1 85% opaque. None of the gaps it takes back is the background: the
 # nearest is 0.37 from it.
@@ -1660,8 +1665,8 @@ MAPS: dict[str, dict] = {
         "only": [*MAP[:21], "alert"],
         "scale": (3, 11),
         "scales": {
-            **dict.fromkeys(["side", "side2", "side3", "side4", "side6"], (3, 14)),
-            **dict.fromkeys(["side1", "side5", "alert"], (3, 13)),
+            **dict.fromkeys(["side", "side2", "side3", "side4", "side6"], (3, 12)),
+            **dict.fromkeys(["side1", "side5", "alert"], (3, 11)),
         },
         "at": {
             "idle": (121, 212),
@@ -1678,14 +1683,14 @@ MAPS: dict[str, dict] = {
             "up4": (990, 433),
             "up5": (1207, 433),
             "up6": (1427, 433),
-            "side": (130, 696),
-            "side1": (340, 686),
-            "side2": (570, 695),
-            "side3": (786, 694),
-            "side4": (1012, 695),
-            "side5": (1212, 689),
-            "side6": (1441, 691),
-            "alert": (340, 928),
+            "side": (125, 685),
+            "side1": (335, 675),
+            "side2": (566, 684),
+            "side3": (781, 683),
+            "side4": (1007, 684),
+            "side5": (1207, 679),
+            "side6": (1436, 680),
+            "alert": (336, 917),
         },
         "refill": 0.35,
     },
