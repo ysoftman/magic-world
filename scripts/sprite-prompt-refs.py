@@ -328,7 +328,10 @@ def foe(pack: ModuleType, key: str) -> np.ndarray:
 # ---- a walk asked one way a sheet (cards/ways.js `P.WAYS`, LAYS: the same cells)
 
 # the foes with such cards
-ONE_WAY = ["orc", "yeti"]
+ONE_WAY = [
+    *["orc", "yeti", "troll", "mossGolem", "iceGolem"],
+    *["fireImp", "gildedImp", "cursedGoblin", "salamander", "spider"],
+]
 # a way's row on the map guide (7x4) and its cells there, two rows of them: a
 # number is a step's column; the last row has what stands still
 WAYS = {

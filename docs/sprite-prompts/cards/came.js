@@ -1,0 +1,14 @@
+// Load order: after common.js, before the units. The ids of the cards whose
+// sheet has come and is kept in art-src/sheets, but is not in the game yet
+// (P.CAME). Such a card is no longer one to draw: ../cards.js shows its sheet
+// beside its pictures and says the game does not have it.
+//
+// An id is added in the commit that keeps its sheet, and goes when the sheet is
+// in the game: its card says so itself then (`done` in its unit's file).
+(() => {
+  window.SPRITE_PACK.CAME = new Set([
+    "orc-way-side",
+    "orc-way-back",
+    "yeti-way-side",
+  ]);
+})();
