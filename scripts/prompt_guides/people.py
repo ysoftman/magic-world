@@ -21,6 +21,7 @@ from .base import (
     HAIR,
     HEAD,
     HEIGHT,
+    LID,
     LIMB,
     LINE,
     PAPER,
@@ -71,12 +72,15 @@ SWING = {"stand": 0.0, "step": 1.0, "weight": 0.55, "passing": 0.0}
 class Cell:
     """One picture of the walk to dress: `view` "front", "back" or "side" (to
     the right), `lead` the picture's side of the leg that leads (1 the right;
-    0 from the side)."""
+    0 from the side). `eyes`: how each is, by its side of the picture (`eye`),
+    and `gaze`, how far they are turned (stand.py)."""
 
     d: Dummy
     view: str
     phase: str
     lead: int = 0
+    eyes: tuple[str, str] = ("open", "open")
+    gaze: Point = (0, 0)
 
     def up(self, points: list[Point]) -> list[Point]:
         """Points given from the hips, y down, brought to the feet line."""
@@ -522,16 +526,36 @@ def face(c: Cell, y: float = -85, rx: float = 38, ry: float = 34) -> None:
     c.oval((0, y), rx, ry, HEAD)
 
 
+def eye(c: Cell, p: Point, rx: float, ry: float, nth: int = 0) -> None:
+    """The one on the picture's left, or the `nth` 1: "open", "half" (its lid
+    half down), "shut" or "smile" (shut, its line arched)."""
+    look = c.eyes[nth]
+    if look == "open":
+        c.d.oval(c.up([(p[0] + c.gaze[0], p[1] + c.gaze[1])])[0], rx, ry, LINE, 0)
+        return
+    if look == "half":
+        turn = np.linspace(0, np.pi, 13)
+        low = [(p[0] + rx * np.cos(t), p[1] + ry * np.sin(t)) for t in turn]
+        c.d.shape(c.up([(float(x), float(y)) for x, y in low]), LINE, 0)
+        c.fold([(p[0] - rx - 3, p[1] + 1), (p[0], p[1]), (p[0] + rx + 3, p[1] + 1)], 3)
+        return
+    way = -1 if look == "smile" else 1
+    # from the side shorter and farther back, clear of the nose
+    size, back = (0.7, 2) if c.view == "side" else (1, 0)
+    lid = [(p[0] - back + x * size, p[1] + 4 + way * y * size) for x, y in LID]
+    c.fold(lid, 3)
+
+
 def eyes(c: Cell, y: float = -82, apart: float = 17) -> None:
-    for x in (-apart, apart):
-        c.d.oval(c.up([(x, y)])[0], 5, 9, LINE, 0)
+    for nth, x in enumerate((-apart, apart)):
+        eye(c, (x, y), 5, 9, nth)
 
 
 def profile(c: Cell, x: float = 12, y: float = -84, rx: float = 33, ry: float = 33):
     """A face from the side, its nose and its near eye."""
     c.oval((x, y), rx, ry, HEAD)
     c.oval((x + rx - 1, y + 9), 5, 4.5, HEAD)
-    c.d.oval(c.up([(x + rx - 15, y + 2)])[0], 4.5, 9, LINE, 0)
+    eye(c, (x + rx - 15, y + 2), 4.5, 9)
 
 
 def cuff(c: Cell, arm: list[Point], colour: Colour, wide: float = 17) -> None:
@@ -856,7 +880,7 @@ class Guard(Person):
                 HEAD,
             )
             c.oval((45, -74), 5, 4.5, HEAD)
-            c.d.oval(c.up([(31, -80)])[0], 4.5, 9, LINE, 0)
+            eye(c, (31, -80), 4.5, 9)
             c.blob(
                 [(4, -80), (4, -100), (42, -100), (40, -88), (28, -94), (16, -86)], HAIR
             )

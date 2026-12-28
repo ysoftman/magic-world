@@ -121,13 +121,9 @@ window.SPRITE_PACK = (() => {
   // their old grids' height, 0.79 to 0.82 times the hero's 71
   const VILLAGER_MAP = 2 / 7;
   // How tall a standing figure is asked on a sheet of 7x4: as the pose guide's
-  // dummy, and as the hero on HERO_SCALE. Four rows of it leave some 45 px
-  // between them; four of the 220 the hero's walk came at would leave 20.
+  // dummy. Four rows of it leave some 45 px between them; four of the 220 the
+  // hero's walk came at would leave 20.
   const WALK_H = 200;
-  // The hero's walk sheet drawn at that height on the cards' own canvas
-  // (scripts/sprite-prompt-refs.py hero_scale): the sheet itself is 1792x1024,
-  // its hero taller, and a generator takes both from a picture.
-  const HERO_SCALE = "refs/hero-walk-scale.png";
   // the WOLF's (pack-sheets.py WOLF_BATTLE), the GOBLIN's ratio: set by its
   // area and not its height. Its old grid's wolf was long and low (122px by
   // 78 in battle) and the sheet's stands 332 sheet px by 277, so 1.18 times
@@ -326,7 +322,6 @@ window.SPRITE_PACK = (() => {
     HERO_WALK_MAP,
     VILLAGER_MAP,
     WALK_H,
-    HERO_SCALE,
     WOLF_BATTLE,
     BAT_BATTLE,
     WASP_BATTLE,

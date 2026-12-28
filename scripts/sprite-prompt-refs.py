@@ -23,10 +23,6 @@ npc-<id>-design.png  an NPC's stand alone, from its row of four. The row has no
 foe-<id>.png  a foe's `idle` (it stands seen from the side) and its `back`. Its
     `side` is one frozen step and would be a model for every step, so it is
     left out.
-hero-walk-scale.png  the hero's walk sheet drawn as tall as the guide's dummy, on
-    the guide's canvas and rows (IMAGE 2 of the standing NPCs' cards, npcs.js:
-    the layout and the scale). The sheet itself is wider and its hero taller,
-    its rows nearer each other than the 40 px a card asks for.
 
 The pose guides, drawn by scripts/prompt_guides/ (base.py: how), a grey dummy on
 the sheets' own layout, its left limbs blue and its right limbs orange, as tall
@@ -35,6 +31,7 @@ as the card asks its figure to be:
 walk-guide.png, walk-guide-<id>.png  the people's walks (people.py)
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
+stand-guide-<id>.png  a standing NPC's sheet (stand.py)
 
 Why pictures and not words alone. The first four walk sheets were asked in words
 which foot leads in which column, and none of their eight rows seen from the
@@ -74,7 +71,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
 
-from prompt_guides.base import COLS, GROUND, HEIGHT, TALL, WIDTH
+from prompt_guides.base import HEIGHT, WIDTH
 
 OUT = ROOT / "docs" / "sprite-prompts" / "refs"
 
@@ -200,37 +197,6 @@ def hero_design(pack: ModuleType) -> np.ndarray:
         x, y = WIDTH * (2 * i + 1) // 6 - w // 2, 740 - h
         out[y : y + h, x : x + w][solid] = figure[solid]
     return out
-
-
-def hero_scale(pack: ModuleType) -> np.ndarray:
-    """The hero's walk sheet with its stand toward the camera TALL px high, every
-    frame at that one scale, on the guide's canvas, rows and columns; the row
-    to the left is the right's mirrored, as in the game (its own is taller)."""
-    spec = pack.SHEETS["heroWalk"]
-    names: list[str] = spec["names"]
-    rgba = opened(pack, "heroWalk")
-    masks = pack.frames_of(rgba, len(names), spec["cols"])
-    boxes = [cv2.boundingRect(largest(m & (rgba[..., 3] >= 0.5))) for m in masks]
-    scale = TALL / boxes[names.index("down0")][3]
-    cell = rgba.shape[1] / COLS
-    out = plain("#00FF00")
-    for ground, way in zip(GROUND, ("down", "up", "right", "left"), strict=True):
-        drawn = "right" if way == "left" else way
-        frames = [names.index(f"{drawn}{col}") for col in range(COLS)]
-        line = max(boxes[i][1] + boxes[i][3] for i in frames)
-        for col, i in enumerate(frames):
-            x, y, wide, high = boxes[i]
-            size = round(wide * scale), round(high * scale)
-            figure = cv2.resize(
-                alone(rgba, masks[i], None), size, interpolation=cv2.INTER_AREA
-            )
-            aside = x + wide / 2 - cell * (col + 0.5)
-            if way == "left":
-                figure, aside = figure[:, ::-1], -aside
-            middle = WIDTH / COLS * (col + 0.5) + aside * scale
-            over = round((line - y - high) * scale)
-            lay(out, figure, round(middle - size[0] / 2), ground - over - size[1])
-    return picture(out)
 
 
 def npc_design(pack: ModuleType, who: str) -> np.ndarray:
@@ -378,7 +344,6 @@ def makers() -> dict[str, Make]:
     those that need them alone."""
     make: dict[str, Make] = {
         "hero-design": lambda: hero_design(packer()),
-        "hero-walk-scale": lambda: hero_scale(packer()),
     }
     for who in WALKERS:
         make[f"{who}-design"] = lambda who=who: villager_design(packer(), who)
@@ -387,6 +352,7 @@ def makers() -> dict[str, Make]:
     make |= guides("people")
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
+    make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
     for key in FOES:
         make[f"foe-{key}"] = lambda key=key: foe(packer(), key)
     return make

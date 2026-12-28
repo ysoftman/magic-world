@@ -7,7 +7,6 @@
     CANVAS,
     FIGURE_SPACING,
     HERO_PLAN,
-    HERO_SCALE,
     IMAGE1_GAME,
     LIKE,
     NO_EFFECTS,
@@ -46,18 +45,22 @@
   //   hand is named by the side of the picture, and in the side view as the
   //   near or the far one.
   //
-  // The layout is IMAGE 2's own, 7x4: the five sheets asked for so (the
-  // hero's two, the townsfolk's three) all came with their 28 frames in
-  // place. A row of four across the canvas came 373 to 458 sheet px tall;
-  // here a figure is IMAGE 2's 200, and no coarser for it on a map: packed,
+  // IMAGE 2 is a pose guide of its own for each (scripts/prompt_guides/stand.py
+  // and stand_<id>.py): the dummy of its walk card, dressed the same, in these
+  // 28 frames. The words and the pictures say the same, so change them
+  // together. It was the hero's walk sheet at first, for the layout and the size
+  // alone, which left every pose here to the words. Not tried yet.
+  //
+  // The layout is 7x4: the five sheets asked for so (the hero's two, the
+  // townsfolk's three) all came with their 28 frames in place. A row of four
+  // across the canvas came 373 to 458 sheet px tall; here a figure is the
+  // dummy's 200 (common.js WALK_H), and no coarser for it on a map: packed,
   // the townsfolk (196 to 204) are as sharp inside as the eight (their mean
   // Laplacian 67-84 for 63-84) under a thicker outline (1.4-2.0 texels for
   // 0.9-1.2). At 200 the widest frame received, the ELDER's talk, is 170
   // across, 49 from the next at seven columns and 22 at eight; a fifth row
   // would leave 165 px, some 55 art pixels for the map's 56 to 60. Four rows
   // of 200 leave about 45 px between them, so nothing goes over the head.
-  // The hero's walk sheet in the game now stands 221, so IMAGE 2 is that sheet
-  // drawn at the 200 (common.js HERO_SCALE).
   //
   // One side only, to the LEFT, as the eight's front leans: the walk sheets'
   // two side rows never came alike, so the game mirrors one. The names keep
@@ -72,17 +75,17 @@
   const MAGENTA = "#FF00FF";
   const COLOUR = { [GREEN]: "green", [MAGENTA]: "magenta" };
 
-  // The first sheet gives the design and the front stand; an attached sheet's
-  // poses are copied too, so what of it is not to be is said.
+  // The first sheet gives the design alone; an attached sheet's poses are
+  // copied too, so what of it is not to be is said.
   const REDO =
-    "IMAGE 1 (attached) is this character's sprite sheet in the game now, 4 frames in one row. It is the design: keep its face, hair, clothes, props, colours, proportions and shading, and the stand of its FIRST frame. Do not copy its other three frames (their breath, blink and talk are drawn anew below; a mark beside a raised hand there is no part of the character), nor its layout, its size, its pixel size or its background.";
+    "IMAGE 1 (attached) is this character's sprite sheet in the game now, 4 frames in one row. It is the design: keep its face, hair, clothes, props, colours, proportions and shading, as in its FIRST frame. Take no pose from it, nor its layout, its size, its pixel size or its background; a mark beside a raised hand there is no part of the character.";
   const AGAIN = image1Sheet(
     "Draw it again in the same design, drawing style, pixel density, size and layout (7 columns x 4 rows).",
   );
-  // For the fineness too: the HUNTER's first sheet draws an art pixel some 6
-  // sheet px wide, which at half its height would leave 32 of them.
-  const SCALE_SHEET =
-    "IMAGE 2 (attached) is the hero's walking sheet from the same game, for the layout and the scale alone: the same grid of 7 columns x 4 rows, figures as tall, as fine and as far apart, a dark outline as thick. Do not copy the hero (his hair, face, clothes or cape) or his steps: nobody walks in this sheet.";
+  // Of the dummy's own build and colours nothing is to come (walk.js
+  // image2Dressed, BODY_IS_IMAGE1S).
+  const poseGuide = (held) =>
+    `IMAGE 2 (attached) is a pose guide in the very same layout, not a character: a dummy in grey stand-ins for what this character wears${held ? " and holds" : ""}, its own left arm and leg blue, its own right ones orange. Copy its layout, its size and its pose cell by cell: how low the shoulders and the head are, where each hand is and what its fingers do, how far the eyes and the mouth are open. A grey piece says only where a thing is and how far it reaches; its shape, colours and detail, and the build of the body, are IMAGE 1's. Take neither the dummy's blue, orange and grey nor its plain shapes and smooth lines.`;
   const NO_MARKS =
     'Nothing is drawn beside a figure: no "!" or "?", no speech marks, no strokes or arcs by a hand or a head, no sweat drop, no sparkle.';
 
@@ -113,22 +116,24 @@
   // and from behind (`back`). `free`: the hand it talks with. `sway`: what
   // trails its body. `act`: its own act, a `title`, seven `columns` in the order
   // and the sense src/npcMotion.ts ACTS plays them, what stays as it is
-  // (`keep`), and a thing it has in that row alone (`prop`).
+  // (`keep`), a thing it has in that row alone (`prop`), and what of its
+  // clothes goes with the arm there, for KEEP not to forbid it (`follows`).
   function npc(c) {
     const { held, act } = c;
-    const like = LIKE.walk;
     const design = c.redo ? REDO : c.have ? AGAIN : IMAGE1_GAME;
     const kept = held ? `, ${held.what}` : "";
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (an NPC who stands in one place), ${inHands(c, "the hand on the LEFT of the picture", "the hand on the RIGHT")}.`,
       design,
-      SCALE_SHEET,
-      `PIXELS: crisp pixel art as fine as IMAGE 2, never chunkier: the standing character about ${like.fine} art pixels tall (an art pixel is about 3 px here), with an unbroken dark outline as thick as the hero's in IMAGE 2.`,
+      poseGuide(held),
+      // the HUNTER's first sheet draws an art pixel some 6 sheet px wide, which
+      // at half its height would leave 32 of them
+      `PIXELS: crisp fine pixel art: the standing character about ${LIKE.walk.fine} art pixels tall (an art pixel is about 3 px here), with an unbroken dark outline about one art pixel wide.`,
       `${bodyPlan(HERO_PLAN)}${act.prop ? ` The one exception is ${act.prop}, in row 3 alone.` : ""}`,
       "VIEW: rows 1 to 3 face the camera, turned a little (3/4) to the LEFT of the picture, as IMAGE 1 stands. Row 4 is turned as it says. Not top-down, not isometric. LEFT and RIGHT are always the picture's, never the character's own.",
       "",
       sheetLine("7 columns x 4 rows of frames, one action in each row"),
-      `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is as tall as the hero in IMAGE 2: about ${WALK_H} px on a ${CANVAS} canvas, from the top of ${c.top} to the soles (scale it up with a larger canvas). Nothing is ever raised above ${c.top}, and an arm or a prop reaches out to a side by no more than a hand's length.`,
+      `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is as tall as the dummy in IMAGE 2: about ${WALK_H} px on a ${CANVAS} canvas, from the top of ${c.top} to the soles (scale it up with a larger canvas). Nothing is ever raised above ${c.top}, and an arm or a prop reaches out to a side by no more than a hand's length.`,
       `FEET: in every row both feet stand flat on one level line, the character centred over them. In rows 1 to 3 the feet stay in the very same place and are drawn the same in all 21 frames: no step, no lifted heel, no crouch.${held?.rest ? ` ${held.rest}` : ""}`,
       FIGURE_SPACING,
       `${background(c.bg)}${c.redo && c.was !== c.bg ? ` IMAGE 1 stands on ${COLOUR[c.was]}; this sheet does not: its background is ${COLOUR[c.bg]}, ${c.bg}.` : ""}`,
@@ -140,7 +145,7 @@
       columns([
         "standing at ease, breathed in: the chest full, the shoulders at their highest, the eyes open, the mouth closed.",
         "breathing out: the shoulders, the chest and both arms 2 art pixels lower than in column 1, the head 1 lower.",
-        `breathed out, the lowest: the shoulders, the chest and both arms 3 art pixels (about 9 px) lower than in column 1, the head 2 (about 6 px) lower, the chest flatter${also(held?.breath)}. The knees are as straight as in column 1. The face is drawn as in column 1: the body sinks, the expression does not change.`,
+        `breathed out, the lowest: the shoulders, the chest and both arms 3 art pixels lower than in column 1, the head 2 lower, the chest flatter${also(held?.breath)}. The face is drawn as in column 1.`,
         `breathing in: the shoulders, the chest and both arms 1 art pixel lower than in column 1, the head 1 lower, the ends of ${c.sway} 1 art pixel behind them.`,
         "column 1 again with the eyelids half down.",
         "column 1 again with the eyes closed.",
@@ -177,7 +182,7 @@
         "column 6 again breathed out: the shoulders and the arms 3 art pixels lower, the head 2.",
       ]),
       "",
-      `KEEP: it is one character drawn 28 times. The head, the face, the hair, the clothes${kept} and their colours keep one size and one shape in every frame of a row. The hair and the clothes hang as in column 1, on the same side; only the ends of ${c.sway} may move, by 1 or 2 art pixels at the most. A change is a small, clear move of the part its column names, never a new drawing of the rest.`,
+      `KEEP: it is one character drawn 28 times. The head, the face, the hair, the clothes${kept} and their colours keep one size and one shape in every frame of a row. The hair and the clothes hang as in column 1, on the same side; only the ends of ${c.sway} may move, by 1 or 2 art pixels at the most${also(act.follows)}.`,
       `CHECK before finishing: 28 separate figures, 7 in each of 4 rows, and nothing drawn beside any of them. In rows 1 to 3 both feet are in the same place in all 21 frames. Row 1, column 3 is plainly lower than column 1. In row 2, columns 2 to 5 differ in the mouth and the eyelids alone. In row 4 the face points LEFT in columns 1 to 5 and is not seen in columns 6 and 7.`,
     ].join("\n");
     return {
@@ -186,8 +191,8 @@
       ko: c.ko,
       en: c.en,
       ref: c.have,
-      style: HERO_SCALE,
-      styleLabel: "크기·칸 배치 기준 시트",
+      style: `refs/stand-guide-${c.id}.png`,
+      styleLabel: "이 사람의 자세 안내",
       have: c.have,
       redo: c.redo,
       note: c.note ?? "",
@@ -206,9 +211,9 @@
 
   // what each of the eight's notes says before and after its own
   const NOTE_WHY =
-    "지금 게임의 시트(한 줄 네 칸)는 숨 쉬는 움직임이 작고 말할 때 입을 여닫지 못해, 주인공 걷기 시트와 같은 7열 x 4행으로 새로 뽑습니다. 1행 숨 네 칸과 눈 감기 세 칸, 2행 말하기, 3행 고유 동작, 4행 왼쪽 옆모습과 뒷모습입니다(오른쪽은 뒤집어 씁니다). 그림 1 은 지금 시트(디자인과 서 있는 자세만), 그림 2 는 주인공 걷기 시트(크기·칸 배치만)입니다. 4행은 받은 그림이 없는 모습이라 보이는 것을 문구로 적었습니다.";
+    "지금 게임의 시트(한 줄 네 칸)는 숨 쉬는 움직임이 작고 말할 때 입을 여닫지 못해, 주인공 걷기 시트와 같은 7열 x 4행으로 새로 뽑습니다. 1행 숨 네 칸과 눈 감기 세 칸, 2행 말하기, 3행 고유 동작, 4행 왼쪽 옆모습과 뒷모습입니다(오른쪽은 뒤집어 씁니다). 그림 1 은 지금 시트(디자인만)이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형이 같은 28칸을 하는 자세 안내(배치·자세·크기만)입니다. 4행은 받은 그림이 없는 모습이라 보이는 것을 문구로 적었습니다.";
   const NOTE_CHECK =
-    "받으면 28칸이 서로 떨어져 있는지, 1행 1~4칸에서 어깨와 머리가 실제로 오르내리는지, 1~3행의 발이 같은 자리인지, 2행 2~5칸이 입과 눈만 다른지, 칸 곁에 '!' 같은 표시가 없는지, 4행이 1행과 같은 키로 왼쪽을 보고 뒷모습에 얼굴이나 앞쪽 옷이 나오지 않는지 봅니다.";
+    "받으면 28칸이 서로 떨어져 있고 칸마다 자세가 그림 2 와 같은지, 인형의 회색·파랑·주황이 그대로 오지 않았는지, 1행 1~4칸에서 어깨와 머리가 실제로 오르내리는지, 1~3행의 발이 같은 자리인지, 2행 2~5칸이 입과 눈만 다른지, 칸 곁에 '!' 같은 표시가 없는지, 4행이 1행과 같은 키로 왼쪽을 보고 뒷모습에 얼굴이나 앞쪽 옷이 나오지 않는지 봅니다.";
   // The new sheet's file: beside the present one, which the game goes on
   // using (`have`), and not over it.
   const newSheet = (c) => c.have.replace(/\.png$/, "-motion.png");
@@ -295,6 +300,7 @@
           "the hand beside the hip, a hand's width short of its place in row 1, loosely closed.",
         ],
         keep: "The mouth stays closed. The beard keeps its length and its shape under the hand, its tip never pulled aside; the staff and the arm that holds it do not move.",
+        follows: "in row 3 the sleeve on the RIGHT goes with the arm as well",
       },
       note: "3행은 빈손으로 수염을 쓸어내리며 끄덕이는 동작입니다. 지난 시트는 숨 내쉬기가 어깨가 아니라 눈가만 바뀌어 왔습니다. 지팡이가 1~3행에서 땅에 선 채 움직이지 않는지도 봅니다(발 곁에 서 있어 흔들리면 몸 전체가 밀립니다).",
       walk: {
@@ -400,7 +406,7 @@
         columns: [
           "the empty hand on the RIGHT leaves his side, the elbow bending, the fist opening at the height of the belt; the head level, the eyes ahead.",
           "the hand before the chest plate on its way up, the fingers straight and together, the palm down, the elbow still low.",
-          "the salute: the hand flat at the edge of the helmet beside his eye, the palm down, the wrist straight, the elbow out to the RIGHT at the height of the shoulder; the chin up 1 art pixel, the eyes open.",
+          "the salute: the hand flat at the edge of the helmet beside his eye, covering the gold disc there, the palm down, the wrist straight, the elbow out to the RIGHT at the height of the shoulder; the chin up 1 art pixel, the eyes open.",
           "the salute held, the hand still at the helmet's edge; the head bent forward 2 art pixels and the hand with it, the eyelids half down: a short nod.",
           "the head up again, the eyes open; the hand still flat, a hand's width off the helmet and a little lower.",
           "the hand before the belt on its way down, the elbow back at his side, the fingers closing.",
@@ -452,7 +458,7 @@
         what: "the bow",
         // its lower tip hangs 2 px over the soles, so sinking 9 with the hand it
         // went under the feet
-        rest: "The bow's lower tip stays just above that line in every frame, never under it.",
+        rest: "The bow's lower tip stays above that line in every frame, never under it.",
         breath: "the bow stays where it was, the hand lower on it",
         side: "The bow is upright before him in the far hand.",
         back: "The bow is now at the RIGHT of the picture.",
@@ -462,15 +468,15 @@
       act: {
         title: "HE TRIES HIS BOWSTRING",
         columns: [
-          "the bow brought in from the LEFT to before the shoulder, still upright, the elbow bending; the other hand leaves his side; the head bent toward the bow 1 art pixel.",
-          "the bow upright before the chest, held where row 1 holds it; two fingers of the other hand, come in from the RIGHT, hooked on the string, both elbows bent; his eyes down on them.",
-          "the string drawn back to the RIGHT by a hand's width into a shallow V, the bow bending a little, the drawing elbow out to the RIGHT at the height of the chest; one eye shut, the other on the bow.",
-          "the string let go, one straight line again, the bow unbent; that hand open beside the chest, the fingers spread; both eyes open.",
-          "the bow still before the chest; the head up again, his eyes to the camera, a small smile with the mouth closed; the other hand at the height of the belt, half closed.",
-          "the bow on its way back to the LEFT, before the shoulder, the other hand lower, beside the belt; the mouth as in row 1.",
-          "the bow a hand's width short of its place in row 1, the other hand almost down at his side.",
+          "the bow brought in from the LEFT to before the shoulder and beginning to lean, its upper end to the LEFT, the elbow bending; the other hand leaves his side; the head bent toward the bow 1 art pixel.",
+          "the bow slanted across the chest, held where row 1 holds it, leaning about 35 degrees: its upper end past the edge of the hood on the LEFT, under the ear, its lower end before the leg on the RIGHT; two fingers of the other hand, come in from the RIGHT, hooked on the string just above the bow hand, both elbows bent; his eyes down on them.",
+          "the bow slanted as in column 2; the string drawn up to the RIGHT by a hand's width into a shallow V, the two fingers under the chin, the bow bending a little, the drawing elbow out to the RIGHT at the height of the chest; the LEFT eye shut, the other on the bow.",
+          "the string let go, one straight line again, the bow unbent and slanted as in column 2; that hand open beside the chest, the fingers spread; both eyes open.",
+          "the bow still slanted across the chest; the head up again, his eyes to the camera, a small smile with the mouth closed; the other hand at the height of the belt, half closed.",
+          "the bow on its way back to the LEFT, before the shoulder, leaning half as far; the other hand lower, beside the belt; the mouth as in row 1.",
+          "the bow almost upright, 2 art pixels short of its place in row 1, the other hand almost down at his side.",
         ],
-        keep: "No arrow is laid on the string. The bow stays upright and keeps one length, its string one thin line from tip to tip.",
+        keep: "No arrow is laid on the string. The bow keeps one length, its string one thin line from tip to tip. It only ever leans to the LEFT and passes beside the face, over the hood: both eyes and the mouth are in plain sight in all seven columns, and only the drawn string of column 3 crosses the cheek.",
       },
       note: "3행은 활을 앞으로 들어 시위를 조금 당겼다 놓는 동작입니다(화살은 없습니다). 망토가 초록이라 자홍 배경을 씁니다. 활 끝과 망토 자락이 발 높이까지 내려와, 지난 시트는 발이 아니라 머리를 기준으로 세웠습니다. 활 길이가 칸마다 같은지, 숨 칸에서 활 아래 끝이 발밑으로 내려가지 않는지도 봅니다.",
       walk: {
@@ -527,9 +533,9 @@
         prop: "one gold coin",
         columns: [
           "the hand on the RIGHT comes up before the belt in a loose fist, the coin hidden in it, the elbow close to her side; the eyes ahead.",
-          "the hand open before the chest, the palm up, the gold coin lying on it; her eyes down on it.",
+          "the hand open before the RIGHT side of the chest, the palm up, the gold coin lying on it; her eyes down on it.",
           "the coin tossed, a hand's width over the open hand, its round face to the camera; her eyes on it.",
-          "the coin at its highest, level with her mouth, turned nearly edge-on (a narrow oval), the open hand waiting where it was; her eyes on it.",
+          "the coin at its highest, level with her mouth, over the hair on the RIGHT of her face, turned nearly edge-on (a narrow oval), the open hand waiting where it was; her eyes on it.",
           "the coin falling, just over the open hand, its round face to the camera again; her eyes follow it down.",
           "the hand closed on the coin before the chest, the knuckles to the camera; a small smile with the mouth closed, one eye shut in a wink.",
           "the hand almost down at her side, half closed, no coin to be seen; both eyes open, the mouth as in row 1.",
@@ -588,7 +594,9 @@
           "the fist before the belt, opening, the palm to the body; the head up again.",
           "the hand almost back under the cape, the fingertips alone seen at its edge; the face as in row 1.",
         ],
-        keep: "In this row alone the arm lifts the cape's edge on the RIGHT a little; the rest of the cape keeps its shape. The other arm does not move.",
+        keep: "In this row alone the cape's half on the RIGHT goes with that arm: in columns 3 and 4 it hangs from the raised elbow, in column 5 its edge lies behind the elbow, in column 7 over the hand; the rest of the cape keeps its shape. The other arm does not move.",
+        follows:
+          "in row 3 the cape's half on the RIGHT goes with the arm as well",
       },
       note: "3행은 주먹을 머리 옆까지 들어 응원하는 동작입니다. 지난번에는 초록 배경을 요청했는데 자홍으로 왔고, 말하기 칸의 손 곁에 작은 호(동작 선)를 그려 왔습니다. 주먹 곁에 그런 선이 없는지, 망토가 칸마다 다른 모양으로 바뀌지 않는지도 봅니다.",
       walk: {
@@ -686,7 +694,7 @@
       views: {
         front:
           "the pack is on his back, its two straps over the shoulders, an end of the bedroll out behind the neck on BOTH sides and an edge of the pack on both sides of the waist, as wide on one side as on the other; the knot of the red bandana is behind the ear on the RIGHT, the pale buckle in the middle of the belt.",
-        back: "the big brown pack covers the back from the neck to the hips, the tan bedroll lying across its top and out past it at both ends, the legs under it; the knot of the bandana is on the LEFT. No face, no straps and no belt buckle are seen on the back.",
+        back: "the big brown pack covers the back from the neck to the hips, the tan bedroll lying across its top and out past it at both ends, the legs under it; the knot of the bandana is on the LEFT. No face, no straps and no belt buckle are seen on the back. The clasp in the middle of the pack is the pack's own.",
         side: (fore, aft) =>
           `the pack with the bedroll on top sticks out behind his back on ${aft}, as large as in IMAGE 1, the round end of the bedroll to the camera, a strap over the near shoulder; the knot of the bandana is at the back of the head on ${aft}, the brown hair over the brow on ${fore}.`,
       },
@@ -703,15 +711,15 @@
       act: {
         title: "HE HOLDS HIS POTION UP TO THE LIGHT",
         columns: [
-          "the bottle lifted to the height of his chin, at the LEFT, the elbow bending at his side; his eyes still ahead.",
+          "the bottle lifted at the LEFT, its round body at the height of his chin, the elbow bending at his side; his eyes still ahead.",
           "the bottle upright at the height of his eyes, beside his face, the hand under its round body, the elbow at the height of the chest; the head level, both eyes turned to it.",
-          "the bottle tipped over to the LEFT at the wrist, the cork to the upper LEFT, the potion inside staying level; his eyes on it.",
+          "the bottle tipped over to the LEFT at the wrist, the cork to the upper LEFT and, in this frame alone, further out than SIZE says, the potion inside staying level; his eyes on it.",
           "the bottle tipped over to the RIGHT as far, the cork to the upper RIGHT, the potion inside staying level; his eyes on it.",
           "the bottle upright again where column 2 has it; the eyelids half down, a pleased smile with the mouth closed.",
-          "the bottle back at the height of his chin, the elbow lower; his eyes to the camera, the smile kept.",
-          "the bottle just above its place before the shoulder; the face as in row 1.",
+          "the bottle's round body back at the height of his chin, the elbow lower; his eyes to the camera, the smile kept.",
+          "the bottle just above where row 1 has it, beside the chest; the face as in row 1.",
         ],
-        keep: "The bottle stays corked and one size, beside his face and never in front of it. The other arm, the head and the pack do not move. No bubbles, no shine, no drops.",
+        keep: "The bottle stays corked and one size, beside his face and never over it, its cork over the side of the hair at most. The other arm, the head and the pack do not move. No bubbles, no shine, no drops.",
       },
       note: "3행은 물약을 눈높이로 들어 좌우로 기울여 보는 동작입니다. 지난번에는 물약이 자홍 배경과 같은 색조라 키에 일부 지워져 패커 refill 로 되돌렸으니, 이번에는 초록을 요청합니다. 물약은 왼쪽, 짐은 오른쪽이라 옛 그림과 좌우 반대이고, 게임이 그 방향에 맞춰 뒤집으니 그대로인지 봅니다.",
       walk: {
