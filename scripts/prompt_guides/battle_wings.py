@@ -41,7 +41,7 @@ from .base import (
     dim,
     hung,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .wings import (
     AURORA_WINGS,
     FUR,
@@ -251,6 +251,112 @@ BAT = {
         feet=(-48, 12),
     ),
 }
+
+# The body holds still between the two beats of its stand to strike; the wings
+# that change sides (`ways`) pass over the head, which no mix does.
+BAT = between(
+    BAT,
+    {
+        "ready": Bat(
+            Skin(54, 24),
+            Skin(52, 26),
+            head=(24, 94),
+            nod=6,
+            belly=(-12, 78),
+            bow=8,
+            ears=-8,
+            look="narrow",
+            feet=(16, 10),
+            legs=0.7,
+        ),
+        "ready2": Bat(
+            Skin(12, -44),
+            Skin(4, -52),
+            head=(24, 94),
+            nod=6,
+            belly=(-12, 78),
+            bow=8,
+            ears=-8,
+            look="narrow",
+            feet=(16, 10),
+            legs=0.7,
+        ),
+        # the wings thrown up as far as they go
+        "coil": Bat(
+            Skin(70, 56),
+            Skin(88, 78),
+            head=(0, 107),
+            nod=-14,
+            belly=(-14, 79),
+            bow=-54,
+            ears=8,
+            look="narrow",
+            feet=(64, 56),
+            legs=0.6,
+        ),
+        "push": Bat(
+            Skin(60, 26, 0.9),
+            Skin(94, 62, 0.9),
+            (RIGHT, RIGHT),
+            head=(20, 94),
+            nod=12,
+            belly=(-14, 84),
+            bow=2,
+            ears=30,
+            look="narrow",
+            feet=(-24, -30),
+        ),
+        "swing": Bat(
+            Skin(54, 14, 0.9),
+            Skin(80, 42, 0.9),
+            (RIGHT, RIGHT),
+            head=(35, 83),
+            nod=13,
+            belly=(-14, 86),
+            bow=22,
+            ears=34,
+            jaws=0.62,
+            look="narrow",
+            feet=(-18, -24),
+        ),
+        "follow": Bat(
+            Skin(14, -34),
+            Skin(20, -30),
+            head=(26, 96),
+            nod=2,
+            belly=(-8, 78),
+            bow=-14,
+            ears=26,
+            jaws=0.45,
+            look="narrow",
+            feet=(20, 14),
+        ),
+        "settle": Bat(
+            Skin(-24, -98, 0.95, reach=0.7),
+            Skin(4, -92, 0.9),
+            head=(5, 98),
+            nod=8,
+            belly=(-5, 73),
+            bow=-28,
+            ears=34,
+            look="narrow",
+            feet=(6, -2),
+            legs=0.8,
+        ),
+        "flung": Bat(
+            Skin(22, -40, 0.9),
+            Skin(30, -88, 0.82),
+            head=(-14, 102),
+            nod=-36,
+            belly=(2, 74),
+            bow=-72,
+            ears=-66,
+            look="tight",
+            feet=(58, 44),
+        ),
+        "blink": replace(BAT["idle"], look="shut"),
+    },
+)
 
 
 def bat(_view: str, m: Moment) -> Figure:
@@ -477,6 +583,108 @@ WASPS = {
     ),
 }
 
+WASPS = between(
+    WASPS,
+    {
+        "ready": Wasp(
+            Stiff(34, -4),
+            Stiff(54, 36),
+            head=(34, 128),
+            nod=6,
+            tail=(-54, -34, 4, 34),
+            legs=[(58, -16), (38, -28), (16, -38)],
+            feelers=((40, 72), (26, 58)),
+            look="narrow",
+        ),
+        "ready2": Wasp(
+            Stiff(-20, -58),
+            Stiff(10, -12),
+            head=(34, 128),
+            nod=6,
+            tail=(-54, -34, 4, 34),
+            legs=[(58, -16), (38, -28), (16, -38)],
+            feelers=((40, 72), (26, 58)),
+            look="narrow",
+        ),
+        "draw": Wasp(
+            Stiff(20, -15, long=0.97),
+            Stiff(48, 30, long=0.9),
+            chest=(-3, 116),
+            head=(22, 138),
+            nod=-3,
+            tail=(-38, -34, -30, -26),
+            waist=(-10, -10),
+            legs=[(58, -14), (36, -28), (14, -42)],
+            feelers=((-36, -58), (-50, -74)),
+            look="narrow",
+        ),
+        # bent back like a bow, the stinger away from the hero
+        "coil": Wasp(
+            Stiff(48, 16, long=0.94),
+            Stiff(60, 40, long=0.84),
+            chest=(-4, 119),
+            head=(4, 146),
+            nod=-16,
+            tail=(-10, -26, -44, -52),
+            waist=(-6, -8),
+            legs=[(92, -46), (72, -62), (50, -72)],
+            feelers=((-32, -56), (-46, -70)),
+            look="narrow",
+        ),
+        "push": Wasp(
+            Stiff(20, -10, long=0.97),
+            Stiff(46, 29, long=0.9),
+            chest=(-1, 116),
+            head=(17, 142),
+            nod=-8,
+            tail=(-10, 12, 28, 36),
+            waist=(-5, -10),
+            legs=[(36, -44), (12, -60), (-10, -70)],
+            feelers=((-46, -76), (-60, -90)),
+            look="narrow",
+        ),
+        "swing": Wasp(
+            Stiff(18, -12),
+            Stiff(46, 28, long=0.94),
+            chest=(2, 113),
+            head=(14, 141),
+            nod=-12,
+            tail=(4, 42, 64, 70),
+            waist=(-1, -13),
+            legs=[(50, 8), (-30, -58), (-56, -48)],
+            far_legs=[(64, 20), (-14, -44), (-44, -36)],
+            feelers=((-36, -64), (-50, -80)),
+            look="narrow",
+        ),
+        # the abdomen dropping, the body still going the way of the blow
+        "follow": Wasp(
+            Stiff(8, -30),
+            Stiff(40, 18),
+            chest=(2, 113),
+            head=(22, 138),
+            nod=-2,
+            tail=(-14, 20, 50, 58),
+            waist=(-4, -13),
+            legs=[(70, 26), (-4, -34), (-36, -22)],
+            feelers=((40, 74), (28, 60)),
+            look="narrow",
+        ),
+        "flung": Wasp(
+            Stiff(2, -36, 0.8, 0.95),
+            Stiff(34, 16, 0.56, 0.88),
+            chest=(-8, 116),
+            head=(-2, 140),
+            nod=-40,
+            tail=(12, 28, 34, 30),
+            waist=(-4, -13),
+            legs=[(88, 14), (62, 4), (30, -16)],
+            feelers=((-24, -4), (-46, -110)),
+            look="tight",
+        ),
+        "blink": replace(WASPS["idle"], look="shut"),
+    },
+)
+
 
 def wasp(_view: str, m: Moment, k: Stinger = WASP) -> Figure:
     f = Figure("side")
@@ -653,6 +861,118 @@ MOTHS = {
     ),
 }
 
+# as the bat's, the wings that change sides pass over the head
+MOTHS = between(
+    MOTHS,
+    {
+        "ready": Moth(
+            Stiff(42, -6),
+            Stiff(44, -10),
+            head=(22, 116),
+            nod=8,
+            tail=(-26, -8, 8),
+            legs=(62, 48),
+            feelers=((30, 4), (56, 32)),
+            look="narrow",
+        ),
+        "ready2": Moth(
+            Stiff(-14, -66),
+            Stiff(-14, -62),
+            head=(22, 116),
+            nod=8,
+            tail=(-26, -8, 8),
+            legs=(62, 48),
+            feelers=((30, 4), (56, 32)),
+            look="narrow",
+        ),
+        "draw": Moth(
+            Stiff(28, -18),
+            Stiff(66, 32),
+            head=(17, 114),
+            nod=7,
+            tail=(-26, -4, 18),
+            legs=(64, 50),
+            feelers=((-18, -50), (4, -30)),
+            look="narrow",
+        ),
+        # all four open behind it, its tip curled right under
+        "coil": Moth(
+            Stiff(56, -4),
+            Stiff(94, 54),
+            (RIGHT, RIGHT),
+            head=(14, 108),
+            nod=24,
+            tail=(-4, 46, 100),
+            legs=(108, 98),
+            feelers=((-62, -92), (-52, -80)),
+            look="narrow",
+        ),
+        # thrown up over the back to be beaten down
+        "swing": Moth(
+            Stiff(80, 42),
+            Stiff(70, 34),
+            chest=(5, 101),
+            bow=10,
+            head=(18, 116),
+            nod=0,
+            tail=(-66, -90, -108),
+            waist=(-12, 0),
+            legs=(20, 2),
+            feelers=((-6, -8), (12, 8)),
+            look="narrow",
+        ),
+        # and on down past the body
+        "follow": Moth(
+            Stiff(-40, -92),
+            Stiff(-26, -70),
+            chest=(5, 101),
+            bow=-4,
+            head=(9, 119),
+            nod=-4,
+            tail=(-68, -80, -88),
+            waist=(-8, -5),
+            legs=(46, 24),
+            feelers=((40, 52), (62, 72)),
+            look="narrow",
+        ),
+        "settle": Moth(
+            Stiff(58, 20, 0.88),
+            Stiff(74, 42, 0.88),
+            head=(12, 111),
+            nod=10,
+            tail=(-7, 22, 44),
+            waist=(-5, -8),
+            legs=(52, 38),
+            feelers=((-14, -44), (4, -28)),
+            look="narrow",
+        ),
+        "flung": Moth(
+            Stiff(26, -34, 0.8, 0.96, crook=-24),
+            Stiff(54, 0, 0.56, 0.92, crook=-24),
+            head=(-10, 120),
+            nod=-38,
+            chest=(-3, 102),
+            bow=-28,
+            tail=(18, 24, 24),
+            waist=(0, -8),
+            legs=(96, 62),
+            feelers=((6, -20), (-24, -76)),
+            tuft=1.16,
+            look="tight",
+        ),
+        "uncurl": Moth(
+            Stiff(40, -4),
+            Stiff(48, 0),
+            head=(16, 113),
+            nod=11,
+            tail=(-21, 8, 28),
+            legs=(58, 46),
+            feelers=((-20, -54), (0, -36)),
+        ),
+        "blink": replace(MOTHS["idle"], look="shut"),
+    },
+)
+
 
 def moth(_view: str, m: Moment, aurora: bool = False) -> Figure:
     f = Figure("side")
@@ -698,6 +1018,14 @@ def moth(_view: str, m: Moment, aurora: bool = False) -> Figure:
     return f
 
 
+# its second sheet's, the frames between (battle.py MOTION)
+MOTIONS: dict[str, Callable[[], np.ndarray]] = {
+    "bat": lambda: motion_guide("bat", bat),
+    "wasp": lambda: motion_guide("wasp", wasp),
+    "frostMoth": lambda: motion_guide("frostMoth", moth),
+    "silverWasp": lambda: motion_guide("silverWasp", lambda v, m: wasp(v, m, SILVER)),
+    "auroraMoth": lambda: motion_guide("auroraMoth", lambda v, m: moth(v, m, True)),
+}
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "bat": lambda: battle_guide("bat", bat),
     "wasp": lambda: battle_guide("wasp", wasp),

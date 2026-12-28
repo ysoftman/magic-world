@@ -12,7 +12,7 @@ for the canvas.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -28,7 +28,7 @@ from .base import (
     Point,
     curve,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .spider import FAR, NEAR, TOOTH, Leg, Spot, abdomen, paint_leg
 
 MOUTH = (72, 62, 58)
@@ -254,6 +254,192 @@ POSES: dict[str, Pose] = {
     ),
 }
 
+# The near front leg goes from one side of the face to the other between some of
+# them: it is lifted over the head there, as a mix takes it across the eyes.
+POSES = between(
+    POSES,
+    {
+        # the front pair just off the ground, feeling for the hero
+        "ready": Pose(
+            head=(-40, 50),
+            chest=(-13, 48),
+            abdomen=(18, 71),
+            tilt=3,
+            near=[
+                ((-3, 43), (-4, 86), (-19, 24)),
+                ((1, 43), (20, 73), (16, 0)),
+                ((7, 44), (45, 73), (48, 0)),
+                ((12, 48), (63, 77), (77, 1)),
+            ],
+            far=[
+                ((-26, 51), (-74, 94), (-94, 42)),
+                ((-21, 57), (-49, 92), (-60, 15)),
+                ((-13, 57), (-24, 97), (-4, 15)),
+                ((8, 52), (57, 95), (70, 13)),
+            ],
+            bite=0.3,
+            tufts=Tufts(up=2),
+        ),
+        "ready2": Pose(
+            head=(-42, 44),
+            chest=(-14, 42),
+            abdomen=(17, 65),
+            near=[
+                ((-4, 37), (-3, 77), (-19, 10)),
+                ((0, 37), (23, 70), (16, 0)),
+                ((6, 39), (48, 70), (48, 0)),
+                ((11, 43), (66, 74), (77, 1)),
+            ],
+            far=[
+                ((-28, 45), (-78, 86), (-95, 28)),
+                ((-23, 51), (-52, 88), (-60, 15)),
+                ((-15, 51), (-27, 93), (-4, 15)),
+                ((7, 47), (60, 92), (70, 13)),
+            ],
+            bite=0.3,
+            tufts=Tufts(up=4),
+        ),
+        "draw": Pose(
+            head=(-31, 61),
+            chest=(-6, 52),
+            abdomen=(27, 63),
+            tilt=7,
+            near=[
+                ((-2, 52), (6, 112), (-9, 62)),
+                ((4, 44), (20, 72), (12, 0)),
+                ((10, 44), (46, 71), (46, 0)),
+                ((15, 46), (65, 73), (77, 1)),
+            ],
+            far=[
+                ((-22, 63), (-60, 104), (-84, 64)),
+                ((-17, 58), (-48, 86), (-57, 14)),
+                ((-10, 57), (-23, 90), (-9, 14)),
+                ((10, 50), (60, 91), (70, 13)),
+            ],
+        ),
+        # reared the furthest, the front pair cocked over it
+        "coil": Pose(
+            head=(-17, 80),
+            chest=(5, 58),
+            abdomen=(39, 51),
+            tilt=22,
+            near=[
+                ((3, 66), (17, 130), (-12, 144)),
+                ((8, 48), (22, 74), (8, 0)),
+                ((14, 45), (50, 72), (44, 0)),
+                ((20, 44), (71, 72), (77, 1)),
+            ],
+            far=[
+                ((-14, 86), (-34, 138), (-68, 146)),
+                ((-10, 64), (-46, 84), (-54, 14)),
+                ((-4, 61), (-18, 84), (-14, 14)),
+                ((14, 49), (66, 90), (70, 13)),
+            ],
+            tufts=Tufts(x=5),
+        ),
+        # the hind legs straightening on the ground behind it
+        "push": Pose(
+            head=(-34, 65),
+            chest=(-7, 56),
+            abdomen=(30, 61),
+            tilt=5,
+            near=[
+                ((-8, 60), (-12, 116), (-54, 99)),
+                ((1, 48), (18, 68), (2, 0)),
+                ((8, 47), (42, 66), (36, 0)),
+                ((15, 48), (64, 64), (86, 0)),
+            ],
+            far=[
+                ((-23, 70), (-52, 121), (-90, 106)),
+                ((-15, 56), (-44, 79), (-52, 14)),
+                ((-6, 54), (-20, 84), (-14, 14)),
+                ((11, 52), (62, 82), (80, 14)),
+            ],
+            bite=0.2,
+            tufts=Tufts(x=4),
+        ),
+        "swing": Pose(
+            head=(-44, 46),
+            chest=(-13, 53),
+            abdomen=(26, 79),
+            tilt=-8,
+            near=[
+                ((-11, 56), (-12, 110), (-51, 73)),
+                ((-1, 50), (14, 62), (-6, 0)),
+                ((7, 52), (38, 64), (28, 0)),
+                ((14, 56), (60, 74), (82, 0)),
+            ],
+            far=[
+                ((-25, 60), (-62, 108), (-96, 52)),
+                ((-15, 54), (-36, 90), (-24, 14)),
+                ((2, 52), (30, 52), (14, 14)),
+                ((12, 60), (62, 92), (78, 14)),
+            ],
+            bite=0.8,
+            tufts=Tufts(x=4),
+        ),
+        "follow": Pose(
+            head=(-44, 30),
+            chest=(-10, 45),
+            abdomen=(25, 73),
+            tilt=-6,
+            near=[
+                ((-5, 50), (-7, 86), (-21, 0)),
+                ((2, 47), (14, 76), (6, 0)),
+                ((9, 49), (41, 84), (36, 0)),
+                ((15, 52), (62, 86), (68, 0)),
+            ],
+            far=[
+                ((-20, 53), (-64, 90), (-88, 6)),
+                ((-13, 54), (-34, 98), (-20, 13)),
+                ((-2, 54), (10, 84), (20, 14)),
+                ((12, 57), (61, 105), (66, 13)),
+            ],
+            bite=0.4,
+            tufts=Tufts(x=2, up=3),
+        ),
+        "settle": Pose(
+            head=(-23, 30),
+            chest=(-2, 35),
+            abdomen=(23, 49),
+            near=[
+                ((0, 43), (6, 108), (-31, 68)),
+                ((4, 39), (17, 88), (8, 0)),
+                ((10, 39), (42, 94), (30, 0)),
+                ((16, 41), (64, 88), (51, 0)),
+            ],
+            far=[
+                ((-16, 45), (-62, 88), (-70, 7)),
+                ((-12, 47), (-35, 99), (-36, 12)),
+                ((-6, 47), (-17, 106), (-3, 14)),
+                ((13, 47), (58, 106), (66, 12)),
+            ],
+            tufts=Tufts(up=1),
+        ),
+        "flung": Pose(
+            head=(-10, 43),
+            chest=(14, 43),
+            abdomen=(46, 53),
+            tilt=17,
+            near=[
+                ((8, 54), (-6, 112), (-47, 92)),
+                ((12, 44), (23, 72), (14, 0)),
+                ((16, 43), (54, 78), (46, 0)),
+                ((22, 44), (81, 78), (78, 0)),
+            ],
+            far=[
+                ((-4, 56), (-68, 92), (-86, 38)),
+                ((-3, 56), (-26, 96), (-28, 13)),
+                ((3, 55), (8, 102), (-3, 14)),
+                ((20, 48), (74, 94), (66, 12)),
+            ],
+            eyes=("shut", "shut"),
+            tufts=Tufts(x=-5),
+        ),
+        "blink": replace(POSES["idle"], eyes=("shut", "shut")),
+    },
+)
+
 
 def eye(d: Dummy, at: Point, r: float, look: str) -> None:
     x, y = at
@@ -315,6 +501,10 @@ def spider(view: str, m: Moment) -> Figure:
     return f
 
 
+# its second sheet's, the frames between (battle.py MOTION)
+MOTIONS: dict[str, Callable[[], np.ndarray]] = {
+    "spider": lambda: motion_guide("spider", spider)
+}
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "spider": lambda: battle_guide("spider", spider)
 }

@@ -151,29 +151,6 @@
       gather:
         "crouched low, the weight back on the rear foot, the head pulled down between the shoulders, the club held low across the front, the NEAR fist closed at the hip, the ears laid back, the mouth shut, the eyes fixed on the hero from under the brows",
       rage: "leaning forward over the front foot and roaring, both feet planted wide, the mouth wide open with all its teeth showing, the club held up beside the face and shaken at the hero, the NEAR fist clenched low, the ears standing up stiff",
-      between: {
-        ready:
-          "up on its toes, leaning forward a little, the weight on the front foot, the rear heel off the ground, the club lifted nearly upright before the face, the NEAR fist held out behind, the ears pricked, the eyes narrowed on the hero, the mouth shut",
-        ready2:
-          "the knees bent deeper, the rear heel higher, the club's head tipped a little further to the LEFT, the ears and the rags still on their way down; nothing else is changed",
-        draw: "just starting to lean back, the front toes coming off the ground, the club on its way up past the face, its thick head straight UP, the NEAR arm swinging back, the mouth shut",
-        coil: "sunk low over the bent rear foot, only the front heel still down, the club right behind the head, its thick head pointing back to the RIGHT and a little down, the NEAR arm low behind, the teeth clenched, the ears laid back",
-        push: "the rear heel leaving the ground, the front foot reaching out low to the LEFT, the body upright and coming forward, the club still up behind the head, the ears starting to stream back, the mouth shut",
-        swing:
-          "the body thrown forward over the front foot, the rear foot on its toes far behind, the club coming down in front of the face, its thick head up and out to the LEFT, the NEAR arm flung back, the mouth opening",
-        follow:
-          "both feet flat and wide apart, the body sinking after the blow over the front knee, the club's thick head on the ground to the LEFT, the NEAR arm on its way down, the mouth half shut",
-        settle:
-          "crouched low, the weight coming back between the feet, the club dragged in across the front, its head just off the ground, the NEAR fist beside the hip, the mouth shut, the eyes on the hero",
-        flung:
-          "the head and the body bent back to the RIGHT, the front toes off the ground, both eyes still squeezed shut, the teeth gritted, the club swung out low to the LEFT at the end of its arm, the NEAR fist before the chest, the NEAR ear standing up",
-        steady:
-          "the body almost straight, the front foot coming down flat, both eyes open, the mouth shut, the club on its way back up to its place, the NEAR arm bent and coming down to the side",
-        uncurl:
-          "the knees still bent, the back still round, the head coming up out of the shoulders, the club lifting off toward its place, the NEAR arm hanging, the ears coming up",
-        blink:
-          "the eyes shut, each one short dark line, and not one other pixel changed",
-      },
       note: {
         battle:
           "받은 새 시트의 배율은 전투 10/21 입니다(옛 여덟 자세 시트는 5/13, 화면 키는 둘 다 104px). 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다. 받은 시트는 idle3 이 idle 과 같은 키로 와서 숨이 한 번에 올라오고, 머리털이 charge 와 rage 에서 길어졌으니, 다시 뽑으면 이 둘을 봅니다.",

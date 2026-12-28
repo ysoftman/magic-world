@@ -674,11 +674,21 @@ GOBLIN_POSES = between(
             ears=(-65, -21),
             rags=(5, 1),
         ),
-        "blink": Pose(
-            club=Club((71, 69), 58),
-            near=Arm((-36, 54), (-1, 0)),
-            eyes=("shut", "shut"),
+        # rocked back on its heels, further than the blow threw it
+        "flung": Pose(
+            hip=(-12, -6),
+            bow=-32,
+            nod=-14,
+            front=Step(38, 0, toe=16),
+            rear=Step(-34, 0),
+            club=Club((62, 62), 8),
+            near=Arm((-8, 88), (-1, -0.6)),
+            eyes=("tight", "tight"),
+            mouth="grit",
+            ears=(46, 92),
+            rags=(12, 5),
         ),
+        "blink": replace(GOBLIN_POSES["idle"], eyes=("shut", "shut")),
     },
 )
 
@@ -799,6 +809,130 @@ ORC_POSES = rest(4, -16) | {
     ),
 }
 
+# As the goblin's are, but that the near hand comes to the club for the blow and
+# goes from it after
+ORC_POSES = between(
+    ORC_POSES,
+    {
+        "idle": Pose(club=Club((72, 62), 62), near=Arm((-54, 52), (-1, 0)), knot=-16),
+        "ready": Pose(
+            hip=(8, -6),
+            bow=14,
+            shrug=5,
+            nod=-3,
+            front=Step(40, 0),
+            rear=Step(-38, 0, toe=-18),
+            club=Club((82, 74), 82),
+            near=Arm((-62, 62), (-1, 0)),
+            knot=-10,
+        ),
+        "ready2": Pose(
+            hip=(12, -11),
+            bow=20,
+            shrug=5,
+            nod=-5,
+            front=Step(40, 0),
+            rear=Step(-40, 0, toe=-27),
+            club=Club((87, 65), 72),
+            near=Arm((-64, 56), (-1, 0)),
+            tips=-4,
+            rags=(0, 5),
+            knot=-4,
+        ),
+        # the club on its way up past the face, the near hand coming to it
+        "draw": Pose(
+            hip=(-2, -4),
+            bow=-6,
+            shrug=6,
+            nod=2,
+            front=Step(38, 0, toe=10),
+            rear=Step(-30, 0),
+            club=Club((64, 112), 106, elbow=(1, -0.3)),
+            near=Arm((26, 70), (0, -1), open=(1, 0.3), long=1.4),
+            rags=(6, 0),
+            knot=4,
+        ),
+        # wound up as far as it goes, over the rear foot, the club's head out
+        # past the near arm
+        "coil": Pose(
+            hip=(-16, -19),
+            bow=-24,
+            head=(0, -6),
+            nod=8,
+            front=Step(42, 0, toe=14),
+            rear=Step(-34, 0),
+            shrug=18,
+            club=Club((-24, 154), 176, elbow=(1, 0), long=1.2, both=True),
+            near=Arm(elbow=(-1, 0), long=1.4, over=-10),
+            mouth="grit",
+            rags=(-4, 0),
+            knot=-70,
+            end=1.5,
+        ),
+        # the arms out ahead (mixed, a fist is over the face)
+        "swing": Pose(
+            hip=(12, -9),
+            bow=29,
+            fore=30,
+            shrug=9,
+            head=(-4, 0),
+            nod=4,
+            front=Step(52, 0, toe=9),
+            rear=Step(-54, 0, toe=-24),
+            club=Club((92, 114), 66, elbow=(0, 1), long=1.1, both=True),
+            near=Arm(over=-60, long=1.2),
+            mouth="grit",
+            rags=(-13, 9),
+            knot=-40,
+            end=1.5,
+        ),
+        # both hands still on the club
+        "follow": Pose(
+            hip=(17, -20),
+            bow=43,
+            fore=34,
+            head=(-5, 0),
+            front=Step(46, 0),
+            rear=Step(-48, 0),
+            club=Club((78, 42), -18, elbow=(0, 1), both=True, over=60),
+            near=Arm(over=-60, long=1.2),
+            rags=(0, 7),
+            knot=46,
+            end=1.15,
+        ),
+        # crouching back in (mixed, the near knee is through the ground)
+        "settle": Pose(
+            hip=(3, -12),
+            bow=32,
+            shrug=6,
+            head=(1, -7),
+            front=Step(41, 0),
+            rear=Step(-39, 0),
+            club=Club((58, 38), 2, over=150),
+            near=Arm((4, 42), (-1, 0.3), over=20),
+            rags=(5, 1),
+            knot=34,
+            end=1.1,
+        ),
+        # rocked back on its heels, the near arm flying out
+        "flung": Pose(
+            hip=(-12, -6),
+            bow=-31,
+            nod=-14,
+            front=Step(38, 0, toe=16),
+            rear=Step(-34, 0),
+            club=Club((70, 62), -18),
+            near=Arm((-112, 106), (0, -1), open=(-1, 0.6)),
+            eyes=("tight", "tight"),
+            mouth="grit",
+            rags=(10, 3),
+            knot=54,
+            end=1.15,
+        ),
+        "blink": replace(ORC_POSES["idle"], eyes=("shut", "shut")),
+    },
+)
+
 
 def orc(m: Moment) -> Figure:
     w = Fighter(m, ORC, ORC_POSES[m.name], "knot")
@@ -904,6 +1038,97 @@ TROLL_POSES = rest(3.1) | {
     ),
 }
 
+TROLL_POSES = between(
+    TROLL_POSES,
+    {
+        "idle": Pose(club=Club((57, 53), 32), near=Arm((-54, 50), (-1, 0))),
+        "ready": Pose(
+            hip=(10, -7),
+            bow=12,
+            nod=-4,
+            front=Step(42, 0),
+            rear=Step(-42, 0, toe=-18),
+            club=Club((98, 78), 70),
+            near=Arm((-66, 66), (-1, 0)),
+        ),
+        "ready2": Pose(
+            hip=(14, -14),
+            bow=17,
+            nod=-6,
+            front=Step(42, 0),
+            rear=Step(-44, 0, toe=-27),
+            club=Club((103, 68), 60),
+            near=Arm((-68, 58), (-1, 0)),
+            rags=(0, 5),
+        ),
+        "draw": Pose(
+            hip=(-2, -5),
+            bow=-6,
+            shrug=3,
+            nod=2,
+            front=Step(38, 0, toe=10),
+            rear=Step(-31, 0),
+            club=Club((74, 112), 102, elbow=(1, -0.3)),
+            near=Arm((28, 66), (0, -1), open=(1, 0.3), long=1.3),
+            rags=(6, 0),
+        ),
+        "coil": Pose(
+            hip=(-16, -21),
+            bow=-23,
+            head=(0, -5),
+            nod=8,
+            front=Step(44, 0, toe=14),
+            rear=Step(-36, 0),
+            shrug=8,
+            club=Club((-14, 178), 178, elbow=(1, 0), both=True),
+            near=Arm(elbow=(-1, 0), over=-10),
+            mouth="grit",
+            rags=(-4, 0),
+        ),
+        "swing": Pose(
+            hip=(12, -13),
+            bow=29,
+            fore=30,
+            shrug=4,
+            head=(-3, 0),
+            nod=4,
+            front=Step(56, 0, toe=9),
+            rear=Step(-57, 0, toe=-24),
+            club=Club((106, 120), 68, both=True),
+            near=Arm(over=-60),
+            mouth="ajar",
+            rags=(-4, 8),
+        ),
+        # the near hand off the club, on its way to the knee
+        "follow": Pose(
+            hip=(11, -17),
+            bow=36,
+            fore=18,
+            head=(-6, 2),
+            front=Step(50, 0),
+            rear=Step(-47, 0),
+            club=Club((84, 44), -20),
+            near=Arm((38, 32), (0, -1), over=-50),
+            mouth="grit",
+            rags=(7, 4),
+        ),
+        # thrown back the furthest, the near arm out behind
+        "flung": Pose(
+            hip=(-12, -7),
+            bow=-29,
+            nod=-14,
+            front=Step(40, 0, toe=22),
+            rear=Step(-32, 0),
+            club=Club((74, 60), -32),
+            near=Arm((-104, 140), (0, -1)),
+            eyes=("tight", "tight"),
+            mouth="yell",
+            rags=(9, 3),
+        ),
+        "blink": replace(TROLL_POSES["idle"], eyes=("shut", "shut")),
+    },
+)
+
 
 def troll(m: Moment) -> Figure:
     w = Fighter(m, TROLL, TROLL_POSES[m.name], "", neck=30, club=60)
@@ -915,6 +1140,9 @@ def troll(m: Moment) -> Figure:
 # the guides of second sheets, of the foes whose first is in
 MOTIONS: dict[str, Callable[[], np.ndarray]] = {
     "goblin": lambda: motion_guide("goblin", lambda _, m: goblin(m)),
+    "cursedGoblin": lambda: motion_guide("cursedGoblin", lambda _, m: goblin(m, True)),
+    "orc": lambda: motion_guide("orc", lambda _, m: orc(m)),
+    "troll": lambda: motion_guide("troll", lambda _, m: troll(m)),
 }
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "goblin": lambda: battle_guide("goblin", lambda _, m: goblin(m)),

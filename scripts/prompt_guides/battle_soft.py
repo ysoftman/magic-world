@@ -23,6 +23,7 @@ import numpy as np
 
 from .base import (
     BODY,
+    LID,
     LINE,
     RIM,
     WHITE,
@@ -35,7 +36,7 @@ from .base import (
     dim,
     lit,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .flame import CORE, CORE_R, CORE_UP, INNER, OUTER, flame, lick
 from .flame import POSES as FLICKER
 from .flame import Pose as Flicker
@@ -69,8 +70,11 @@ def eye(
     """One eye, the other on its side `way` (1: to the RIGHT). `look`: "open",
     "wide" (with a glint), "half" (a level lid halfway down), "level" (under a
     level brow), "narrow" (under a brow that comes down toward the other),
-    "squeezed" (a crease that points at the other)."""
+    "squeezed" (a crease that points at the other), "shut" (one short line)."""
     (x, up), (rx, ry) = at, radii
+    if look == "shut":
+        d.stroke([(x + a, b - up + 4) for a, b in LID], 3.5)
+        return
     if look == "squeezed":
         a, b = way * 0.95 * rx, 0.42 * ry
         d.stroke([(x - a, -up - b), (x + a, -up), (x - a, -up + b)], 4)
@@ -333,6 +337,8 @@ def jellied(kind: Kind, pose: Stood | Thrown) -> Figure:
 BOTH = ("squeezed", "squeezed")
 ANGRY = ("narrow", "narrow")
 HALF = ("half", "half")
+SET = ("level", "level")
+SHUT = ("shut", "shut")
 
 # The SLIME's twelve, by a frame's name. At rest an art px of the card's (44 to
 # its height) is 3.2 px here.
@@ -430,6 +436,136 @@ SLIMES: dict[str, Stood | Thrown] = {
     ),
 }
 
+# Its second sheet's, all given by hand: a `Stood` and a `Thrown` do not mix, nor
+# do two shapes. None leaves the ground, so what goes to and from the lunge has
+# one end of its base on it.
+SLIMES = between(
+    SLIMES,
+    {
+        "ready": Stood(
+            0.9,
+            1.08,
+            ("own", "cushion"),
+            0.45,
+            lean=-0.1,
+            piece=(-6, 16, 50),
+            eye_up=0.47,
+            looks=ANGRY,
+            brow=3,
+        ),
+        "ready2": Stood(
+            0.82,
+            1.13,
+            ("own", "cushion"),
+            0.7,
+            lean=-0.13,
+            piece=(-10, -4, 57),
+            eye_up=0.46,
+            looks=ANGRY,
+            brow=3,
+        ),
+        "draw": Stood(
+            0.83,
+            1.11,
+            ("own", "cushion"),
+            0.5,
+            lean=0.08,
+            piece=(18, 78, 50),
+            eye_up=0.47,
+        ),
+        "coil": Stood(
+            0.58,
+            1.36,
+            ("cushion", "cushion"),
+            lean=0.19,
+            piece=(44, 104, 66),
+            eye_up=0.44,
+            eyes=1.12,
+            looks=("wide", "wide"),
+        ),
+        "push": Thrown(
+            back=[(6, 7), (-24, 21), (-58, 29), (-86, 40), (-99, 62), (-92, 86)]
+            + [(-70, 101), (-40, 104), (-8, 96), (26, 82), (58, 65), (85, 45)]
+            + [(98, 25)],
+            rim=[(98, 25), (96, 10), (80, 3), (44, 2.5), (6, 7)],
+            root=(-12, 91),
+            piece=(36, 108, 74),
+            eyes=((-76, 70), (-42, 70)),
+            looks=("open", "open"),
+            shine=((-56, 94), -24),
+            patches=((62, 40), (22, 46)),
+        ),
+        "swing": Thrown(
+            back=[(-34, 4), (-68, 2.5), (-94, 11), (-104, 32)]
+            + [(-100, 56), (-84, 75), (-58, 85), (-28, 90), (6, 98), (42, 110)]
+            + [(74, 115), (94, 107), (100, 91)],
+            rim=[(100, 91), (100, 74), (86, 60), (60, 50), (28, 34), (0, 16)]
+            + [(-34, 4)],
+            root=(-18, 86),
+            piece=(14, 92, 78),
+            eyes=((-80, 49), (-46, 49)),
+            looks=ANGRY,
+            shine=((-62, 73), -16),
+            patches=((70, 82), (28, 62)),
+        ),
+        "follow": Thrown(
+            back=[(-92, 3), (-105, 14), (-99, 29), (-82, 41), (-66, 56), (-44, 72)]
+            + [(-14, 81), (18, 81), (48, 75), (74, 62), (94, 46), (102, 30)],
+            rim=[(102, 30), (94, 18), (74, 11), (48, 7), (18, 3), (-30, 2.5)]
+            + [(-92, 3)],
+            root=(8, 74),
+            piece=(0, -84, 72),
+            eyes=((-56, 42), (-22, 42)),
+            looks=ANGRY,
+            shine=((-34, 66), -24),
+            patches=((66, 46), (24, 28)),
+        ),
+        "settle": Stood(
+            0.74,
+            1.14,
+            ("heap", "ball"),
+            0.55,
+            lean=0.02,
+            piece=(-20, -84, 56),
+            eye_up=0.43,
+            looks=HALF,
+            shine=0.7,
+        ),
+        "flung": Thrown(
+            back=[(-62, 3.5), (-74, 16), (-66, 31), (-44, 42), (-28, 58), (-22, 78)]
+            + [(-10, 100), (14, 116), (46, 120), (78, 110), (99, 88), (104, 60)]
+            + [(97, 30), (86, 10), (72, 3)],
+            rim=[(72, 3), (36, 2.5), (0, 2.5), (-62, 3.5)],
+            root=(34, 108),
+            piece=(-16, 40, 64),
+            eyes=((16, 80), (50, 80)),
+            looks=BOTH,
+            shine=((22, 104), -14),
+            patches=((76, 60), (34, 28)),
+        ),
+        "steady": Stood(
+            1.05,
+            1.04,
+            ("own", "straight"),
+            0.5,
+            lean=-0.12,
+            piece=(10, 76, 54),
+            behind=0.05,
+            eye_up=0.5,
+        ),
+        "uncurl": Stood(
+            0.9,
+            1.0,
+            ("own", "ball"),
+            0.5,
+            piece=(5, 28, 36),
+            behind=0.06,
+            eye_up=0.5,
+        ),
+        "blink": replace(SLIMES["idle"], looks=SHUT),
+    },
+)
+
 # KING SLIME's. An art px of its card (64 to its height) is 2 px here.
 KINGS: dict[str, Stood | Thrown] = {
     "idle": Stood(1, 1),
@@ -526,6 +662,134 @@ KINGS: dict[str, Stood | Thrown] = {
     ),
 }
 
+KINGS = between(
+    KINGS,
+    {
+        "ready": Stood(
+            0.93,
+            1.05,
+            ("own", "cushion"),
+            0.35,
+            lean=-0.08,
+            piece=(-6, 0, 0),
+            eye_up=0.47,
+            looks=SET,
+            brow=5,
+            flare=0.03,
+        ),
+        "ready2": Stood(
+            0.86,
+            1.09,
+            ("own", "cushion"),
+            0.55,
+            lean=-0.1,
+            piece=(-6, 5, 0),
+            eye_up=0.46,
+            looks=SET,
+            brow=5,
+            flare=0.05,
+        ),
+        "draw": Stood(
+            0.82,
+            1.09,
+            ("own", "cushion"),
+            0.5,
+            lean=0.07,
+            piece=(4, -2, 0),
+            eye_up=0.47,
+            looks=SET,
+            flare=0.05,
+        ),
+        "coil": Stood(
+            0.56,
+            1.26,
+            ("cushion", "cushion"),
+            lean=0.19,
+            piece=(14, -6, 0),
+            eye_up=0.45,
+            looks=ANGRY,
+            flare=0.1,
+        ),
+        "push": Thrown(
+            back=[(-74, 26), (-90, 43), (-88, 65), (-70, 81), (-42, 88), (-10, 85)]
+            + [(24, 76), (56, 62), (80, 44), (94, 24)],
+            rim=[(94, 24), (88, 8), (66, 3), (34, 4), (2, 8), (-34, 13), (-74, 26)],
+            root=(-12, 73),
+            piece=(14, 0, 0),
+            eyes=((-68, 55), (-38, 55)),
+            looks=("open", "open"),
+            shine=((-56, 76), -26),
+            waves=1.4,
+        ),
+        "swing": Thrown(
+            back=[(-82, 11), (-96, 29), (-92, 53), (-75, 72), (-48, 86), (-16, 92)]
+            + [(18, 95), (50, 92), (76, 82), (90, 66)],
+            rim=[(90, 66), (80, 52), (56, 45), (28, 34), (-2, 18), (-30, 6)]
+            + [(-56, 2.5), (-82, 11)],
+            root=(-16, 81),
+            piece=(-6, 0, 0),
+            eyes=((-72, 45), (-42, 45)),
+            looks=ANGRY,
+            shine=((-60, 70), -32),
+            waves=1.4,
+        ),
+        "follow": Thrown(
+            back=[(-82, 4), (-93, 14), (-89, 29), (-75, 43), (-57, 59), (-32, 72)]
+            + [(-4, 78), (26, 77), (52, 69), (74, 55), (88, 40), (94, 27)],
+            rim=[(94, 27), (84, 18), (64, 14), (44, 8), (16, 3), (-34, 2.5)]
+            + [(-82, 4)],
+            root=(-14, 64),
+            piece=(-22, 0, 0),
+            eyes=((-58, 35), (-28, 35)),
+            looks=ANGRY,
+            shine=((-46, 57), -36),
+            waves=1.1,
+        ),
+        "settle": Stood(
+            0.77,
+            1.09,
+            ("bell", "straight"),
+            0.55,
+            piece=(-8, -1, 0),
+            eye_up=0.45,
+            looks=HALF,
+            flare=0.03,
+            up=10,
+            shine=0.7,
+        ),
+        "flung": Thrown(
+            back=[(-66, 24), (-57, 34), (-42, 34), (-28, 45), (-20, 63), (-12, 85)]
+            + [(10, 102), (42, 107), (74, 98), (95, 76), (100, 48), (94, 20)],
+            rim=[(94, 20), (78, 4), (40, 2.5), (4, 2.5), (-28, 4), (-54, 10)]
+            + [(-66, 24)],
+            root=(58, 88),
+            piece=(40, 0, 0),
+            eyes=((12, 68), (42, 68)),
+            looks=BOTH,
+            shine=((14, 91), -34),
+            waves=1.2,
+        ),
+        "steady": Stood(
+            1.04,
+            1.05,
+            ("own", "ball"),
+            0.15,
+            lean=-0.1,
+            piece=(9, 0, 0),
+            eye_up=0.49,
+        ),
+        "uncurl": Stood(
+            0.88,
+            0.97,
+            ("own", "straight"),
+            0.5,
+            piece=(0, -3, 0),
+            eye_up=0.49,
+        ),
+        "blink": replace(KINGS["idle"], looks=SHUT),
+    },
+)
+
 # ---- the wisp
 
 
@@ -557,6 +821,7 @@ class Rest:
     """One of its flicker (flame.py), the face as at rest."""
 
     pose: Flicker
+    looks: tuple[str, str] = ("open", "open")
 
 
 # the lick under the core, one: two would pass for feet
@@ -680,6 +945,153 @@ WISPS: dict[str, Rest | Blaze] = {
 }
 
 
+# Its second sheet's. No two of the first's have the same tongues, and its rest is
+# the flicker's own drawing: all of these are drawn.
+WISPS = between(
+    WISPS,
+    {
+        "ready": Blaze(
+            ball=((-3, 62), 61, 50),
+            tongues=[
+                ([(4, 82), (4, 116), (-6, 146), (-30, 168), (-58, 180)], 40),
+                ([(-40, 62), (-60, 78), (-64, 100), (-72, 124)], 22),
+                ([(38, 62), (62, 78), (66, 102), (58, 128)], 24),
+            ],
+            licks=[],
+            core=(-25, CORE_UP),
+            looks=ANGRY,
+            mouth="line",
+        ),
+        "ready2": Blaze(
+            ball=((-2, 60), 64, 48),
+            tongues=[
+                ([(4, 80), (2, 112), (-14, 138), (-42, 152), (-74, 148)], 41),
+                ([(-42, 58), (-66, 70), (-76, 90), (-88, 110)], 22),
+                ([(38, 60), (66, 70), (80, 90), (76, 116)], 27),
+            ],
+            licks=[],
+            core=(-25, CORE_UP),
+            looks=ANGRY,
+            mouth="line",
+        ),
+        "draw": Blaze(
+            ball=((4, 62), 54, 49),
+            tongues=[([(8, 82), (18, 114), (40, 138), (66, 144), (84, 132)], 39)],
+            licks=[
+                ([(-28, 58), (-52, 72), (-50, 100)], 24),
+                ([(38, 52), (62, 60), (66, 90)], 24),
+            ],
+            core=(-12, CORE_UP),
+            looks=ANGRY,
+            mouth="line",
+            point=3,
+        ),
+        "coil": Blaze(
+            ball=((10, 60), 49, 45),
+            tongues=[([(16, 74), (32, 102), (58, 113), (82, 100), (86, 74)], 34)],
+            licks=[([(-14, 58), (-32, 70), (-32, 92)], 20)],
+            core=(3, CORE_UP),
+            looks=ANGRY,
+            mouth="line",
+            point=8,
+        ),
+        "push": Blaze(
+            ball=((-24, 59), 56, 47),
+            tongues=[
+                ([(-20, 74), (6, 100), (36, 114), (66, 116), (94, 130)], 36),
+                ([(-10, 56), (24, 64), (52, 66), (78, 82)], 32),
+                ([(-20, 42), (14, 32), (42, 30), (64, 38)], 26),
+            ],
+            licks=[],
+            core=(-39, 59),
+            looks=ANGRY,
+            mouth="line",
+            point=None,
+        ),
+        "swing": Blaze(
+            ball=((-24, 58), 61, 48),
+            tongues=[
+                ([(-14, 76), (12, 110), (12, 140), (-8, 160), (-36, 168)], 36),
+                ([(-6, 64), (32, 74), (58, 86), (74, 108)], 32),
+                ([(-14, 42), (16, 28), (44, 22), (70, 30)], 28),
+            ],
+            licks=[],
+            core=(-46, 57),
+            looks=ANGRY,
+            mouth="closing",
+            point=None,
+        ),
+        "follow": Blaze(
+            ball=((8, 58), 66, 47),
+            tongues=[
+                ([(6, 80), (-2, 112), (-26, 128), (-58, 122), (-80, 98)], 37),
+                ([(-8, 74), (-46, 78), (-76, 62), (-92, 34)], 24),
+                ([(10, 36), (-26, 20), (-54, 13), (-78, 21)], 26),
+                ([(34, 74), (62, 84), (84, 80), (98, 60)], 27),
+            ],
+            licks=[],
+            core=(-18, 59),
+            looks=("open", "open"),
+            mouth="open",
+            point=None,
+        ),
+        "settle": Blaze(
+            ball=((1, 57), 62, 47),
+            tongues=[
+                ([(5, 80), (7, 104), (9, 124), (17, 143)], 37),
+                ([(-20, 76), (-46, 80), (-64, 64), (-68, 40)], 25),
+                ([(24, 76), (48, 80), (68, 64), (74, 42)], 25),
+            ],
+            licks=[],
+            core=(-6, CORE_UP),
+            looks=("open", "open"),
+            mouth="line",
+        ),
+        "flung": Blaze(
+            ball=((14, 60), 54, 48),
+            tongues=[
+                ([(20, 82), (32, 116), (54, 142), (82, 154), (112, 150)], 37),
+                ([(38, 64), (70, 76), (94, 94), (104, 118)], 28),
+                ([(32, 44), (64, 40), (92, 50), (112, 68)], 26),
+            ],
+            licks=[([(-14, 58), (-36, 72), (-42, 100)], 20)],
+            core=(6, CORE_UP),
+            looks=BOTH,
+            mouth="wavy",
+            point=14,
+            tilt=14,
+            dent=6,
+        ),
+        "steady": Blaze(
+            ball=((-2, 62), 59, 51),
+            tongues=[
+                ([(0, 82), (-6, 116), (-14, 146), (-34, 174)], 40),
+                ([(12, 88), (16, 116), (12, 134), (16, 152)], 26),
+                ([(-42, 58), (-64, 68), (-70, 84), (-72, 104)], 24),
+                ([(36, 54), (60, 62), (70, 76), (74, 94)], 26),
+            ],
+            licks=[],
+            core=(-24, CORE_UP),
+            looks=("open", "open"),
+            mouth="line",
+            point=-4,
+        ),
+        "uncurl": Blaze(
+            ball=((1, 61), 55, 50),
+            tongues=[([(4, 84), (8, 112), (12, 136), (22, 158)], 37)],
+            licks=[
+                ([(-30, 54), (-56, 62), (-62, 86)], 24),
+                ([(32, 54), (58, 62), (64, 86)], 24),
+            ],
+            core=(-16, CORE_UP),
+            looks=("open", "open"),
+            mouth="line",
+        ),
+        "blink": Rest(replace(FLICKER["stand"], side=[]), SHUT),
+    },
+)
+
+
 def blazing(pose: Blaze, inner: bool) -> list[list[Point]]:
     """Its parts, each an outline, or the lighter fire's inside them."""
     (x, y), across, high = pose.ball
@@ -719,7 +1131,7 @@ def wisp(m: Moment) -> Figure:
     of = WISPS[m.name]
     if isinstance(of, Rest):
         parts, inside = (flame(of.pose, "side", inner) for inner in (False, True))
-        pose = Blaze(((0, 0), 0, 0), [], [], (-23, CORE_UP), ("open", "open"), "smile")
+        pose = Blaze(((0, 0), 0, 0), [], [], (-23, CORE_UP), of.looks, "smile")
     else:
         pose, parts, inside = of, blazing(of, False), blazing(of, True)
     f = Figure("side")
@@ -757,6 +1169,12 @@ def posed(kind: Kind) -> Callable[[str, Moment], Figure]:
     return lambda _view, m: jellied(kind, poses[m.name])
 
 
+# its second sheet's, the frames between (battle.py MOTION)
+MOTIONS: dict[str, Callable[[], np.ndarray]] = {
+    kind.who: (lambda kind=kind: motion_guide(kind.who, posed(kind)))
+    for kind in (SLIME, GOLD, MAGMA, KING)
+}
+MOTIONS["wisp"] = lambda: motion_guide("wisp", lambda _view, m: wisp(m))
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     kind.who: (lambda kind=kind: battle_guide(kind.who, posed(kind)))
     for kind in (SLIME, GOLD, MAGMA, KING)

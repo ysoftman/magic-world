@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import partial
 
 import numpy as np
 
@@ -39,7 +40,7 @@ from .base import (
     hung,
     leant,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .biped import (
     FIRE_IMP,
     ICE_GOLEM,
@@ -347,6 +348,135 @@ YETI_STANCES = breaths(52) | {
 }
 
 
+# Its second sheet's (battle.py MOTION, docs/sprite-prompts/cards/betweens/
+# brute.js), by hand: an arm at rest is None and has no place to mix from
+YETI_STANCES |= {
+    "ready": Stance(
+        front=Step(26, 0),
+        rear=Step(-26, 0, 0, -18),
+        near=Arm((-74, 76)),
+        far=Arm((86, 80), 1, BEHIND),
+        down=3,
+        bow=9,
+    ),
+    "ready2": Stance(
+        front=Step(26, 0),
+        rear=Step(-26, 0, 0, -26),
+        near=Arm((-77, 67)),
+        far=Arm((90, 71), 1, BEHIND),
+        down=10,
+        bow=13,
+        fur=(0, -4, 1),
+    ),
+    "draw": Stance(
+        front=Step(27, 0, 0, 8),
+        rear=Step(-17, 0),
+        near=Arm((-80, 106)),
+        far=Arm((80, 108), 1, BEHIND),
+        down=1,
+        bow=-4,
+        shoulders=7,
+        fur=(4, 4, 1),
+    ),
+    # both fists up as high as the crown, the belly out
+    "coil": Stance(
+        front=Step(38, 0, 0, 14),
+        rear=Step(-16, 0),
+        near=Arm((-88, 168)),
+        far=Arm((50, 180), 1, BEHIND),
+        down=6,
+        bow=-16,
+        shoulders=16,
+        nod=8,
+        bared=True,
+        fur=(8, 2, 1),
+    ),
+    "push": Stance(
+        front=Step(42, 0, 5, 10),
+        rear=Step(-32, 0, 0, -22),
+        near=Arm((-66, 160)),
+        far=Arm((88, 156), 1, BEHIND),
+        down=1,
+        bow=7,
+        turn=47,
+        shoulders=13,
+        fur=(7, 0, 1),
+    ),
+    # both fists on their way down, to the LEFT of the chin
+    "swing": Stance(
+        front=Step(36, 0),
+        rear=Step(-52, 0, 0, -36),
+        near=Arm((104, 64), 1, BEFORE),
+        far=Arm((130, 84), 1, BEFORE - 10),
+        down=2,
+        bow=42,
+        turn=24,
+        nod=-22,
+        mouth=0.6,
+        fur=(12, -10, 1),
+    ),
+    # sinking on its arms
+    "follow": Stance(
+        front=Step(31, 0),
+        rear=Step(-46, 0),
+        near=Arm((66, 22), -1, BEFORE, give=1.12),
+        far=Arm((106, 19), 1, BEFORE - 10, give=1.12),
+        down=9,
+        bow=57,
+        turn=28,
+        nod=-34,
+        mouth=0.65,
+        fur=(-5, -2, 1),
+    ),
+    "settle": Stance(
+        front=Step(36, 0),
+        rear=Step(-26, 0),
+        near=Arm((40, 36), -1, BEFORE),
+        far=Arm((80, 34), 1, BEFORE - 10),
+        down=8,
+        full=1.08,
+        bow=26,
+        turn=42,
+        nod=-14,
+        fur=(0, 5, 1.05),
+    ),
+    "flung": Stance(
+        front=Step(50, 0, 0, 36),
+        rear=Step(-12, 0),
+        near=Arm((-112, 134), -1, OVER, (-1, 0.6)),
+        far=Arm((30, 160), 1, BEHIND, (0.2, 1)),
+        down=6,
+        bow=-34,
+        eyes=("shut", "shut"),
+        mouth=0.7,
+        fur=(-20, 6, 1),
+    ),
+    "steady": Stance(
+        front=Step(26, 0),
+        rear=Step(-22, 0),
+        near=Arm((-74, 60)),
+        far=Arm((90, 76), 1, BEHIND, (0.8, -0.5)),
+        down=2,
+        bow=8,
+        turn=50,
+        fur=(-2, 3, 1),
+    ),
+    # the fists apart again
+    "uncurl": Stance(
+        front=Step(32, 0),
+        rear=Step(-18, 0),
+        near=Arm((-36, 48)),
+        far=Arm((62, 48), 1, BEHIND),
+        down=9,
+        full=1.08,
+        bow=5,
+        head=(0, -2),
+        fur=(0, 3, 1.05),
+    ),
+    "blink": Stance(eyes=("shut", "shut")),
+}
+
+
 class Yeti(Fighter):
     def plate(
         self,
@@ -383,6 +513,10 @@ WINGS: dict[str, list[Point]] = {
     "in": [(22, 54), (150, 72), (162, 62), (174, 42)],
     "open": [(38, 88), (82, 104), (98, 82), (116, 52)],
     "wide": [(42, 92), (78, 118), (95, 94), (114, 58)],
+    # on the way from one of those to the next
+    "rising": [(26, 84), (80, 99), (94, 78), (113, 49)],
+    "back": [(4, 88), (42, 112), (60, 92), (84, 58)],
+    "folding": [(32, 68), (126, 81), (137, 66), (150, 43)],
 }
 
 
@@ -482,6 +616,122 @@ IMP_STANCES = breaths(52) | {
         mouth=1,
     ),
 }
+# its second sheet's
+IMP_STANCES |= {
+    "ready": Stance(
+        front=Step(24, 0),
+        rear=Step(-24, 0, 0, -22),
+        near=Arm((-46, 58), -1, OVER, (-0.4, -1)),
+        far=Arm((54, 62), 1, BEHIND, (1, 0.1)),
+        down=5,
+        bow=10,
+        nod=-4,
+    ),
+    "ready2": Stance(
+        front=Step(24, 0),
+        rear=Step(-24, 0, 0, -30),
+        near=Arm((-49, 51), -1, OVER, (-0.6, -0.9)),
+        far=Arm((58, 56), 1, BEHIND, (1, -0.1)),
+        down=12,
+        bow=13,
+        nod=-5,
+    ),
+    "draw": Stance(
+        front=Step(24, 0),
+        rear=Step(-17, 0),
+        near=Arm((-50, 76), -1, OVER, (-0.8, 0.5)),
+        far=Arm((50, 84), 1, BEHIND, (0.9, 0.5)),
+        down=8,
+        bow=-3,
+        shoulders=4,
+    ),
+    # as low as it goes, the claws beside the horns
+    "coil": Stance(
+        front=Step(32, 0, 0, 12),
+        rear=Step(-14, 0),
+        near=Arm((-72, 112), -1, OVER, (-0.9, 0.9)),
+        far=Arm((42, 122), 1, BEHIND, (0.3, 1)),
+        down=20,
+        bow=-13,
+        shoulders=10,
+        nod=6,
+        bared=True,
+    ),
+    # off the rear toes, the front foot already up under it
+    "push": Stance(
+        front=Step(10, 0, 16, -12),
+        rear=Step(-40, 0, 0, -40),
+        near=Arm((-44, 104), -1, OVER, (-0.6, 0.7)),
+        far=Arm((84, 92), 1, BEHIND, (1, 0.4)),
+        down=4,
+        bow=34,
+        turn=36,
+        nod=-34,
+        bared=True,
+    ),
+    # the front heel down, the rest still in the swoop
+    "swing": Stance(
+        front=Step(34, 0, 0, 16),
+        rear=Step(-56, 0, 16, -60),
+        near=Arm((-34, 92), -1, OVER, (-0.8, 0.5)),
+        far=Arm((102, 84), 1, BEHIND, (1, 0.2)),
+        down=4,
+        bow=44,
+        turn=40,
+        nod=-38,
+        mouth=0.7,
+    ),
+    "follow": Stance(
+        front=Step(26, 0),
+        rear=Step(-44, 0, 0, -18),
+        near=Arm((-58, 66), -1),
+        far=Arm((40, 30), 1, BEFORE, (0.2, -1)),
+        down=14,
+        bow=28,
+        turn=50,
+        nod=-14,
+        mouth=0.4,
+    ),
+    "settle": Stance(
+        front=Step(23, 0),
+        rear=Step(-32, 0),
+        near=Arm((-38, 46), -1, OVER, (0.2, -1)),
+        far=Arm((26, 42), 1, BEFORE, (-1, -0.3)),
+        down=17,
+        bow=13,
+        nod=14,
+    ),
+    "flung": Stance(
+        front=Step(42, 0, 10, 16),
+        rear=Step(-8, 0, 0, 8),
+        near=Arm((-32, 84), -1),
+        far=Arm((56, 88), 1, BEFORE),
+        down=6,
+        bow=-32,
+        nod=8,
+        eyes=("shut", "shut"),
+        bared=True,
+    ),
+    "steady": Stance(
+        front=Step(22, 0),
+        rear=Step(-14, 0),
+        near=Arm((-46, 62), -1, OVER, (-0.6, -0.7)),
+        far=Arm((46, 64), 1, BEHIND, (0.9, -0.2)),
+        down=1,
+        bow=-4,
+    ),
+    "uncurl": Stance(
+        front=Step(22, 0),
+        rear=Step(-22, 0),
+        near=Arm((-20, 40), -1, OVER, (0.4, -0.9)),
+        far=Arm((42, 44), 1, BEHIND, (-0.4, -0.9)),
+        down=8,
+        bow=3,
+        nod=18,
+        head=(0, 2),
+    ),
+    "blink": Stance(eyes=("shut", "shut")),
+}
 TRAILS = {
     "charge": Trail("raised", "raised", [(12, 40), (48, 24), (84, 32), (90, 62)]),
     "lunge": Trail("raised", "raised", [(16, 62), (52, 58), (86, 66), (116, 58)], 1),
@@ -491,6 +741,17 @@ TRAILS = {
     "reel": Trail("open", "shut", [(12, 46), (40, 18), (72, 14), (98, 26)]),
     "gather": Trail("in", "in", [(12, 32), (44, 14), (68, 26), (54, 48)]),
     "rage": Trail("wide", "wide", [(12, 42), (48, 26), (82, 36), (104, 58)], 1),
+    "ready": Trail("rising", "rising", [(12, 48), (42, 30), (76, 34), (96, 62)]),
+    "ready2": Trail("rising", "rising", [(12, 42), (42, 24), (76, 30), (99, 57)]),
+    "draw": Trail("rising", "rising", [(12, 45), (44, 28), (80, 33), (94, 60)]),
+    "coil": Trail("back", "back", [(12, 34), (52, 18), (82, 36), (68, 64)]),
+    "push": Trail("raised", "raised", [(14, 50), (50, 40), (84, 48), (108, 62)], 0.9),
+    "swing": Trail("raised", "raised", [(14, 52), (54, 46), (88, 58), (108, 78)], 0.9),
+    "follow": Trail("rising", "rising", [(12, 40), (50, 24), (86, 32), (106, 58)]),
+    "settle": Trail("folding", "folding", [(12, 34), (44, 16), (78, 18), (88, 42)]),
+    "flung": Trail("half", "shut", [(12, 46), (48, 34), (64, 16), (94, 22)]),
+    "steady": Trail("half", "half", [(12, 48), (40, 28), (72, 24), (98, 42)]),
+    "uncurl": Trail("folding", "folding", [(12, 42), (42, 24), (74, 30), (80, 56)]),
 }
 
 
@@ -672,6 +933,139 @@ ICE_STANCES = (
     }
 )
 
+# Their second sheets': `push` is a mix of each one's own
+GOLEM_BETWEEN = {
+    "ready": Stance(
+        front=Step(30, 0),
+        rear=Step(-28, 0, 0, -14),
+        near=Arm((-66, 84)),
+        far=Arm((90, 90), 1, BEHIND),
+        down=4,
+        bow=8,
+        head=(4, 0),
+    ),
+    "ready2": Stance(
+        front=Step(30, 0),
+        rear=Step(-28, 0, 0, -21),
+        near=Arm((-68, 75)),
+        far=Arm((94, 81), 1, BEHIND),
+        down=11,
+        bow=11,
+        head=(5, -1),
+    ),
+    # the fist beside the brow, on its way out
+    "swing": Stance(
+        front=Step(42, 0),
+        rear=Step(-56, 0, 0, -30),
+        near=Arm((-80, 78)),
+        far=Arm((86, 142), 1, BEHIND),
+        down=5,
+        bow=20,
+        turn=46,
+    ),
+    # the arm still out and sinking, the body after it over the knee
+    "follow": Stance(
+        front=Step(33, 0),
+        rear=Step(-46, 0, 0, -16),
+        near=Arm((-52, 74)),
+        far=Arm((134, 97), 1, BEHIND),
+        down=9,
+        bow=23,
+        turn=60,
+        head=(2, -6),
+    ),
+    "settle": Stance(
+        front=Step(26, 0),
+        rear=Step(-20, 0),
+        near=Arm((50, 38), -1, BEFORE),
+        far=Arm((110, 64), 1, BEHIND),
+        down=13,
+        bow=20,
+        head=(-4, -6),
+    ),
+    "flung": Stance(
+        front=Step(46, 0, 0, 32),
+        rear=Step(-12, 0),
+        near=Arm((-110, 98)),
+        far=Arm((48, 148), 1, BEHIND),
+        down=7,
+        bow=-27,
+        eyes=("shut", "shut"),
+        mouth=0.3,
+    ),
+    "steady": Stance(
+        front=Step(23, 0),
+        rear=Step(-24, 0),
+        near=Arm((-86, 66)),
+        far=Arm((82, 66), 1, BEHIND),
+        down=2,
+        bow=-3,
+        nod=-9,
+    ),
+    "uncurl": Stance(
+        front=Step(24, 0),
+        rear=Step(-19, 0),
+        near=Arm((-12, 48), -1, BEFORE),
+        far=Arm((92, 46), 1, BEHIND),
+        down=9,
+        bow=13,
+        head=(-4, -2),
+    ),
+    "blink": Stance(eyes=("shut", "shut")),
+}
+MOSS_STANCES = between(
+    MOSS_STANCES,
+    GOLEM_BETWEEN
+    | {
+        "draw": Stance(
+            front=Step(36, 0, 0, 8),
+            rear=Step(-18, 0),
+            near=Arm((-36, 78)),
+            far=Arm((46, 170), 1, BEHIND),
+            down=4,
+            bow=-4,
+            turn=38,
+            nod=5,
+        ),
+        "coil": Stance(
+            front=Step(50, 0, 0, 10),
+            rear=Step(-12, 0),
+            near=Arm((14, 76)),
+            far=Arm((-84, 170), -1, BEHIND),
+            down=15,
+            bow=-16,
+            turn=10,
+            nod=18,
+        ),
+    },
+)
+ICE_STANCES = between(
+    ICE_STANCES,
+    GOLEM_BETWEEN
+    | {
+        "draw": Stance(
+            front=Step(20, 0),
+            rear=Step(-46, 0),
+            near=Arm((-42, 56)),
+            far=Arm((46, 166), 1, BEHIND),
+            down=5,
+            bow=-2,
+            turn=32,
+            nod=8,
+        ),
+        "coil": Stance(
+            front=Step(16, 0),
+            rear=Step(-72, 0),
+            near=Arm((-18, 46), -1, BEFORE),
+            far=Arm((-82, 166), -1, BEHIND),
+            down=17,
+            bow=-12,
+            turn=8,
+            nod=26,
+        ),
+    },
+)
+
 
 def moss_golem(view: str, m: Moment) -> Figure:
     s = MOSS_STANCES[m.name]
@@ -714,14 +1108,15 @@ def ice_golem(view: str, m: Moment) -> Figure:
     return ice_golem_on(w)
 
 
-def _guide(who: str, draw: Callable[[str, Moment], Figure]) -> Callable[[], np.ndarray]:
-    return lambda: battle_guide(who, draw)
-
-
-GUIDES = {
-    "yeti": _guide("yeti", yeti),
-    "fireImp": _guide("fireImp", lambda _, m: imp(m)),
-    "gildedImp": _guide("gildedImp", lambda _, m: imp(m, True)),
-    "mossGolem": _guide("mossGolem", moss_golem),
-    "iceGolem": _guide("iceGolem", ice_golem),
+DRAWN: dict[str, Callable[[str, Moment], Figure]] = {
+    "yeti": yeti,
+    "fireImp": lambda _, m: imp(m),
+    "gildedImp": lambda _, m: imp(m, True),
+    "mossGolem": moss_golem,
+    "iceGolem": ice_golem,
 }
+
+
+# the second sheets', the frames between (battle.py MOTION)
+MOTIONS = {who: partial(motion_guide, who, draw) for who, draw in DRAWN.items()}
+GUIDES = {who: partial(battle_guide, who, draw) for who, draw in DRAWN.items()}

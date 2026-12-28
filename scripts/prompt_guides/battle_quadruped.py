@@ -1,7 +1,8 @@
 """The battle guides of the foes on four legs: the WOLF, the SALAMANDER and the
 FLAME DRAKE (docs/sprite-prompts/refs/battle-<id>.png), in the twelve frames of
 their cards (docs/sprite-prompts/cards/monsters.js and bosses.js: change the
-words and the pictures together).
+words and the pictures together), and of their second sheets, the frames between
+(motion-<id>.png, cards/betweens/quadruped.js).
 
 The dummies are the ones of the gait guides (quadruped.py), their parts the same
 size. There the body only sinks and rises; here it rears, stretches and folds,
@@ -41,7 +42,7 @@ from .base import (
     curve,
     dim,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .quadruped import DRAKE, NOSE, SALAMANDER, WOLF, Build, flat_piece, ragged
 
 # the inside of a mouth
@@ -502,6 +503,154 @@ WOLF_POSES = {
         hackles=1,
     ),
 }
+WOLF_POSES = between(
+    WOLF_POSES,
+    {
+        # stalking, its weight on the forefeet, and a bounce lower
+        "ready": Pose(
+            (-30, 49),
+            -7,
+            30,
+            0.95,
+            fore=(Paw(14), Paw(33)),
+            hind=(Paw(-40, -26), Paw(-17)),
+            tail=(48, 40, 34, 30),
+            nod=2,
+            ears=-6,
+        ),
+        "ready2": Pose(
+            (-27, 44),
+            -9,
+            25,
+            0.92,
+            fore=(Paw(14), Paw(33)),
+            hind=(Paw(-40, -38), Paw(-17)),
+            tail=(48, 40, 30, 18),
+            nod=2,
+            ears=-6,
+            trail=-3,
+            mane=(0, -3),
+        ),
+        # the haunches go down first
+        "draw": Pose(
+            (-40, 41),
+            9,
+            44,
+            0.86,
+            fore=(Paw(20), Paw(40)),
+            hind=(Paw(-36), Paw(-17)),
+            tail=(58, 76, 86, 98),
+            nod=3,
+            ears=34,
+            mane=(3, 4),
+        ),
+        # as far back as it goes, a hind heel up for the spring; the back round,
+        # or the belly hides the far hind foot
+        "coil": Pose(
+            (-44, 39),
+            -6,
+            20,
+            0.68,
+            fore=(Paw(29), Paw(49)),
+            hind=(Paw(-41, -20), Paw(-19)),
+            tail=(84, 98, 106, 116),
+            nod=4,
+            sink=(0, -9, 0, 0),
+            teeth=True,
+            ears=72,
+            mane=(6, 11),
+            hackles=1,
+        ),
+        # the hind toes shoving off, the forefeet just up
+        "push": Pose(
+            (-30, 55),
+            14,
+            26,
+            0.8,
+            fore=(Paw(40, -16, 14), Paw(55, -6, 24)),
+            hind=(Paw(-52, -52), Paw(-33, -46)),
+            tail=(62, 60, 56, 50),
+            nod=2,
+            teeth=True,
+            ears=60,
+            mane=(-4, 2),
+            fur=(-4, 0),
+        ),
+        # coming down, the far forefoot first
+        "swing": Pose(
+            (-31, 71),
+            -14,
+            16,
+            1,
+            fore=(Paw(39, -20, 19), Paw(61, -14)),
+            hind=(Paw(-57, -112, 28), Paw(-37, -98, 19)),
+            tail=(66, 72, 78, 82),
+            nod=-2,
+            jaws=46,
+            ears=48,
+            mane=(-5, 2),
+            fur=(6, 6),
+        ),
+        # the bite carried on down
+        "follow": Pose(
+            (-31, 52),
+            -13,
+            8,
+            1,
+            fore=(Paw(30), Paw(50)),
+            hind=(Paw(-39, -30), Paw(-18)),
+            tail=(84, 100, 104, 88),
+            nod=8,
+            jaws=26,
+            ears=32,
+            mane=(9, -2),
+            fur=(14, 0),
+        ),
+        # the near forefoot stepping back in
+        "settle": Pose(
+            (-35, 39),
+            4,
+            32,
+            0.74,
+            fore=(Paw(22, -26, 5), Paw(38)),
+            hind=(Paw(-31), Paw(-13)),
+            tail=(60, 34, 0, -34),
+            nod=4,
+            sink=(0, -4, 0, 0),
+            ears=44,
+        ),
+        # sat back on its haunches, the head already on its way over
+        "flung": Pose(
+            (-43, 33),
+            26,
+            72,
+            0.9,
+            fore=(Paw(15, 12), Paw(45, -30, 13)),
+            hind=(Paw(-33), Paw(-14)),
+            tail=(-14, -40, -40, -34),
+            nod=-10,
+            eyes="shut",
+            teeth=True,
+            ears=54,
+            mane=(9, 4),
+            fur=(14, 8),
+        ),
+        # (a mix holds the tail straight out, too long for the cell)
+        "steady": Pose(
+            (-32, 48),
+            0,
+            32,
+            0.96,
+            fore=(Paw(7, -10), Paw(34)),
+            hind=(Paw(-39), Paw(-20)),
+            tail=(44, 36, 46, 62),
+            nod=11,
+            ears=16,
+            fur=(3, 0),
+        ),
+        "blink": replace(WOLF_POSES["idle"], eyes="shut"),
+    },
+)
 
 
 def wolf(view: str, m: Moment) -> Figure:
@@ -720,6 +869,129 @@ SALAMANDER_POSES = {
         lean=6,
     ),
 }
+SALAMANDER_POSES = between(
+    SALAMANDER_POSES,
+    {
+        # low over its forefeet, and a bounce lower
+        "ready": Pose(
+            (-33, 35),
+            -3,
+            24,
+            0.95,
+            fore=(Paw(12), Paw(31)),
+            hind=(Paw(-39, -24), Paw(-17)),
+            tail=(26, 50, 92, 142, 200),
+            crest=1.12,
+            lean=14,
+        ),
+        "ready2": Pose(
+            (-30, 30),
+            -5,
+            20,
+            0.92,
+            fore=(Paw(12), Paw(31)),
+            hind=(Paw(-39, -36), Paw(-17)),
+            tail=(26, 48, 86, 134, 192),
+            trail=-3,
+            crest=1.05,
+            lean=20,
+        ),
+        # rearing, the far forefoot off the ground first
+        "draw": Pose(
+            (-33, 32),
+            25,
+            54,
+            0.9,
+            fore=(Paw(19, -46), Paw(35, -34, 20)),
+            hind=(Paw(-34), Paw(-15)),
+            tail=(-14, 14, 58, 110, 168),
+            nod=2,
+            crest=1.05,
+            lean=18,
+        ),
+        # as far back as it goes, sat on the root of its tail
+        "coil": Pose(
+            (-33, 27),
+            57,
+            88,
+            0.74,
+            fore=(Paw(9, -82, 35), Paw(19, -70, 47)),
+            hind=(Paw(-31), Paw(-11)),
+            tail=(-24, 4, 50, 108, 166),
+            nod=8,
+            crest=1.24,
+            lean=2,
+        ),
+        # the hind toes shoving off
+        "push": Pose(
+            (-28, 41),
+            23,
+            36,
+            0.84,
+            fore=(Paw(33, -36, 22), Paw(47, -24, 31)),
+            hind=(Paw(-44, -50), Paw(-22, -44)),
+            tail=(4, 18, 44, 84, 136),
+            crest=0.95,
+            lean=36,
+        ),
+        # coming down, the far forefoot first
+        "swing": Pose(
+            (-28, 51),
+            -11,
+            22,
+            0.94,
+            fore=(Paw(27, -20, 17), Paw(52, -12)),
+            hind=(Paw(-46, -108, 20), Paw(-23, -92, 11)),
+            tail=(44, 60, 82, 118, 168),
+            nod=-3,
+            jaws=44,
+            crest=0.85,
+            lean=38,
+        ),
+        # the bite carried on down
+        "follow": Pose(
+            (-31, 38),
+            -13,
+            10,
+            0.96,
+            fore=(Paw(25), Paw(45)),
+            hind=(Paw(-38, -28), Paw(-17)),
+            tail=(56, 82, 116, 160, 212),
+            nod=6,
+            jaws=26,
+            crest=0.95,
+            lean=8,
+        ),
+        # the near forefoot stepping back in
+        "settle": Pose(
+            (-37, 28),
+            1,
+            36,
+            0.78,
+            fore=(Paw(17, -28, 5), Paw(34)),
+            hind=(Paw(-35), Paw(-16)),
+            tail=(8, 34, 92, 154, 216),
+            crest=0.76,
+            lean=48,
+        ),
+        # sat back, the head already on its way over
+        "flung": Pose(
+            (-38, 27),
+            31,
+            76,
+            0.88,
+            fore=(Paw(15, -50), Paw(32, -40, 14)),
+            hind=(Paw(-34), Paw(-15)),
+            tail=(-12, 26, 82, 134, 176),
+            nod=-12,
+            eyes="shut",
+            teeth=True,
+            crest=0.72,
+            lean=54,
+        ),
+        "blink": replace(SALAMANDER_POSES["idle"], eyes="shut"),
+    },
+)
 
 
 def salamander(view: str, m: Moment) -> Figure:
@@ -885,6 +1157,111 @@ DRAKE_POSES = {
         wings=Wings(76, (20, -6, -36)),
     ),
 }
+DRAKE_POSES = between(
+    DRAKE_POSES,
+    {
+        # the neck reaching for the hero, and a bounce lower
+        "ready": Pose(
+            (-29, 43),
+            1,
+            36,
+            0.98,
+            fore=(Paw(14), Paw(33)),
+            hind=(Paw(-37, -24), Paw(-15)),
+            tail=(-6, 22, 58, 88),
+            wings=Wings(88, (-6, -34, -60)),
+        ),
+        "ready2": Pose(
+            (-26, 38),
+            -1,
+            32,
+            0.95,
+            fore=(Paw(14), Paw(33)),
+            hind=(Paw(-37, -36), Paw(-15)),
+            tail=(-6, 20, 50, 76),
+            trail=-3,
+            wings=Wings(84, (-16, -43, -67)),
+        ),
+        # sat back as far as it goes, the wings at their highest
+        "coil": Pose(
+            (-39, 34),
+            24,
+            90,
+            0.98,
+            fore=(Paw(9, -26), Paw(27, -34, 16)),
+            hind=(Paw(-35), Paw(-16)),
+            tail=(-22, 2, 44, 92),
+            nod=10,
+            bow=(-7, 28, 14),
+            wings=Wings(101, (32, -4, -40)),
+        ),
+        # the hind toes shoving off, the wings beating down
+        "push": Pose(
+            (-29, 45),
+            13,
+            46,
+            0.92,
+            fore=(Paw(29, -22, 9), Paw(44, -10, 18)),
+            hind=(Paw(-43, -36), Paw(-22, -32)),
+            tail=(0, 14, 32, 52),
+            nod=2,
+            bow=(3, 22, 17),
+            wings=Wings(62, (6, -16, -38), 0.86),
+        ),
+        # coming down, the far forefoot first
+        "swing": Pose(
+            (-29, 48),
+            -3,
+            20,
+            0.94,
+            fore=(Paw(25, -18, 13), Paw(52, -10)),
+            hind=(Paw(-45, -48), Paw(-24, -44)),
+            tail=(12, 20, 34, 46),
+            nod=-2,
+            jaws=42,
+            wings=Wings(66, (12, -4, -24), 0.86),
+        ),
+        # the bite carried on down, the wings behind it
+        "follow": Pose(
+            (-33, 42),
+            -3,
+            14,
+            0.98,
+            fore=(Paw(10), Paw(43)),
+            hind=(Paw(-37), Paw(-18)),
+            tail=(14, 34, 58, 72),
+            nod=6,
+            jaws=26,
+            wings=Wings(90, (8, -14, -42)),
+        ),
+        "settle": Pose(
+            (-35, 35),
+            6,
+            44,
+            0.8,
+            fore=(Paw(18, -26, 5), Paw(35)),
+            hind=(Paw(-32), Paw(-14)),
+            tail=(-22, 4, 16, 6),
+            nod=2,
+            wings=Wings(62, (-20, -36, -50), 0.86),
+        ),
+        # sat back, the head already on its way over
+        "flung": Pose(
+            (-39, 34),
+            23,
+            76,
+            0.95,
+            fore=(Paw(12, 10), Paw(37, -30, 12)),
+            hind=(Paw(-31), Paw(-12)),
+            tail=(-34, -36, -42, -30),
+            nod=-10,
+            eyes="shut",
+            teeth=True,
+            wings=Wings(74, (-28, -50, -74), 0.94),
+        ),
+        "blink": replace(DRAKE_POSES["idle"], eyes="shut"),
+    },
+)
 
 
 def drake_wing(f: Figure, own: str, at: Point, p: Pose, far: bool) -> None:
@@ -966,6 +1343,12 @@ def flame_drake(view: str, m: Moment) -> Figure:
     return f
 
 
+# its second sheet's, the frames between (battle.py MOTION)
+MOTIONS: dict[str, Callable[[], np.ndarray]] = {
+    "wolf": lambda: motion_guide("wolf", wolf),
+    "salamander": lambda: motion_guide("salamander", salamander),
+    "flameDrake": lambda: motion_guide("flameDrake", flame_drake),
+}
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "wolf": lambda: battle_guide("wolf", wolf),
     "salamander": lambda: battle_guide("salamander", salamander),

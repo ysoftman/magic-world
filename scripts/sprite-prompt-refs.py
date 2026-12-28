@@ -401,8 +401,6 @@ def makers() -> dict[str, Make]:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
     for body in BATTLES:
         make |= {f"battle-{who}": draw for who, draw in guides(body).items()}
-    # the bodies one of whose foes has its second battle sheet's guide
-    for body in ("battle_biped",):
         make |= {f"motion-{who}": draw for who, draw in guides(body, "MOTIONS").items()}
     make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
     make |= guides("hero_battle")
