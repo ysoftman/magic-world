@@ -326,7 +326,7 @@
   // A body with no legs has a line of its own (`guide` in its gait).
   const image2Guide = (c, gait) =>
     gait.guide ??
-    `IMAGE 2 (attached) is a pose guide in the same layout, not a character: a grey dummy of this character's build, the limbs of its own left side blue, those of its own right side orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, how low the body sinks${c.body === "biped" ? ", which arm swings forward" : ""}. Take nothing else from it: not its colours, its simple shapes or its smooth lines. Its other parts show only where a part is; how it looks is IMAGE 1's.`;
+    `IMAGE 2 (attached) is a pose guide in the same layout, not a character: a grey dummy of this character's build, the limbs of its own left side blue, those of its own right side orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, how low the body sinks${c.body === "biped" ? ", which arm swings forward" : ""}. Take nothing else from it, no colour, plain shape or smooth line: the looks are IMAGE 1's.`;
   const seenLines = (c) => [
     `${c.seen.what.toUpperCase()}, IN ALL 28 FRAMES, ${reshapes(c) ? "in these places except where a column below moves them" : "and never on another side from one column to the next"}.${hasLegs(c) ? ` Columns 5 to 7 are NOT mirror images of columns 2 to 4: only the ${c.body === "biped" ? "arms and legs" : "legs"} change places.` : ""}`,
     `- From the front (row 1; row 4, column 1) ${stop(c.seen.front)}`,
@@ -340,15 +340,18 @@
     return `PIXELS: crisp fine pixel art: the character at rest about ${fine} art pixels tall (about ${Math.round(c.size.map / fine)} px each here), a dark outline about one art pixel wide and as thick in every row.`;
   };
   const mapSize = (c, gait) =>
-    `SIZE: one scale for every frame. At rest the character is as tall as the dummy in IMAGE 2, about ${c.size.map} px on a ${CANVAS} canvas (more on a larger one). The cells are narrow: the widest pose (${gait.widest}) fits its cell with the gap below, and no frame is drawn larger to fill its row.`;
+    `SIZE: one scale for every frame. At rest the character is as tall as the dummy in IMAGE 2, about ${c.size.map} px (more on a larger canvas). The widest pose (${gait.widest}) fits its narrow cell with the gap below; no frame is drawn larger to fill its row.`;
+  // The first two columns say what they are seen from: told only as "row 1's
+  // column 1 a moment later", they came from the side in all three sheets
+  // received (the GOBLIN's, the BAT's, the WOLF's).
   const restRow = (c, gait) => {
     const rest = { ...gait.rest, ...c.rest };
     return [
-      `ROW 4, seven separate pictures and NOT part of the movement: the character ${BODIES[c.body].rest}. Columns 3 to 7 are side views facing LEFT, the last three as it notices someone.`,
+      `ROW 4, seven separate pictures and NOT part of the movement: the character ${BODIES[c.body].rest}. THREE VIEWS: column 1 from the FRONT, column 2 from BEHIND, columns 3 to 7 from the side, facing LEFT, the last three as it notices someone.`,
       ...columns([
-        `row 1's column 1 a moment later, breathed out: ${rest.breath.replace(/^breathed out: /, "")}`,
-        "row 2's column 1 a moment later, breathed out likewise",
-        "row 3's column 1 a moment later, breathed out likewise",
+        `FROM THE FRONT, the face to the viewer: row 1's column 1, breathed out: ${rest.breath.replace(/^breathed out: /, "")}`,
+        "FROM BEHIND, no face: row 2's column 1, breathed out likewise",
+        "row 3's column 1, breathed out likewise",
         `row 3's column 1 once more: ${rest.blink}`,
         `notice: ${rest.notice}`,
         `alert: ${rest.alert}`,
@@ -480,7 +483,7 @@
         note: noteOf(
           c,
           "map",
-          `방향마다 한 칸이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸, 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
+          `방향마다 한 칸이던 맵 그림을 주인공 걷기처럼 앞·뒤·왼쪽 옆의 서 있는 한 칸과 이동 여섯 칸으로 늘린 배치입니다. 4행은 이동이 아니라 숨 내쉰 세 칸(앞·뒤·옆), 눈 감은 칸, 누군가를 알아채는 세 칸입니다. 받은 시트 세 장이 모두 4행의 앞모습·뒷모습 칸을 옆모습으로 그려 왔으니 거기부터 봅니다. 그림 1 은 지금 시트의 옆모습과 뒷모습을 크게 뽑은 것(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다. 오른쪽은 게임이 왼쪽을 뒤집습니다.`,
           gait.checkKo,
         ),
         ref: `${REFS}foe-${c.id}.png`,

@@ -256,7 +256,7 @@
         what: "the wings, the horns and the tail",
         front:
           "the head is low before the chest, both eyes seen, the two long horns in a V behind them; the belly plates run down the chest between the forelegs. A half-folded wing stands out on each side, both alike, its top joint as high as the roots of the horns; the tail is hidden behind the body.",
-        back: "the back of the head rises in the middle, the two horns in a V, short spikes down the neck and the back, no face. A half-folded wing stands out on each side, both alike; the tail leaves the rump and curls low to the RIGHT, its arrowhead up beside the hip, clear of both hind feet.",
+        back: "the back of the head rises in the middle, the two horns in a V, short spikes down the neck and the back, no face. A half-folded wing stands out on each side, both alike; the tail leaves the rump and curls low to the RIGHT, its arrowhead up beside the hip, clear of both hind feet. The forefeet show between them.",
         side: "the head is on the LEFT, both horns swept back to the RIGHT. The NEAR wing rises half folded from the shoulder, its top joint level with the horns, its points over the back, only an edge of the FAR one behind the neck; the tail runs out low to the RIGHT, its arrowhead curled up.",
       },
       blow: {

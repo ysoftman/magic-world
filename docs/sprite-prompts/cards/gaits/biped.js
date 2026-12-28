@@ -53,7 +53,7 @@
       },
       side: {
         title:
-          "ROW 3, side view, facing and walking LEFT in ALL SEVEN columns. The NEAR arm and leg are drawn whole over the body, the FAR ones behind it, a shade darker.",
+          "ROW 3, side view, facing and walking LEFT in ALL SEVEN columns. The NEAR arm and leg are drawn whole over the body, the FAR ones behind it, a shade darker. WRONG: the NEAR leg in front in column 5 too.",
         columns: [
           "standing: both feet flat under the body, the FAR one a little ahead so that both are seen; the arms hanging.",
           "step: the NEAR leg reaches forward to the LEFT, heel down, toes up; the FAR leg stretches back to the RIGHT on its toes, background between the feet. The FAR arm swings forward, the NEAR arm back.",

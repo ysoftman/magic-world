@@ -283,10 +283,42 @@ STUCK = {"wisp": (9, 500), "iceGolem": (7, 50), "fireImp": (3, 30)}
 KEY_HUE = {"flameDrake": 0.1, "elderNpc": 0.1}
 
 
+# The WOLF's `back` has its left foreleg out beside the rump, and its map sheet
+# came with a wolf upright on two legs in all of row 2, that leg an arm. What is
+# left of this line goes, (y, x) of the cut in sheet px down the edge of the
+# hind leg, the other forefoot beside its shin with it (the card has them
+# between the hind feet), and of a tuft under the mane (its rows, and how far it
+# reaches).
+FORELEG = [
+    *[(0, 0), (118, 0), (132, 30), (150, 36), (168, 38), (190, 41)],
+    *[(205, 46), (222, 49), (229, 57), (234, 65), (238, 67), (247, 67)],
+    *[(251, 65), (254, 63), (255, 45), (283, 45)],
+]
+TUFT = (126, 150, 20)
+
+
+def no_foreleg(back: np.ndarray) -> np.ndarray:
+    """The WOLF's back without it, the hind leg outlined where it was cut."""
+    ys, xs = np.mgrid[: back.shape[0], : back.shape[1]]
+    edge = np.array(FORELEG, float)
+    top, foot, reach = TUFT
+    kept = xs >= np.interp(ys, edge[:, 0], edge[:, 1])
+    kept &= ~((ys >= top) & (ys < foot) & (xs < reach))
+    out = np.where(kept[..., None], back, 0)
+    # as thick as its own outline, along the cut alone
+    lit = kept & (back[..., :3].max(axis=2) > 0.2) & (back[..., 3] > 0.9)
+    away = cv2.distanceTransform((~lit).astype(np.uint8), cv2.DIST_L2, 5)
+    line = (away <= 5) & (out[..., 3] < 0.5) & (ys >= top) & (xs >= reach) & (xs < 75)
+    out[line] = (0, 0, 0, 1)
+    return out
+
+
 def foe(pack: ModuleType, key: str) -> np.ndarray:
     """A foe standing seen from the side, and from behind."""
-    cuts = figures(pack, key, ["idle", "back"], STUCK.get(key))
-    return shown(cuts, FOES[key])
+    side, back = figures(pack, key, ["idle", "back"], STUCK.get(key))
+    if key == "wolf":
+        back = no_foreleg(back)
+    return shown([side, back], FOES[key])
 
 
 def largest(mask: np.ndarray) -> np.ndarray:

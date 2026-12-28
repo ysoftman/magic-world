@@ -239,7 +239,7 @@
         what: "the bushy tail, the ears and the mane",
         front:
           "the head is nearest and largest, low before the shoulders, the muzzle foreshortened, the nose at its end, a fang at each side of the mouth; the narrowed eyes are level, a pointed ear up at each side. The mane stands out round the head like a ruff, the chest fur hangs between the forelegs, the tail is hidden.",
-        back: "the tail starts in the middle of the rump and is held out to the RIGHT, its light tip outermost, clear of both hind legs. Beyond the rump the spiky mane covers the neck, the two ears on top of it.",
+        back: "the tail starts in the middle of the rump and is held out to the RIGHT, its light tip outermost, clear of both hind legs. The forefeet show between the hind feet. Beyond the rump the spiky mane covers the neck, the two ears on top of it.",
         side: "the muzzle points LEFT, the fangs over the lower lip, the NEAR eye under its brow, the FAR ear just ahead of the NEAR one. The mane runs from the ears to the shoulders, its points back to the RIGHT, the chest fur hangs before the forelegs; the tail is behind on the RIGHT, its light tip at the end, clear of the hind legs.",
       },
       rest: {
@@ -673,7 +673,7 @@
         what: "the crest, the claws and the curled tail",
         front:
           "the blunt head is nearest and largest, low before the shoulders, a narrow eye at each side, the wide toothy mouth across the snout, a point of the frill out behind each cheek. The crest stands up from the middle of the crown, the rest of it behind; the elbows of the forelegs stand out, the tail is hidden.",
-        back: "the crest runs up the middle of the back to the crown, a point of the frill at each side of the head. The thick tail starts in the middle of the rump, goes out to the RIGHT and curls up into its hook there, clear of both hind legs.",
+        back: "the crest runs up the middle of the back to the crown, a point of the frill at each side of the head. The thick tail starts in the middle of the rump, goes out to the RIGHT and curls up into its hook there, clear of both hind legs. The forefeet and the bent elbows show just outside the hind legs.",
         side: "the NEAR eye is seen, the long toothy mouth under it, the frill behind the jaw. The crest runs from the crown to the root of the tail, its points back to the RIGHT and smaller toward the tail. The tail is behind on the RIGHT and curls up into a hook, its tip turned back to the LEFT, clear of the hind legs.",
       },
       rest: {
