@@ -373,7 +373,7 @@
         },
         gait: "a shop girl's light, lively walk with short, clear steps",
         manner:
-          "Each shoe is set down lightly and lifted at once, the knees soft under the skirt; the arms swing freely from the puffed sleeves, the hands open, the head high.",
+          "Each shoe is set down lightly and lifted at once, the knees soft under the skirt; the arms swing freely from the puffed sleeves, the head high.",
         sway: "The hair and the dress's hem",
         kept: "the dress and the apron",
         skirt: "dress",

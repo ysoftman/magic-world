@@ -5,7 +5,7 @@ poses in words)."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 
 import cv2
@@ -73,7 +73,8 @@ class Cell:
     """One picture of the walk to dress: `view` "front", "back" or "side" (to
     the right), `lead` the picture's side of the leg that leads (1 the right;
     0 from the side). `eyes`: how each is, by its side of the picture (`eye`),
-    and `gaze`, how far they are turned (stand.py)."""
+    and `gaze`, how far they are turned (stand.py). `lifelike`: with a waist, a
+    face in outline and fingers (people_ways.py)."""
 
     d: Dummy
     view: str
@@ -81,6 +82,12 @@ class Cell:
     lead: int = 0
     eyes: tuple[str, str] = ("open", "open")
     gaze: Point = (0, 0)
+    # by its name alone: stand.py's Stance puts a field of its own after these
+    lifelike: bool = field(default=False, kw_only=True)
+
+    def waist(self, half: float) -> float:
+        """Half the width of what goes round the waist."""
+        return half * 0.85 if self.lifelike else half
 
     def up(self, points: list[Point]) -> list[Point]:
         """Points given from the hips, y down, brought to the feet line."""
@@ -174,12 +181,54 @@ class Person:
 BARE = Person()
 
 
-def from_side(d: Dummy, near: str, phase: str, lead: str, who: Person = BARE) -> None:
+def fist(
+    d: Dummy, arm: list[Point], r: float, ink: Colour, thumb: int, rim: float = 2.5
+) -> None:
+    """A hand loosely closed at the end of an arm (its elbow and hand), its
+    fingers on from there. `thumb`: the side of the picture it is on for an arm
+    that hangs (1 the right), 0 where it is hidden."""
+    (ax, ay), (x, y) = arm[-2:]
+    long = float(np.hypot(x - ax, y - ay))
+    u, v = (x - ax) / long, (y - ay) / long
+
+    def on(down: float, out: float) -> Point:
+        return x + r * (down * u + out * v), y + r * (down * v - out * u)
+
+    half = [(-0.95, 0.55), (-0.3, 0.86), (0.45, 0.92), (0.98, 0.62)]
+    edge = [*half, (1.06, 0.0), *((down, -out) for down, out in reversed(half))]
+    d.blob([on(*p) for p in edge], ink, rim)
+    for out in (-0.44, 0.0, 0.44):
+        d.stroke([on(1.04 - abs(out) * 0.2, out), on(0.3, out * 0.95)], 1.8)
+    if thumb:
+        ends = [on(-0.45, thumb * 0.7), on(0.3, thumb * 0.8)]
+        d.taper(ends, [0.6 * r, 0.5 * r], ink, 1.4)
+
+
+def grip(d: Dummy, hand: Point, r: float, ink: Colour, out: int) -> None:
+    """A hand closed round an upright thing: four fingers one over the other,
+    their knuckles to the `out` side of the picture."""
+    x, y = hand
+    half = [(0.55, -1.1), (0.95, -0.7), (1.0, 0.0), (0.92, 0.75), (0.5, 1.1)]
+    edge = [*half, *((-a, b) for a, b in reversed(half))]
+    d.blob([(x + r * a, y + r * b) for a, b in edge], ink, 2.5)
+    for low in (-0.55, 0.0, 0.55):
+        d.stroke([(x + out * r * a, y + r * low) for a in (0.95, -0.35)], 1.8)
+
+
+def from_side(
+    d: Dummy,
+    near: str,
+    phase: str,
+    lead: str,
+    who: Person = BARE,
+    *,
+    lifelike: bool = False,
+) -> None:
     """Seen from the side, walking to the right (the dummy's `way` mirrors
     it): `near` the side of its own toward the viewer, `lead` the leading."""
     hip = HIP[phase]
     far = "L" if near == "R" else "R"
-    c = Cell(d, "side", phase)
+    c = Cell(d, "side", phase, lifelike=lifelike)
 
     def leg(own: str) -> None:
         behind = int(own == far)
@@ -216,7 +265,12 @@ def from_side(d: Dummy, near: str, phase: str, lead: str, who: Person = BARE) ->
         who.sleeve(c, own, [shoulder, elbow, hand])
         if holds:
             who.thing(c, *who.grip_side)
-        d.oval(hand, 9.5, 9.5, LIMB[own][behind], 2.5)
+        if not lifelike:
+            d.oval(hand, 9.5, 9.5, LIMB[own][behind], 2.5)
+        elif holds:
+            grip(d, hand, 9.5, LIMB[own][behind], 1)
+        else:
+            fist(d, [elbow, hand], 9.5, LIMB[own][behind], 1)
         if not holds:
             who.glove(c, own, [shoulder, elbow, hand], 9.5)
 
@@ -234,13 +288,21 @@ def from_side(d: Dummy, near: str, phase: str, lead: str, who: Person = BARE) ->
         who.head(c)
 
 
-def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) -> None:
+def from_front(
+    d: Dummy,
+    back: bool,
+    phase: str,
+    lead: str,
+    who: Person = BARE,
+    *,
+    lifelike: bool = False,
+) -> None:
     """Seen from the front (its left limbs on the picture's right) or, with
     `back`, from behind (its left limbs on the picture's left)."""
     hip = HIP[phase]
     trail = "L" if lead == "R" else "R"
     side = {"L": -1 if back else 1, "R": 1 if back else -1}
-    c = Cell(d, "back" if back else "front", phase, side[lead])
+    c = Cell(d, "back" if back else "front", phase, side[lead], lifelike=lifelike)
 
     def leg(
         own: str, pose: tuple[Point, float, Point], behind: int, sole: bool
@@ -301,7 +363,13 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
             elbow, hand = (s * 36.0, elbow[1]), (s * x, y)
         d.limb([shoulder, elbow, hand], 14, LIMB[own][int(away)])
         who.sleeve(c, own, [shoulder, elbow, hand])
-        d.oval(hand, r, r, LIMB[own][int(away)], 2.5)
+        if lifelike:
+            # one that comes toward the viewer is seen from its knuckles, as if
+            # it hung
+            root = (hand[0] + s * 4, hand[1] - 9) if near else elbow
+            fist(d, [root, hand], r, LIMB[own][int(away)], 0 if back else -s)
+        else:
+            d.oval(hand, r, r, LIMB[own][int(away)], 2.5)
         who.glove(c, own, [shoulder, elbow, hand], r)
 
     def holding(at: Point, limb: bool) -> None:
@@ -315,7 +383,10 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
             who.sleeve(c, "R", points)
         if back or not limb:
             who.thing(c, hand[0], at[1])
-            d.oval(hand, 9.5, 9.5, ink, 2.5)
+            if lifelike:
+                grip(d, hand, 9.5, ink, s)
+            else:
+                d.oval(hand, 9.5, 9.5, ink, 2.5)
 
     if who.grip and back:
         holding(who.grip, True)
@@ -352,8 +423,13 @@ def from_front(d: Dummy, back: bool, phase: str, lead: str, who: Person = BARE) 
         for own in front:
             arm(own, swings[own])
         front = []
+    lifted = phase == "passing" and not back and not who.gown
+    if lifted and lifelike:
+        # the knee under what is worn over it, not a ball before it
+        x = side[trail] * 16
+        d.taper([(x, hip), (x, hip + 9)], [19, 21], LIMB[trail][0], 2.5)
     who.body(c)
-    if phase == "passing" and not back and not who.gown:
+    if lifted and not lifelike:
         d.oval((side[trail] * 16, hip + 8), 11, 11, LIMB[trail][0], 2.5)
     if not who.cloaked:
         who.head(c)
@@ -553,8 +629,18 @@ def eyes(c: Cell, y: float = -82, apart: float = 17) -> None:
 
 def profile(c: Cell, x: float = 12, y: float = -84, rx: float = 33, ry: float = 33):
     """A face from the side, its nose and its near eye."""
-    c.oval((x, y), rx, ry, HEAD)
-    c.oval((x + rx - 1, y + 9), 5, 4.5, HEAD)
+    if c.lifelike:
+        # the nose a small point in the outline, its slope from above
+        ring = [(a, 0.0) for a in np.arange(40, 331, 15)]
+        nose = [(-20, 0.2), (-6, 1.6), (9, 4.2), (17, 3.4), (24, 0.4)]
+        edge: list[Point] = []
+        for a, more in [*nose, *ring]:
+            t = np.radians(a)
+            edge.append((float(x + (rx + more) * np.cos(t)), float(y + ry * np.sin(t))))
+        c.blob(edge, HEAD)
+    else:
+        c.oval((x, y), rx, ry, HEAD)
+        c.oval((x + rx - 1, y + 9), 5, 4.5, HEAD)
     eye(c, (x + rx - 15, y + 2), 4.5, 9)
 
 
@@ -566,6 +652,16 @@ def cuff(c: Cell, arm: list[Point], colour: Colour, wide: float = 17) -> None:
 
 
 def torso(c: Cell, colour: Colour, low: float = 3) -> None:
+    if c.lifelike:
+        # round at the shoulders, in at the belt and out again over the hips
+        if c.view == "side":
+            front: list[Point] = [(8, -51), (20, -46), (23, -34), (19, -10), (22, low)]
+            back: list[Point] = [(-21, low), (-18, -10), (-22, -32), (-19, -46)]
+            c.blob([*front, *back, (-8, -51)], colour)
+            return
+        right = [(24, -51), (30, -44), (29, -30), (24, -10), (28, low)]
+        c.both([(0, -51), *right, (0, low + 1)], colour)
+        return
     half = [(-22, -50), (22, -50), (23, low), (-23, low)]
     if c.view != "side":
         half = [(-29, -50), (29, -50), (28, low), (-28, low)]
@@ -798,12 +894,14 @@ class Guard(Person):
     def body(self, c: Cell) -> None:
         torso(c, METAL)
         side = c.view == "side"
-        wide = 22 if side else 27
+        wide = c.waist(22 if side else 27)
         c.band([(-wide, -7), (wide, -7)], 6, WOOD)
         if c.view == "front":
             c.fold([(0, -48), (0, -12)])
             c.d.shape(c.up([(-6, -12), (6, -12), (6, -2), (-6, -2)]), PALE)
-        for x in (0,) if side else (-20, 20):
+        elif c.lifelike and not side:
+            c.fold([(0, -34), (0, -11)])
+        for x in (0,) if side else (-c.waist(20), c.waist(20)):
             at = c.up([(x - 12, -3), (x + 12, -3), (x + 14, 11), (x - 14, 11)])
             c.d.shape(at, METAL)
             c.fold([(x - 11, 5), (x + 11, 5)])
@@ -867,19 +965,13 @@ class Guard(Person):
                 + [(26, -130)],
                 METAL,
             )
-            c.blob(
-                [
-                    (4, -96),
-                    (30, -97),
-                    (44, -90),
-                    (45, -72),
-                    (36, -56),
-                    (18, -50),
-                    (6, -58),
-                ],
-                HEAD,
-            )
-            c.oval((45, -74), 5, 4.5, HEAD)
+            low: list[Point] = [(36, -56), (18, -50), (6, -58)]
+            if c.lifelike:
+                nose: list[Point] = [(43, -90), (45, -81), (49, -74), (45, -68)]
+                c.blob([(4, -96), (30, -97), *nose, *low], HEAD)
+            else:
+                c.blob([(4, -96), (30, -97), (44, -90), (45, -72), *low], HEAD)
+                c.oval((45, -74), 5, 4.5, HEAD)
             eye(c, (31, -80), 4.5, 9)
             c.blob(
                 [(4, -80), (4, -100), (42, -100), (40, -88), (28, -94), (16, -86)], HAIR
@@ -910,6 +1002,12 @@ class Guard(Person):
             c.fold([(-16, -35), (6, -35)])
             return
         for s in (-1, 1):
+            if c.lifelike and c.view == "back":
+                # on the shoulder's edge, clear of the plate of the back
+                edge = [(25, -50), (36, -50), (45, -42), (46, -32), (35, -31)]
+                c.blob([(s * x, y) for x, y in edge], METAL)
+                c.fold([(s * 33, -36), (s * 45, -37)])
+                continue
             c.oval((s * 31, -39), 12, 10, METAL)
             c.fold([(s * 21, -35), (s * 41, -35)])
 
@@ -954,8 +1052,9 @@ class Hunter(Person):
         torso(c, CLOTH)
         if c.view == "side":
             line = side_hem(c, -24, 24, 37)
-            side_skirt(c, [(21, -8)], [(-21, -8)], line, CLOTH)
-            c.band([(-21, -8), (21, -8)], 6, WOOD)
+            wide = c.waist(21)
+            side_skirt(c, [(wide, -8)], [(-wide, -8)], line, CLOTH)
+            c.band([(-wide, -8), (wide, -8)], 6, WOOD)
             return
         if c.view == "back":
             c.d.shape(c.up([(-27, -6), (27, -6), (29, 12), (-29, 12)]), CLOTH)
@@ -963,8 +1062,8 @@ class Hunter(Person):
             for x in (-20, 0, 20):
                 c.d.stroke([*c.up([(x * 0.7, -34)]), (x, -34)], 2)
             return
-        skirt(c, [(27, -8)], 29, 38, CLOTH)
-        c.band([(-26, -8), (26, -8)], 6, WOOD)
+        skirt(c, [(c.waist(27), -8)], 29, 38, CLOTH)
+        c.band([(-c.waist(26), -8), (c.waist(26), -8)], 6, WOOD)
         c.d.shape(c.up([(-6, -13), (6, -13), (6, -3), (-6, -3)]), PALE)
 
     def mantle(self, c: Cell) -> None:
@@ -1073,8 +1172,10 @@ class Gambler(Person):
     def body(self, c: Cell) -> None:
         torso(c, CLOTH)
         if c.view == "side":
-            side_skirt(c, [(21, -10)], [(-21, -10)], side_hem(c, -24, 24, 38), CLOTH)
-            c.band([(-20, -11), (22, -11)], 6, WOOD)
+            wide = c.waist(21)
+            line = side_hem(c, -24, 24, 38)
+            side_skirt(c, [(wide, -10)], [(-wide, -10)], line, CLOTH)
+            c.band([(1 - wide, -11), (wide + 1, -11)], 6, WOOD)
             line = [(-6.0, -28.0), (-20.0, -24.0), (-34.0, -26.0)]
             c.d.shape(
                 [*c.up([(-22, -50), (4, -50), (6, -20)]), *line, *c.up([(-28, -10)])],
@@ -1085,8 +1186,8 @@ class Gambler(Person):
             line = skirt(c, [(27, -50), (36, -28), (41, -4)], 47, 25, CLOTH_DARK)
             c.d.stroke([(x, y - 6) for x, y in line], 2)
             return
-        skirt(c, [(27, -10)], 30, 38, CLOTH)
-        c.band([(-24, -11), (24, -11)], 6, WOOD)
+        skirt(c, [(c.waist(27), -10)], 30, 38, CLOTH)
+        c.band([(-c.waist(24), -11), (c.waist(24), -11)], 6, WOOD)
         c.d.shape(c.up([(-6, -16), (6, -16), (6, -6), (-6, -6)]), PALE)
         # the coat's two sides, open over the legs
         for s in (-1, 1):
@@ -1189,12 +1290,14 @@ class Arena(Person):
             c.d.stroke([(x, y - 6) for x, y in line], 2)
             return
         if c.view == "side":
-            side_skirt(c, [(22, -8)], [(-21, -8)], side_hem(c, -24, 24, 37), CLOTH)
-            c.band([(-21, -9), (22, -9)], 6, WOOD)
+            front, behind = c.waist(22), -c.waist(21)
+            line = side_hem(c, -24, 24, 37)
+            side_skirt(c, [(front, -8)], [(behind, -8)], line, CLOTH)
+            c.band([(behind, -9), (front, -9)], 6, WOOD)
             return
-        skirt(c, [(27, -8)], 29, 38, CLOTH)
+        skirt(c, [(c.waist(27), -8)], 29, 38, CLOTH)
         c.fold([(0, -30), (0, 4)])
-        c.band([(-25, -9), (25, -9)], 6, WOOD)
+        c.band([(-c.waist(25), -9), (c.waist(25), -9)], 6, WOOD)
         c.d.shape(c.up([(-6, -14), (6, -14), (6, -4), (-6, -4)]), PALE)
 
     def mantle(self, c: Cell) -> None:
@@ -1296,18 +1399,22 @@ class Blacksmith(Person):
             line = side_hem(c, -24, 27, 32)
             edge = [p for p in line if p[0] > 4]
             c.d.shape(
-                [*c.up([(6, -40), (21, -42), (25, -14)]), *edge, *c.up([(2, -10)])],
+                [
+                    *c.up([(6, -40), (21, -42), (c.waist(25), -14)]),
+                    *edge,
+                    *c.up([(2, -10)]),
+                ],
                 WOOD,
             )
             c.band([(4, -38), (-2, -48)], 5, WOOD)
-            c.band([(3, -12), (-21, -12)], 4, WOOD)
+            c.band([(3, -12), (-c.waist(21), -12)], 4, WOOD)
             return
         if c.view == "back":
             c.band([(-20, -50), (12, -10)], 6, WOOD)
             c.band([(20, -50), (-12, -10)], 6, WOOD)
-            c.band([(-27, -8), (27, -8)], 5, WOOD)
+            c.band([(-c.waist(27), -8), (c.waist(27), -8)], 5, WOOD)
             return
-        line = skirt(c, [(22, -36), (26, -14)], 31, 32, WOOD)
+        line = skirt(c, [(22, -36), (c.waist(26), -14)], 31, 32, WOOD)
         c.d.stroke([(x, y - 5) for x, y in line], 1.6)
         for s in (-1, 1):
             c.band([(s * 20, -50), (s * 20, -36)], 5, WOOD)
@@ -1406,7 +1513,11 @@ class Blacksmith(Person):
             (bx + (ax - bx) * t / long, by + (ay - by) * t / long) for t in (r, r + 4)
         ]
         c.d.limb(at, 17, WOOD)
-        c.d.oval((bx, by), r + 1, r + 1, WOOD)
+        if c.lifelike:
+            thumb = {"front": 1 if bx < 0 else -1, "back": 0, "side": 1}[c.view]
+            fist(c.d, arm, r + 1, WOOD, thumb)
+        else:
+            c.d.oval((bx, by), r + 1, r + 1, WOOD)
 
     def thing(self, c: Cell, x: float, y: float) -> None:
         c.d.limb(c.up([(x, y + 50), (x, y - 34)]), 6.5, WOOD)
@@ -1450,11 +1561,13 @@ class Peddler(Person):
     def body(self, c: Cell) -> None:
         torso(c, CLOTH_DARK)
         if c.view == "side":
-            side_skirt(c, [(22, -6)], [(-21, -6)], side_hem(c, -26, 26, 37), CLOTH_DARK)
-            c.band([(-21, -8), (22, -8)], 6, WOOD)
+            front, behind = c.waist(22), -c.waist(21)
+            line = side_hem(c, -26, 26, 37)
+            side_skirt(c, [(front, -6)], [(behind, -6)], line, CLOTH_DARK)
+            c.band([(behind, -8), (front, -8)], 6, WOOD)
             return
-        skirt(c, [(27, -6)], 32, 38, CLOTH_DARK)
-        c.band([(-26, -8), (26, -8)], 6, WOOD)
+        skirt(c, [(c.waist(27), -6)], 32, 38, CLOTH_DARK)
+        c.band([(-c.waist(26), -8), (c.waist(26), -8)], 6, WOOD)
         if c.view == "front":
             c.d.shape(c.up([(-6, -13), (6, -13), (6, -3), (-6, -3)]), PALE)
             for s in (-1, 1):
@@ -1555,16 +1668,17 @@ class Farmer(Person):
         torso(c, CLOTH)
         if c.view == "side":
             line = side_hem(c, -28, 25, 37)
-            side_skirt(c, [(22, -8)], [(-22, -8)], line, CLOTH)
+            wide = c.waist(22)
+            side_skirt(c, [(wide, -8)], [(-wide, -8)], line, CLOTH)
             c.d.stroke([(x, y - 5) for x, y in line], 2, PALE)
-            c.band([(-22, -9), (22, -9)], 5, WOOD)
+            c.band([(-wide, -9), (wide, -9)], 5, WOOD)
             for y in (-40, -34):
                 c.fold([(12, y), (20, y + 5)])
                 c.fold([(20, y), (12, y + 5)])
             return
-        line = skirt(c, [(27, -8)], 33, 38, CLOTH)
+        line = skirt(c, [(c.waist(27), -8)], 33, 38, CLOTH)
         c.d.stroke([(x, y - 5) for x, y in line], 2, PALE)
-        c.band([(-26, -9), (26, -9)], 5, WOOD)
+        c.band([(-c.waist(26), -9), (c.waist(26), -9)], 5, WOOD)
         if c.view == "front":
             c.d.shape(c.up([(-5, -14), (5, -14), (5, -4), (-5, -4)]), PALE)
             c.band([(-16, -47), (0, -38), (16, -47)], 5, WOOD)
@@ -1739,7 +1853,12 @@ class Fisher(Person):
                 HAIR,
             )
             c.oval((-4, -76), 6, 8, HEAD)
-            c.blob([(26, -66), (38, -70), (50, -62), (46, -54), (30, -54)], PALE)
+            if c.lifelike:
+                # along the lip and down, not a ball before it
+                lip: list[Point] = [(45, -68), (48, -62), (43, -55), (31, -49)]
+                c.blob([(22, -50), (29, -62), (37, -69), *lip], PALE)
+            else:
+                c.blob([(26, -66), (38, -70), (50, -62), (46, -54), (30, -54)], PALE)
         self.hat(c)
 
     def hat(self, c: Cell) -> None:

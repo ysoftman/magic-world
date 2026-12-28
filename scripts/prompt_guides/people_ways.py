@@ -4,7 +4,9 @@ cells, and IMAGE 1 of a villager's, its design seen that way alone.
 
 A card's words and these cells are the same eight (people-ways.js VIEWS and
 `goes`, the poses walk.js LEGS), so change them together. The dummy is drawn here
-at that size and not enlarged from the 7 x 4 guide, so its lines stay as thin."""
+at that size and not enlarged from the 7 x 4 guide, so its lines stay as thin.
+It is drawn `lifelike` here alone: the first sheets that came (2026-12-29) took
+its looks with its poses, a nose and hands like balls and a body like a box."""
 
 from __future__ import annotations
 
@@ -50,9 +52,9 @@ def way_guide(who: str, way: str) -> np.ndarray:
             ground = HIGH / ROWS * (row + 1) - UNDER
             d = Dummy(canvas, x, ground, turn, SCALE)
             if way == "side":
-                from_side(d, near, phase, lead, person)
+                from_side(d, near, phase, lead, person, lifelike=True)
             else:
-                from_front(d, way == "back", phase, lead, person)
+                from_front(d, way == "back", phase, lead, person, lifelike=True)
     out = cv2.resize(canvas, (WIDE, HIGH), interpolation=cv2.INTER_AREA)
     report(out, f"way-{who}-{way}")
     return out
