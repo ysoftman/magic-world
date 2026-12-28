@@ -723,10 +723,17 @@ export function bakeBattleFx(scene: Phaser.Scene): void {
 // frames are split over several now.
 const BAKE_BUDGET_MS = 8;
 
+interface Baker {
+  /** goes on for about `ms`, a piece at least; true once it is all in */
+  step: (ms: number) => boolean;
+  /** given up on */
+  drop: () => void;
+}
 interface Waiting {
-  key: string;
-  sheet: PixelSheet;
-  done?: (key: string) => void;
+  /** the texture it bakes, looked for before it starts; none for a work's (warmWork) */
+  key?: string;
+  baker: () => Baker;
+  done?: () => void;
 }
 // a scene's one queue, so two callers share its budget instead of each taking one
 const queues = new WeakMap<Phaser.Scene, Waiting[]>();
@@ -748,8 +755,29 @@ export function warmSheets(scene: Phaser.Scene, sheets: Record<string, PixelShee
   const fresh: Waiting[] = [];
   for (const [key, sheet] of Object.entries(sheets)) {
     if (scene.textures.exists(key)) done?.(key);
-    else fresh.push({ key, sheet, done });
+    else fresh.push({ key, baker: () => sheetBaker(scene, key, sheet), done: () => done?.(key) });
   }
+  enqueue(scene, fresh);
+}
+
+/**
+ * Does `work` in the same queue as `scene`'s sheets (warmSheets), as many of
+ * its pieces a frame as fit in the budget, and `done` once it is through:
+ * the battle's cuts bent out of its fighters' pictures (sheets.ts bakeCuts),
+ * a piece one of them, 1-3ms. Left where it is should the scene shut down.
+ */
+export function warmWork(scene: Phaser.Scene, work: Iterator<void>, done: () => void): void {
+  const step = (ms: number): boolean => {
+    const end = performance.now() + ms;
+    do {
+      if (work.next().done) return true;
+    } while (performance.now() < end);
+    return false;
+  };
+  enqueue(scene, [{ baker: () => ({ step, drop: () => {} }), done }]);
+}
+
+function enqueue(scene: Phaser.Scene, fresh: Waiting[]): void {
   const queued = queues.get(scene);
   if (queued) {
     queued.push(...fresh);
@@ -758,7 +786,7 @@ export function warmSheets(scene: Phaser.Scene, sheets: Record<string, PixelShee
   if (!fresh.length) return;
   const waiting = fresh;
   queues.set(scene, waiting);
-  let baking: { item: Waiting; baker: ReturnType<typeof sheetBaker> } | undefined;
+  let baking: { item: Waiting; baker: Baker } | undefined;
   const step = (): void => {
     const end = performance.now() + BAKE_BUDGET_MS;
     while (!baking) {
@@ -767,12 +795,12 @@ export function warmSheets(scene: Phaser.Scene, sheets: Record<string, PixelShee
         stop();
         return;
       }
-      if (scene.textures.exists(item.key)) item.done?.(item.key);
-      else baking = { item, baker: sheetBaker(scene, item.key, item.sheet) };
+      if (item.key && scene.textures.exists(item.key)) item.done?.();
+      else baking = { item, baker: item.baker() };
     }
     if (!baking.baker.step(end - performance.now())) return;
-    baking.item.done?.(baking.item.key);
-    // the next sheet starts next frame, its texture too
+    baking.item.done?.();
+    // the next one starts next frame, its texture too
     baking = undefined;
   };
   const leave = (): void => {

@@ -194,7 +194,9 @@ export function petPoses(scene: Phaser.Scene, kind: string, stands: string): Pet
   const { realWidth, realHeight } = textures.getFrame(stands);
   if (realWidth !== map.cell[0] || realHeight !== map.cell[1]) return null;
   const cell = petCell(kind, battle, map);
-  const blow = petCells(kind, (pose) => textures.exists(poseTexture(kind, pose)));
+  // its species' cuts, bent anew for a battle (sheets.ts bakeCuts), are in as
+  // a companion's once and for good
+  const blow = petCells(kind, (pose) => textures.exists(poseTexture(kind, pose)) || textures.exists(`${kind}@pet-${pose}`));
   const bake = (pose: FoePose): string | null => {
     const key = `${kind}@pet-${pose}`;
     if (textures.exists(key)) return key;

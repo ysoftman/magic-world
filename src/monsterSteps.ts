@@ -489,8 +489,8 @@ function over(from: Uint8ClampedArray, i: number, to: Uint8ClampedArray, o: numb
 // that lay in the next one's box
 const SCRAP_PX = 14;
 
-// Clears the pieces of `out` under SCRAP_PX, corners joining
-function sweep({ data, w, h }: Texels): void {
+/** Clears the pieces of a picture under SCRAP_PX, corners joining. */
+export function sweep({ data, w, h }: Texels): void {
   const seen = new Uint8Array(w * h);
   for (let start = 0; start < w * h; start++) {
     if (seen[start] || !data[start * 4 + 3]) continue;

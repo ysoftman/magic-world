@@ -26,7 +26,9 @@ import waspUrl from "./assets/sheets/wasp.png";
 import wispUrl from "./assets/sheets/wisp.png";
 import wolfUrl from "./assets/sheets/wolf.png";
 import yetiUrl from "./assets/sheets/yeti.png";
-import { SHEET_POSES } from "./foePoses";
+import { beaten, beatsOf, cutOf, cutsOf, HERO_CUTS, type Stance } from "./battleBends";
+import { type FoePose, poseBody, poseTexture, SHEET_POSES } from "./foePoses";
+import type { Texels } from "./monsterSteps";
 import { ART_PX, readableCanvas, texelsOf } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
@@ -399,6 +401,8 @@ export function fieldHeroWalk(way: WalkWay): { frames: string[]; rate: number } 
  */
 export function bakeHeroSheets(scene: Phaser.Scene): void {
   bakeFieldHero(scene);
+  // its cuts bent anew in this look by the next battle
+  forget(scene, SHEET_HERO);
   for (const name of SHEETS.hero?.frames ?? []) {
     if (name === HERO_REST) putFighter(scene, "hero", name, `${SHEET_HERO}@hd`, SHEET_HERO);
     else putFighter(scene, "hero", name, `${SHEET_HERO}@hd-${name}`, `${SHEET_HERO}@body-${name}`);
@@ -430,4 +434,77 @@ export const heroSheetOn = (scene: Phaser.Scene): boolean => scene.textures.exis
 export function heroFrame(scene: Phaser.Scene, name: string): string {
   const key = `${SHEET_HERO}@hd-${name}`;
   return scene.textures.exists(key) ? key : `${SHEET_HERO}@hd`;
+}
+
+// ---- the cuts no sheet draws (battleBends.ts)
+
+// the textures bakeCuts made, by whose they are
+const cuts = new Map<string, Set<string>>();
+
+/**
+ * The battle pictures of `who` (a foe's sheet, or SHEET_HERO) that its sheet
+ * does not draw, bent out of those it does: a texture and its body each,
+ * under the keys a sheet's own would have, so whoever asks for a pose finds
+ * them there. A step each, for a warm to spread (fx.ts warmWork). Kept till
+ * dropCuts; none twice.
+ */
+export function* bakeCuts(scene: Phaser.Scene, who: string): Generator<void> {
+  const { textures } = scene;
+  const hero = who === SHEET_HERO;
+  const sheet = SHEETS[hero ? "hero" : who];
+  if (!sheet || !(hero ? heroSheetOn(scene) : sheetBody(who))) return;
+  const rest = hero ? HERO_REST : FOE_REST;
+  const keyOf = (name: string): string => (name === rest ? `${who}@hd` : poseTexture(who, name));
+  const own = cuts.get(who) ?? new Set<string>();
+  cuts.set(who, own);
+  const beats = hero ? [] : beatsOf(who);
+  // a picture to bend by its name, the sheet's or a beat's: never a cut of a cut
+  const read = new Map<string, Texels | null>();
+  const drawn = (name: string): Texels | null => {
+    if (read.has(name)) return read.get(name) ?? null;
+    const there = (sheet.frames.includes(name) || beats.includes(name as FoePose)) && textures.exists(keyOf(name));
+    const from = there ? (textures.get(keyOf(name)).getSourceImage() as HTMLCanvasElement) : null;
+    const data = from && texelsOf(from, 0, 0, from.width, from.height);
+    const picture = from && data ? { data, w: from.width, h: from.height } : null;
+    read.set(name, picture);
+    return picture;
+  };
+  const stances = new Map<string, Stance>();
+  const idle = drawn(rest);
+  if (!idle) return;
+  const recipes: (readonly [string, () => Texels | null])[] = [
+    ...beats.map((pose) => [pose, () => beaten(who, pose, idle)] as const),
+    ...Object.entries(hero ? HERO_CUTS : cutsOf(who)).map(
+      ([name, cut]) => [name, () => cutOf(cut, who, drawn, sheet.foot, stances)] as const,
+    ),
+  ];
+  for (const [name, bent] of recipes) {
+    const key = keyOf(name);
+    if (sheet.frames.includes(name) || textures.exists(key)) continue;
+    const cut = bent();
+    if (!cut) continue;
+    const canvas = readableCanvas(cut.w, cut.h);
+    canvas.getContext("2d")?.putImageData(new ImageData(cut.data as Uint8ClampedArray<ArrayBuffer>, cut.w, cut.h), 0, 0);
+    const body = poseBody(who, name);
+    put(scene, key, canvas, SHEET_RES);
+    put(scene, body, bodyOf(canvas));
+    own.add(key).add(body);
+    yield;
+  }
+}
+
+/** Whether `who`'s sheet itself draws `pose` (none of it bent). */
+export const sheetDraws = (who: string, pose: FoePose): boolean => !!SHEETS[who]?.frames.includes(pose);
+
+/** The cuts of every fighter but `keep`'s let go, about 2MB each: a battle's start, of the last one's (none is on the screen between). */
+export function dropCuts(scene: Phaser.Scene, keep: readonly string[]): void {
+  for (const who of [...cuts.keys()]) if (!keep.includes(who)) forget(scene, who);
+}
+
+function forget(scene: Phaser.Scene, who: string): void {
+  for (const key of cuts.get(who) ?? []) {
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+    made.delete(key);
+  }
+  cuts.delete(who);
 }

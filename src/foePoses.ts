@@ -47,6 +47,11 @@
 // - (hurt) flung (reel) steady: thrown furthest, and nearly upright;
 // - blink: its plain picture with its eyes shut.
 // Each only where it has it: `cellsOf` gives a missing one's time to the next.
+//
+// What neither sheet draws of the two (but the blink) is bent out of what they
+// do, over the battle's first second (battleBends.ts, sheets.ts bakeCuts): a
+// species of the first layout moves in all of them too, and a sheet that
+// comes later takes their place cell by cell.
 
 export type FoePose =
   | "idle"
@@ -228,7 +233,10 @@ export const cellAt = <T>(cells: readonly (readonly [till: number, cell: T])[], 
   (cells.find(([till]) => p < till) ?? cells[cells.length - 1])[1];
 
 /** Those of `cells` that are drawn (`has`), a missing one's time the next one's, the last one's the one before. Never none: `cells` as they are, then. */
-export function cellsOf(cells: Cells, has: (pose: FoePose) => boolean): Cells {
+export function cellsOf<T>(
+  cells: readonly (readonly [till: number, pose: T])[],
+  has: (pose: T) => boolean,
+): readonly (readonly [till: number, pose: T])[] {
   const drawn = cells.filter(([, pose]) => has(pose));
   if (drawn.length === 0) return cells;
   return drawn.map(([till, pose], i) => [i === drawn.length - 1 ? cells[cells.length - 1][0] : till, pose]);
@@ -250,6 +258,18 @@ export interface BlowCells {
   readonly home: Cells | null;
 }
 
+const WIND_UP: Cells = [
+  [0.4, "draw"],
+  [0.75, "charge"],
+  [1, "coil"],
+];
+
+/** `cue` of one already wound up in `at` (a CHG's strike): not drawn back anew. */
+export function woundUp(cue: Cells, at: FoePose): Cells {
+  const on = cue.filter(([, pose]) => pose !== "draw");
+  return on.length > 0 ? on : [[1, at]];
+}
+
 /**
  * blowPoses in cells: each beat's pose, with the drawings that go between
  * where the species has them (BETWEEN_POSES). Shares of the beat's time: the
@@ -261,14 +281,9 @@ export function blowCells(kind: string, has: (pose: FoePose) => boolean = () => 
   if (dash !== "lunge") return { cue: cue && [[1, cue]], dash: [[1, dash]], contact, home: home && [[RECOVER_SHARE, home]] };
   const settles = has("settle");
   return {
-    cue: cellsOf(
-      [
-        [0.4, "draw"],
-        [0.75, "charge"],
-        [1, "coil"],
-      ],
-      has,
-    ),
+    // one whose wind-up is its CHG's word (a "dash" blow) only sets off for
+    // it here: at the wind-up itself, every blow would read as a CHG's
+    cue: POSED_FOES[kind]?.blow || !has("draw") ? cellsOf(WIND_UP, has) : [[1, "draw"]],
     dash: cellsOf(
       [
         [0.35, "push"],
@@ -306,9 +321,9 @@ export function flashCell(flash: FoePose, p: number, has: (pose: FoePose) => boo
   return flash;
 }
 
-/** A foe about to strike (its tell, battleIdle foeTell), `ms` since it got set on the hero for it: bouncing on its toes. */
-export const readyCell = (ms: number, has: (pose: FoePose) => boolean): FoePose =>
-  has("ready2") && Math.floor(ms / READY_MS) % 2 === 1 ? "ready2" : "ready";
+/** A foe about to strike (its tell, battleIdle foeTell), `ms` since it got set on the hero for it: bouncing on its toes, `each` ms a cell (a flier's, its wings': beatOf). */
+export const readyCell = (ms: number, has: (pose: FoePose) => boolean, each = READY_MS): FoePose =>
+  has("ready2") && Math.floor(ms / each) % 2 === 1 ? "ready2" : "ready";
 const READY_MS = 210;
 
 /** How far through its breath out after a blow a foe gathered (gather) starts to stand up. */
@@ -325,8 +340,7 @@ export const FOE_BLINK_GAP_MS: readonly [number, number] = [2500, 6000];
  * companion has none.
  */
 export function petCells(kind: string, has: (pose: FoePose) => boolean): BlowCells & { readonly cue: Cells } {
-  const blow = blowCells(kind, has);
-  return { ...blow, cue: blow.cue ?? [[1, "charge"]] };
+  return { ...blowCells(kind, has), cue: cellsOf(WIND_UP, has) };
 }
 
 /**
@@ -376,11 +390,11 @@ export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>(["push", "lunge
 const HD_POSE = "@hd-";
 const BODY_POSE = "@body-";
 
-/** The battle texture of `base`'s `pose`. */
-export const poseTexture = (base: string, pose: FoePose): string => `${base}${HD_POSE}${pose}`;
+/** The battle texture of `base`'s `pose` (a FoePose, or the sheet hero's frame). */
+export const poseTexture = (base: string, pose: string): string => `${base}${HD_POSE}${pose}`;
 
 /** ...and the grid its body is read from. */
-export const poseBody = (base: string, pose: FoePose): string => `${base}${BODY_POSE}${pose}`;
+export const poseBody = (base: string, pose: string): string => `${base}${BODY_POSE}${pose}`;
 
 /** The body grid of a pose's battle texture ("<base>@hd-<pose>"), or null for any other key. */
 export function poseSourceOf(key: string): string | null {
@@ -478,9 +492,20 @@ export function breathOf(tall: (pose: FoePose) => number): Breath {
   return [[1 / 6, "idle2"], ...rise, [2 / 3, "idle"], [5 / 6, "idle1"], [1, "idle2"]];
 }
 
+/**
+ * The four cells of one that beats by itself where it stands, its wings or
+ * its flame (battleBends.ts BEATS), a quarter of a beat each, over time and
+ * not the bob: up, level, down, level, or a 4x3 sheet's own four in a row
+ * (`drawn`).
+ */
+export const beatOf = (drawn: boolean): Breath =>
+  (drawn ? (["idle", "idle1", "idle2", "idle3"] as const) : (["idle3", "idle", "idle1", "idle"] as const)).map((pose, i) => [
+    (i + 1) / 4,
+    pose,
+  ]);
+
 /** The cell of `breath` at `p` of it (0..1, and round again). */
-export const breathAt = (breath: Breath, p: number): FoePose =>
-  (breath.find(([till]) => p - Math.floor(p) < till) ?? breath[breath.length - 1])[1];
+export const breathAt = <T>(breath: readonly (readonly [till: number, cell: T])[], p: number): T => cellAt(breath, p - Math.floor(p));
 
 /**
  * The cell of its breath a foe wears, `worn` what it wears now, `now` the
@@ -489,7 +514,7 @@ export const breathAt = (breath: Breath, p: number): FoePose =>
  * way home, a sheet gone), the one it is about to turn to at once, kept till
  * the breath is there, so none shows for a frame or two between two others.
  */
-export const breathWorn = (worn: FoePose | null, now: FoePose, soon: FoePose): FoePose => (worn === now || worn === soon ? worn : soon);
+export const breathWorn = <T>(worn: T | null, now: T, soon: T): T => (worn !== null && (worn === now || worn === soon) ? worn : soon);
 
 /**
  * The pose a foe wears now, the first of its action's, a moment's, the

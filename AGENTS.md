@@ -967,6 +967,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `createWalkAnimations`·`heroIdleTexture`·`setHeroBody`, 발은 칸 가운데에서 30px 아래). 12fps 는 두 걸음 0.5초로 예전 4걸음
   8fps 와 같은 보폭 시간이다(8fps 면 0.75초에 180px 를 가 발이 미끄러졌다). 걷기 시트의 영역 지도가 있으면
   그것을 쓰고, 없으면 `heroField` 로 돈다(`sheetLooks.ts` 의 `setWalkDressed`).
+- 주인공 전투의 사이 컷 열(`battleBends.ts` 의 `HERO_CUTS`)은 "적 자세" 절의 휜 컷과 같은 방법이다. 박자마다 칸의 줄을
+  `heroPlay(칸, ms)` 로 틀고(`HERO_WIND_UP`·`HERO_HOME`), 쉴 때의 숨(`HERO_BREATH`)은 `syncHero` 가 고른다. 새 자세를 넣을 때
+  `setTexture` 를 직접 부르지 않는다: 다음 프레임에 `syncHero` 가 되돌린다. 쉬는 그림은 `HERO_REST_WAIT_MS` 뒤에 입는다(피격에서
+  돌아오자마자 제 차례가 오면 한 프레임 끼었다).
 - 걷기 시트 `hero-walk.png` 는 받은 세 장(`hero-walk-1.png`·`-2.png`·`-3.png`, 원본 그대로)에서 칸을 골라 `scripts/hero-walk-sheet.py`
   가 조립한 것이다(사용자 요청, 2026-12-27). 세 장 모두 첫 줄 뒤쪽 칸이 뒷모습으로 왔고 앞 칸들은 같은 발이라 한 장으로는 걸음이
   안 된다. 칸은 그 스크립트의 `PICKS` 표에 있다: 아래는 한 걸음의 세 칸과 그 칸의 목 아래를 뒤집은 세 칸, 위는 두 걸음 다 그려진
@@ -1252,18 +1256,35 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     다. 피격은 `hurt` 뒤 `reel` 이다. `gather` 는 제 행동이 무대를 넘긴 뒤 숨 고르기에만 쓴다(연타 사이의 웅크림은 다음 PARRY
     큐로 읽힌다).
   - 숨 네 칸은 `idleBob` 의 위상으로 고른다(`breathOf`·`breathWorn`). `idle3` 가 `idle` 과 같은 키로 오면 오를 때 `idle1` 을
-    거친다(GOBLIN 은 한 프레임에 10px 튀었다). 나는 종·불꽃·젤리의 네 칸은 숨이 아니니 시트를 받으면 박자를 따로 정한다.
+    거친다(GOBLIN 은 한 프레임에 10px 튀었다). 나는 종·불꽃은 숨이 아니라 날갯짓이다(`beatOf`, 아래). 젤리는 시트를 받으면
+    박자를 본다.
   - 접촉 자리는 칸 폭으로 정해진다(`enemyLunge` 의 `targetX`). 새 시트는 칸 폭과 `attack` 이 뻗는 길이를 같이 본다.
   - 둘째 전투 시트(`<지금 이름>-motion.png`, 아직 받은 것은 없다)의 사이 컷 열둘(`BETWEEN_POSES`)은 그 사이에 끼운다. 자세
     하나를 쥐던 박자를 칸의 줄로 나누고(`Cells`, `cellAt` 이 진행률로 고른다) 박자의 길이와 PARRY 큐는 그대로다: 큐 `draw charge
     coil`, 돌진 `push lunge swing`, 접촉은 `attack` 하나, 귀가 `follow recover settle`(`blowCells`). 빠진 칸의 시간은 다음 칸이
-    받으니(`cellsOf`) 몇 칸이 틀리게 와도, 시트가 없어도 예전 자세대로 돈다.
+    받으니(`cellsOf`) 컷이 아직 안 구워졌어도 있는 자세로 돈다.
   - 나머지는 피격 `hurt flung reel steady`(`flashCell`), CHG 예고 동안 `charge`·`coil` 번갈기(`windUpCell`), 숨을 고르고 일어나는
     `uncurl`, 게이지가 거의 찬 뒤 `ready`·`ready2`(`readyCell`, `getsSet`), `idle` 칸에서만 감는 `blink` 다. 자세를 고르는 것은
     그대로 `poseNow` 이고 이 함수들은 보이는 칸만 바꾼다. 숨 칸은 늘리지 않는다(생성기가 1px 차이를 못 그린다).
+- 시트에 없는 칸은 있는 그림을 휘어 만든다(`src/battleBends.ts`, 사용자 요청, 2026-12-28: 자세 하나를 150~400ms 쥐다 다음 그림으로
+  튀었다). `blink` 말고 모든 칸이 23종에 다 있고, 시트가 그 칸을 그려 오면 그것이 먼저다(칸마다).
+  - 두 그림을 섞지 않는다(겹쳐 비친다). 한 그림을 다른 그림이 선 자리·기울기·키(`stanceOf`)로 일부(`t`) 옮긴 것이라 종마다 적은
+    수치가 없고, 시트를 다시 묶어도 고칠 좌표가 없다. 예외는 날개 다각형과 불꽃의 `BEATS` 로, 전투 칸의 px 라 그 종의 전투
+    시트를 다시 묶으면 다시 읽는다.
+  - `coil` 은 `charge` 보다 키가 커지지 않는다(`low`: 치켜든 곤봉이 적 창 y 202 에 닿는다). 휜 그림은 칸 밖으로 잘리지 않게
+    옮기는 양을 줄인다(`kept`).
+  - `"dash"` 종(KING SLIME·FLAME DRAKE)은 `charge` 가 CHG 예고의 뜻이라 PARRY 큐에 `draw` 만 쓴다. 이미 웅크린 채 나가는 강타는
+    `woundUp` 이 그 자세에서 잇는다. 동료는 늘 `draw charge coil` 이다.
+  - 나는 종과 불꽃(`beatsOf`)은 네 칸이 숨이 아니라 날갯짓이라 `PACES` 의 ms 로 시간에 따라 돌고(`Foe.beatMs`, `beatOf`) 서 있거나
+    제 차례를 기다릴 때도 멈추지 않는다. `gather`·`uncurl` 은 없다(행동 뒤에는 예전처럼 눌렸다 편다).
+  - 굽기는 전투의 warm 큐에서 한다(`warmCuts` → `warmWork(this, bakeCuts(...))`, 한 종에 약 스무 칸·칸마다 1~3ms). 다 될 때까지는
+    시트의 자세로 돌고 끝나면 `readPoses` 가 다시 읽는다. 종마다 약 2MB 라 다음 전투의 create 가 그 전투에 없는 종의 것을
+    지운다(`dropCuts`). 외형을 바꾸면 주인공의 것도 지운다. 동료의 작은 사본(`<키>@pet-<자세>`)은 세션 동안 남는다.
+  - 새 종은 `POSED_FOES` 한 줄이면 컷이 생긴다. 무거운 종·젤리는 `HEAVY`·`JELLIES` 에, 날개나 불꽃은 `BEATS` 에 넣는다.
+    `tests/unit/battleBends` 가 모든 종의 시트로 빠진 칸·잘린 그림·`coil` 의 키를 본다.
 - 전투의 동료는 맵 그림이고, 맵 시트에 걷기가 있는 종은 `<키>-side` 를 쓴다(`petPicture`, 새 맵 시트의 `idle` 은 정면). 일격은
   23종 모두 `<키>@pet-<자세>` 로 친다(`battleHd.ts` 의 `petPoses`: 전투 자세를 맵 그림의 크기와 발 줄로 줄여 굽는다). 뒤로 뺄
-  때는 어느 종이든 `charge` 이고(동료는 CHG 가 없다), 그 뒤는 적의 `blowCells` 를 따른다(`petCells`).
+  때는 어느 종이든 `draw charge coil` 이고(동료는 CHG 가 없다), 그 뒤는 적의 `blowCells` 를 따른다(`petCells`).
 - 동료 자세의 배율은 절반이고 TROLL KING 만 37/64 다(`foePoses.ts` 의 `PET_SCALE`, 전투 시트만 20/37 로 묶여서). 패커의 전투·맵
   배율을 종마다 다르게 바꾸면 이 표도 고친다. 전투나 맵 시트가 안 불린 종은 맵 그림 하나로 돌진한다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
@@ -1294,7 +1315,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 타이틀: `warmBattleFx(scene, after)` 가 `PIXEL_SHEETS` 와 `after`(`CRITTER_SHEETS`)를 넣고, 전투가 먼저 시작되면 남은 것은
   전투 큐로 간다(`bakeBattleFx`). 이어서 `warmBattleWeather` 가 날씨 field 를 한 프레임에 한 장, `BUSY_MS` 넘게 일한 프레임은
   건너뛰며 굽다가 게임이 시작되면 멈춘다.
-- 전투: create 의 `warmStatuses` 가 그 판에 나올 수 있는 것만 고른다. 순서는 처치 → 보스 기술 → 상태 → `lastSkill` → 동료 →
+- 시트가 아닌 일(전투의 휜 컷)은 `warmWork(scene, 조각마다 yield 하는 iterator, done)` 로 같은 큐에 넣는다.
+- 전투: create 의 `warmStatuses` 가 그 판에 나올 수 있는 것만 고른다. 순서는 처치 → 휜 컷 → 보스 기술 → 상태 → `lastSkill` → 동료 →
   나머지 기술(learnLevel 높은 것부터)이고, soul-rise 는 HP 가 `SOUL_WARM_HP` 이하면 기술 앞, 아니면 뒤다. 처치를 뒤에 두면
   첫 턴 처치가 그 자리에서 구워져 멈췄다. 기술·보스 시트는 세션 내내 남는다.
 - 필드: `warmMoves`(sceneCommon)가 `MOVES_WARM_MS` 뒤 배운 기술 시트를 같은 순서로 넣는다.

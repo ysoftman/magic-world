@@ -5,6 +5,7 @@ import {
   atRest,
   BETWEEN_POSES,
   BREATH_AHEAD_MS,
+  beatOf,
   blowCells,
   blowPoses,
   breathAt,
@@ -33,6 +34,7 @@ import {
   SHEET_POSES,
   type SheetCell,
   windUpCell,
+  woundUp,
 } from "../../../src/foePoses";
 
 const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
@@ -305,6 +307,36 @@ describe("blowCells", () => {
       [0.15, "follow"],
       [RECOVER_SHARE, "recover"],
     ]);
+  });
+});
+
+describe("a wind-up", () => {
+  test("a foe whose wind-up is its CHG's word only sets off for it", () => {
+    for (const kind of ["king", "flameDrake"]) {
+      expect(blowCells(kind, every).cue).toEqual([[1, "draw"]]);
+      // ...a companion, which has no CHG, goes all the way
+      expect(petCells(kind, every).cue.map(([, pose]) => pose)).toEqual(["draw", "charge", "coil"]);
+    }
+    expect(blowCells("orc", every).cue?.map(([, pose]) => pose)).toEqual(["draw", "charge", "coil"]);
+  });
+
+  test("one already wound up is not drawn back anew", () => {
+    const cue = blowCells("troll", every).cue as Cells;
+    expect(woundUp(cue, "charge").map(([, pose]) => pose)).toEqual(["charge", "coil"]);
+    // nothing but the draw to go through: it stays as it is
+    expect(woundUp([[1, "draw"]], "coil")).toEqual([[1, "coil"]]);
+  });
+});
+
+describe("the beat of one that beats by itself", () => {
+  test("up, level, down, level; a sheet's own four in a row", () => {
+    const cells = (drawn: boolean): FoePose[] => [0.1, 0.35, 0.6, 0.85, 1.1].map((p) => breathAt(beatOf(drawn), p));
+    expect(cells(false)).toEqual(["idle3", "idle", "idle1", "idle", "idle3"]);
+    expect(cells(true)).toEqual(["idle", "idle1", "idle2", "idle3", "idle"]);
+  });
+
+  test("set on the hero it changes with its wings", () => {
+    expect([0, 99, 100, 199, 200].map((ms) => readyCell(ms, every, 100))).toEqual(["ready", "ready", "ready2", "ready2", "ready"]);
   });
 });
 
