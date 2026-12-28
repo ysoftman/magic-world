@@ -48,10 +48,16 @@
 // - blink: its plain picture with its eyes shut.
 // Each only where it has it: `cellsOf` gives a missing one's time to the next.
 //
-// What neither sheet draws of the two (but the blink) is bent out of what they
-// do, over the battle's first second (battleBends.ts, sheets.ts bakeCuts): a
-// species of the first layout moves in all of them too, and a sheet that
-// comes later takes their place cell by cell.
+// What neither sheet draws of the two is put together out of the parts of what
+// they do (scripts/battle-cuts.py, sheets.ts bakeCuts) or, without that
+// picture, bent (battleBends.ts): a species of the first layout moves in all of
+// them too, and a sheet that comes later takes their place cell by cell.
+//
+// FINE_POSES go half way once more, between two of all those, and come with
+// the put-together ones alone. Standing there was where one picture held
+// longest (a breath's cell 600-900ms, a wind-up's 700, seven changes a second
+// on screen, measured), so most of them are a rest's. A beat takes no longer
+// for them: its cells share it (each function below, `has` one or not).
 
 export type FoePose =
   | "idle"
@@ -77,7 +83,18 @@ export type FoePose =
   | "flung"
   | "steady"
   | "uncurl"
-  | "blink";
+  | "blink"
+  | "idle01"
+  | "idle12"
+  | "idle23"
+  | "idle30"
+  | "ready3"
+  | "draw2"
+  | "coil2"
+  | "swing2"
+  | "gather2"
+  | "uncurl2"
+  | "steady2";
 
 /** The frames only a 4x3 battle sheet has. */
 export const MOVE_POSES: readonly FoePose[] = ["idle1", "idle3", "lunge", "recover", "reel", "gather"];
@@ -96,6 +113,21 @@ export const BETWEEN_POSES: readonly FoePose[] = [
   "steady",
   "uncurl",
   "blink",
+];
+
+/** The cuts between two of the above, no sheet's own: a breath's quarters, then each named for the one it follows. */
+export const FINE_POSES: readonly FoePose[] = [
+  "idle01",
+  "idle12",
+  "idle23",
+  "idle30",
+  "ready3",
+  "draw2",
+  "coil2",
+  "swing2",
+  "gather2",
+  "uncurl2",
+  "steady2",
 ];
 
 /** The frames a battle sheet may have besides its plain "idle": a texture and a body each, where it has them (sheets.ts). */
@@ -200,7 +232,7 @@ export const POSED_FOES: Readonly<Record<string, PosedFoe>> = {
 export function posesDrawn(kind: string, baked: (pose: FoePose) => boolean): FoePose[] {
   const row = POSED_FOES[kind];
   if (!row) return [];
-  const poses = [...row.poses, ...MOVE_POSES, ...BETWEEN_POSES].filter(baked);
+  const poses = [...row.poses, ...MOVE_POSES, ...BETWEEN_POSES, ...FINE_POSES].filter(baked);
   return (["idle1", "idle2", "idle3"] as const).every((p) => poses.includes(p)) ? ["idle", ...poses] : poses;
 }
 
@@ -258,15 +290,30 @@ export interface BlowCells {
   readonly home: Cells | null;
 }
 
-const WIND_UP: Cells = [
-  [0.4, "draw"],
-  [0.75, "charge"],
-  [1, "coil"],
-];
+// two frames of the PARRY's cue at least for each of them
+const windUp = (has: (pose: FoePose) => boolean): Cells =>
+  cellsOf(
+    has("draw2")
+      ? [
+          [0.24, "draw"],
+          [0.48, "draw2"],
+          [0.74, "charge"],
+          [1, "coil"],
+        ]
+      : [
+          [0.4, "draw"],
+          [0.75, "charge"],
+          [1, "coil"],
+        ],
+    has,
+  );
+
+/** Whether a foe in `pose` is wound up already (a CHG's), not to be drawn back anew. */
+export const isWound = (pose: FoePose | null): pose is FoePose => pose === "charge" || pose === "coil" || pose === "coil2";
 
 /** `cue` of one already wound up in `at` (a CHG's strike): not drawn back anew. */
 export function woundUp(cue: Cells, at: FoePose): Cells {
-  const on = cue.filter(([, pose]) => pose !== "draw");
+  const on = cue.filter(([, pose]) => pose !== "draw" && pose !== "draw2");
   return on.length > 0 ? on : [[1, at]];
 }
 
@@ -283,13 +330,20 @@ export function blowCells(kind: string, has: (pose: FoePose) => boolean = () => 
   return {
     // one whose wind-up is its CHG's word (a "dash" blow) only sets off for
     // it here: at the wind-up itself, every blow would read as a CHG's
-    cue: POSED_FOES[kind]?.blow || !has("draw") ? cellsOf(WIND_UP, has) : [[1, "draw"]],
+    cue: POSED_FOES[kind]?.blow || !has("draw") ? windUp(has) : [[1, "draw"]],
     dash: cellsOf(
-      [
-        [0.35, "push"],
-        [0.75, "lunge"],
-        [1, "swing"],
-      ],
+      has("swing2")
+        ? [
+            [0.3, "push"],
+            [0.6, "lunge"],
+            [0.81, "swing"],
+            [1, "swing2"],
+          ]
+        : [
+            [0.35, "push"],
+            [0.75, "lunge"],
+            [1, "swing"],
+          ],
       has,
     ),
     contact,
@@ -306,28 +360,64 @@ export function blowCells(kind: string, has: (pose: FoePose) => boolean = () => 
   };
 }
 
+// a rocking's cells, each as long as the next, round and round
+const rocked = (ms: number, round: number, cells: readonly FoePose[]): FoePose =>
+  cells[Math.floor((ms / round) * cells.length) % cells.length];
+
 /** A CHG's wind-up `ms` after it began: drawn back once, then rocking on the end of it till it strikes. */
 export function windUpCell(ms: number, has: (pose: FoePose) => boolean): FoePose {
   if (ms < DRAW_MS && has("draw")) return "draw";
-  return has("coil") && Math.floor((ms - DRAW_MS) / COIL_MS) % 2 === 1 ? "coil" : "charge";
+  const drawn = DRAW_MS + (has("draw2") ? DRAW_MS : 0);
+  if (ms < drawn) return has("draw2") ? "draw2" : "charge";
+  if (!has("coil")) return "charge";
+  return rocked(ms - drawn, COIL_ROUND_MS, has("coil2") ? ["charge", "coil2", "coil", "coil2"] : ["charge", "coil"]);
 }
 const DRAW_MS = 90;
-const COIL_MS = 260;
+const COIL_ROUND_MS = 520;
 
 /** A moment's pose (`flash`) `p` of the way through it: a hurt thrown on as far as it goes, a reel nearly upright. */
 export function flashCell(flash: FoePose, p: number, has: (pose: FoePose) => boolean): FoePose {
   if (flash === "hurt" && p >= 0.5 && has("flung")) return "flung";
-  if (flash === "reel" && p >= 0.55 && has("steady")) return "steady";
-  return flash;
+  if (flash !== "reel" || !has("steady")) return flash;
+  if (!has("steady2")) return p >= 0.55 ? "steady" : flash;
+  return p >= 0.72 ? "steady2" : p >= 0.42 ? "steady" : flash;
 }
 
-/** A foe about to strike (its tell, battleIdle foeTell), `ms` since it got set on the hero for it: bouncing on its toes, `each` ms a cell (a flier's, its wings': beatOf). */
-export const readyCell = (ms: number, has: (pose: FoePose) => boolean, each = READY_MS): FoePose =>
-  has("ready2") && Math.floor(ms / each) % 2 === 1 ? "ready2" : "ready";
-const READY_MS = 210;
+/** Whether `pose` is one it comes upright in from a hurt. */
+export const isReeling = (pose: FoePose | null): boolean => pose === "reel" || pose === "steady" || pose === "steady2";
 
-/** How far through its breath out after a blow a foe gathered (gather) starts to stand up. */
-export const UNCURL_FROM = 0.72;
+/** A foe about to strike (its tell, battleIdle foeTell), `ms` since it got set on the hero for it: bouncing on its toes, down and up again in `round` ms (a flier's, its wings': beatOf). */
+export const readyCell = (ms: number, has: (pose: FoePose) => boolean, round = has("ready3") ? READY_FINE_MS : READY_MS): FoePose =>
+  has("ready2") ? rocked(ms, round, has("ready3") ? ["ready", "ready3", "ready2", "ready3"] : ["ready", "ready2"]) : "ready";
+const READY_MS = 420;
+// eight frames a cell: at 420 their 105ms went by in 6 and 7 by turns
+const READY_FINE_MS = 533;
+
+/** Whether `pose` is one it is set on the hero in. */
+export const isSet = (pose: FoePose | null): boolean => pose === "ready" || pose === "ready2" || pose === "ready3";
+
+/**
+ * A foe gathered after a blow of its own, `ms` since it was and `out` of its
+ * breath out there gone (0..1): panting, then standing up. It sinks into no
+ * new pant from what it has on (`worn`) with that so near: one a frame long
+ * read as a twitch.
+ */
+export function gatherCell(ms: number, out: number, has: (pose: FoePose) => boolean, worn: FoePose | null = null): FoePose {
+  if (has("uncurl2") && out >= UNCURL_LAST) return "uncurl2";
+  if (has("uncurl") && out >= (has("uncurl2") ? UNCURL_FIRST : UNCURL_FROM)) return "uncurl";
+  if (!has("gather2")) return "gather";
+  return worn === "gather2" && out >= PANT_LAST ? worn : rocked(ms, PANT_MS, ["gather", "gather2"]);
+}
+const PANT_MS = 340;
+const PANT_LAST = 0.4;
+const UNCURL_FROM = 0.72;
+const [UNCURL_FIRST, UNCURL_LAST] = [0.6, 0.82];
+
+/** Whether `pose` is one it is gathered in. */
+export const isGathered = (pose: FoePose | null): boolean => pose === "gather" || pose === "gather2";
+
+/** ...or standing up out of it. */
+export const isUncurling = (pose: FoePose | null): boolean => pose === "uncurl" || pose === "uncurl2";
 
 /** How long a foe's eyes are shut, and how long between, from and to (as the standing NPCs', npcSheets.ts). */
 export const FOE_BLINK_MS = 130;
@@ -340,7 +430,7 @@ export const FOE_BLINK_GAP_MS: readonly [number, number] = [2500, 6000];
  * companion has none.
  */
 export function petCells(kind: string, has: (pose: FoePose) => boolean): BlowCells & { readonly cue: Cells } {
-  return { ...blowCells(kind, has), cue: cellsOf(WIND_UP, has) };
+  return { ...blowCells(kind, has), cue: windUp(has) };
 }
 
 /**
@@ -385,7 +475,16 @@ export function petCell(kind: string, battle: SheetCell, map: SheetCell): PetCel
 }
 
 /** The poses worn only on the way to the hero and back, never where the foe stands (BattleScene speakerBody). */
-export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>(["push", "lunge", "swing", "attack", "follow", "recover", "settle"]);
+export const AWAY_POSES: ReadonlySet<FoePose> = new Set<FoePose>([
+  "push",
+  "lunge",
+  "swing",
+  "swing2",
+  "attack",
+  "follow",
+  "recover",
+  "settle",
+]);
 
 const HD_POSE = "@hd-";
 const BODY_POSE = "@body-";
@@ -458,16 +557,46 @@ const REST_POSES: ReadonlySet<FoePose | null> = new Set<FoePose | null>([
   "idle1",
   "idle2",
   "idle3",
+  "idle01",
+  "idle12",
+  "idle23",
+  "idle30",
   "blink",
   "gather",
+  "gather2",
   "uncurl",
+  "uncurl2",
   "ready",
   "ready2",
+  "ready3",
 ]);
 export const atRest = (pose: FoePose | null): boolean => REST_POSES.has(pose);
 
+/**
+ * Whether two of those are steps of one movement (a breath and standing up
+ * into it, a bounce, its panting): so near that the next one shows for a frame or
+ * two before a cue or a hurt without a jump.
+ */
+export function inStep(a: FoePose | null, b: FoePose | null): boolean {
+  const move = (pose: FoePose | null): number => (isSet(pose) ? 1 : isGathered(pose) ? 2 : 0);
+  return atRest(a) && atRest(b) && move(a) === move(b);
+}
+
 /** A breath in cells, 0 at the bottom of its bob, half at its top. */
 export type Breath = Cells;
+
+const QUARTERS: readonly FoePose[] = ["idle01", "idle12", "idle23", "idle30"];
+const EIGHTHS: Breath = [
+  [0.09, "idle2"],
+  [0.2, "idle23"],
+  [0.3, "idle3"],
+  [0.41, "idle30"],
+  [0.59, "idle"],
+  [0.7, "idle01"],
+  [0.8, "idle1"],
+  [0.91, "idle12"],
+  [1, "idle2"],
+];
 
 /**
  * The four cells of a breath (a 4x3 sheet's) over the bob they are breathed
@@ -479,8 +608,11 @@ export type Breath = Cells;
  * (the GOBLIN's, 104px both over an idle2 of 94, went up 10px in a frame
  * once a breath), so the rise passes the fall's half way (98) instead and
  * the idle3 opens the top.
+ * With the quarters between them drawn (`has`, FINE_POSES), eight, the turns
+ * at the top and the bottom kept longest.
  */
-export function breathOf(tall: (pose: FoePose) => number): Breath {
+export function breathOf(tall: (pose: FoePose) => number, has: (pose: FoePose) => boolean = () => false): Breath {
+  if (QUARTERS.every(has)) return EIGHTHS;
   const [third, half] = [1 / 3, 1 / 2];
   const rise: Breath =
     tall("idle3") === tall("idle")
@@ -496,13 +628,22 @@ export function breathOf(tall: (pose: FoePose) => number): Breath {
  * The four cells of one that beats by itself where it stands, its wings or
  * its flame (battleBends.ts BEATS), a quarter of a beat each, over time and
  * not the bob: up, level, down, level, or a 4x3 sheet's own four in a row
- * (`drawn`).
+ * (`drawn`). With the two half ways between those three drawn (`has`), eight,
+ * the ends of the stroke kept longest: in frames of 60Hz 3 and 2 of a BAT's
+ * 300ms round, 2 and 1-2 of a WASP's 200.
  */
-export const beatOf = (drawn: boolean): Breath =>
-  (drawn ? (["idle", "idle1", "idle2", "idle3"] as const) : (["idle3", "idle", "idle1", "idle"] as const)).map((pose, i) => [
-    (i + 1) / 4,
-    pose,
-  ]);
+export function beatOf(drawn: boolean, has: (pose: FoePose) => boolean = () => false): Breath {
+  const quarters = (poses: readonly FoePose[]): Breath => poses.map((pose, i) => [(i + 1) / 4, pose]);
+  if (drawn) return quarters(["idle", "idle1", "idle2", "idle3"]);
+  if (!has("idle01") || !has("idle30")) return quarters(["idle3", "idle", "idle1", "idle"]);
+  const stroke: readonly FoePose[] = ["idle30", "idle", "idle01"];
+  return [
+    [1 / 6, "idle3"],
+    ...stroke.map((pose, i): readonly [number, FoePose] => [1 / 6 + (i + 1) / 9, pose]),
+    [2 / 3, "idle1"],
+    ...[...stroke].reverse().map((pose, i): readonly [number, FoePose] => [2 / 3 + (i + 1) / 9, pose]),
+  ];
+}
 
 /** The cell of `breath` at `p` of it (0..1, and round again). */
 export const breathAt = <T>(breath: readonly (readonly [till: number, cell: T])[], p: number): T => cellAt(breath, p - Math.floor(p));
