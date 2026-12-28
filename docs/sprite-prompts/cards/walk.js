@@ -427,14 +427,22 @@
 
   // its standing frames: down0 228 px, atk0 221
   const HERO_H = 225;
+  // The received sheet, attached for the design, has one foot in front in all
+  // of its walk toward the camera and one leg behind in all of its run, so the
+  // poses are the guide's (scripts/prompt_guides/hero_battle.py: the same
+  // twenty-eight as the rows below, change them together). Not tried yet.
+  const HERO_IMAGE2 =
+    "IMAGE 2 (attached) is a pose guide in the same layout and at the same size, not a character: a grey dummy of this character's build, its own left arm and leg blue, its own right arm and leg orange, a limb behind the body darker. Copy its pose cell by cell: which foot is in front, which is off the ground and how high, how low the body sinks, which arm is thrust out, where each arm and leg of a fallen body lies. Where a frame of IMAGE 1 has another pose (its walk toward the camera has the same foot in front in every step), follow IMAGE 2. Take nothing else from it: not its colours, its simple shapes or its smooth lines. The dummy wears no clothes and no cape: those, the hair and the face are IMAGE 1's, in every frame.";
   const hero = {
     id: "hero-battle",
     group: "주인공",
     ko: "주인공 (전체 시트 28칸)",
     en: "HERO",
     ref: HERO_SHEET,
+    style: `${REFS}hero-battle-guide.png`,
+    styleLabel: "전투 자세 안내",
     have: HERO_SHEET,
-    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 다시 받은 그림은 art-src/sheets/hero-2.png 로 저장합니다. 지금 전투와 걷기 카드의 디자인 그림이 쓰는 hero.png 는 덮어쓰지 않습니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트를 쓸 수 없을 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 칸(둘째 걸음은 목 아래를 좌우로 뒤집은 것)과 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
+    note: "받은 시트가 전투에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 씁니다. 그림 1 은 디자인 기준인 그 시트이고, 그림 2 는 칸마다의 자세 안내입니다(회색 인형, 제 왼쪽 팔다리는 파랑·오른쪽은 주황). 받은 시트는 앞모습 걸음 네 칸이 모두 같은 발을 내밀고 달리기 일곱 칸이 모두 같은 다리를 뒤로 뻗고 있어, 자세는 그림 2 를 따르게 했습니다. 이 안내를 붙여서는 아직 뽑아 보지 않았습니다. 다시 받은 그림은 art-src/sheets/hero-2.png 로 저장합니다. 지금 전투와 걷기 카드의 디자인 그림이 쓰는 hero.png 는 덮어쓰지 않습니다. 옆 그림은 전투에 맞춰 오른쪽만 있습니다. 맵은 다음 카드의 네 방향 걷기 시트로 걷고, 그 시트를 쓸 수 없을 때만 이 시트를 맵 크기로 줄여 1행의 앞·뒤 칸(둘째 걸음은 목 아래를 좌우로 뒤집은 것)과 2행의 달리기(옆걸음, 왼쪽은 뒤집음)로 걷습니다.",
     frames: ["down0-3 up0-2", "run0-6", "atk0-6", "hurt0-3 ko0-2"],
     smeta: {
       canvas: CANVAS,
@@ -448,6 +456,7 @@
       image1Sheet(
         "Draw it again in the same design, drawing style, pixel density, size and layout.",
       ),
+      HERO_IMAGE2,
       bodyPlan(HERO_PLAN),
       ROW_VIEW,
       "",

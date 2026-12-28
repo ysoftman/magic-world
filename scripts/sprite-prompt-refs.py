@@ -32,6 +32,7 @@ walk-guide.png, walk-guide-<id>.png  the people's walks (people.py)
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
 stand-guide-<id>.png  a standing NPC's sheet (stand.py)
+hero-battle-guide.png  the hero's battle sheet (hero_battle.py)
 
 Why pictures and not words alone. The first four walk sheets were asked in words
 which foot leads in which column, and none of their eight rows seen from the
@@ -353,6 +354,7 @@ def makers() -> dict[str, Make]:
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
     make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
+    make |= guides("hero_battle")
     for key in FOES:
         make[f"foe-{key}"] = lambda key=key: foe(packer(), key)
     return make
