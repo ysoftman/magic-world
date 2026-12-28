@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the FROST MOTH, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same moth: the white furry head and collar with big red eyes at the same size, two dark feathered antennae, the lilac grey body, wings in pale and deep blue with ring marks. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly two antennae and four wings, two on each side, in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, THE DOWNSTROKE THAT SENDS IT OFF. Column 1 has the wings raised together up and to the right, the body hanging. Column 4 has the wings swept down and spread to both sides, their tips below the body, the body level.
+Column 2: the wings are coming down and opening, the front wing at the right slanting up at a middle height, the far wing coming into view at the LEFT.
+Column 3: the wings are spread level to both sides at the height of the back, their tips starting to droop, the body tipping level.
+
+ROW 2, ANOTHER STROKE AFTER THE BLOW. Column 1 has the big front wing raised high to the right and the far wing up at the LEFT, the body slanting. Column 4 has the wings swept down and spread to both sides, their tips below the body, the body level.
+Column 2: the wings are coming down, the front wing slanting up to the right at a middle height.
+Column 3: the wings are spread level to both sides at the height of the back, their tips starting to droop.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, hovering at the same height as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, snow, sparkles, sparks or dust.

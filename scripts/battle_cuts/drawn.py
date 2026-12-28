@@ -9,7 +9,8 @@ The sheets are kept as they came, art-src/sheets/<name>-between.png. A frame
 comes in the middle of its cell, not where its feet were, and now and then a
 little large: each has the x its cell's left edge goes to on the canvas (the one
 it lies best over its two neighbours at, or the next that keeps it in the
-packed cell) and its size over theirs. Its lowest row is put on the ground.
+packed cell) and its size over theirs. Its lowest row is put on the ground, or
+as far over it as a leap was drawn over its cell's ground line.
 """
 
 from __future__ import annotations
@@ -26,11 +27,13 @@ SHEETS = Path(__file__).resolve().parents[2] / "art-src" / "sheets"
 SIZE = (1248, 832)
 ACROSS, DOWN = 4, 2
 LIFT = 24
-BLUE = (0.0, 0.0, 1.0)
+# a flat ground none of the species' own colours is near, as its sheet's is
+BACKS = {"blue": (0.0, 0.0, 1.0), "green": (0.0, 1.0, 0.0), "magenta": (1.0, 0.0, 1.0)}
 
 # a file, the size the sheet was given at (its px over the received sheet's),
-# and by its name each frame's cell (row, column), x and size
-Frame = tuple[int, int, int, float]
+# and by its name each frame's cell (row, column), x, size and, off the ground,
+# how high (canvas px)
+Frame = tuple[int, int, int, float] | tuple[int, int, int, float, int]
 DRAWN: dict[str, tuple[str, float, dict[str, Frame]]] = {
     # the club from one hand into two and up over the crown, then down. drawB is
     # as tall as the foe's window lets it stand as it rears (y 203, the window's
@@ -66,23 +69,105 @@ DRAWN: dict[str, tuple[str, float, dict[str, Frame]]] = {
             "attackB": (1, 2, 78, 1),
         },
     ),
+    "goblin": (
+        "goblin-between.png",
+        0.90,
+        {
+            "lungeA": (0, 1, 149, 0.97, 7),
+            "lungeB": (0, 2, 99, 0.98),
+            "followA": (1, 1, 95, 1),
+            "followB": (1, 2, 85, 0.98),
+        },
+    ),
+    "cursedGoblin": (
+        "cursed-goblin-between.png",
+        0.80,
+        {
+            "lungeA": (0, 1, 59, 1),
+            "lungeB": (0, 2, 74, 1),
+            "followA": (1, 1, 63, 0.97),
+            "followB": (1, 2, 51, 1),
+        },
+    ),
+    "orc": (
+        "orc-between.png",
+        0.72,
+        {
+            "lungeA": (0, 1, 55, 1),
+            "lungeB": (0, 2, 82, 1),
+            "followA": (1, 1, 80, 0.97),
+            "followB": (1, 2, 71, 0.95),
+        },
+    ),
+    "wolf": (
+        "wolf-between.png",
+        0.70,
+        {
+            "lungeA": (0, 1, 101, 1),
+            "lungeB": (0, 2, 108, 0.98, 20),
+            "attackA": (1, 1, 98, 1, 17),
+            "attackB": (1, 2, 105, 0.97),
+        },
+    ),
+    "yeti": (
+        "yeti-between.png",
+        0.70,
+        {
+            "drawA": (0, 1, 86, 1),
+            "drawB": (0, 2, 77, 1),
+            "pushA": (1, 1, 42, 1),
+            "pushB": (1, 2, 46, 0.97),
+        },
+    ),
+    # its third frame of the way home is the blow itself again
+    "iceGolem": (
+        "glacier-golem-between.png",
+        0.66,
+        {
+            "pushA": (0, 1, 50, 0.96),
+            "pushB": (0, 2, 58, 0.97),
+            "attackB": (1, 2, 27, 1),
+        },
+    ),
+    # both of the frames off the ground came a fifth over its bulk
+    "fireImp": (
+        "fire-imp-between.png",
+        0.76,
+        {
+            "drawA": (0, 1, 120, 0.97),
+            "drawB": (0, 2, 125, 0.93, 7),
+            "attackA": (1, 1, 140, 0.93, 28),
+            "attackB": (1, 2, 91, 0.95),
+        },
+    ),
+    # its lunge is the drawn one: the arm turned at the shoulder hid the face
+    "gildedImp": (
+        "gilded-imp-between.png",
+        0.76,
+        {
+            "pushA": (0, 1, 102, 1.02, 7),
+            "lunge": (0, 2, 105, 1, 10),
+            "attackA": (1, 1, 119, 0.95),
+            "attackB": (1, 2, 116, 0.93),
+        },
+    ),
 }
 
 
 def cuts(key: str, load) -> dict[str, Pic]:
-    """`key`'s frames on the canvas, their blue keyed out as the packer does (`load`)."""
+    """`key`'s frames on the canvas, their ground keyed out as the packer does (`load`)."""
     if key not in DRAWN:
         return {}
     file, zoom, frames = DRAWN[key]
     sheet = load(SHEETS / file, True, 0, 0).astype(np.float32)
     w, h = SIZE[0] // ACROSS, SIZE[1] // DOWN
     out = {}
-    for name, (row, col, x, size) in frames.items():
+    for name, (row, col, x, size, *up) in frames.items():
         cell = sheet[row * h : (row + 1) * h, col * w : (col + 1) * w].copy()
         cell[..., :3] *= cell[..., 3:]
         k = size / zoom
         low = np.where((cell[..., 3] > 0.5).any(axis=1))[0].max() + 1
-        at = np.array([[k, 0, x], [0, k, FEET[1] - low * k]], np.float32)
+        at = np.array([[k, 0, x], [0, k, FEET[1] - sum(up) - low * k]], np.float32)
         pic = cv2.warpAffine(cell, at, (CANVAS, CANVAS), flags=cv2.INTER_CUBIC)
         pic = np.clip(pic, 0, 1)
         a = pic[..., 3:]
@@ -91,11 +176,13 @@ def cuts(key: str, load) -> dict[str, Pic]:
     return out
 
 
-def gaps(poses: dict[str, Pic], rows: list[list[str]], zoom: float) -> np.ndarray:
+def gaps(
+    poses: dict[str, Pic], rows: list[list[str]], zoom: float, back: str = "blue"
+) -> np.ndarray:
     """The sheet to be filled in (BGR): `rows` of poses' names, "-" an empty cell."""
     w, h = SIZE[0] // ACROSS, SIZE[1] // DOWN
     sheet = np.empty((SIZE[1], SIZE[0], 3), np.float32)
-    sheet[:] = BLUE
+    sheet[:] = BACKS[back]
     for row, names in enumerate(rows):
         for col, name in enumerate(names):
             if name == "-":

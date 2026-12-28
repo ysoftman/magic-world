@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the FIRE IMP, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same red head at the same size with two big cream horns, yellow eyes, small fangs, bat wings with dark red skin, clawed hands and feet, the thin tail with its arrow tip. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly two arms, two legs, two wings, two horns, one tail in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, DRAWING BACK TO SPRING. Column 1 crouches with both feet on the ground, the arms low at the sides, the wings half folded, the mouth shut. Column 4 is rising off the ground with one leg drawn up, both clawed hands up at the height of the horns' roots, the wing at the right spread wide, the mouth open.
+Column 2: the arms start up, the hands at the height of the chest; the wings begin to open; the heels leave the ground; the mouth begins to open.
+Column 3: the hands are at the height of the chin, claws spread; the wings are three quarters open; one knee is coming up; the mouth is half open.
+
+ROW 2, LANDING AFTER THE POUNCE. Column 1 is in the air, stretched to the LEFT, one arm reaching out, the legs trailing behind. Column 4 has landed crouched with both feet on the ground, the reaching hand down low at the LEFT, the wings up.
+Column 2: the legs swing forward under the body, the reaching arm begins to sink.
+Column 3: the first foot touches the ground, the knees bend, the reaching hand is at the height of the knees.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, its lowest point on the same level line as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, flames, sparks, sparks or dust.

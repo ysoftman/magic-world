@@ -1301,16 +1301,17 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 부위를 돌려서는 안 되는 틈(손 바꿔 쥐기, 목 접기)은 생성기가 그린 칸을 둘씩 끼운다(`DRAWN_POSES`, 사용자 승인, 2026-12-28).
     `battle-cuts.py <키> --gaps` 로 두 자세 사이가 빈 시트를 만들어 채워 달라고 하고, 받은 그림은 `art-src/sheets/<이름>-between.png`
     에 그대로, 칸의 자리와 크기는 `scripts/battle_cuts/drawn.py` 의 `DRAWN` 에 둔다(방법과 프롬프트는
-    `docs/sprite-prompts/between.md`). 지금은 TROLL KING `drawA/B swingA/B`, MOSS GOLEM `drawA/B pushA/B`, FLAME DRAKE `dashA/B
-    attackA/B` 다. 이름은 바로 앞 칸을 따른다(`dash` 는 `draw` 에서 `push` 로 바로 가는 "dash" 종의 것).
+    `docs/sprite-prompts/between.md`). 지금은 열한 종이고 종마다 어느 틈인지는 `DRAWN` 과 그 문서의 표에 있다. 이름은 바로 앞 칸을 따른다(`dash`
+    는 `draw` 에서 `push` 로 바로 가는 "dash" 종의 것). 큐는 `draw`·`coil`, 돌진은 `push`·`lunge`·`swing`, 귀가는 `attack`·`follow`·
+    `recover` 뒤에 끼울 수 있다.
   - 그 칸이 있어도 박자의 길이는 그대로다: 큐는 `draw drawA drawB coil`, 돌진은 있는 칸을 나눠 여섯까지(첫 칸은 시계보다 한 프레임
-    먼저 켜져 몫이 작다), 귀가는 `attackA` 의 몫이 크다(몸이 떠난 뒤에야 켜진다). 몫을 고치면 실제 전투에서 한 프레임만 보이는
+    먼저 켜져 몫이 작다), 귀가는 다섯까지이고 접촉 뒤 첫 칸의 몫이 크다(`HOME_FIRST`, 몸이 떠난 뒤에야 켜진다). 몫을 고치면 실제 전투에서 한 프레임만 보이는
     칸이 없는지 잰다.
   - 돌진은 몸이 세로로 1.1배 늘어난 채 시작하니 키 큰 종은 `draw2`·`push` 의 꼭대기도 적 창(y 202) 아래인지 전투에서 잰다. 지금
     가장 높은 것은 TROLL KING `push`·MOSS GOLEM `charge` 의 y 203.6 이고 `drawB` 는 205.5·204.3 이다(`DRAWN` 의 크기를 줄여 맞췄다).
   - 숨 칸은 머리 높이가 `idle` 에서 `idle2` 까지 되돌아가지 않고, 외곽선 비율(luma < 28)이 두 그림과 2%p 안이어야 한다(어기면
     숨마다 깜빡인다).
-  - 적은 29칸(나는 종 23, GOBLIN 23, 생성기 칸이 있는 셋은 33), 주인공은 18칸이다. 한 종이 0.25~2.2MB(합 18MB)라 부팅 때 싣지 않는다. 필드가 어두워질 때(`sceneCommon` 의 `askCuts`) 그 전투의 종과 주인공 것만
+  - 적은 29칸(나는 종 23, GOBLIN 23. 생성기 칸이 있는 종은 셋이나 넷 더), 주인공은 18칸이다. 한 종이 0.25~2.2MB(합 18MB)라 부팅 때 싣지 않는다. 필드가 어두워질 때(`sceneCommon` 의 `askCuts`) 그 전투의 종과 주인공 것만
     부르고(`sheets.ts` 의 `wantCuts`), 받으면 warm 큐의 맨 앞에서 칸마다 굽는다(`bakeCuts`). 못 받으면 휜 컷으로 돈다. 전투를 여는
     새 길은 `encounterOut` 앞에서 `askCuts(종...)` 를 부른다(빼먹어도 전투가 부르지만 그만큼 늦게 나온다).
   - 주인공 컷은 외형 색을 입으므로 영역 지도가 따로 있다(`src/assets/heroRegions/heroCuts.png`). 주인공 컷이나 주인공 시트를 고치면

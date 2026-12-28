@@ -475,6 +475,9 @@ describe("the frames a generator drew between two", () => {
   const TROLL = with_("drawA", "drawB", "swingA", "swingB");
   const GOLEM = with_("drawA", "drawB", "pushA", "pushB");
   const DRAKE = with_("dashA", "dashB", "attackA", "attackB");
+  const ORC = with_("lungeA", "lungeB", "followA", "followB");
+  const WASP = with_("coilA", "coilB", "followA", "followB");
+  const SPIDER = with_("pushA", "pushB", "recoverA", "recoverB");
 
   test("each in its place in the blow", () => {
     const [troll, golem, drake] = [blowCells("troll", TROLL), blowCells("mossGolem", GOLEM), blowCells("flameDrake", DRAKE)];
@@ -487,6 +490,11 @@ describe("the frames a generator drew between two", () => {
     expect(names(drake.dash)).toEqual(["dashA", "dashB", "push", "lunge", "swing", "swing2"]);
     expect(names(drake.home)).toEqual(["attackA", "attackB", "follow", "recover", "settle"]);
     expect(names(troll.home)).toEqual(["follow", "recover", "settle"]);
+    const [orc, wasp, spider] = [blowCells("orc", ORC), blowCells("wasp", WASP), blowCells("spider", SPIDER)];
+    expect(names(orc.dash)).toEqual(["push", "lunge", "lungeA", "lungeB", "swing", "swing2"]);
+    expect(names(orc.home)).toEqual(["follow", "followA", "followB", "recover", "settle"]);
+    expect(names(wasp.dash)).toEqual(["coilA", "coilB", "push", "lunge", "swing", "swing2"]);
+    expect(names(spider.home)).toEqual(["follow", "recover", "recoverA", "recoverB", "settle"]);
   });
 
   test("two frames each at least, and no beat ends sooner or later for them", () => {
@@ -494,6 +502,9 @@ describe("the frames a generator drew between two", () => {
       ["troll", TROLL],
       ["mossGolem", GOLEM],
       ["flameDrake", DRAKE],
+      ["orc", ORC],
+      ["wasp", WASP],
+      ["spider", SPIDER],
     ] as const) {
       const [now, was] = [blowCells(kind, has), blowCells(kind, every)];
       for (const [beat, ms] of [

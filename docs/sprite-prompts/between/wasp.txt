@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the WASP, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same yellow and brown wasp: the yellow head with big black eyes at the same size, two brown antennae with yellow tips, pale blue veined wings, the striped abdomen with its white sting, thin brown legs. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly two antennae, the same wings, six legs, one sting in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, DARTING OFF. Column 1 has the wings raised steeply, the abdomen curled under the body so that the sting points down to the LEFT. Column 4 has the wings swept back level to the right, the abdomen half uncurled, the sting pointing down to the right.
+Column 2: the wings are coming down, slanting up to the right at a middle height; the abdomen starts to uncurl, the sting pointing straight down.
+Column 3: the wings are at a low slant to the right; the abdomen is nearly as in column 4, the sting pointing down and a little to the right.
+
+ROW 2, COMING UPRIGHT AFTER THE STING. Column 1 is tipped forward with the abdomen stretched out straight to the right, the sting pointing right, the wings raised. Column 4 hovers more upright, the abdomen hanging down to the right, the sting pointing down to the right, the wings level.
+Column 2: the abdomen begins to sink, the sting pointing right and a little down, the wings coming down.
+Column 3: the abdomen hangs at a middle slant, the head lifts, the wings are nearly level.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, hovering at the same height as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, sparks or dust.

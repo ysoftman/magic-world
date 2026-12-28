@@ -27,6 +27,14 @@ const DRAWN: Readonly<Record<string, string>> = {
   troll: "drawA drawB swingA swingB",
   mossGolem: "drawA drawB pushA pushB",
   flameDrake: "dashA dashB attackA attackB",
+  goblin: "lungeA lungeB followA followB",
+  cursedGoblin: "lungeA lungeB followA followB",
+  orc: "lungeA lungeB followA followB",
+  wolf: "lungeA lungeB attackA attackB",
+  yeti: "drawA drawB pushA pushB",
+  iceGolem: "pushA pushB attackB",
+  fireImp: "drawA drawB attackA attackB",
+  gildedImp: "pushA attackA attackB",
 };
 
 // a PNG's width and height, from its header

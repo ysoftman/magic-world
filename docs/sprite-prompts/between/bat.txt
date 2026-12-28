@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the BAT, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same purple furry body and head at the same size with tall pointed ears, pink inside, yellow angry eyes, white fangs, bat wings with magenta skin, small feet. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly two wings, two ears, two feet in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, THE DOWNSTROKE THAT SENDS IT OFF. Column 1 has both wings raised high, the tips pointing up. Column 4 has both wings swept down, the tips pointing down at the height of the feet.
+Column 2: the wings are coming down, spread wide to both sides, the tips at the height of the ears.
+Column 3: the wings are spread level and a little below the shoulders, the tips at the height of the chin, the body leaning to the LEFT.
+
+ROW 2, ANOTHER STROKE AFTER THE BITE. Column 1 has the mouth wide open, the wings raised, the tip at the right high up. Column 4 has the mouth open, the wings swept down, the tips pointing down.
+Column 2: the wings are coming down, the tip at the right at the height of the ears, the mouth open.
+Column 3: the wings are level with the shoulders and curving down, the tips at the height of the chin, the mouth a little less open.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, hovering at the same height as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, sparks or dust.

@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the NIGHT WISP, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same small ghost flame: a white face with two dark blue angry eyes and a small mouth at the same size, a body of layered blue and light blue flame, a few loose flakes of flame round it. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. One flame, one face, two eyes; no arms, no legs.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, STREAKING OFF. Column 1 is upright, its flame rising in one tall tongue that bends to the right at the top. Column 4 is stretched flat to the LEFT like a comet, the face at the LEFT end, the flame streaming straight out to the right.
+Column 2: the whole flame tilts, the face pushing to the LEFT, the tongue streaming up and to the right at a steep slant.
+Column 3: the flame is a slanting teardrop, the face low at the LEFT, the tongue streaming back to the right at a shallow slant, longer.
+
+ROW 2, GATHERING UPRIGHT AGAIN. Column 1 is a slanting comet, the face at the lower LEFT, the flame streaming up and to the right. Column 4 is a small upright flame again, one tongue rising straight up over the face.
+Column 2: the stream shortens and swings up steeper, the face coming under it.
+Column 3: the flame is nearly upright, one tongue rising with a slight bend to the right, the body rounding.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, hovering at the same height as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, sparks or dust.

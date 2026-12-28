@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the SALAMANDER, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same orange red lizard with the ridge of flame spikes from the head down the back, yellow eyes, yellow throat and belly, long tail curling up at the right, clawed feet. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly four legs, one tail, one head in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, SPRINGING OUT OF THE CROUCH. Column 1 is reared up on its hind legs, the front claws drawn in to the chest, the neck pulled back. Column 4 is stretched long and low to the LEFT, one front leg reaching out in front, a hind leg pushing off at the right.
+Column 2: the body tips forward, the front claws leave the chest and reach out, the neck begins to stretch to the LEFT.
+Column 3: the body is half way down to level, the front legs reaching to the LEFT, the hind legs straightening, the tail swinging out behind.
+
+ROW 2, DRAWING ITSELF TOGETHER AFTER THE BITE. Column 1 crouches long and low, the front leg stretched far to the LEFT, the belly near the ground. Column 4 stands higher on all four legs, the back arched up, the legs under the body.
+Column 2: the front leg starts to draw back, the belly lifts a little off the ground.
+Column 3: the front leg is almost under the chest, the back arching up, the hind leg stepping in.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, its lowest point on the same level line as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, loose flames, sparks or dust.

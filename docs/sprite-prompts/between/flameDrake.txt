@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the FLAME DRAKE, 4 columns x 2 rows, on a flat blue background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same red dragon head at the same size, white eye, brown horns swept back, red spikes behind the cheek, yellow banded throat and belly, one dark red bat wing on the back, a long tail ending in a red arrow tip, short legs with white claws. The same colours, shading, dark outline and pixel size (as fine as the two frames beside it, never blurred). Exactly one head, one wing, one tail and the same legs in every frame.
+
+VIEW: the character faces LEFT, seen from the side, in every frame.
+
+ROW 1, SETTING OFF. Column 1 stands reared back, the neck upright, all feet on the ground, the tail low at the right. Column 4 has the head and neck thrust forward and down to the LEFT, one front leg lifted off the ground, the wing swept up, the tail tip raised at the right.
+Column 2: the neck has begun to tip forward to the LEFT, the head a little lower; the front leg's heel comes off the ground; the wing starts to open upward; the tail begins to lift.
+Column 3: the neck is half way down, the head further to the LEFT; the front leg is bent and just off the ground; the wing is most of the way up; the tail tip is half way up.
+
+ROW 2, CLOSING ITS JAWS AFTER THE BITE. Column 1 has the mouth wide open, the neck stretched to the LEFT, the wing spread high. Column 4 has the mouth shut, the head bowed low, the wing drawn in.
+Column 2: the mouth is half shut, teeth still showing; the head starts to sink; the wing begins to fold in.
+Column 3: the mouth is all but shut; the head is most of the way down, the chin toward the chest; the wing is nearly drawn in.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, its feet on the same level line as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #0000FF everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, flames, sparks or dust.

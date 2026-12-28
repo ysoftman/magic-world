@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the CAVE SPIDER, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same dark purple spider with the round abdomen and its pale hourglass mark, red eyes at the same size, two white fangs, thin jointed legs with a purple shine. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly EIGHT legs in every frame, four on each side; one head, one abdomen.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, STRIKING OUT. Column 1 is reared up, the two front legs lifted high over the head, the body tall on the other legs. Column 4 is stretched low to the LEFT, the head thrust forward with the fangs open, the front legs reaching out to the LEFT.
+Column 2: the lifted front legs start to come down and forward, the head pushes to the LEFT, the body begins to sink.
+Column 3: the front legs are half way down, reaching to the LEFT; the head is lower and further forward, the fangs opening; the hind legs stretch.
+
+ROW 2, SETTLING BACK. Column 1 stands high on bent legs with the head raised and the front legs lifted off the ground. Column 4 sits lower and wider, the head down between the front legs, all the feet on the ground.
+Column 2: the body begins to sink, the front legs coming down, the feet sliding out a little.
+Column 3: the body is most of the way down, the front feet touching the ground, the knees spreading, the head lower.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, its lowest point on the same level line as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, webs, sparks or dust.

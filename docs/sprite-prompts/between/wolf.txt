@@ -1,0 +1,16 @@
+IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the WOLF, 4 columns x 2 rows, on a flat green background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.
+
+The character in every new frame is the one already in the sheet: the same slate blue fur with pale cream muzzle, chest and paws, yellow angry eyes, pointed ears, spiky mane, the bushy tail with its pale tip. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. Exactly four legs, one tail, one head in every frame.
+
+VIEW: the character faces LEFT, seen from the side and slightly turned, in every frame.
+
+ROW 1, LEAPING. Column 1 springs to the LEFT close to the ground, the mouth a little open, the front paws reaching low. Column 4 is higher off the ground with the head thrown up and the mouth wide open, the front paws stretched to the LEFT at the height of the chest.
+Column 2: the front of the body lifts, the front paws rise, the head begins to tip up, the mouth opens wider.
+Column 3: the front paws are nearly at chest height, the head higher and tipped back a little, the mouth nearly wide open, the hind legs stretched out behind.
+
+ROW 2, LANDING. Column 1 is in the air, the mouth wide open, the front paws stretched to the LEFT. Column 4 has landed with the head down low at the LEFT, the mouth shut, the front paws on the ground, the hind legs still stretched back.
+Column 2: the front paws drop toward the ground, the head starts down, the mouth half shut.
+Column 3: the front paws touch the ground, the shoulders sink over them, the head is most of the way down, the mouth almost shut.
+
+LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, its lowest point on the same level line as the other frames of its row, no two frames touching, a clear gap between them.
+BACKGROUND: the same flat #00FF00 everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, sparks or dust.

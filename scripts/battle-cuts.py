@@ -88,16 +88,24 @@ ORDER = [
     "drawB",
     "dashA",
     "dashB",
+    "coilA",
+    "coilB",
     "pushA",
     "pushB",
+    "lungeA",
+    "lungeB",
     "swingA",
     "swingB",
     "attackA",
     "attackB",
+    "followA",
+    "followB",
+    "recoverA",
+    "recoverB",
 ]
 PLAYS = {
     "breath": "idle idle01 idle1 idle12 idle2 idle23 idle3 idle30 idle blink idle ready ready3 ready2 ready3",
-    "blow": "idle draw drawA drawB draw2 charge coil2 coil dashA dashB push pushA pushB lunge swing swingA swingB swing2 attack attackA attackB follow recover settle idle",
+    "blow": "idle draw drawA drawB draw2 charge coil2 coil dashA dashB coilA coilB push pushA pushB lunge lungeA lungeB swing swingA swingB swing2 attack attackA attackB follow followA followB recover recoverA recoverB settle idle",
     "hurt": "idle hurt flung reel steady steady2 idle gather gather2 gather uncurl uncurl2 idle",
 }
 # one that beats its wings where it hangs: up, level, down, level
@@ -312,11 +320,13 @@ def grid(key: str, pack: dict, folder: Path) -> None:
         cv2.imwrite(str(folder / f"{key}-{name}.png"), shot)
 
 
-def gaps(key: str, pack: dict, out: Path, rows: str, zoom: float) -> None:
+def gaps(key: str, pack: dict, out: Path, rows: str, zoom: float, back: str) -> None:
     """A sheet of `key`'s with cells left empty, for a generator to fill (battle_cuts/drawn.py)."""
     own, _ = poses_of(key, pack)
     made = importlib.import_module(f"battle_cuts.{key}").cuts(own)
-    sheet = between.gaps({**own, **made}, [r.split() for r in rows.split("/")], zoom)
+    sheet = between.gaps(
+        {**own, **made}, [r.split() for r in rows.split("/")], zoom, back
+    )
     cv2.imwrite(str(out), sheet)
 
 
@@ -329,10 +339,11 @@ def main() -> None:
     ask.add_argument("--gaps", type=Path)
     ask.add_argument("--rows", default="draw - - draw2/swing - - swing2")
     ask.add_argument("--zoom", type=float, default=0.68)
+    ask.add_argument("--back", choices=between.BACKS, default="blue")
     args = ask.parse_args()
     pack = packer()
     if args.gaps:
-        gaps(args.keys[0], pack, args.gaps, args.rows, args.zoom)
+        gaps(args.keys[0], pack, args.gaps, args.rows, args.zoom, args.back)
         return
     if args.grid:
         for key in args.keys:
