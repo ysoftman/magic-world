@@ -1,9 +1,12 @@
 """The cuts between a foe's battle poses, put together from its own battle sheet.
 
-    ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/battle-cuts.py [KEY ...] [--debug FOLDER] [--grid KEY FOLDER]
+    ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/battle-cuts.py [KEY ...] [--debug FOLDER] [--grid FOLDER]
+    ... scripts/battle-cuts.py KEY --gaps PNG --rows "draw - - draw2/swing - - swing2"
 
 reads   art-src/sheets/<foe>.png          as pack-sheets.py does (SHEETS)
         scripts/battle_cuts/<KEY>.py      its cuts: `cuts(poses) -> {name: picture}`
+        art-src/sheets/<foe>-between.png  frames a generator drew between two of
+                                          them (battle_cuts/drawn.py)
 writes  src/assets/cuts/<KEY>.png         the cuts, in cells of the foe's own (sheets.json)
         src/assets/cuts/cuts.json         which are in which cell
 
@@ -16,7 +19,9 @@ into what comes between. The game loads a foe's for the battle it is in
 With KEYs only those are made, and the json keeps the rest. --debug writes
 <KEY>-play.png, the cuts among the poses in the order they are seen, 3 times
 the game's size, and <KEY>-cells.png. --grid writes the sheet's own poses with
-the canvas' columns and rows on them, to read polygons off.
+the canvas' columns and rows on them, to read polygons off. --gaps writes the
+picture a generator is given: the poses named in --rows, a cell each, and empty
+cells (-) for it to fill.
 """
 
 from __future__ import annotations
@@ -38,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
 
+from battle_cuts import drawn as between
 from battle_cuts.rig import CANVAS, FEET, Pic, empty
 
 OUT = ROOT / "src" / "assets" / "cuts"
@@ -77,10 +83,21 @@ ORDER = [
     "gather2",
     "uncurl2",
     "steady2",
+    # a generator's, for the species that have them (battle_cuts/drawn.py)
+    "drawA",
+    "drawB",
+    "dashA",
+    "dashB",
+    "pushA",
+    "pushB",
+    "swingA",
+    "swingB",
+    "attackA",
+    "attackB",
 ]
 PLAYS = {
     "breath": "idle idle01 idle1 idle12 idle2 idle23 idle3 idle30 idle blink idle ready ready3 ready2 ready3",
-    "blow": "idle draw draw2 charge coil2 coil push lunge swing swing2 attack follow recover settle idle",
+    "blow": "idle draw drawA drawB draw2 charge coil2 coil dashA dashB push pushA pushB lunge swing swingA swingB swing2 attack attackA attackB follow recover settle idle",
     "hurt": "idle hurt flung reel steady steady2 idle gather gather2 gather uncurl uncurl2 idle",
 }
 # one that beats its wings where it hangs: up, level, down, level
@@ -231,6 +248,7 @@ def make(key: str, pack: dict, sheets: dict, folder: Path | None) -> list[str]:
     own, ratio = poses_of(key, pack)
     meta = sheets[key]
     made = importlib.import_module(f"battle_cuts.{key}").cuts(own)
+    made |= between.cuts(key, pack["load"])
     unknown = [n for n in made if n not in order_of(key) or n in own]
     if unknown:
         sys.exit(f"{key}: no such cut, or the sheet's own: {', '.join(unknown)}")
@@ -294,13 +312,28 @@ def grid(key: str, pack: dict, folder: Path) -> None:
         cv2.imwrite(str(folder / f"{key}-{name}.png"), shot)
 
 
+def gaps(key: str, pack: dict, out: Path, rows: str, zoom: float) -> None:
+    """A sheet of `key`'s with cells left empty, for a generator to fill (battle_cuts/drawn.py)."""
+    own, _ = poses_of(key, pack)
+    made = importlib.import_module(f"battle_cuts.{key}").cuts(own)
+    sheet = between.gaps({**own, **made}, [r.split() for r in rows.split("/")], zoom)
+    cv2.imwrite(str(out), sheet)
+
+
 def main() -> None:
     ask = argparse.ArgumentParser()
     ask.add_argument("keys", nargs="*")
     ask.add_argument("--debug", type=Path)
     ask.add_argument("--grid", type=Path)
+    # one key: "draw - - draw2/swing - - swing2" into the picture --gaps, at --zoom
+    ask.add_argument("--gaps", type=Path)
+    ask.add_argument("--rows", default="draw - - draw2/swing - - swing2")
+    ask.add_argument("--zoom", type=float, default=0.68)
     args = ask.parse_args()
     pack = packer()
+    if args.gaps:
+        gaps(args.keys[0], pack, args.gaps, args.rows, args.zoom)
+        return
     if args.grid:
         for key in args.keys:
             grid(key, pack, args.grid)

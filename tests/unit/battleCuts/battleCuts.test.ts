@@ -22,6 +22,13 @@ const HANGS = ["gather", "uncurl", "gather2", "uncurl2", "idle12", "idle23"];
 // the hero's half ways, which nothing bends (BattleScene leaves out what is not there)
 const HERO_FINE = "breath01 breath12 dip2 coil2 swing2 reach recoil steady2".split(" ");
 
+// what a generator drew between two of them besides (scripts/battle_cuts/drawn.py)
+const DRAWN: Readonly<Record<string, string>> = {
+  troll: "drawA drawB swingA swingB",
+  mossGolem: "drawA drawB pushA pushB",
+  flameDrake: "dashA dashB attackA attackB",
+};
+
 // a PNG's width and height, from its header
 const sizeOf = (file: string): [number, number] => {
   const png = readFileSync(`${FOLDER}/${file}`);
@@ -50,7 +57,7 @@ describe("the cuts between battle poses", () => {
       const own = SHEETS[who].frames;
       const all = who === "hero" ? [...Object.keys(HERO_CUTS), ...HERO_FINE] : FOE_CUTS;
       const wanted = all.filter((n) => !own.includes(n) && !(BEATING.includes(who) && HANGS.includes(n)));
-      expect(list.split(" ").sort()).toEqual(wanted.sort());
+      expect(list.split(" ").sort()).toEqual([...wanted, ...(DRAWN[who]?.split(" ") ?? [])].sort());
     });
   }
 });
