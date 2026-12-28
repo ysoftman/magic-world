@@ -473,15 +473,50 @@
       gait.check,
     ].join("\n");
 
+  // ---- the frames between two poses it has (cards/gaps.js), asked as the
+  // empty cells of a sheet that holds those two: the pose guide of a dummy
+  // changes the character, its own poses keep it. The generator's pale star
+  // lands on the last cell, one that is kept anyway.
+  const BACK = { blue: "#0000FF", green: "#00FF00", magenta: "#FF00FF" };
+  const gapSheet = (c, gap) => {
+    const row = ([title, second, third], i) => [
+      `ROW ${i + 1}, ${title}`,
+      `Column 2: ${second}`,
+      `Column 3: ${third}`,
+      "",
+    ];
+    return [
+      `IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the ${c.en}, 4 columns x 2 rows, on a flat ${gap.back} background. Columns 2 and 3 of both rows are still empty. Draw the four missing frames in them, so that each row plays from left to right as one smooth, evenly spaced motion of the same body. Keep the frames of columns 1 and 4 exactly as they are, pixel for pixel, in place.`,
+      "",
+      `The character in every new frame is the one already in the sheet: ${gap.who}. The same colours, shading, dark outline and pixel size (as chunky as the two frames beside it, never finer, smoother or blurred), and the same bulk of body. ${gap.exact}`,
+      "",
+      `VIEW: the character faces LEFT, seen from the side${gap.flat ? "" : " and slightly turned"}, in every frame.`,
+      "",
+      ...gap.lines.flatMap(row),
+      `LAYOUT: a 1248x832 picture, the same as IMAGE 1. Each frame in the middle of its own cell, ${hovers(c) ? "hovering at the same height" : "its lowest point on the same level line"} as the other frames of its row, no two frames touching, a clear gap between them.`,
+      `BACKGROUND: the same flat ${BACK[gap.back]} everywhere outside the figures. No grid lines, labels, numbers, text, shadows, motion trails, ${gap.no ? `${gap.no}, ` : ""}sparks or dust.`,
+    ].join("\n");
+  };
+
   // ---- the new sheets' files: beside the present one, which the game goes
   // on using (`have`), and not over it. A map's is named as every walk sheet
   // is; the SLIME's 4x4 in the game is slime-map.png.
   const REFS = "refs/";
-  const FILE = { battle: "battle", map: "walk", motion: "motion" };
+  const FILE = {
+    battle: "battle",
+    map: "walk",
+    motion: "motion",
+    between: "between",
+  };
   const newSheet = (c, which) =>
     c.have.replace(/\.png$/, `-${FILE[which]}.png`);
   const fileName = (path) => path.split("/").pop();
-  const SHEET_KO = { battle: "전투", map: "맵 이동", motion: "전투 사이 컷" };
+  const SHEET_KO = {
+    battle: "전투",
+    map: "맵 이동",
+    motion: "전투 사이 컷",
+    between: "전투 빈칸",
+  };
   // One map card of each kind of movement, to look at before the others are
   // made. The bat's, the goblin's and the wolf's came, and are in the game
   // (`done`).
@@ -572,6 +607,29 @@
       },
       sheet: motionSheet(c, lines),
     };
+    const gap = P.GAPS[c.id];
+    const got = gap?.done && fileName(newSheet(c, "between"));
+    const between = gap && {
+      id: `${c.id}-between`,
+      group: c.group,
+      ko: `${c.ko} · ${SHEET_KO.between}`,
+      en: c.en,
+      note: `${got ? `받은 시트(${got})에서 쓸 칸을 골라 전투에 넣었습니다. ` : ""}부위를 잘라 돌려서는 이어지지 않는 두 자세 사이에 끼울 그림 네 장을 받는 카드입니다. 그림 1 은 게임의 자세 둘을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸만 채웁니다. ${got ? "" : `받은 그림은 art-src/sheets/${fileName(newSheet(c, "between"))} 로 저장합니다. `}받으면 볼 것: 빈칸 넷의 머리·눈·무기가 양옆 칸과 같은 캐릭터인지, 2열과 3열이 서로 다르고 양옆 사이의 자세인지, 몸이 양옆보다 커지지 않았는지 봅니다(크기와 자리는 넣을 때 칸마다 맞춥니다).`,
+      ref: `${REFS}between-${c.id}.png`,
+      refLabel: "가운데를 비운 시트",
+      have: got && SHEETS + got,
+      frames: gap.rows.map((row) => {
+        const [first, , , last] = row.split(" ");
+        return `${first} ${first}A ${first}B ${last}`;
+      }),
+      smeta: {
+        canvas: "1248x832",
+        grid: "4x2",
+        bg: BACK[gap.back],
+        game: `전투 ${onScreen(c.h, k)}`,
+      },
+      sheet: gapSheet(c, gap),
+    };
     return [
       card("battle", {
         note: noteOf(
@@ -587,6 +645,7 @@
         sheet: battleSheet(c),
       }),
       ...(motion ? [motion] : []),
+      ...(between ? [between] : []),
       card("map", {
         id: `${c.id}-map`,
         note: noteOf(

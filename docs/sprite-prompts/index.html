@@ -635,11 +635,14 @@
             지금 게임의 시트도 이렇게 뽑았지만 움직임이 부자연스러워, 칸을
             늘리거나 걸음을 바로잡은
             <span id="redo"></span>장을 다시 뽑습니다(필터 ‘다시 뽑을 것’).
-            보스·몬스터·변종은 <a href="#slime-map">슬라임 맵</a>과
-            <a href="#wolf-map">늑대 맵</a> 두 장을 먼저 뽑습니다. 여섯 칸으로
-            도는 이동이 게임에서 자연스러운지 본 뒤 나머지를 뽑습니다(고블린
-            맵과 박쥐 맵은 받아서 게임에 넣었습니다). 걷는 그림이 없던 마을 NPC
-            여덟은 ‘걷기’ 카드로 걷기 시트를 새로 뽑습니다.
+            고블린·박쥐·늑대 맵은 받아서 게임에 넣었습니다. 걷는 그림이 없던
+            마을 NPC 여덟은 ‘걷기’ 카드로 걷기 시트를 새로 뽑습니다.
+          </p>
+          <p class="lead">
+            ‘전투 빈칸’ 카드는 시트를 통째로 그리는 대신 게임의 두 자세 사이에
+            끼울 네 장만 받습니다. 지금까지 받은 것 가운데 같은 캐릭터로 가장 잘
+            온 방법이라 전투는 이것부터 뽑습니다. 받아서 게임에 쓰는 시트는 필터
+            ‘받은 것’에 모여 있습니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -652,14 +655,14 @@
           <div>
             <b class="px">1 ATTACH</b>
             <p>
-              그림 1, 그림 2 를 순서대로 생성기에 첨부합니다. 카드의 작은 그림을
-              생성기로 끌어다 놓거나, 경로를 복사해 파일 창에서 ⌘⇧G 를 누르고
-              붙여 넣습니다. 몇 장인지는 카드의 ‘첨부’ 태그에 있습니다. 그림 1
-              은 그 캐릭터의 디자인입니다: 이미 받은 시트이거나, 거기서 서 있는
-              모습만 크게 뽑은 것입니다. 그림 2 는 자세 안내입니다: 같은 배치로
-              그린 회색 인형이고, 배치·자세·크기만 따르게 합니다. 점선 테두리의
-              참고 그림은 견주어 보는 것이라 첨부하지 않습니다. 그림을 누르면
-              크게 보입니다.
+              그림 1, 그림 2(있으면)를 순서대로 생성기에 첨부합니다. 카드의 작은
+              그림을 생성기로 끌어다 놓거나, 경로를 복사해 파일 창에서 ⌘⇧G 를
+              누르고 붙여 넣습니다. 몇 장인지는 카드의 ‘첨부’ 태그에 있습니다.
+              그림 1 은 그 캐릭터의 디자인입니다: 이미 받은 시트이거나, 거기서
+              서 있는 모습만 크게 뽑은 것입니다. 그림 2 는 자세 안내입니다: 같은
+              배치로 그린 회색 인형이고, 배치·자세·크기만 따르게 합니다. 점선
+              테두리의 참고 그림은 견주어 보는 것이라 첨부하지 않습니다. 그림을
+              누르면 크게 보입니다.
             </p>
           </div>
           <div>
@@ -910,6 +913,7 @@
     <script src="cards/betweens/soft.js"></script>
     <script src="cards/betweens/wings.js"></script>
     <script src="cards/betweens/spider.js"></script>
+    <script src="cards/gaps.js"></script>
     <script src="cards/foe.js"></script>
     <script src="cards/bosses.js"></script>
     <script src="cards/monsters.js"></script>
@@ -975,6 +979,8 @@
           ...(cards.some((c) => c.redo)
             ? [["다시 뽑을 것", (c) => !!c.redo]]
             : []),
+          ["받은 것", (c) => !!c.have && !c.redo],
+          ["전투 빈칸", (c) => c.id.endsWith("-between")],
           ["남은 것", (c) => !isDone(c)],
         ]);
         document.getElementById("kinds").textContent = new Set(
@@ -1143,7 +1149,7 @@
         const metaHtml = (c) => {
           const m = c.smeta;
           const attached = picsOf(c).filter((p) => !p.aside).length;
-          return `<div class="tags"><span class="attach">첨부 ${attached}장</span><span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span><span>키 약 ${esc(m.height)}</span><span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
+          return `<div class="tags"><span class="attach">첨부 ${attached}장</span><span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span>${m.height ? `<span>키 약 ${esc(m.height)}</span>` : ""}<span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
         };
         for (const c of cards) {
           document.getElementById("meta-" + c.id).innerHTML = metaHtml(c);

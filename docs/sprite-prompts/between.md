@@ -32,32 +32,8 @@
 - 조립한 컷이 어색하면 빈칸 하나를 그 컷 대신 쓴다: GILDED IMP 의 `lunge` 는 팔이 얼굴을 가려 `push` 와 `swing` 사이에 받은 둘째
   칸으로 바꿨다.
 
-## 보낸 프롬프트
+## 카드
 
-프롬프트는 `between/<키>.txt` 에 있다. "아직" 은 시트와 프롬프트만 만들어 두고 받지 못한 종이다.
-
-| 키             | `--rows`                             | `--zoom` | `--back` | 게임 |
-| -------------- | ------------------------------------ | -------- | -------- | ---- |
-| `troll`        | `draw - - draw2/swing - - swing2`    | 0.70     | blue     | 넣음 |
-| `mossGolem`    | `draw - - draw2/push - - lunge`      | 0.68     | blue     | 넣음 |
-| `flameDrake`   | `draw - - push/attack - - follow`    | 0.68     | blue     | 넣음 |
-| `iceGolem`     | `push - - lunge/attack - - follow`   | 0.66     | magenta  | 넣음 |
-| `yeti`         | `draw - - draw2/push - - lunge`      | 0.70     | green    | 넣음 |
-| `orc`          | `lunge - - swing/follow - - recover` | 0.72     | blue     | 넣음 |
-| `goblin`       | `lunge - - swing/follow - - recover` | 0.90     | blue     | 넣음 |
-| `cursedGoblin` | `lunge - - swing/follow - - recover` | 0.80     | green    | 넣음 |
-| `wolf`         | `lunge - - swing/attack - - follow`  | 0.70     | green    | 넣음 |
-| `fireImp`      | `draw - - draw2/attack - - follow`   | 0.76     | green    | 넣음 |
-| `gildedImp`    | `push - - swing/attack - - follow`   | 0.76     | blue     | 넣음 |
-| `king`         | `draw - - push/attack - - follow`    | 0.72     | green    | 아직 |
-| `salamander`   | `coil - - push/follow - - recover`   | 0.72     | green    | 아직 |
-| `spider`       | `push - - lunge/recover - - settle`  | 0.72     | green    | 아직 |
-| `wisp`         | `push - - lunge/follow - - recover`  | 0.70     | green    | 아직 |
-| `slime`        | `coil - - push/follow - - recover`   | 0.76     | blue     | 아직 |
-| `goldSlime`    | `coil - - push/attack - - follow`    | 0.76     | blue     | 아직 |
-| `magmaSlime`   | `coil - - push/attack - - follow`    | 0.76     | blue     | 아직 |
-| `bat`          | `coil - - push/attack - - follow`    | 0.70     | green    | 아직 |
-| `wasp`         | `coil - - push/follow - - recover`   | 0.80     | green    | 아직 |
-| `silverWasp`   | `coil - - push/follow - - recover`   | 0.80     | green    | 아직 |
-| `frostMoth`    | `coil - - push/attack - - follow`    | 0.78     | green    | 아직 |
-| `auroraMoth`   | `coil - - push/attack - - follow`    | 0.78     | green    | 아직 |
+종마다의 줄(`--rows`)·배율(`--zoom`)·바탕(`--back`)과 프롬프트의 문구는 `cards/gaps.js` 에 있고, `index.html` 의 ‘전투 빈칸’ 카드가
+그 프롬프트와 빈칸 시트(`refs/between-<키>.png`), 받은 시트를 보여 준다. 받아서 게임에 넣으면 그 종에 `done: true` 를 적는다.
+전투 자세나 컷을 고치면 빈칸 시트를 다시 만든다.

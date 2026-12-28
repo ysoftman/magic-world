@@ -712,6 +712,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     작아져 그림이 3분의 2로 준다. 칸별 문구는 `cards/betweens/<몸>.js`(`P.BETWEENS`, 변종은 원종 것을 물려받음), 안내의 자세는
     `battle_<몸>.py` 의 `between(...)` 과 `MOTIONS` 라 같이 고친다(두 자세를 섞어 만들고, 섞어서 이상한 것만 손으로 적는다).
     공용 문장은 `foe.js` 의 `BETWEEN`·`motionSheet` 이고 SILVER WASP·AURORA MOTH 카드가 8,000자에 닿아 있어 길게 고치지 못한다.
+  - ‘전투 빈칸’ 카드(`<id>-between`)는 게임의 두 자세 사이에 끼울 네 칸만 받는다: 종마다의 줄·배율·바탕·문구는 `cards/gaps.js`,
+    공용 문장은 `foe.js` 의 `gapSheet`, 그림 1 은 `battle-cuts.py --gaps` 가 만든 `refs/between-<id>.png` 다. 받아서 게임에 넣으면
+    그 종에 `done: true` 를 적는다(페이지의 ‘받은 것’ 에 들어간다).
   - 프롬프트 길이는 걷기·맵 카드 12,500자(SPIDER 만 13,000자), 전투 카드 8,000자 안이다: 받아 본 가장 긴 카드가 주인공 걷기(약
     1만 자)라 그보다 많이 길면 칸별 문구가 지켜지는지 모른다. 늘려야 하면 다른 줄이 이미 말한 것부터 뺀다.
   - 서 있는 NPC(PEDDLER 포함)는 카드가 둘이다: 서 있는 시트 `<id>`(7x4, 숨·눈 감기 / 말하기 / 고유 동작 / 왼쪽 옆·뒤. 게임은 아직
@@ -814,7 +817,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 사용자에게 알린다. 다른 서비스나 유료 기능, 로컬 이미지 모델은 사용자가 말할 때만 쓴다.
 
 - 무엇을 보내나: 시트를 통째로 뽑을 때는 `docs/sprite-prompts/` 의 카드 프롬프트와 그림 1·2, 두 자세 사이의 칸만 필요하면 빈칸
-  시트와 그 프롬프트(`docs/sprite-prompts/between.md`). 그림과 프롬프트 말고 사용자·프로젝트 정보는 보내지 않는다.
+  시트와 그 프롬프트(같은 페이지의 ‘전투 빈칸’ 카드, 방법은 `docs/sprite-prompts/between.md`). 그림과 프롬프트 말고 사용자·프로젝트 정보는 보내지 않는다.
 - 로그인·가입·약관 동의·CAPTCHA 는 대신 하지 않고 `task.handOff()` 로 사용자에게 넘긴다. 계정·설정 화면의 글자는 읽지 않는다
   (비밀 키가 출력에 찍힌 적이 있다).
 - Gemini(확인함, 2026-12-28): `https://gemini.google.com/image` 에서 `input[type=file][accept='image/*']` 에 그림을 넣고
@@ -1312,7 +1315,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 부위를 돌려서는 안 되는 틈(손 바꿔 쥐기, 목 접기)은 생성기가 그린 칸을 둘씩 끼운다(`DRAWN_POSES`, 사용자 승인, 2026-12-28).
     `battle-cuts.py <키> --gaps` 로 두 자세 사이가 빈 시트를 만들어 채워 달라고 하고, 받은 그림은 `art-src/sheets/<이름>-between.png`
     에 그대로, 칸의 자리와 크기는 `scripts/battle_cuts/drawn.py` 의 `DRAWN` 에 둔다(방법과 프롬프트는
-    `docs/sprite-prompts/between.md`). 지금은 열한 종이고 종마다 어느 틈인지는 `DRAWN` 과 그 문서의 표에 있다. 이름은 바로 앞 칸을 따른다(`dash`
+    `docs/sprite-prompts/between.md`). 지금은 열한 종이고 종마다 어느 틈인지는 `DRAWN` 과 `cards/gaps.js` 에 있다. 이름은 바로 앞 칸을 따른다(`dash`
     는 `draw` 에서 `push` 로 바로 가는 "dash" 종의 것). 큐는 `draw`·`coil`, 돌진은 `push`·`lunge`·`swing`, 귀가는 `attack`·`follow`·
     `recover` 뒤에 끼울 수 있다.
   - 그 칸이 있어도 박자의 길이는 그대로다: 큐는 `draw drawA drawB coil`, 돌진은 있는 칸을 나눠 여섯까지(첫 칸은 시계보다 한 프레임

@@ -2,7 +2,7 @@
 // reads window.SPRITE_CARDS). A card is written in its unit's file under
 // cards/, and what a card asks for and the record of what came of it are in
 // the head comment of cards/common.js.
-// Load order: last, after common → walk → gaits/*, betweens/* → foe → bosses, monsters, variants → npcs
+// Load order: last, after common → walk → gaits/*, betweens/*, gaps → foe → bosses, monsters, variants → npcs
 // (index.html's script tags). Plain scripts, not modules: the page is also
 // opened from disk.
 window.SPRITE_CARDS = (() => {
