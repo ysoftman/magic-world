@@ -50,7 +50,6 @@
       reel: "wobbling back upright, the dent filled out, the bulge rolled over to the left, the whole rim down again, one eye open and the other still shut, the crown crooked on the top",
       gather:
         "sunk low and dense, the rim pulled in tight all round, the sides of the dome steep, the eyes narrowed under level brows, the crown straight again on the middle of the top",
-      fix: "the body flying through the air (its attack frame) is the lunge here and the attack is its landing",
       rage: "swollen up tall, the sides of the dome tight and bulging, the eyes slanted and angry under thick brows, the rim flared wide and its waves standing out stiff, the crown riding high and straight on the top",
       note: {
         battle:
@@ -72,7 +71,7 @@
       bg: "#0000FF",
       body: "biped",
       size: { battle: 250, map: 165 },
-      largest: "the charge, its club over its head",
+      largest: "the rage, its arms and club spread wide",
       look: "a hulking green troll king: olive-green skin with darker mossy patches, a small gold crown, red eyes under heavy brows, tusks, long arms, a ragged brown loincloth, a big wooden club in one hand",
       same: "olive-green skin with its darker mossy patches, bald head sunk before the shoulders, small gold crown with its short points, heavy brows, red eyes, two tusks standing up from the lower jaw, pointed ears, long thick arms, ragged brown loincloth, bare feet and big ribbed wooden club",
       plan: "A hunched giant on two legs with long arms reaching to the knees. The weapon is a wooden club, not a hammer.",
@@ -107,7 +106,7 @@
       reel: "swaying back upright, both feet flat again, the shoulders still behind the hips, one red eye open and the other shut, the jaw closing, the near arm dropping, the club hanging low",
       gather:
         "sunk into a crouch over both feet, the knees apart, the shoulders heaped up around the lowered head, the knuckles of the near fist on the ground, the club low on the far side",
-      fix: "the ground does not break under the club: no splinters, stones or cracks are drawn",
+      fix: "no splinters, stones or cracks are drawn under the club",
       rage: "the head thrown forward in a roar, the mouth wide open over the tusks, the eyes blazing under the brow, the arms spread wide, the club out to the side in the far hand, the near fist clenched, both feet planted wide, the loincloth swung out",
       note: {
         battle:
@@ -224,7 +223,7 @@
       reel: "rocking back upright, both feet flat again, the head still tipped to the right, one cyan eye open and the other still a slit, the two fists dropping to the sides",
       gather:
         "crouched low on bent legs, both fists set on the ground before the feet, the masked face sunk between the shoulders, the crystals of the back standing up above it",
-      fix: "the black mask and the crystals over the brow stay on the face when it is struck, and no mouth opens in the jaw in any frame",
+      fix: "the black mask and the crystals over the brow stay on the face when it is struck, and no mouth opens in the jaw",
       rage: "the head thrust forward, the eyes wide and blazing in the mask, one fist shaken at the hero, the other clenched at the hip, the shoulders heaved up with their crystals, both feet planted wide",
       note: {
         battle:
@@ -245,7 +244,7 @@
       body: "quadruped",
       gaps: "between its wings, between its legs",
       size: { battle: 260, map: 135 },
-      largest: "the charge, its wings raised and its tail out behind",
+      largest: "the lunge, its neck reaching and its tail straight behind",
       look: "a fiery red-orange dragon on four legs: bat-like wings, swept-back horns, a spiky crest, a long tail with a spiked tip, a pale yellow-orange belly, a toothy snout",
       same: "red-orange scales, pale yellow-orange belly plates, two long swept-back brown horns, short spike over the snout, spiky crest and jaw frill, angry eyes, toothy snout, two bat-like wings, pale claws and long tail with its arrowhead tip",
       plan: "A four-legged dragon with wings: no human body, no rider, no armour.",
@@ -274,7 +273,7 @@
       reel: "the neck swaying back over the chest, one eye open and the other shut, the lifted forefoot down again, the wings half open for balance, the tail uncurling",
       gather:
         "crouched low over all four feet, the belly near the ground, the neck drawn in, the head down between the shoulders, the wings folded tight on the back, the tail low along the ground behind",
-      fix: "all four legs are seen at rest, the two far ones a shade darker, never three",
+      fix: "all four legs are seen at rest, never three",
       rage: "reared up in a roar, the jaws wide open and empty, one front claw raised, the other forefoot and the hind feet on the ground, the neck arched, the crest on end, the wings spread, the tail lashed up behind",
       note: {
         battle:

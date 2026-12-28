@@ -683,22 +683,24 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     적는다. 생성기는 px 를 지키지 않고 칸을 채워 그리니 크기는 첨부한 그림이나 칸과 견줘 적고, 고운 정도는 서 있는 키의 art
     픽셀 수로 적는다.
   - 좌우는 화면 기준(LEFT/RIGHT, 옆모습은 near/far)으로 적는다: "left hand"·"left foot" 은 행마다 다르게 그려져 왔다.
-  - 걷기와 몬스터 맵 카드에는 지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림을 붙인다: 서 있는 모습만
-    크게 뽑은 디자인(`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`)과 자세
-    안내(주인공 `walk-guide.png`, 옷·물건을 회색으로 입힌 마을 사람·NPC 의 `walk-guide-<id>.png`, 그 종의 체형으로 그린 몬스터의
-    `gait-<id>.png`). `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
-    새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 스물여덟 칸이니 같이 고친다(`people.py` 와
-    `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`). 몸 구조마다 인형 하나를 쓰던 때 GOBLIN 이 인형처럼 홀쭉하게 와서
-    종마다 그린다. 서 있는 NPC 카드의 그림 2 는 `hero-walk.png` 를 안내 인형의
-    키(200px, `common.js` 의 `WALK_H`)와 1536x1024 로 놓은 `hero-walk-scale.png` 다(시트 그대로면 캔버스와 키가 문구와
-    어긋난다). `hero-walk.png` 를 다시 조립해도 이 스크립트를 돌린다. 다른 카드는 `art-src/sheets/` 의 시트를 그대로 붙인다.
+  - 카드마다 그림 둘을 붙인다: 그림 1 은 디자인, 그림 2 는 그 카드의 배치대로 그린 자세 안내다. 걷기와 몬스터 맵 카드의 그림 1 은
+    지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림이다: 서 있는 모습만 크게 뽑은 디자인
+    (`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`). 전투와 서 있는 NPC 카드의 그림 1 은
+    `art-src/sheets/` 의 처음 받은 시트다.
+  - 자세 안내는 걷기 `walk-guide.png`(주인공)·`walk-guide-<id>.png`(마을 사람·NPC, 옷·물건을 회색으로 입힘), 서 있는 NPC
+    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-<id>.png` 이고 몬스터는
+    변종까지 제 체형으로 그린다. `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
+    새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 칸이니 같이 고친다: `people.py` 와
+    `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`, `stand.py`(1·2·4행)·`stand_<id>.py`(3행 고유 동작)와 `cards/npcs.js`,
+    `battle_*.py` 의 자세 표와 카드 데이터의 `blow`·`hurt`·`reel`·`gather`·`rage`(가장 큰 자세가 바뀌면 `largest` 도), `hero_battle.py` 와
+    `cards/walk.js`. 몸 구조마다 인형 하나를 쓰던 때 GOBLIN 이 인형처럼 홀쭉하게 와서 종마다 그린다.
   - 걷기 카드 1행은 "일곱 칸 모두 앞모습" 을 못 박는다: 받은 주인공 세 장이 모두 1행 뒤쪽 칸을 뒷모습으로 그렸다. "with the
     sides swapped" 처럼 몸을 돌리라는 말로 읽힐 문구는 쓰지 않는다.
   - 몬스터는 종마다 두 장(전투 4x3 `<id>`, 맵 이동 7x4 `<id>-map`)이고 `cards/foe.js` 의 `foeCards(데이터)` 가 만든다. 맵의
     1~3행은 앞·뒤·왼쪽 옆의 서 있는 한 칸과 여섯 걸음, 4행은 걷지 않는 그림(숨 셋, 눈 감기, 알아챔 셋)이다. 이동 문구는 몸
     구조(`cards/gaits/`)마다 한 벌이라 종 데이터에 어느 다리가 앞인지 쓰지 않고, 종에만 있는 것(무기·귀·꼬리)이 보는 쪽마다
     어디 있는지는 데이터의 `seen` 에 쓴다. 변종은 원종 데이터(`monsterData`)를 물려받아 `look`·`same`·`seen` 만 제 것이다.
-    맵 카드의 자세 안내는 변종도 제 체형으로 그리고(키는 원종과 같게), 전투 카드만 원종의 새 전투 시트를 먼저 받아 그림 2 로 붙인다.
+    자세 안내는 변종도 제 것이라(키는 원종과 같게) 원종의 새 시트를 기다리지 않는다.
   - 프롬프트 길이는 걷기·맵 카드 12,500자(SPIDER 만 13,000자), 전투 카드 8,000자 안이다: 받아 본 가장 긴 카드가 주인공 걷기(약
     1만 자)라 그보다 많이 길면 칸별 문구가 지켜지는지 모른다. 늘려야 하면 다른 줄이 이미 말한 것부터 뺀다.
   - 서 있는 NPC(PEDDLER 포함)는 카드가 둘이다: 서 있는 시트 `<id>`(7x4, 숨·눈 감기 / 말하기 / 고유 동작 / 왼쪽 옆·뒤. 게임은 아직

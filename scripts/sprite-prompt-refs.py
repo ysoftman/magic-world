@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the pictures the walk and map cards of the sprite prompt pack attach
+"""Makes the pictures the cards of the sprite prompt pack attach
 (docs/sprite-prompts/refs/). A card has two: IMAGE 1, the design, and IMAGE 2, a
 dummy that shows the poses.
 
@@ -31,6 +31,8 @@ as the card asks its figure to be:
 walk-guide.png, walk-guide-<id>.png  the people's walks (people.py)
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
+battle-<id>.png  the twelve frames of a foe's battle sheet, the same dummy
+    (battle.py: how; battle_<body>.py)
 stand-guide-<id>.png  a standing NPC's sheet (stand.py)
 hero-battle-guide.png  the hero's battle sheet (hero_battle.py)
 
@@ -47,8 +49,9 @@ and the place of every row from the guide.
 
 Run it again when a walk, foe or NPC sheet is received again (the designs are cut
 from it), a card's background (FOES, NPCS, WALKERS) or height (prompt_guides/base.py
-TALLS) changes, or a pose does. The guides' poses and the cards' words for them
-go together: walk.js WALK_ROWS, cards/gaits/<body>.js.
+and battle.py TALLS) changes, or a pose does. The guides' poses and the cards'
+words for them go together: walk.js WALK_ROWS, cards/gaits/<body>.js, the battle
+cards' columns in monsters.js, bosses.js and variants.js.
 
 Needs numpy and opencv-python.
 """
@@ -326,6 +329,15 @@ def alone(
 
 # the kinds of bodies, a module each, whose GUIDES are by the foes' ids
 BODIES = ["biped", "quadruped", "spider", "jelly", "wings", "flame"]
+# and those of the battle guides
+BATTLES = [
+    "battle_biped",
+    "battle_brute",
+    "battle_quadruped",
+    "battle_wings",
+    "battle_soft",
+    "battle_spider",
+]
 
 Make = Callable[[], np.ndarray]
 
@@ -353,6 +365,8 @@ def makers() -> dict[str, Make]:
     make |= guides("people")
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
+    for body in BATTLES:
+        make |= {f"battle-{who}": draw for who, draw in guides(body).items()}
     make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
     make |= guides("hero_battle")
     for key in FOES:

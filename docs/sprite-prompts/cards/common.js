@@ -89,7 +89,7 @@
 // it, where it is not the sheet in the game); `style`, a picture attached
 // second, a received sheet for the drawing style, the size and the pixel
 // density (`styleLabel`: what the page calls it, where it is attached for
-// something else: a pose guide, a variant's kind); `have`, the received sheet already in the
+// something else: a pose guide); `have`, the received sheet already in the
 // game (where `ref` is another picture the page shows this one too, to
 // compare with and not to attach: a generator copies its wrong frames along
 // with its design); `redo`, true where that sheet is to be drawn again (the

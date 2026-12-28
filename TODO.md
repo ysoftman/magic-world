@@ -32,9 +32,10 @@
   - 보스 시트 셋(TROLL KING·MOSS GOLEM·FLAME DRAKE)은 아직 패커 `despill` 을 안 켰다(받은 시트의 테두리에 키 색이 남은 px:
     14393·13063·8920, GOBLIN 은 켜기 전 14548). 켜고 전투·맵에서 키 색이 남은 테두리 텍셀 수와 외곽선 색을 전·후로 견준다.
 
-- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 56장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
+- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 54장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
   `bat-walk.png`·`goblin-walk-1.png` 넷이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 그 뒤 몬스터 맵 카드를 주인공 걷기와 같은 7x4(여섯 걸음)로 바꿔 네 걸음인
-  `slime-map.png` 도 다시 뽑는다. 다음은 SLIME·WOLF 맵이다. 변종의 전투는 원종의 새 전투 시트를 받은 뒤다. 생성은
+  `slime-map.png` 도 다시 뽑는다. 다음은 SLIME 맵과 WOLF 맵의 뒤·옆 두 행이다
+  (WOLF 는 첫 시트의 앞 행만 쓸 만하다: 뒤는 두 발로 선 늑대, 옆은 늘 같은 다리였다). 생성은
   sprite-gen(`gen --provider antigravity` 또는 `codex --model gpt-6-luna`)으로 카드의 프롬프트와 그림 1·2 를 그대로 넘기면 된다.
   무료 한도: codex 는 2026-12-29 12:55 뒤, Antigravity 는 2027-01-03 쯤 풀린다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만

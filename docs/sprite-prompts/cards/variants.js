@@ -4,13 +4,14 @@
   const P = window.SPRITE_PACK;
   const { SHEETS, foeCards, monsterData, recoloured } = P;
 
-  // Each was asked as its kind's twin and came at its kind's size, so its
-  // battle is asked so again, beside its kind's new sheet, and packed at its
-  // kind's ratio. It stands on a map as large as its kind does, by a guide of
-  // its own build (refs/gait-<id>.png).
-  // `same` and `seen` are each one's own: its kind's leave out colours and
-  // what the two do not share, so these name it (the CURSED GOBLIN's hood,
-  // the AURORA MOTH's bands and its back with no collar).
+  // Each present sheet was asked as its kind's twin, came at its kind's size
+  // and is packed at its kind's ratio. The new ones are drawn by guides of its
+  // own build, as tall as its kind's (refs/battle-<id>.png, gait-<id>.png), so
+  // it stands in the game as large as its kind does.
+  // `same`, `seen` and `fix` are each one's own: its kind's leave out colours
+  // and what the two do not share, so these name it (the CURSED GOBLIN's hood,
+  // the AURORA MOTH's bands and its back with no collar), and `fix` is of its
+  // own present sheet.
   const variants = [
     recoloured(monsterData.slime, {
       id: "goldSlime",
@@ -28,9 +29,10 @@
         back: "the pointed tip grows out of the middle of the top and the jelly under it is plain gold, no eyes. The cream-white shine is at the upper LEFT, the amber shading low down, and the base is one smooth round line.",
         side: "both eyes are on the LEFT half, the farther one close to the edge, the shine above them; the RIGHT half is plain gold with the amber shading low on it. The base is one smooth round line, with no tail, no foot and no lump.",
       },
+      fix: "the base never splits into points like feet, and the top has its one tip, never a row of spikes",
       note: {
         battle:
-          "슬라임과 같은 배율(전투 10/21)로 넣습니다. 지금 attack 에는 튄 방울 셋이 붙어 왔습니다.",
+          "슬라임과 같은 크기로 넣습니다(지금 시트의 배율은 전투 10/21). 지금 시트는 attack 에 튄 방울 셋이 붙고 rage 의 꼭대기와 밑단이 여러 갈래로 갈라져 왔으니, 새 그림의 꼭지가 하나이고 밑단이 매끈한지 봅니다.",
         map: "지금 side 는 뛰어오른 채 아래에 착지 표시를 그려 와서 표시를 떼고 땅에 세워 씁니다. 새 시트에는 그 표시가 없어야 합니다.",
       },
     }),
@@ -50,9 +52,10 @@
         back: "the pointed tip grows out of the middle of the top and there are no eyes. The pale yellow shine is at the upper LEFT, one large deep red patch low on the RIGHT and a longer one along the base on the LEFT, bright orange seams between them; the base is one smooth round line.",
         side: "both eyes are on the LEFT half, bright orange round them, the farther one close to the edge, the shine above them; the deep red patches lie low on the RIGHT half. The base is one smooth round line, with no tail, no foot, no lump and no flame.",
       },
+      fix: "the base never splits into points like feet, and the top has its one tip, never a row of spikes",
       note: {
         battle:
-          "슬라임과 같은 배율(전투 10/21)로 넣습니다. 녹은 색만 다르고 불꽃이나 연기는 없어야 합니다.",
+          "슬라임과 같은 크기로 넣습니다(지금 시트의 배율은 전투 10/21). 녹은 색만 다르고 불꽃이나 연기는 없어야 합니다. 지금 시트는 rage 의 꼭대기와 밑단이 불꽃처럼 갈라져 왔으니, 새 그림의 꼭지가 하나이고 밑단이 매끈한지 봅니다.",
         map: "지금 side 는 골든 슬라임처럼 아래에 착지 표시를 그려 왔습니다. 새 시트에는 그 표시가 없어야 합니다.",
       },
     }),
@@ -63,7 +66,7 @@
       have: `${SHEETS}cursed-goblin.png`,
       h: 260,
       bg: "#00FF00",
-      look: "the cave's rare cursed goblin: a small violet-skinned goblin with big pointed ears, glowing gold eyes under angry brows, a smirk, a dark purple-grey leather tunic and belt, bare feet, an ashen grey-violet club in one hand",
+      look: "the cave's rare cursed goblin: a small violet-skinned goblin with glowing gold eyes and a smirk, in dark purple-grey leather, an ashen grey-violet club in one hand",
       same: "violet skin, big pointed ears, tuft of violet hair, gold eyes under angry brows, one small fang, dark purple-grey tunic with a folded hood and ragged hem, leather belt with a square silver buckle, wristbands, bare feet and ashen grey-violet club with a blunt, chipped head",
       seen: {
         what: "the club, the ears and the hooded tunic",
@@ -74,7 +77,7 @@
       },
       note: {
         battle:
-          "고블린의 새 전투 시트와 같은 배율(전투 10/21)로 넣습니다. 지금 시트(5/13)는 눈 높이가 같고 팔다리와 곤봉이 고블린보다 가늘게 왔습니다. 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다.",
+          "고블린과 같은 크기로 넣습니다(지금 시트의 배율은 전투 5/13). 지금 시트는 눈 높이가 고블린과 같고 팔다리와 곤봉이 더 가늘게 왔습니다. 곤봉은 charge 와 lunge 에서 머리 뒤에 있고 attack 에서만 내려와야 합니다.",
         map: "곤봉이 모든 칸에서 같은 손에 있는지(앞모습은 왼쪽, 뒷모습은 오른쪽, 옆모습은 먼 쪽 손), 뒷모습의 어깨에 접힌 두건이 있는지, 팔다리와 곤봉이 고블린보다 가는지 봅니다.",
       },
     }),
@@ -94,9 +97,10 @@
         back: "the round back of the head shows between the wings, both antennae above it, no eyes: leave out the dark rims at its sides in IMAGE 1. A large wing and a small one under it are joined to the back on each side; the banded abdomen hangs down the middle, the stinger lowest, the legs curling out past both sides of it.",
         side: "the head is on the LEFT, one visor eye whole and an edge of the other, both antennae curving to the LEFT. The NEAR large wing and the small one are joined to the top of the chest, the FAR pair behind them; the abdomen hangs back to the RIGHT, the stinger at its end, the six legs under the chest.",
       },
+      fix: "it strikes with its stinger, never with its mouth",
       note: {
         battle:
-          "말벌과 같은 배율(전투 10/29)로 넣습니다. 지금 시트는 날개만 말벌보다 조금 높게 왔습니다. 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만, 맵에서 말벌과 같은 크기가 되게 둡니다.",
+          "말벌과 같은 크기로 넣습니다(지금 시트의 배율은 전투 10/29). 지금 시트는 날개만 말벌보다 조금 높게 왔고, attack 의 침이 뒤(오른쪽)를 향합니다. 새 그림은 침이 영웅 쪽(왼쪽)을 향하는지 봅니다. 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만, 맵에서 말벌과 같은 크기가 되게 둡니다.",
         map: "다리와 턱 밑 틈에 배경색이 다른 초록으로 남지 않았는지도 봅니다.",
       },
     }),
@@ -116,9 +120,10 @@
         back: "the smooth back of the head shows under the V of the antennae, no eyes and no collar, only bare shoulders. A large wing and a small one below it are joined to the back on each side, the bands as from the front; the abdomen hangs down the middle to its tip.",
         side: "the face is on the LEFT, both gold eyes seen, the collar under it. The NEAR large wing is joined to the back with the small one below it, mint green at the root, the FAR pair beyond the body, never before the face; the abdomen hangs down, the small legs ahead of it, its tip toward the RIGHT.",
       },
+      fix: "the FAR pair of wings is as whole as the NEAR pair, never a sliver over the head",
       note: {
         battle:
-          "서리 나방과 같은 배율(전투 10/29)로 넣습니다. 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만, 맵에서 서리 나방과 같은 크기가 되게 둡니다. 날개의 민트색이 초록 배경과 함께 지워지지 않았는지 봅니다.",
+          "서리 나방과 같은 크기로 넣습니다(지금 시트의 배율은 전투 10/29). 혼자 싸우는 희귀종이라 무리의 판에 묶이지 않지만, 맵에서 서리 나방과 같은 크기가 되게 둡니다. 날개의 민트색이 초록 배경과 함께 지워지지 않았는지 봅니다.",
         map: "날개의 색 띠가 칸마다 같은 순서인지, 뒷모습에 목 털이 없는지 봅니다.",
       },
     }),
@@ -138,9 +143,10 @@
         back: "the round gold back of the head stands between the two horns, the small spike on top, no face. A half-open wing is joined to the back on each side of the spine, both alike; the tail leaves the rump and curls out to the RIGHT, its arrowhead up, clear of both feet.",
         side: "the face is on the LEFT, grinning with its teeth showing, both horns seen, the NEAR ear swept back to the RIGHT. The NEAR wing stands half open behind the shoulder on the RIGHT, the edge of the FAR one shows beyond the head on the LEFT; the tail runs out low behind to the RIGHT, its arrowhead up.",
       },
+      fix: "it has two feet, never three as in that sheet's second pose",
       note: {
         battle:
-          "파이어 임프와 같은 배율(전투 4/9)로 넣습니다. 이름과 달리 나는 몬스터가 아니라 발로 섭니다.",
+          "파이어 임프와 같은 크기로 넣습니다(지금 시트의 배율은 전투 4/9). 이름과 달리 나는 몬스터가 아니라 발로 섭니다.",
         map: "날지 않고 걷는 몬스터입니다. 발이 땅을 딛는지, 꼬리가 늘 오른쪽에 있는지 봅니다.",
       },
     }),

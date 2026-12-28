@@ -809,14 +809,20 @@ class Ink:
         return left, top, left + wide / FINE, top + high / FINE
 
 
-def inked(figure: Figure, scale: float) -> Ink:
-    size = ((ABOVE + BELOW) * FINE, 2 * AROUND * FINE, 3)
+def inked(
+    figure: Figure,
+    scale: float,
+    around: int = AROUND,
+    above: int = ABOVE,
+    below: int = BELOW,
+) -> Ink:
+    size = ((above + below) * FINE, 2 * around * FINE, 3)
     canvas = np.full(size, PAPER, np.uint8)
-    figure.draw(canvas, AROUND, ABOVE, scale)
+    figure.draw(canvas, around, above, scale)
     drawn = (canvas != np.array(PAPER, np.uint8)).any(axis=2).astype(np.uint8)
     x, y, wide, high = cv2.boundingRect(drawn)
     cut = canvas[y : y + high, x : x + wide]
-    return Ink(cut, x - AROUND * FINE, y - ABOVE * FINE)
+    return Ink(cut, x - around * FINE, y - above * FINE)
 
 
 def foe_guide(who: str, pose: Pose, tall: float | None = None) -> np.ndarray:

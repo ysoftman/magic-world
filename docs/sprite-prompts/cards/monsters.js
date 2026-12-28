@@ -61,7 +61,7 @@
       body: "jelly",
       fine: 44,
       size: { battle: 220, map: 140 },
-      largest: "the lunge, its body stretched long",
+      largest: "the attack, its front slammed down and bulging forward",
       look: "a green jelly slime shaped like a drop with a pointed tip, a glossy white shine, two big black oval eyes, a darker green base",
       same: "drop shape with its one pointed tip, two big upright oval eyes, one glossy shine, shaded base and smooth round rim",
       plan: "A jelly blob only, its rim one smooth round line: no arms, no legs, no feet, no tail, no clothes.",
@@ -90,30 +90,32 @@
       gather:
         "sunk low and dense, narrower than in the charge, the rim pulled in all round, the tip drawn down to a short point, the eyes half shut and fixed on the hero",
       rage: "swollen up tall, about a fifth taller than at rest, the sides tight and round, the tip straight up and stiff, the eyes slanted and angry under a hard line each, the base one smooth ring on the ground",
-      fix: "the body flying through the air (its attack frame) is the lunge here and the attack is its landing, and the rim never swells into lumps like hands or feet",
+      fix: "the rim never swells into lumps like hands or feet",
       note: {
         battle:
           "지금 배율은 전투 10/21 입니다. 몸을 던지는 그림은 이제 lunge 이고 attack 은 내려찍은 순간이라 지금 시트의 attack 과 다릅니다. 지금 시트는 charge·hurt·rage 의 밑단에 손발 같은 혹이 있으니 새 그림의 밑단이 매끈한지 봅니다.",
         map: "지금 게임은 4x4 로 받은 slime-map.png 의 네 칸으로 튑니다. 새 시트는 한 번 뛰는 동작이 여섯 칸이고, 서 있는 그림이 넷에서 열로 늘어납니다. 전투 시트의 옆 그림은 밑단이 두 발처럼 갈라져 왔으니 밑단도 봅니다.",
       },
     },
-    // Its battle sheet of the new layout is in the game (`done`), and is the
-    // CURSED GOBLIN's IMAGE 2, so these lines are what it drew. Its breath
-    // came up at one go: idle3 stands as tall as idle.
+    // Its battle sheet of the new layout is in the game (`done`), asked before
+    // there was a pose guide, and these lines are what it drew. Its breath came
+    // up at one go: idle3 stands as tall as idle. Its map sheet came with the
+    // same foot in most of the steps and is put together from what came
+    // (scripts/goblin-walk-sheet.py).
     {
       ...MONSTER,
       id: "goblin",
       ko: "고블린 (동굴)",
       en: "GOBLIN",
       have: LIKE.goblin.src,
-      done: { battle: "goblin-battle.png" },
+      done: { battle: "goblin-battle.png", map: "goblin-walk.png" },
       h: LIKE.goblin.h,
       battle: GOBLIN_BATTLE,
       bg: "#0000FF",
       body: "biped",
       fine: 43,
       size: { battle: 240, map: 160 },
-      largest: "the charge, its club over its head",
+      largest: "the attack, its club down in front",
       look: "a small green goblin: big pointed ears, red eyes under angry brows, a smirk, a ragged brown fur collar over the shoulders, a brown leather tunic and belt, bare feet, a wooden club in one hand",
       same: "big round head, wide pointed ears, short tuft of hair, angry brows, one-tusked smirk, ragged brown fur collar, ragged tunic, belt with its square buckle, wrist cords, bare feet and thick-headed club",
       plan: "A small hunched humanoid, shorter than a child.",
@@ -156,13 +158,15 @@
       },
     },
     // Its frames are packed about their whole spans (pack-sheets.py `flat`):
-    // a wing's tip is no foot.
+    // a wing's tip is no foot. Its map sheet in the game (`done`) came with its
+    // fourth row the side's beat over again, all but `alert` left out of it.
     {
       ...MONSTER,
       id: "bat",
       ko: "박쥐 (동굴)",
       en: "BAT",
       have: `${SHEETS}bat.png`,
+      done: { map: "bat-walk.png" },
       h: 220,
       battle: BAT_BATTLE,
       bg: "#00FF00",
@@ -170,7 +174,7 @@
       fine: 40,
       gaps: "between a wing and the body, between its feet",
       size: { battle: 200, map: 105 },
-      largest: "the idle, its wings spread wide",
+      largest: "the rage, its wings spread to their widest",
       look: "a purple bat: wide spread wings, a round furry body, pointed ears, yellow eyes, two small fangs",
       same: "round furry head and body, big pointed ears, angry eyes, two small fangs, tiny feet, and two skin wings with their finger bones, hooked joints and scalloped edges",
       plan: "A bat: a round body between two wings, tiny feet, no arms, no human body.",
@@ -200,7 +204,7 @@
       gather:
         "both wings folded close along the sides of the body, their tips pointing down, the head sunk between the shoulders, the ears laid back, the feet drawn up, the jaws shut, the eyes fixed on the hero",
       rage: "the wings spread to their widest, level, every finger bone stretched, the head thrust forward, the jaws wide open in a screech, the ears standing up stiff, the tiny feet spread",
-      fix: "the far wing is a whole wing joined to its shoulder in every frame, never a stump beside the face",
+      fix: "the FAR wing is a whole wing joined to its shoulder, never a stump beside the face",
       note: {
         battle:
           "지금 배율은 전투 1/3 입니다. 옛 그림보다 몸통이 통통하게 와서(머리와 몸이 날개폭의 2/5) 키가 아니라 날개폭과 맵 그림 크기로 맞췄습니다. 지금 시트의 attack 은 먼 쪽 날개가 얼굴 곁에서 끊겨 왔으니 두 날개가 모든 칸에서 온전한지 봅니다.",
@@ -257,7 +261,7 @@
       gather:
         "sunk down over all four legs, the belly close to the ground, the paws drawn in under the body, the back arched, the head pulled in between the shoulders, the ears flat, the tail curled low behind the hind feet, the jaws shut, the eyes fixed on the hero",
       rage: "the forelegs planted wide, the weight over them, the head thrust forward, the jaws wide open in a snarl with every fang showing, the nose wrinkled, the ears flat, the hackles up from the neck to the rump, the tail raised stiff and bristling",
-      fix: "the leap (its attack frame) is the lunge here and the attack is its landing, and at rest all four legs are seen, the two far ones a shade darker",
+      fix: "all four legs are seen at rest, never three",
       note: {
         battle:
           "지금 배율은 전투 5/13 입니다(고블린의 옛 시트와 같음). 길고 낮던 옛 그림과 달리 귀와 꼬리를 세우고 와서 키가 아니라 그려진 면적으로 맞췄습니다. 지금 시트의 도약(attack)은 땅에서 뜬 채로 와서 전투에서도 그만큼 떠서 덮칩니다. 새 시트에서는 그 도약이 lunge 이고 attack 은 앞발로 내려앉아 무는 순간입니다. idle 에 네 다리가 다 보이는지(지금은 먼 쪽 뒷다리가 없습니다), 그림 안쪽 틈이 배경과 같은 초록인지(지금 시트는 열두 곳에 다른 초록이 남았습니다) 봅니다.",
@@ -281,7 +285,7 @@
       stiff: true,
       fine: 47,
       size: { battle: 270, map: 150 },
-      largest: "the top of the wings' beat",
+      largest: "the charge, its body upright and its wings raised high",
       look: "a chubby wasp: yellow and black striped body, big black visor eyes with a shine, short antennae, a stinger, pale blue veined wings drawn fully opaque",
       same: "round head, small pointed mouth, two visor eyes, two short bent antennae, six thin jointed legs, plump banded abdomen, long stinger and four veined wings",
       plan: "An insect: head, thorax and striped abdomen, six thin legs, four wings (a large one and a small one on each side); no human body.",
@@ -317,7 +321,7 @@
       gather:
         "the body curled together, the head down over the drawn-up legs, the abdomen pulled in under it, the stinger pointing down, all four wings laid back close together, the antennae low, the eyes fixed on the hero",
       rage: "the abdomen curled under, the wings raised high and wide, the six legs spread, the antennae straight up, the mouth open, the eyes narrowed, their colour unchanged",
-      fix: "it strikes with its stinger and not with its mouth: the stinger points LEFT at the hero in the attack, never away to the right as in the attack frame there",
+      fix: "it strikes with its stinger, never with its mouth",
       note: {
         battle:
           "지금 배율은 전투 10/29 입니다(옛 그림의 1.04배). 나는 몬스터는 커지는 만큼 위로만 자라 무리의 머리 위 판에 닿으므로 다른 몬스터보다 작게 넣었습니다. 지금 시트의 attack 은 입으로 물고 침이 뒤(오른쪽)를 향하니, 새 그림은 침이 영웅 쪽(왼쪽)을 향하는지 봅니다. STINGS 연타가 준비부터 타격까지를 되풀이하므로 charge, lunge, attack 이 이어지는지도 봅니다. 지금 시트는 날개 사이와 다리 사이 틈에 다른 초록이 남았으니 틈이 배경과 같은 초록인지 봅니다.",
@@ -368,7 +372,7 @@
       gather:
         "flat on the ground, the eight legs drawn in close round the body, the knees standing high above it, the head tucked down between the front knees, the abdomen low, the fangs shut, the eyes fixed on the hero",
       rage: "the front pair of legs raised and spread wide to both sides of the head, the body reared up on the other six, the fangs wide open, the tufts on the head standing up, the abdomen lifted, every eye glaring",
-      fix: "every leg is joined to the body from hip to tip in every frame, none of it floating loose over the head as in the charge there",
+      fix: "every leg is joined to the body from hip to tip, none of it floating loose over the head",
       note: {
         battle:
           "지금 배율은 전투 5/12 입니다. 다리를 등 위로 세웠던 옛 그림과 달리 다리를 벌리고 낮게 와서 키가 아니라 그려진 면적으로 맞추되, 다섯 마리 무리에서 다리가 너무 겹치지 않게 다른 몬스터보다 조금 작게 넣었습니다. 지금 시트의 charge 는 든 다리 한 토막이 몸에서 떨어져 왔으니 칸마다 다리 여덟 개가 몸에 이어졌는지 셉니다.",
@@ -387,7 +391,7 @@
       body: "biped",
       fine: 50,
       size: { battle: 250, map: 170 },
-      largest: "the charge, its club over its head",
+      largest: "the reel, one arm held out and its club hanging low",
       look: "a stocky green orc: a black topknot, heavy brows, red eyes, two tusks, one bone-studded leather bandolier slung across the chest, a brown loincloth, a wooden club",
       same: "topknot, heavy brows, two tusks, short pointed ears, huge arms, one bone-studded bandolier, leather belly wrap and buckled belt, ragged loincloth, bare feet and thick knotted club",
       plan: "A stocky humanoid, broad and short-legged.",
@@ -474,7 +478,7 @@
       gather:
         "the flame sunk to its smallest, a dense round ball close about the core, the tall tip only a short stub, every tongue folded in, the mouth a short line, the eyes half shut and fixed on the hero",
       rage: "the flame swollen to its broadest, the tongues standing out all round it, the tall tip thick and split in two, the eyes slanted and angry, the mouth wide open, the core as large as ever",
-      fix: "no ember floats free of the body in any frame, and the comet (its attack frame) is the lunge here, the attack being the burst that follows",
+      fix: "no ember floats free of the body",
       note: {
         battle:
           "지금 배율은 전투 1/3 입니다(옛 그림 키의 1.22배, 박쥐와 같은 배율). 무리에 나오지 않는 나는 몬스터라 머리 위 판에 묶이지 않습니다. 지금 시트는 몸에서 떨어진 불씨가 칸마다 다른 자리에 있어 이어 틀면 깜빡이므로 새 그림에서는 뺐습니다. 뒤로 흐르는 지금의 attack 은 이제 lunge 이고, attack 은 불꽃이 앞으로 터지는 순간입니다.",
@@ -496,7 +500,7 @@
       stiff: true,
       fine: 42,
       size: { battle: 260, map: 145 },
-      largest: "the top of the wings' beat",
+      largest: "the idle1, its wings swept down below its body",
       look: "an icy moth: pale blue frosted wings with dark-blue eyespots, a grey segmented body with a white fur collar, red eyes, feathery antennae",
       same: "small head, two big eyes, feathery antennae, thick fur collar, segmented body tapering to a point, small legs, and four broad wings with their pattern and their rim",
       plan: "A moth: a small segmented body between four broad wings (a large one and a small one on each side); no human body.",
@@ -530,7 +534,7 @@
       gather:
         "all four wings folded up together, close over the back, the head tucked down into the collar, the antennae laid back, the body curled under, the eyes fixed on the hero",
       rage: "the wings spread to their widest, all four flat toward the viewer, the antennae up and apart, the head thrust forward, the collar bristling, the mouth open in a hiss, the tip of the body curled under",
-      fix: "all four wings are whole and solid in every frame, with nothing blurred or see-through between them",
+      fix: "all four wings are whole and solid, with nothing blurred or see-through between them",
       note: {
         battle:
           "지금 배율은 전투 10/29 입니다(옛 그림의 1.02배). 말벌처럼 무리의 머리 위 판에 닿지 않게 다른 몬스터보다 작게 넣었습니다. 지금 시트의 charge 는 날개 사이에 흐린 빛이 번졌고 attack 은 먼 쪽 날개가 잘려 왔으니, 날개 네 장이 모든 칸에서 온전한지 봅니다.",
@@ -551,7 +555,7 @@
       body: "biped",
       fine: 52,
       size: { battle: 265, map: 170 },
-      largest: "the attack, both arms stretched out in front",
+      largest: "the rage, both arms held out wide",
       look: "a round white furry yeti: layered shaggy white fur, a light blue face under shaggy bangs, slanted white eyes, angry under a heavy black line each, a grumpy mouth, thick arms with dark blue hands, stubby legs with dark blue feet",
       same: "round body with no neck, layered shaggy fur, spiky crown, bangs, small bare face, slanted white eyes under heavy black lines, grumpy mouth with two small fangs, thick furry arms, big bare hands, stubby legs and bare feet",
       plan: "A round ball of fur with thick arms and stubby legs; no clothes.",
@@ -585,7 +589,6 @@
       gather:
         "sunk into a low, wide ball, the knees bent out, the weight back, both arms drawn in and the two fists pressed together before the belly, the face sunk into the fur, the eyes fixed on the hero from under the bangs",
       rage: "leaning forward and roaring, both feet planted wide, the mouth wide open with its fangs showing, both arms held out low, the fists clenched, the fur standing on end all over, the eyes' colour unchanged",
-      fix: "both fists come down side by side in the attack, with both feet on the ground, never a punch of one arm on one leg",
       note: {
         battle:
           "지금 배율은 전투 10/23 입니다(옛 그림 키의 1.18배). 두 주먹을 든 charge 는 일격의 준비와 MAUL 예고(CHG)에 쓰여 오래 보이고, 주먹은 닿는 순간인 attack 에서만 내려옵니다. 지금 시트의 attack 은 한 발로 서서 한 팔만 뻗어 와서 두 주먹 내리치기로 다시 요청합니다.",
@@ -608,7 +611,7 @@
       gaps: "between its wings, between its legs, under an arm",
       fine: 52,
       size: { battle: 245, map: 150 },
-      largest: "the rage, its wings spread wide",
+      largest: "the lunge, its body stretched out level",
       look: "a small chubby red imp: curled ivory horns, red bat wings, a pointed tail, yellow eyes, a scowling mouth with a white fang at each corner",
       same: "big round head, two ringed horns, pointed ears, slanted eyes, scowling mouth with a fang out at each corner, bare round belly, clawed hands and feet, two scalloped bat wings and thin tail with its arrow-shaped tip",
       plan: "A tiny chubby imp with small arms and legs, wings and a tail; no clothes.",
@@ -638,7 +641,7 @@
       gather:
         "crouched low on both feet, the elbows drawn in, the claws together before the belly, the wings drawn in behind the back, the head down so that both horns point at the hero, the tail curled close behind, the eyes fixed on the hero from under the brows",
       rage: "leaning forward over bent knees and shrieking, the mouth wide open with every fang showing, the wings spread wide, the claws out at both sides, the ears laid back, the tail raised stiff",
-      fix: "the swoop (its attack frame) is the lunge here and the attack is its landing, the charge has both feet on the ground, and no stray specks lie over the horns or beside the body",
+      fix: "no stray specks lie over the horns or beside the face",
       note: {
         battle:
           "지금 배율은 전투 4/9 입니다. 날개를 접었던 옛 그림과 달리 날개를 펼쳐 와서 키가 아니라 그려진 면적으로 맞췄습니다(늑대와 같은 방식). 덮치는 그림은 이제 lunge 이고 attack 은 발을 딛고 할퀴는 순간입니다. 지금 시트는 뿔 위와 얼굴 곁에 검은 점과 초록 얼룩이 남았으니 새 그림에 없는지 봅니다.",
@@ -658,7 +661,7 @@
       body: "quadruped",
       fine: 42,
       size: { battle: 220, map: 112 },
-      largest: "the lunge, its body stretched long",
+      largest: "the reel, its neck swaying over and its tail swung out behind",
       look: "a fire salamander: a red-orange lizard with a jagged flame-shaped crest down its back, an orange belly, small clawed legs, a curled tail, a toothy mouth",
       same: "blunt head with its pointed frill behind the jaw, narrow eyes, wide toothy mouth, jagged crest from the crown to the tail, smooth belly, four short clawed legs and thick hooked tail",
       plan: "A lizard on four short legs: no wings, no human body. The crest is part of its body, jagged scales and no burning fire.",
@@ -694,7 +697,6 @@
       gather:
         "pressed flat to the ground, the four legs drawn in with the elbows standing high, the neck bent and the head pulled back low, the crest laid flat, the tail wound tight behind, the mouth shut, the eyes fixed on the hero",
       rage: "the forelegs braced wide, the neck raised, the jaws wide open in a roar, the mouth empty, the chest pushed out, the crest standing up at its tallest, the tail raised stiff",
-      fix: "the leap (its attack frame) is the lunge here and the attack is its landing, and at rest all four feet stand on the ground",
       note: {
         battle:
           "지금 배율은 전투 5/12 입니다. 키와 길이가 같던 옛 그림과 달리 길고 낮게 와서 그려진 면적으로 맞추되, 다섯 마리 무리에서 꼬리가 너무 겹치지 않게 거미처럼 조금 작게 넣었습니다. 몸을 일으킨 charge 는 FLAME SPIT 예고(CHG)에도 쓰여 오래 보입니다. FLAME SPIT 의 불은 게임이 idle 의 주둥이 끝에서 그리니, 입에 불이 그려지지 않았는지 보고 새 시트를 넣으면 그 자리를 다시 잽니다.",

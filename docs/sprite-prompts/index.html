@@ -15,7 +15,7 @@
     <style>
       /* VOICE work tool, everyday
    IDEA the game's own pause-menu panels: navy windows, white pixel frames, gold titles
-   PICTURE each character's design picture (or its received sheet) and the sheet its style follows, beside its prompt
+   PICTURE each character's design picture (or its received sheet) and its pose guide, beside its prompt
    COLOUR navy #0b0b2b ground, panel #16164a, gold #ffd166, sky #8ecbff, done green #86efac
    TYPE Press Start 2P for names and numbers + system sans for Korean, monospace prompts
    LAYOUT laptop: header with progress, the three steps and filters, then cards (sprite left, prompt right); phone: stacked */
@@ -255,7 +255,6 @@
         overflow-wrap: anywhere;
       }
       .lead a,
-      .lack a,
       footer a {
         color: var(--gold);
         text-underline-offset: 3px;
@@ -636,11 +635,11 @@
             지금 게임의 시트도 이렇게 뽑았지만 움직임이 부자연스러워, 칸을
             늘리거나 걸음을 바로잡은
             <span id="redo"></span>장을 다시 뽑습니다(필터 ‘다시 뽑을 것’).
-            보스·몬스터·변종은 <a href="#goblin-map">고블린 맵</a>,
-            <a href="#slime-map">슬라임 맵</a>, <a href="#bat-map">박쥐 맵</a>,
-            <a href="#wolf-map">늑대 맵</a> 네 장을 먼저 뽑습니다. 여섯 칸으로
-            도는 이동이 게임에서 자연스러운지 본 뒤 나머지를 뽑습니다. 걷는
-            그림이 없던 마을 NPC 여덟은 ‘걷기’ 카드로 걷기 시트를 새로 뽑습니다.
+            보스·몬스터·변종은 <a href="#slime-map">슬라임 맵</a>과
+            <a href="#wolf-map">늑대 맵</a> 두 장을 먼저 뽑습니다. 여섯 칸으로
+            도는 이동이 게임에서 자연스러운지 본 뒤 나머지를 뽑습니다(고블린
+            맵과 박쥐 맵은 받아서 게임에 넣었습니다). 걷는 그림이 없던 마을 NPC
+            여덟은 ‘걷기’ 카드로 걷기 시트를 새로 뽑습니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -657,10 +656,10 @@
               생성기로 끌어다 놓거나, 경로를 복사해 파일 창에서 ⌘⇧G 를 누르고
               붙여 넣습니다. 몇 장인지는 카드의 ‘첨부’ 태그에 있습니다. 그림 1
               은 그 캐릭터의 디자인입니다: 이미 받은 시트이거나, 거기서 서 있는
-              모습만 크게 뽑은 것입니다. 그림 2 는 카드에 따라 자세 안내(회색
-              인형. 배치·자세·키만 따름), 배치·크기 기준 시트, 원종의 새 전투
-              시트(변종의 전투)입니다. 점선 테두리의 참고 그림은 견주어 보는
-              것이라 첨부하지 않습니다. 그림을 누르면 크게 보입니다.
+              모습만 크게 뽑은 것입니다. 그림 2 는 자세 안내입니다: 같은 배치로
+              그린 회색 인형이고, 배치·자세·크기만 따르게 합니다. 점선 테두리의
+              참고 그림은 견주어 보는 것이라 첨부하지 않습니다. 그림을 누르면
+              크게 보입니다.
             </p>
           </div>
           <div>
@@ -821,23 +820,22 @@
                 알아챔 앞뒤 칸은 아직 게임이 쓰지 않습니다. 전투 카드의 그림 1
                 은 처음 받은 여덟 자세 시트 전체이고(고블린만 그 뒤에 받은 새
                 전투 시트가 게임에 들어가 참고로 따로 보입니다), 맵 카드의 그림
-                1 은 그 시트의 서 있는 옆모습과 뒷모습을 크게 뽑은
-                것(디자인만)입니다. 맵 카드의 그림 2 는 그 종의 체형으로 그린
-                자세 안내이고, 변종도 제 것이 있습니다. 다리가 없는
-                슬라임·박쥐·불꽃에도 있습니다. 두 발로 걷는 종이 모두 같은
-                인형을 쓰던 때 고블린이 인형처럼 홀쭉하게 와서 종마다 따로
-                그렸습니다. 일반 몬스터는 격노가 없어 그 칸이 게임에 나오지
-                않지만 배치를 맞추려고 그립니다. 땀방울·착지 표시 같은 연출은
-                그리지 않습니다.
+                1 은 그 시트의 서 있는 옆모습과 뒷모습을 크게 뽑은 것입니다. 둘
+                다 디자인만 따릅니다. 그림 2 는 두 카드 모두 그 종의 체형으로
+                그린 자세 안내이고, 변종에도, 다리가 없는 슬라임·박쥐·불꽃에도
+                제 것이 있습니다. 인형은 제 왼쪽 팔다리(나는 종은 날개)가 파랑,
+                오른쪽이 주황입니다(전투는 모든 칸이 왼쪽을 보니 파랑이 가까운
+                쪽). 전투 카드의 칸별 글은 그림 2 와 같은 열두 자세를 말로 적고
+                표정을 보탠 것입니다. 두 발로 걷는 종이 모두 같은 인형을 쓰던 때
+                고블린이 인형처럼 홀쭉하게 와서 종마다 따로 그렸습니다. 일반
+                몬스터는 격노가 없어 그 칸이 게임에 나오지 않지만 배치를
+                맞추려고 그립니다. 땀방울·착지 표시 같은 연출은 그리지 않습니다.
               </li>
               <li>
-                보스·몬스터·변종을 뽑는 순서: 고블린·슬라임·박쥐·늑대의 맵 네
-                장을 먼저 뽑고, 그 결과를 본 뒤 나머지를 뽑습니다. 나머지 가운데
-                변종의 전투 카드는 원종의 새 전투 시트를 그림 2 로 붙여 같은
-                자세를 색만 바꿔 그리므로 원종의 전투 카드보다 뒤에 뽑습니다. 그
-                시트가 없는 동안 그림 2 자리에는 먼저 뽑을 카드가 적혀 있습니다.
-                옛 시트는 배치가 달라 대신 붙이지 않습니다. 변종의 맵 카드는 제
-                자세 안내가 있어 원종을 기다리지 않습니다.
+                보스·몬스터·변종을 뽑는 순서: 슬라임·늑대의 맵 두 장을 먼저
+                뽑고, 그 결과를 본 뒤 나머지를 뽑습니다. 나머지는 순서가
+                없습니다. 변종도 전투와 맵 모두 제 자세 안내가 있어 원종을
+                기다리지 않습니다.
               </li>
               <li>
                 그림 한 점은 시트에서 주인공 2.7px(네 방향 걷기는 점 격자 없이
@@ -1013,8 +1011,8 @@
             pics.push({
               tag: "그림 2",
               src: c.style,
-              label: c.styleLabel ?? "그림체 기준 시트",
-              alt: c.styleLabel ?? "그림체 기준으로 첨부할 받은 시트",
+              label: c.styleLabel ?? "자세 안내",
+              alt: `${c.ko} ${c.styleLabel ?? "자세 안내"}`,
             });
           if (c.have && !own)
             pics.push({
@@ -1098,18 +1096,11 @@
           )
           .join("");
 
-        // A variant's battle attaches its kind's new sheet (`styleFrom`: that
-        // kind's card), which is not there until it is received: its place says
-        // so, and which card to make first. The picture stays under it, hidden,
-        // and is asked for again when the window is come back to.
-        const lackHtml = (c, p) => {
-          const file = esc(p.src.split("/").pop());
-          const first =
-            p.src === c.style && cards.find((x) => x.id === c.styleFrom);
-          return first
-            ? `아직 없는 그림입니다.<br><a href="#${esc(first.id)}">${esc(first.en)} 전투 카드(#${String(first.n).padStart(2, "0")})</a>를 먼저 뽑아 <code>${file}</code> 로 저장하면 여기에 나옵니다`
-            : `아직 없는 그림입니다.<br><code>${esc(repoPath(p.src))}</code> 로 저장하면 여기에 나옵니다`;
-        };
+        // The place of a picture whose file is not there says so. The picture
+        // stays under it, hidden, and is asked for again when the window is
+        // come back to.
+        const lackHtml = (p) =>
+          `아직 없는 그림입니다.<br><code>${esc(repoPath(p.src))}</code> 로 저장하면 여기에 나옵니다`;
         // (Neither event bubbles.)
         const settle = (e) => {
           const b = e.target.closest?.(".zoom");
@@ -1125,7 +1116,7 @@
           else if (!says) {
             const lack = document.createElement("p");
             lack.className = "lack";
-            lack.innerHTML = lackHtml(c, p);
+            lack.innerHTML = lackHtml(p);
             b.after(lack);
           }
           const what = { [refSrc(c)]: "ref", [c.style]: "style" }[p.src];

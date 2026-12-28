@@ -96,8 +96,11 @@ class Skin:
     hand: float
     long: float = 1
     # hanging down, seen from the side: its front edge is on the LEFT and the
-    # fingers fan to the RIGHT
+    # fingers fan to the RIGHT, by so many degrees
     hung: bool = False
+    fan: float = 115
+    # the arm's length, shorter as it folds against the body
+    reach: float = 1
 
 
 ARM, HAND = 42.0, 46.0
@@ -133,19 +136,27 @@ BAT_ASIDE["blink"] = BAT_ASIDE["stand"]
 
 
 def skin_wing(f: Figure, own: str, root: Joint, heel: Joint, pose: Skin) -> None:
-    way, far = way_of(f.view, own), is_far(f.view, own)
+    far = is_far(f.view, own)
     # the far one shows over the back, or in front of the near one as they hang
     turn = (-24 if pose.hung else 14) if far else 0
-    at = on_picture(f, root, own)
-    wrist = polar(at, way, pose.arm + turn, ARM)
-    end = f.flat(heel)
+    at, end = on_picture(f, root, own), f.flat(heel)
+    skin(f, own, at, end, way_of(f.view, own), turn, pose)
+
+
+def skin(
+    f: Figure, own: str, at: Point, end: Point, way: int, turn: float, pose: Skin
+) -> None:
+    """The wing itself: `at` its root and `end` its heel on the picture, `way`
+    the side it goes to, `turn` added to the angles."""
+    far = is_far(f.view, own)
+    wrist = polar(at, way, pose.arm + turn, ARM * pose.reach)
     # the fingers fan out from the hand's line to the line to the body
     down = np.degrees(np.arctan2(wrist[1] - end[1], way * (end[0] - wrist[0])))
     first = pose.hand + turn
     span = (first - down + 180) % 360 - 180
     shut = not pose.hung and span < 25
     if pose.hung:
-        span = -115
+        span = -pose.fan
     elif shut:
         # folded past that line
         span = -34
@@ -219,6 +230,10 @@ class Blade:
     spot: Point | None = None
     # bands of colour across it, and light dots along its edge
     banded: bool = False
+    # where its veins end across it
+    veins: tuple[float, float, float] = (0.24, 0.0, -0.24)
+    # how far out to its edge the dots are
+    dots: float = 0.84
 
 
 @dataclass(frozen=True)
@@ -232,6 +247,8 @@ class Stiff:
     long: float = 1
     # as Skin's: the front edge on the LEFT, the small wing behind the large
     hung: bool = False
+    # its outer half turned up by so many degrees
+    crook: float = 0
 
 
 def across(outline: Outline, u: float) -> Point:
@@ -252,25 +269,43 @@ def blade(
     small: bool,
     lap: int = -1,
 ) -> None:
-    """`lap`: whether the small wing is behind the large (-1) or before it (1)."""
-    way, far = way_of(f.view, own), is_far(f.view, own)
-    angle = pose.small if small else pose.large
     # as in `skin_wing`
-    if far:
-        angle += -26 if pose.hung else 17
-    edge = -1 if pose.hung else 1
+    turn = (-26 if pose.hung else 17) if is_far(f.view, own) else 0
     at = on_picture(f, root, own)
+    stiff(f, own, at, way_of(f.view, own), turn, b, pose, small, lap)
+
+
+def stiff(
+    f: Figure,
+    own: str,
+    at: Point,
+    way: int,
+    turn: float,
+    b: Blade,
+    pose: Stiff,
+    small: bool,
+    lap: int = -1,
+) -> None:
+    """The wing itself, as `skin`. `lap`: whether the small wing is behind the
+    large (-1) or before it (1)."""
+    far = is_far(f.view, own)
+    angle = (pose.small if small else pose.large) + turn
+    edge = -1 if pose.hung else 1
     colour = LIMB[own][int(far)]
     colour = dim(colour, 0.88) if small else colour
     long, broad = b.long * pose.long, b.broad * pose.broad
 
     def on(u: float, v: float) -> Point:
+        if pose.crook and u > 0.5:
+            bow = angle + pose.crook
+            x, y = polar(polar(at, way, angle, 0.5 * long), way, bow, (u - 0.5) * long)
+            return polar((x, y), way, bow + 90, edge * v * broad)
         x, y = polar(at, way, angle, u * long)
         return polar((x, y), way, angle + 90, edge * v * broad)
 
     def draw(d: Dummy) -> None:
         d.blob([on(u, v) for u, v in b.outline], colour)
-        for v in (0.24, 0.0, -0.24):
+        for v in b.veins:
             vein = [on(0.06, 0), on(0.45, 0.7 * v), on(0.84, v)]
             d.stroke(vein, 1.6, dim(colour, 0.66))
         if pose.broad < 0.6:
@@ -289,7 +324,7 @@ def blade(
                 ]
                 d.stroke(ring, wide, dim(colour, by))
             for u in (0.5, 0.7, 0.86):
-                x, y = on(u, 0.84 * across(b.outline, u)[0])
+                x, y = on(u, b.dots * across(b.outline, u)[0])
                 d.oval((x, y), 2.4, 2.4, FUR, 0)
         if b.spot:
             r = 0.15 * b.broad
@@ -684,6 +719,11 @@ def feather(f: Figure, view: str, own: str, head: Joint) -> None:
         way = way_of(view, own)
         stem = [(way * 7, -14), (way * 13, -30), (way * 24, -41)]
     points = [(x + a, y + b) for a, b in stem]
+    plume(f, points, far, f.depth(head) + (-20 if far else 20) + out)
+
+
+def plume(f: Figure, points: list[Point], far: bool, depth: float) -> None:
+    """The antenna itself, along three points of the picture."""
     colour = dim(HAIR) if far else HAIR
     leaf = [
         points[0],
@@ -700,7 +740,7 @@ def feather(f: Figure, view: str, own: str, head: Joint) -> None:
             mid = shifted(points, t - 0.12, 0)[0]
             d.stroke([a, mid, b], 1.4, dim(HAIR, 0.55))
 
-    f.paint(f.depth(head) + (-20 if far else 20) + out, draw)
+    f.paint(depth, draw)
 
 
 def shifted(points: list[Point], t: float, by: float) -> list[Point]:

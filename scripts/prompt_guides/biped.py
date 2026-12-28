@@ -447,6 +447,20 @@ class Walker:
 
     # -- pieces of a body
 
+    def trunk(self, balls: list[tuple[Joint, Joint]]) -> None:
+        self.f.trunk(balls, joined=True)
+
+    def plate(
+        self,
+        p: Joint,
+        points: list[Point],
+        colour: Colour,
+        over: float,
+        rim: float = RIM,
+    ) -> None:
+        """A flat piece on the head: hair, a crown, a tusk."""
+        self.f.plate(p, points, colour, over, rim)
+
     def cloth(self, z: float, wide: float, deep: float, low: float) -> None:
         """A ragged skirt that hangs from the waist at `z` to `low`."""
         half = self.f.girth(deep, wide)
@@ -457,6 +471,14 @@ class Walker:
             rags.append((x, drop * (0.72 if n % 2 else 1)))
         # over the belly, which leans away from the viewer on the far foot
         self.f.plate(top, rags, CLOTH, 3)
+
+    def knot(self, hair: list[Point]) -> list[Point]:
+        """The topknot, as it stands."""
+        return hair
+
+    def ear(self, own: str, corners: list[Joint]) -> list[Joint]:
+        """One ear, its tip between the ends of its root: as it is here."""
+        return corners
 
     def ears(
         self,
@@ -475,11 +497,14 @@ class Walker:
                 continue
             out = OUTWARD[own]
             x, y, z = root
-            corners = [
-                self.head(x + ahead, out * y, z + tall / 2),
-                self.head(tip[0], out * tip[1], tip[2]),
-                self.head(x - ahead, out * y, z - tall / 2),
-            ]
+            corners = self.ear(
+                own,
+                [
+                    self.head(x + ahead, out * y, z + tall / 2),
+                    self.head(tip[0], out * tip[1], tip[2]),
+                    self.head(x - ahead, out * y, z - tall / 2),
+                ],
+            )
             far = self.view == "side" and own == "R"
             ink = dim(EAR) if far else EAR
             self.f.shape(corners, ink, -160 if far else over)
@@ -520,33 +545,33 @@ class Walker:
                 (0.45 * size, 0.0),
                 (0.0, -1.3 * size),
             ]
-            self.f.plate(at, horn, HORN, self.order(at, over), 1.8)
+            self.plate(at, horn, HORN, self.order(at, over), 1.8)
 
 
 # ---- the seven
 
 
 def goblin(view: str, m: Moment, cursed: bool = False) -> Figure:
+    return goblin_on(Walker(view, m, CURSED if cursed else GOBLIN), cursed)
+
+
+def goblin_on(w: Walker, cursed: bool = False) -> Figure:
     """A head half of its height between ears wider than its shoulders, a
     small body, short legs; the club up beside the head. `cursed`: the rare
     one, thinner in the limbs and the club, a folded hood round its neck."""
-    w = Walker(view, m, CURSED if cursed else GOBLIN)
     f = w.f
-    f.trunk(
-        [(w.at(-2, 0, 72), (26, 36, 22)), (w.at(-2, 0, 100), (28, 43, 22))],
-        joined=True,
-    )
+    w.trunk([(w.at(-2, 0, 72), (26, 36, 22)), (w.at(-2, 0, 100), (28, 43, 22))])
     w.cloth(72, 40, 31, 43)
     w.club((38, -62, 66), (58, -96, 126), 12 if cursed else 13, 34 if cursed else 44)
     if cursed:
         # behind the neck from the side, between the shoulders from behind
         hood = w.at(-16, 0, 112), (22, 37, 15)
-        f.trunk([hood], CLOTH, 40 if view == "back" else 6, False)
+        f.trunk([hood], CLOTH, 40 if w.view == "back" else 6, False)
     w.arm("L")
     w.ears((-6, 34, 154), 46, (-20, 80, 188), 9, 62)
     skull, jaw = w.head(4, 0, 150), w.head(16, 0, 130)
     tuft = [(-9, -34), (-12, -50), (-1, -44), (6, -53), (10, -34)]
-    f.plate(skull, [*tuft], HAIR, 60)
+    w.plate(skull, [*tuft], HAIR, 60)
     f.trunk([(skull, (43, 43, 39)), (jaw, (36, 38, 26))], HEAD, 80, True)
     w.nose(54, 131, 9, 7)
     w.eyes(8, 143, 42, 0.42, 0.42, 0.95)
@@ -576,17 +601,17 @@ CURSED = replace(GOBLIN, leg=(24, 19), arm=(18, 18), wide=(21, 19, 18), fist=14)
 
 
 def orc(view: str, m: Moment) -> Figure:
+    return orc_on(Walker(view, m, ORC))
+
+
+def orc_on(w: Walker) -> Figure:
     """Broad: thick arms and shoulders twice as wide as the head, which sits
     low between them; a topknot, tusks, the strap from its left shoulder."""
-    w = Walker(view, m, ORC)
     f = w.f
-    f.trunk(
-        [(w.at(-2, 0, 70), (29, 38, 24)), (w.at(-4, 0, 106), (34, 52, 28))],
-        joined=True,
-    )
+    w.trunk([(w.at(-2, 0, 70), (29, 38, 24)), (w.at(-4, 0, 106), (34, 52, 28))])
     w.cloth(70, 44, 33, 40)
     # the strap, on the breast or on the back
-    face = {"front": 26, "back": -30, "side": 26}[view]
+    face = {"front": 26, "back": -30, "side": 26}[w.view]
     strap = [w.at(face, 40, 126), w.at(face, 4, 92), w.at(face, -34, 72)]
     f.taper(strap, [10, 10, 10], CLOTH, 6 - f.depth(strap[1]))
     w.club((36, -66, 58), (50, -94, 112), 13, 42)
@@ -595,7 +620,7 @@ def orc(view: str, m: Moment) -> Figure:
     skull, jaw = w.head(10, 0, 140), w.head(20, 0, 118)
     knot = [(-9, -30), (-20, -52), (-6, -48), (-2, -66), (7, -50), (22, -56)]
     knot += [(13, -42), (10, -30)]
-    f.plate(w.head(0, 0, 136), [*knot], HAIR, 60)
+    w.plate(w.head(0, 0, 136), w.knot([*knot]), HAIR, 60)
     f.trunk([(skull, (36, 35, 34)), (jaw, (33, 35, 25))], HEAD, 80, True)
     w.tusks(44, 18, 104, 11, 88)
     w.eyes(10, 141, 36, 0.42, 0.36, 0.85)
@@ -647,9 +672,12 @@ MANE: list[Point] = [
 
 
 def yeti(view: str, m: Moment) -> Figure:
+    return yeti_on(Walker(view, m, YETI))
+
+
+def yeti_on(w: Walker) -> Figure:
     """A ball of fur, head and body in one, on stubs of legs."""
-    w = Walker(view, m, YETI)
-    f = w.f
+    f, view = w.f, w.view
     f.trunk(
         [(w.at(-2, 0, 68), (44, 48, 31)), (w.at(-2, 0, 108), (48, 54, 38))],
         joined=True,
@@ -659,7 +687,7 @@ def yeti(view: str, m: Moment) -> Figure:
     mane = w.head(0, 0, 140)
     fur = [*MANE]
     fur += [(-x, y) for x, y in reversed(fur)]
-    f.plate(mane, fur, HEAD, 80 - f.depth(mane))
+    w.plate(mane, fur, HEAD, 80 - f.depth(mane))
     if view != "back":
         face = w.head(46 if view == "side" else 30, 0, 124)
         f.ball(face, (14, 34, 24), EAR, 88 - f.depth(face))
@@ -693,11 +721,15 @@ YETI = Build(
 
 
 def fire_imp(view: str, m: Moment, gilded: bool = False) -> Figure:
-    """Chubby, the head half of its height; horns, wings half open and held,
-    the tail to the RIGHT of the picture from every side. `gilded`: the rare
-    one, its horns stouter, a small spike between them."""
     w = Walker(view, m, FIRE_IMP)
-    f = w.f
+    imp_wings(w)
+    imp_tail(w)
+    return fire_imp_on(w, gilded)
+
+
+def imp_wings(w: Walker) -> None:
+    """Half open and held."""
+    f, view = w.f, w.view
     for own in "LR":
         out = OUTWARD[own]
         far = view == "side" and own == "R"
@@ -716,8 +748,12 @@ def fire_imp(view: str, m: Moment, gilded: bool = False) -> Figure:
             30 if view == "back" else -150,
             7,
         )
-    # to the right of the picture: its own left from the front and from the
-    # side, its right from behind; over the feet
+
+
+def imp_tail(w: Walker) -> None:
+    """To the RIGHT of the picture from every side: its own left from the front
+    and from the side, its right from behind; over the feet."""
+    f, view = w.f, w.view
     out, deep = (-1 if view == "back" else 1), -24
     tail = [
         w.at(-18, 0, 52),
@@ -729,6 +765,12 @@ def fire_imp(view: str, m: Moment, gilded: bool = False) -> Figure:
     f.taper(tail, [13, 11, 9, 7], BODY, over, True)
     barb: list[Point] = [(-10, 4), (8, -22), (16, 9), (3, 3)]
     f.plate(tail[-1], barb, BODY, over + 4)
+
+
+def fire_imp_on(w: Walker, gilded: bool = False) -> Figure:
+    """Chubby, the head half of its height, horned; without its wings and tail.
+    `gilded`: the rare one, its horns stouter, a small spike between them."""
+    f, view = w.f, w.view
     f.trunk(
         [(w.at(0, 0, 60), (29, 32, 22)), (w.at(-2, 0, 80), (22, 27, 18))],
         joined=True,
@@ -779,17 +821,19 @@ FIRE_IMP = Build(
 
 
 def troll(view: str, m: Moment) -> Figure:
+    return troll_on(Walker(view, m, TROLL))
+
+
+def troll_on(w: Walker) -> Figure:
     """Hunched: the back higher than the head, which hangs before the chest,
     the arms down to the knees, the club low and pointing ahead."""
-    w = Walker(view, m, TROLL)
-    f = w.f
-    f.trunk(
+    f, view = w.f, w.view
+    w.trunk(
         [
             (w.at(-4, 0, 84), (28, 36, 22)),
             (w.at(-8, 0, 112), (34, 44, 30)),
             (w.at(-8, 0, 138), (38, 54, 31)),
-        ],
-        joined=True,
+        ]
     )
     w.cloth(86, 39, 30, 50)
     w.club((16, -64, 46), (58, -84, 76), 15, 46)
@@ -809,7 +853,7 @@ def troll(view: str, m: Moment) -> Figure:
         (27, -26),
         (23, 0),
     ]
-    f.plate(w.head(34, 0, 164), crown, HORN, over + 6 - (0 if view != "back" else 20))
+    w.plate(w.head(34, 0, 164), crown, HORN, over + 6 - (0 if view != "back" else 20))
     w.tusks(68, 19, 107, 12, 88)
     w.eyes(34, 146, 33, 0.42, 0.38, 0.75)
     return f
@@ -845,10 +889,13 @@ def seams(f: Figure, lines: list[list[Joint]]) -> None:
 
 
 def moss_golem(view: str, m: Moment) -> Figure:
+    return moss_golem_on(Walker(view, m, MOSS_GOLEM))
+
+
+def moss_golem_on(w: Walker) -> Figure:
     """Boulders: shoulders and fists wider than all else, the head sunk before
     them, short thick legs."""
-    w = Walker(view, m, MOSS_GOLEM)
-    f = w.f
+    f, view = w.f, w.view
     f.trunk(
         [
             (w.at(0, 0, 66), (38, 44, 25)),
@@ -923,18 +970,14 @@ def crystal(
 
 
 def ice_golem(view: str, m: Moment) -> Figure:
-    """Ice boulders, slimmer in the waist and wider in the stride than the
-    other golem; spikes on the head, the shoulders, the forearms and the back."""
     w = Walker(view, m, ICE_GOLEM)
-    f = w.f
-    f.trunk(
-        [
-            (w.at(0, 0, 68), (28, 32, 20)),
-            (w.at(-4, 0, 104), (40, 46, 34)),
-            (w.at(-6, 0, 126), (42, 56, 28)),
-        ],
-        joined=True,
-    )
+    ice_arms(w)
+    return ice_golem_on(w)
+
+
+def ice_arms(w: Walker) -> None:
+    """Both arms and the spikes on the forearms."""
+    view = w.view
     for own in "LR":
         out = OUTWARD[own]
         far = view == "side" and own == "R"
@@ -965,6 +1008,24 @@ def ice_golem(view: str, m: Moment) -> Figure:
             crystal(w, (x - 6, y + out * 14, z + 18), tip, 18, edge, ink)
             low = (x - 8, y + out * (25 + y_far), z + 20 + y_far)
             crystal(w, (x - 8, y + out * 15, z - 8), low, 15, edge + 1, ink)
+
+
+def ice_golem_on(w: Walker) -> Figure:
+    """Ice boulders, slimmer in the waist and wider in the stride than the
+    other golem; spikes on the head, the shoulders and the back; without its
+    arms."""
+    f, view = w.f, w.view
+    f.trunk(
+        [
+            (w.at(0, 0, 68), (28, 32, 20)),
+            (w.at(-4, 0, 104), (40, 46, 34)),
+            (w.at(-6, 0, 126), (42, 56, 28)),
+        ],
+        joined=True,
+    )
+    for own in "LR":
+        out = OUTWARD[own]
+        far = view == "side" and own == "R"
         for x, y, z, wide in ((-10, 76, 172, 22), (-10, 54, 184, 22)):
             crystal(
                 w,

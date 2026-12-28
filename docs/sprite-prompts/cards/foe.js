@@ -59,7 +59,9 @@
   // `build`: what of a walking frame must be as in the standing one, and
   // `wrong`: how it goes wrong (bodyKept); `rest`: what row 4 of a map does;
   // `gaps`: where the background shows inside a figure (common.js background),
-  // unless the foe says its own.
+  // unless the foe says its own; `dummy` and `copy`: what the battle's pose
+  // guide draws it as and what to take from that (image2Battle).
+  const GREY = "a grey dummy of this character's build";
   const LEGS = {
     build:
       "the head is as large, the body as wide and the legs as short and as thick",
@@ -70,6 +72,8 @@
       ...LEGS,
       rest: "standing on both feet",
       gaps: "between its legs, under an arm",
+      dummy: () => `${GREY}, its NEAR limbs blue, its FAR limbs orange`,
+      copy: "how high the body is, which way it leans, where each hand, each foot and every other part is",
     },
     quadruped: {
       ...LEGS,
@@ -77,6 +81,8 @@
         "the head is as large, the trunk as long and as deep and the legs as short and as thick",
       rest: "standing square on its four feet",
       gaps: "between its legs, under the tail",
+      dummy: () => `${GREY}, its NEAR legs blue, its FAR legs orange`,
+      copy: "how high the head, the chest and the rump are, where each foot and every other part is",
     },
     spider: {
       build:
@@ -84,12 +90,16 @@
       wrong: "smaller in the body or thinner in the legs",
       rest: "standing on all eight feet",
       gaps: "between its legs",
+      dummy: () => `${GREY}, its NEAR legs blue, its FAR legs orange`,
+      copy: "how high the body hangs, which way it tilts, where each of the eight legs bends and where its tip is",
     },
     jelly: {
       build: "the jelly has the same volume and the face is as large",
       wrong: "smaller, or with a smaller face,",
       rest: "sitting still on its base",
       gaps: "under a bent tip or a lifted rim",
+      dummy: () => GREY,
+      copy: "how tall and how wide the body is, which way it bulges, how far its base is off the ground, where the eyes and the piece on its top are",
     },
     wings: {
       build:
@@ -97,12 +107,20 @@
       wrong: "smaller in the body or shorter in the wing",
       rest: "hanging still in the air",
       gaps: "between its wings, between its legs",
+      // a stiff wing is one of two on a side
+      dummy: (c) => {
+        const wing = c.stiff ? "wings" : "wing";
+        return `${GREY}, its NEAR ${wing} blue, its FAR ${wing} orange`;
+      },
+      copy: "how the body is tilted, how open or folded each wing is, where its tip is, where every other part is",
     },
     flame: {
       build: "the core is as large and the face on it as large",
       wrong: "smaller in the core or the face",
       rest: "hanging still in the air",
       gaps: "between two of its tongues",
+      dummy: () => `${GREY}, the core lightest`,
+      copy: "how tall and how broad the flame is, which way its tip and its tongues point, where the core and the face are",
     },
   };
   const hasLegs = (c) => ["biped", "quadruped", "spider"].includes(c.body);
@@ -135,10 +153,6 @@
       : "";
     return `${same}: ${c.kept}.${c.loose ? ` Half a beat behind the body: ${c.loose}, by no more than ${c.body === "jelly" ? 3 : 2} art pixels${free}.` : ""}`;
   };
-  // The GOBLIN's, the first of them received, breathes up at one go (its idle3
-  // as tall as its idle), and its variant's columns ask for the way between.
-  const image2New = (name) =>
-    `IMAGE 2 (attached) is the ${name}'s new battle sheet from the same game. Draw the same frames over again, frame by frame: its layout, poses, size and pixel density, with this character's own body and colours from IMAGE 1. Where a frame there differs from its column below, follow the column.`;
 
   // ---- a body at rest in battle: four frames that loop, a title and its four
   // columns. The received idle2 is the idle a little lower, and a flier's two
@@ -149,7 +163,7 @@
   const breath = ({ sinks, give, rises, feet }) => ({
     title: `ROW 1, AT REST: one slow breath in four frames that loops, column 4 leading straight back into column 1. ${feet} stay planted on the same spots and are drawn the same in all four.`,
     columns: (c) => [
-      "idle, breathed in: the stand of IMAGE 1's first frame, the body at its tallest, the eyes open and on the hero",
+      "idle, breathed in: its plain stand, the body at its tallest, the eyes open and on the hero",
       `idle1, half way down: the body a little lower than in column 1, ${sinks}${andLoose(c, "still up")}`,
       `idle2, breathed out: the body at its lowest, about 3 art pixels lower than in column 1, ${give}; not wider, not moved sideways${andLoose(c, "down with it")}`,
       `idle3, half way up: the body as low as in column 2 and not yet as tall as in column 1, ${rises}${andLoose(c, "still down")}`,
@@ -178,7 +192,7 @@
       title:
         "ROW 1, AT REST: one slow wobble in four frames that loops, column 4 leading straight back into column 1. The base stays on the same spot, and the jelly keeps its volume: lower is wider, taller is narrower.",
       columns: (c) => [
-        "idle: its own shape, as in IMAGE 1's first frame, the base flat, the eyes open and on the hero",
+        "idle: its own shape at rest, the base flat, the eyes open and on the hero",
         `idle1, sinking: a little lower than in column 1, the rim bulging${andLoose(c, "still up")}`,
         `idle2, the lowest: about 3 art pixels lower than in column 1 and a touch wider, the face down with it${andLoose(c, "down with it")}`,
         `idle3, rising: drawn up a little taller and narrower than in column 1, the rim pulled in${andLoose(c, "still down")}`,
@@ -213,46 +227,55 @@
     wings: "the wings folded close, the head down",
     flame: "the fire sunk low and dense round the core",
   };
-  const battleFeet = (c) =>
-    hovers(c)
-      ? `HEIGHT: it stands on nothing: in a row ${c.body === "flame" ? "the core is" : "the head and the body are"} drawn at one height; only the lunge and the attack may dip.`
-      : `FEET: every frame of a row stands on one level line, the character centred over it. Only the lunge (row 2, column 2) may leave the ground; in the attack ${c.body === "jelly" ? "the base" : "at least one foot"} is down on the line.`;
+  // The feet are what the received sheets had wrong most often, and a biped's
+  // columns say only "the front foot": it is the FAR one, at rest in every
+  // biped's IMAGE 1 and in every cell of its guide. Not "the LEFT one": it is
+  // the body's own right foot. The rest of the line is short for the longest
+  // card's sake: each biped's own attack column has that foot down.
+  const battleFeet = (c) => {
+    if (hovers(c))
+      return `HEIGHT: it stands on nothing: in a row ${c.body === "flame" ? "the core is" : "the head and the body are"} drawn at one height; only the lunge and the attack may dip.`;
+    const line =
+      "FEET: every frame of a row stands on one level line, the character centred over it.";
+    return c.body === "biped"
+      ? `${line} The front foot is the FAR one in every frame. Only the lunge may leave the ground.`
+      : `${line} Only the lunge (row 2, column 2) may leave the ground; in the attack ${c.body === "jelly" ? "the front of the base" : "at least one foot"} is down on the line.`;
+  };
 
   // ---- the battle card's lines
-  const DESIGN =
-    "Take the design from it: silhouette, proportions, face, props, colours, drawing style and outline";
-  const OLD_FRAMES =
-    "top row idle, breathing out, charge, attack; bottom row hurt, rage, walking, seen from behind";
-  // An attached sheet's poses are followed, not only its design. In battle
-  // that is wanted, its poses being the movements' own; not for a variant,
-  // whose poses are its kind's (its IMAGE 2).
+  // IMAGE 1 was asked for its poses too, the columns correcting them, and a
+  // variant's IMAGE 2 was its kind's new sheet, which it had to wait for. Every
+  // foe has a guide of its own now (refs/battle-<id>.png, scripts/prompt_guides/
+  // battle*.py): the poses are that one's, IMAGE 1 is the design only, and
+  // `fix` what that design is drawn wrong in there.
   const image1Battle = (c) =>
-    `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses${c.twinOf ? "" : `: ${OLD_FRAMES}`}. ${DESIGN}, with the same ${c.same} in all 12 frames. ${
-      c.twinOf
-        ? "Take no pose and no layout from it: those are IMAGE 2's."
-        : "Its idle, charge, attack, hurt and rage are the key poses of the new sheet, corrected as the lines below say."
-    } Leave out the marks and loose drops beside its figures.`;
+    `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses. Take the design from it: silhouette, proportions, face, props, colours, drawing style and outline, with the same ${c.same} in all 12 frames. Take no pose, no layout and no size from it, and leave out the marks and loose drops beside its figures.${c.fix ? ` Unlike there, ${stop(c.fix)}` : ""}`;
+  // Its poses and the columns are the same twelve, so change them together.
+  // Every cell faces LEFT, so the dummy's own left side is the NEAR one.
+  const image2Battle = (c) =>
+    `IMAGE 2 (attached) is a pose guide in this sheet's layout, not a character: ${BODIES[c.body].dummy(c)}. Copy its pose cell by cell: ${BODIES[c.body].copy}. The columns below put the same twelve poses in words and add the face. Do not copy its colours, its plain shapes or its smooth lines: how the character looks is IMAGE 1's.`;
   // Four of the bosses (`coarse`) came 33 to 47 art pixels tall, where the
   // hero beside them is 48 and stands 0.7 times their height, so they are
   // asked for finer; the others as fine as they stand beside the GOBLIN in a
   // pack.
   const battlePixels = (c) =>
-    `PIXELS: crisp pixel art, ${c.twinOf ? "as fine as IMAGE 2" : c.coarse ? "finer than IMAGE 1, whose pixels are coarse" : "as fine as IMAGE 1 or finer, never chunkier"}: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`;
+    `PIXELS: crisp pixel art, ${c.coarse ? "finer than IMAGE 1, whose pixels are coarse" : "as fine as IMAGE 1 or finer, never chunkier"}: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`;
   // The largest pose sets the scale and the px is what comes of it: asked
   // for a height alone, the received figures came to fill their cells, as
-  // close as 8 px to each other. With its gaps a cell is 334 px wide: the BAT's
-  // span is 1.66 times its height, and the KING SLIME pressed to two thirds of
-  // its height is some 1.2 times as wide as at rest.
+  // close as 8 px to each other. Less its gap a cell is 344 x 301 px, and the
+  // largest is the pose that takes most of either on the guide: the BAT's span
+  // is 1.66 times its height, and the KING SLIME pressed to two thirds of its
+  // height is some 1.2 times as wide as at rest.
   const battleSize = (c) =>
-    `SIZE: one scale for every frame, never zoomed in or out, set by the largest pose (${c.largest}): that one fits its cell with the gap below, and every other frame keeps its scale. At rest the character then comes about ${c.size.battle} px tall on a ${CANVAS} canvas (scale it up with a larger canvas).`;
+    `SIZE: one scale for every frame, never zoomed in or out. At rest the character is as tall as the dummy in IMAGE 2's first cell, about ${c.size.battle} px on a ${CANVAS} canvas (more on a larger one), and the largest pose (${c.largest}) fits its cell with the gap below.`;
   const BATTLE_CHECK =
-    "CHECK before finishing: the four frames of row 1 are four different drawings; in row 2 the blow is still on its way in column 2 and lands in column 3; the character is one size in all 12 frames, no smaller where it stretches and no larger where it crouches; every frame has all of its parts and nothing is drawn beside it.";
+    "CHECK before finishing: every cell has the pose of that cell in IMAGE 2, and the four of row 1 are four different drawings; the character is one size in all 12 frames, no smaller where it stretches and no larger where it crouches; every frame has all of its parts and nothing is drawn beside it.";
 
   const battleSheet = (c) =>
     [
       `Pixel-art sprite sheet of ONE game character, its BATTLE ANIMATIONS: ${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`,
       image1Battle(c),
-      ...(c.twinOf ? [image2New(c.twinOf.name)] : []),
+      image2Battle(c),
       `${c.seen.what.toUpperCase()}, IN ALL 12 FRAMES. At rest, seen from this side, ${stop(c.seen.side)} They leave those places only where a column below says so.`,
       battlePixels(c),
       bodyPlan(c.plan),
@@ -268,7 +291,7 @@
       RESTS[c.body].title,
       ...columns(RESTS[c.body].columns(c)),
       "",
-      `ROW 2, ONE BLOW in four frames, the pose changing boldly from each to the next.${c.fix ? ` Unlike IMAGE 1, ${stop(c.fix)}` : ""}`,
+      `ROW 2, ONE BLOW in four frames, the pose changing boldly from each to the next.`,
       ...columns([
         `charge, drawn back, the moment before: ${c.blow.charge}`,
         `lunge, on its way and not there yet: ${c.blow.lunge}`,
@@ -284,7 +307,7 @@
         `rage: ${c.rage}`,
       ]),
       "",
-      `MOTION: the frames of a row are played one after the other: each is a clearly different drawing of the next moment. ${steady(c, true)}`,
+      `MOTION: the frames of a row are played one after the other. ${steady(c, true)}`,
       BATTLE_CHECK,
     ].join("\n");
 
@@ -376,8 +399,8 @@
   const fileName = (path) => path.split("/").pop();
   const SHEET_KO = { battle: "전투", map: "맵 이동" };
   // One map card of each kind of movement, to look at before the others are
-  // made: no card of the 7x4 has been through a generator yet.
-  const FIRST = ["goblin", "slime", "bat", "wolf"];
+  // made. The bat's and the goblin's came, and are in the game (`done`).
+  const FIRST = ["slime", "wolf"];
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
     return [
@@ -385,10 +408,7 @@
         ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
         : "",
       which === "map" && FIRST.includes(c.id)
-        ? "먼저 뽑아 볼 네 장(고블린·슬라임·박쥐·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
-        : "",
-      c.twinOf && which === "battle"
-        ? `원종 ${c.twinOf.name} 의 새 전투 시트(${fileName(c.twinOf.battle)})${c.twinOf.received ? "가 이미 있어 원종을 기다리지 않습니다. 맵 네 장의 결과를 본 뒤 그림 2 로 붙여 뽑습니다" : "를 먼저 받아 그림 2 로 붙인 뒤에 뽑습니다"}. 옛 시트는 배치가 달라 대신 붙이지 않습니다.`
+        ? "먼저 뽑아 볼 두 장(슬라임·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
       what,
       c.done?.[which]
@@ -416,16 +436,13 @@
   // what trails, if anything does; `manner`: how this one moves; `blow`: the
   // four frames of its blow; `hurt`, `reel`, `gather`, `rage`: the third row,
   // the first three where the common one does not fit; `rest`: likewise of row
-  // 4 of its map; `fix`: what its present battle poses have wrong; `note`:
-  // what is this one's only; `gaps`: where the background shows inside it, if
-  // not where its `body` says; `stiff`: its wings have no joint to fold at;
-  // `done`: its sheets of these layouts already in the game, `inGame`: one of
-  // another layout there; `twinOf`: a variant's kind (recoloured), whose card
-  // is the one that a card's `styleFrom` names: the page sends one there while
-  // IMAGE 2 is missing.
+  // 4 of its map; `fix`: what of its design its present sheet has wrong in
+  // battle (its poses are the guide's); `note`: what is this one's only;
+  // `gaps`: where the background shows inside it, if not where its `body` says;
+  // `stiff`: its wings have no joint to fold at; `done`: its sheets of these
+  // layouts already in the game, `inGame`: one of another layout there.
   function foeCards(c) {
     const gait = GAITS[c.body];
-    const twin = c.twinOf;
     const k = c.battle ?? BATTLE;
     const card = (which, own) => ({
       id: c.id,
@@ -449,14 +466,11 @@
         note: noteOf(
           c,
           "battle",
-          `자세마다 한 칸이던 전투 그림을 대기 네 칸, 일격 네 칸(준비·돌진·타격·거두기), 피격 두 칸, 웅크림과 격노로 잇는 배치입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
-          `대기 네 칸이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
+          `자세마다 한 칸이던 전투 그림을 대기 네 칸, 일격 네 칸(준비·돌진·타격·거두기), 피격 두 칸, 웅크림과 격노로 잇는 배치입니다. 그림 1 은 처음 받은 시트(디자인만)이고, 그림 2 는 이 종의 체형으로 그린 자세 안내(배치·자세·크기)입니다.${c.coarse ? ` 점이 굵던 지금 시트보다 곱게(키 ${c.fine}점) 요청합니다.` : ""}`,
+          `칸마다 자세가 그림 2 와 같은지, 대기 네 칸이 서로 다른지${hovers(c) ? "(머리와 몸은 같은 높이)" : ""}, lunge 가 아직 치기 전이고 attack 이 닿은 순간인지, 열두 칸의 크기가 같은지, 그림 곁에 충격 표시나 방울이 없는지 봅니다.`,
         ),
-        ...(twin && {
-          style: twin.battle,
-          styleLabel: `원종 ${twin.name} 의 새 전투 시트`,
-          styleFrom: twin.id,
-        }),
+        style: `${REFS}battle-${c.id}.png`,
+        styleLabel: "이 종의 전투 자세 안내",
         frames: BATTLE_FRAMES,
         smeta: { grid: "4x3", game: `전투 ${onScreen(c.h, k)}` },
         sheet: battleSheet(c),
@@ -483,25 +497,17 @@
   const MONSTER = { group: "몬스터" };
   const VARIANT = { group: "변종" };
   // A variant is its kind's body, poses and sizes in its own colours, which
-  // only its `look` names. Its battle is asked beside its kind's new sheet:
-  // the six came at their kinds' sizes when asked so (the head comment). Its
-  // map has a guide of its own build as every foe's has, as tall as its
-  // kind's, so it waits for no sheet: asked beside its kind's it had no guide
-  // to show until that one was received. Its battle's poses are its IMAGE
-  // 2's, so its kind's `fix`, of an IMAGE 1's, is not its own, and nor are the
-  // sheets its kind has in the game.
+  // only its `look` names. Its two guides are of its own build, as every foe's
+  // are, and as tall as its kind's, so it waits for no sheet: asked beside its
+  // kind's, a card had no IMAGE 2 to show until that one was received. A `fix`
+  // is of an IMAGE 1, so its kind's is not its own, and nor are the sheets its
+  // kind has in the game.
   const recoloured = (kind, c) => ({
     ...kind,
     ...VARIANT,
     fix: undefined,
     done: undefined,
     inGame: undefined,
-    twinOf: {
-      id: kind.id,
-      name: kind.en,
-      battle: newSheet(kind, "battle"),
-      received: !!kind.done?.battle,
-    },
     ...c,
   });
 

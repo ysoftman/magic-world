@@ -283,7 +283,7 @@ class Jelly:
     up being up: its outline and where things on it are."""
 
     def __init__(self, kind: Kind, pose: Pose, view: str, rest: bool) -> None:
-        self.kind, self.pose = kind, pose
+        self.kind, self.pose, self.view = kind, pose, view
         side = view == "side"
         # back and to its own left: right on the picture, but from behind
         self.way = -1 if view == "back" else 1
@@ -412,6 +412,51 @@ def band_of(jelly: Jelly, outline: list[Point]) -> list[Point]:
     return [(x, min(y, line(x))) for x, y in band]
 
 
+def eyes_of(jelly: Jelly, outline: list[Point]) -> list[Point]:
+    """Where its two eyes are, the one farther LEFT first."""
+    kind, pose = jelly.kind, jelly.pose
+    rx, ry = kind.eye[0] * pose.eyes, kind.eye[1] * pose.eyes
+    places = kind.beside if jelly.view == "side" else (-kind.apart, kind.apart)
+    # gone along with the lean, both by as much, and clear of the edge
+    by = jelly.shift(pose.eye_up)
+    by += max(0.0, jelly.edges(outline, pose.eye_up)[0] + rx + 9 - by - places[0])
+    # where the body narrows upward (a landing's waist) its upper half too,
+    # there no wider than at half its height
+    half = pose.eye_up + 0.7 * ry / jelly.high
+    by += max(0.0, jelly.edges(outline, half)[0] + 0.7 * rx + 5 - by - places[0])
+    up = jelly.base + pose.eye_up * jelly.high
+    return [(place + by, up) for place in places]
+
+
+def patches_of(jelly: Jelly, outline: list[Point]) -> list[list[Point]]:
+    """Its darker patches, each an outline."""
+    kind, pose, view = jelly.kind, jelly.pose, jelly.view
+    found: list[list[Point]] = []
+    for (across, up), (rx, ry) in kind.patches.get(view, []):
+        first = found[0] if found else []
+        left, right = jelly.edges(outline, up)
+        # as large when the jelly is flat or drawn up, and inside its rim
+        x = min(max(left + across * (right - left), left + rx + 5), right - rx - 5)
+        own = jelly.base + max(up * jelly.high, ry + 5)
+        # down in the landing's rim where the waist over it would push it in
+        spots = []
+        for y in (own, jelly.base + ry + 3):
+            low, high = room_for(outline, y, rx, ry)
+            spots.append((min(max(x, low), high), y))
+        x, y = min(spots, key=lambda spot: abs(spot[0] - x))
+        # the second gives way to the LEFT, a seam between them
+        while first and nearest(first, disc((x, y), rx, ry)) < 3:
+            x -= 0.5
+        # and is cut short on that side where an eye is in its way
+        eye = (kind.eye[0] * pose.eyes, kind.eye[1] * pose.eyes)
+        faces = [disc(p, *eye) for p in eyes_of(jelly, outline)]
+        faces = [] if view == "back" else faces
+        while first and any(nearest(e, disc((x, y), rx, ry)) < 2.7 for e in faces):
+            x, rx = x + 0.25, rx - 0.25
+        found.append(disc((x, y), rx, ry))
+    return found
+
+
 def draw(kind: Kind, view: str, m: Moment) -> Figure:
     pose = POSES[m.beat or m.name]
     jelly = Jelly(kind, pose, view, m.name in ("stand", "breath", "blink"))
@@ -420,22 +465,9 @@ def draw(kind: Kind, view: str, m: Moment) -> Figure:
     f = Figure(view)
     f.air = True
 
-    def eyes_at() -> list[Point]:
-        rx, ry = kind.eye[0] * pose.eyes, kind.eye[1] * pose.eyes
-        places = kind.beside if view == "side" else (-kind.apart, kind.apart)
-        # gone along with the lean, both by as much, and clear of the edge
-        by = jelly.shift(pose.eye_up)
-        by += max(0.0, jelly.edges(outline, pose.eye_up)[0] + rx + 9 - by - places[0])
-        # where the body narrows upward (a landing's waist) its upper half too,
-        # there no wider than at half its height
-        half = pose.eye_up + 0.7 * ry / jelly.high
-        by += max(0.0, jelly.edges(outline, half)[0] + 0.7 * rx + 5 - by - places[0])
-        up = jelly.base + pose.eye_up * jelly.high
-        return [(place + by, up) for place in places]
-
     def eyes(d: Dummy) -> None:
         rx, ry = kind.eye[0] * pose.eyes, kind.eye[1] * pose.eyes
-        for n, (x, up) in enumerate(eyes_at()):
+        for n, (x, up) in enumerate(eyes_of(jelly, outline)):
             if pose.look == "shut":
                 d.stroke([(x + a, b - up + 4) for a, b in LID], 3.5)
             elif pose.look == "narrow":
@@ -464,28 +496,8 @@ def draw(kind: Kind, view: str, m: Moment) -> Figure:
         bend = 28 - 23 * abs(jelly.tip)
         d.shape(down(joined(whole, bend) if whole else outline), BODY)
         d.shape(down(band_of(jelly, outline)), dim(BODY, 0.86), 0)
-        first: list[Point] = []
-        for (across, up), (rx, ry) in kind.patches.get(view, []):
-            left, right = jelly.edges(outline, up)
-            # as large when the jelly is flat or drawn up, and inside its rim
-            x = min(max(left + across * (right - left), left + rx + 5), right - rx - 5)
-            own = jelly.base + max(up * jelly.high, ry + 5)
-            # down in the landing's rim where the waist over it would push it in
-            spots = []
-            for y in (own, jelly.base + ry + 3):
-                low, high = room_for(outline, y, rx, ry)
-                spots.append((min(max(x, low), high), y))
-            x, y = min(spots, key=lambda spot: abs(spot[0] - x))
-            # the second gives way to the LEFT, a seam between them
-            while first and nearest(first, disc((x, y), rx, ry)) < 3:
-                x -= 0.5
-            # and is cut short on that side where an eye is in its way
-            eye = (kind.eye[0] * pose.eyes, kind.eye[1] * pose.eyes)
-            faces = [] if view == "back" else [disc(p, *eye) for p in eyes_at()]
-            while first and any(nearest(e, disc((x, y), rx, ry)) < 2.7 for e in faces):
-                x, rx = x + 0.25, rx - 0.25
-            first = first or disc((x, y), rx, ry)
-            d.shape(down(disc((x, y), rx, ry)), dim(BODY, 0.62), 0)
+        for patch in patches_of(jelly, outline):
+            d.shape(down(patch), dim(BODY, 0.62), 0)
         left, right = jelly.edges(outline, 0.8)
         at = left + 0.2 * (right - left), jelly.base + 0.78 * jelly.high
         d.shape(down(disc(at, 8.5, 4.8, -30)), lit(BODY), 0)
