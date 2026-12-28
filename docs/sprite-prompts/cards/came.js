@@ -10,5 +10,8 @@
     "orc-way-side",
     "orc-way-back",
     "yeti-way-side",
+    "orc-way-front",
+    "yeti-way-front",
+    "yeti-way-back",
   ]);
 })();
