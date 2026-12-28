@@ -17,5 +17,13 @@
     "wasp",
     "iceGolem",
     "salamander-way-side",
+    "troll-way-front",
+    "troll-way-back",
+    "troll-way-side",
+    "mossGolem-way-front",
+    "mossGolem-way-back",
+    "mossGolem-way-side",
+    "iceGolem-way-front",
+    "iceGolem-way-side",
   ]);
 })();
