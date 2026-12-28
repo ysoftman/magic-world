@@ -13,5 +13,8 @@
     "orc-way-front",
     "yeti-way-front",
     "yeti-way-back",
+    "orc",
+    "wasp",
+    "iceGolem",
   ]);
 })();
