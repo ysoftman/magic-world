@@ -805,6 +805,24 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 아이템·요리를 새로 넣으면 `src/art/icons.ts` 에 `icon-<키>` 격자·팔레트와 `bakeIcons` 한 줄을 넣는다(빠지면 missing
   텍스처). 장비 아이콘은 `EQUIP_*_PALETTE` 로 칠한다.
 
+## 스프라이트 그림 생성 (ChatGPT·Gemini 무료 + ego lite)
+
+스프라이트 그림을 새로 만들 때는 **ChatGPT 나 Gemini 앱의 무료 한도**를 쓰고, 요청은 에이전트가 **ego lite**(`ego-browser` 스킬)로
+사용자가 로그인해 둔 브라우저에서 직접 한다(사용자 결정, 2026-12-28). 한쪽 한도가 차면 다른 쪽으로 하고, 둘 다 차면 풀리는 때를
+사용자에게 알린다. 다른 서비스나 유료 기능, 로컬 이미지 모델은 사용자가 말할 때만 쓴다.
+
+- 무엇을 보내나: 시트를 통째로 뽑을 때는 `docs/sprite-prompts/` 의 카드 프롬프트와 그림 1·2, 두 자세 사이의 칸만 필요하면 빈칸
+  시트와 그 프롬프트(`docs/sprite-prompts/between.md`). 그림과 프롬프트 말고 사용자·프로젝트 정보는 보내지 않는다.
+- 로그인·가입·약관 동의·CAPTCHA 는 대신 하지 않고 `task.handOff()` 로 사용자에게 넘긴다. 계정·설정 화면의 글자는 읽지 않는다
+  (비밀 키가 출력에 찍힌 적이 있다).
+- Gemini(확인함, 2026-12-28): `https://gemini.google.com/image` 에서 `input[type=file][accept='image/*']` 에 그림을 넣고
+  contenteditable 에 `keyboard.insertText` 로 프롬프트를 쓴다. `첨부파일 삭제` 버튼이 뜨고 올리기가 끝난 뒤 `메시지 보내기` 를
+  누르고, `model-response img` 의 naturalWidth 가 700 을 넘을 때까지(1분 안팎) 기다려 canvas 로 원본 크기를 저장한다. 1248x832 를
+  보내면 같은 크기로 오고, 옅은 별 워터마크가 오른쪽 아래 칸에 찍힌다.
+- ChatGPT 는 로그인만 확인했고 그날 한도가 차서 ego lite 로는 아직 뽑아 보지 않았다. 처음 성공하면 순서를 여기에 적는다.
+- 받은 원본은 고치지 않고 `art-src/sheets/` 에 두고, 게임에 넣기 전에 지금 그림과 나란히 놓고 얼굴·무기·크기·발 순서를 본다. 끝나면
+  `task.finish({ keep: [] })` 로 작업 공간을 닫는다.
+
 ## 스프라이트 시트 (`src/sheets.ts`, `scripts/pack-sheets.py`)
 
 사용자가 준 시트는 격자·팔레트로 다시 그리지 않고 그림 그대로 쓴다(사용자 결정, 2026-12-09: 32~96칸 격자와 15~24색 팔레트로
