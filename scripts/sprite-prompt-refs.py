@@ -29,8 +29,9 @@ the sheets' own layout, its left limbs blue and its right limbs orange, as tall
 as the card asks its figure to be:
 
 walk-guide.png, walk-guide-<id>.png  the people's walks (people.py)
-way-<id>-<way>.png  one way of that movement alone, on larger cells (WAYS), and
-    foe-<id>-<way>.png, the design seen that way
+way-<id>-<way>.png  one way of that movement alone, on larger cells: a foe's
+    (WAYS), with foe-<id>-<way>.png, the design seen that way, and a person's
+    (people_ways.py), with a villager's way-<who>-<way>-design.png
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
 battle-<id>.png  the twelve frames of a foe's battle sheet, the same dummy
@@ -469,6 +470,14 @@ def makers() -> dict[str, Make]:
     for who in NPCS:
         make[f"npc-{who}-design"] = lambda who=who: npc_design(packer(), who)
     make |= guides("people")
+    make |= guides("people_ways")
+    for who in WALKERS:
+        for way in WAYS:
+            make[f"way-{who}-{way}-design"] = lambda who=who, way=way: (
+                importlib.import_module("prompt_guides.people_ways").DESIGNS[way](
+                    villager_design(packer(), who)
+                )
+            )
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
     for body in BATTLES:

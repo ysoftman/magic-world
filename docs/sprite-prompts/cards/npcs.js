@@ -1,5 +1,7 @@
-// Load order: after walk.js, whose `walker` makes the walk cards. The town's
-// NPCs and the PEDDLER, two cards each: standing (`id`) and walking (`id`-walk).
+// Load order: after walk.js, whose `walker` makes the walk cards, and
+// people-ways.js. The town's NPCs and the PEDDLER: a card of each standing
+// (`id`), one walking (`id`-walk) and that walk one way a sheet (`id`-way-front,
+// -back, -side).
 // "The head comment" in here is cards/common.js's.
 (() => {
   const P = window.SPRITE_PACK;
@@ -16,6 +18,7 @@
     bodyPlan,
     checkNote,
     image1Sheet,
+    personWays,
     sheetLine,
     walker,
   } = P;
@@ -194,6 +197,7 @@
       style: `refs/stand-guide-${c.id}.png`,
       styleLabel: "이 사람의 자세 안내",
       have: c.have,
+      file: fileName(newSheet(c)),
       redo: c.redo,
       note: c.note ?? "",
       frames: FRAMES,
@@ -238,8 +242,8 @@
   // All are asked as tall as the dummy: a row of the guide has room for 200 px
   // and the gap, and the game's size is the packer's.
   const walkFile = (c) => c.have.replace(/\.png$/, "-walk.png");
-  const onFoot = (c) =>
-    walker({
+  const onFoot = (c) => {
+    const walk = {
       ...c.walk,
       id: `${c.id}-walk`,
       guide: c.id,
@@ -247,16 +251,20 @@
       views: c.views,
       group: "마을 NPC",
       ko: `${c.ko} · 걷기`,
+      name: c.ko,
       en: c.en,
       role: "an NPC walking on a map in its four directions",
       art: c.art,
       ref: `refs/npc-${c.id}-design.png`,
       refLabel: "서 있는 한 칸을 크게 뽑은 그림(디자인만 따름)",
+      file: fileName(walkFile(c)),
       bg: c.bg,
       look: inHands(c, "one hand", "the other"),
       note: `지금은 걷는 그림이 없어 새로 뽑는 시트입니다. 배치는 주인공·마을 사람의 걷기와 같습니다(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기 1칸 + 걷기 6칸). 그림 1 은 지금 시트의 서 있는 첫 칸만 크게 뽑은 것이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형의 걸음 자세 안내입니다(회색은 자리와 길이만 뜻합니다). 지금 시트에는 옆모습과 뒷모습이 없어 이 디자인을 돌려 그리게 했고, 통째로 첨부하면 손을 든 말하기 칸까지 따라 그릴 수 있어 첨부하지 않습니다. 받은 그림은 art-src/sheets/${fileName(walkFile(c))} 로 저장합니다. ${fileName(c.have)} 와 ${fileName(newSheet(c))} 는 덮어쓰지 않습니다. ${checkNote(c.walk.loose)} 더 볼 것: ${c.walk.note}, 걷는 칸이 1열보다 홀쭉하거나 다리가 길지 않은지, 안내 그림의 회색 옷이나 물건이 회색 그대로 오지 않았는지.`,
-    });
-  const npcCards = (c) => [again(c), onFoot(c)];
+    };
+    return [walker(walk), ...personWays(walk)];
+  };
+  const npcCards = (c) => [again(c), ...onFoot(c)];
   const RIGHT_HAND = "the empty hand, on the RIGHT of the picture";
 
   const npcs = [

@@ -1,5 +1,6 @@
 // Load order: after common.js. The walk's lines, the hero's two cards and the
-// walking townsfolk's; `walker` makes the walk cards of npcs.js too.
+// walking townsfolk's; `walker` makes the walk cards of npcs.js too, and
+// people-ways.js asks for the same walks one way a sheet.
 // "The head comment" in here is cards/common.js's.
 (() => {
   const P = window.SPRITE_PACK;
@@ -185,17 +186,24 @@
   }
   const LOW = (arm) => `The body at its lowest, ${arm}.`;
   const HIGH = (arm) => `The body at its highest, ${arm}.`;
-  // A row's columns from `from` on: three with `a` in front
-  const stepOf = (view, held, from, a, b, opening = ["", "", ""], cape) => {
+  // The three moments of a step with `a` in front. `gap`: the side view says
+  // what is between the feet.
+  const momentsOf = (view, held, a, b, { opening, cape, gap } = {}) => {
     const legs = LEGS[view];
     const arm = arms(view, held, cape);
-    const gap = view === "side" ? (from === 2 ? `${GAP}.` : ".") : "";
+    const [first, second, third] = opening ?? ["", "", ""];
+    const between = view === "side" ? (gap ? `${GAP}.` : ".") : "";
     return [
-      `Column ${from}, step: ${opening[0]}${legs.step(a, b)}${gap} ${arm.step(a, b)}`,
-      `Column ${from + 1}, weight: ${opening[1]}${legs.weight(a, b)} ${LOW(arm.weight)}`,
-      `Column ${from + 2}, passing: ${opening[2]}${legs.passing(a, b)} ${HIGH(arm.passing)}`,
+      `step: ${first}${legs.step(a, b)}${between} ${arm.step(a, b)}`,
+      `weight: ${second}${legs.weight(a, b)} ${LOW(arm.weight)}`,
+      `passing: ${third}${legs.passing(a, b)} ${HIGH(arm.passing)}`,
     ];
   };
+  // A row's columns from `from` on
+  const stepOf = (view, held, from, a, b, opening, cape) =>
+    momentsOf(view, held, a, b, { opening, cape, gap: from === 2 }).map(
+      (moment, i) => `Column ${from + i}, ${moment}`,
+    );
   const ROW1 =
     "ROW 1, facing the camera, walking toward the viewer, in ALL SEVEN columns: the face, both eyes and the chest are seen in columns 5, 6 and 7 just as in columns 1 to 4. No frame of this row is seen from behind; the back of the head is drawn in row 2 alone. Seen from here a foot in front is lower in the picture, larger and whole; a foot behind is higher, smaller, darker and half hidden by the other leg.";
   const ROW2 =
@@ -265,8 +273,10 @@
   // ways, as on their standing sheets: the game mirrors one side for the
   // other, and there it stands before the body and hides neither the legs nor
   // the arm that swings.
-  const heldLine = ({ what, how }) =>
-    `HELD: ${what}, in one hand all along a row: the hand on the LEFT in row 1, the hand on the RIGHT in row 2, the FAR hand in rows 3 and 4, before the body on the side it walks to. ${how} The arm that holds it does not swing: it keeps its place and only goes up and down with the body. The other, the free arm, swings as the rows below say.`;
+  const HELD_BY_ROW =
+    "in one hand all along a row: the hand on the LEFT in row 1, the hand on the RIGHT in row 2, the FAR hand in rows 3 and 4, before the body on the side it walks to";
+  const heldLine = ({ what, how }, where = HELD_BY_ROW) =>
+    `HELD: ${what}, ${where}. ${how} The arm that holds it does not swing: it keeps its place and only goes up and down with the body. The other, the free arm, swings as the rows below say.`;
   const WALK_CHECK =
     "CHECK before finishing: the face is seen in all seven columns of row 1 and in none of row 2. In rows 1 and 2: in columns 2, 3 and 4 one foot carries the body, in columns 5, 6 and 7 the other; no two columns have the same legs; none but column 1 stands with its feet together.";
 
@@ -302,11 +312,11 @@
   // sheet that comes (`loose`: what must not jump from frame to frame)
   const REDO_NOTE =
     "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트의 서 있는 칸에서 앞·뒤·옆을 크게 뽑은 디자인이고, 그림 2 는 이 사람의 옷을 회색으로 입힌 인형의 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
-  // The sheet that comes goes beside the one the game packs (`have`), not over it
-  const saveNote = (have) => {
-    const name = have.split("/").pop();
-    return `받은 그림은 art-src/sheets/${name.replace(/\.png$/, "-2.png")} 로 저장합니다. 지금 게임이 쓰는 ${name} 는 덮어쓰지 않습니다.`;
-  };
+  // The sheet that comes goes beside the one the game packs (`have`), not over
+  // it: a villager's `file`
+  const again = (who) => `${who}-walk-2.png`;
+  const saveNote = (who) =>
+    `받은 그림은 art-src/sheets/${again(who)} 로 저장합니다. 지금 게임이 쓰는 ${who}-walk.png 는 덮어쓰지 않습니다.`;
   const checkNote = (loose) =>
     `받으면 볼 것: (1) 1행 일곱 칸에 모두 얼굴이 보이는지(주인공은 세 장 모두 5~7열에 뒷모습이 섞여 왔습니다), (2) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (3) 2열과 7열이 서 있는 그림이 아닌지, (4) 두 발이 다 뜬 칸이 없는지, (5) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (6) ${loose} 모양이 칸마다 튀지 않는지, (7) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (8) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
@@ -336,7 +346,8 @@
   // the one it goes away from; npcs.js asks it for the standing sheet too). It
   // is asked as tall as the guide's dummy (WALK_H).
   // `same`: image1Design's. `he`: its pronoun. `guide`: whose dummy, where its
-  // `id` is not. `came`: how tall its sheet in the game stands. `group` and
+  // `id` is not. `came`: how tall its sheet in the game stands. `file`: the name
+  // the sheet that comes is kept under in art-src/sheets. `group` and
   // `role`: the page's group and what the prompt calls it. `gait`, `manner`,
   // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines). `cape`: what
   // it wears over the back and the arms, a word (SWING).
@@ -408,6 +419,7 @@
       style: dressedGuide(c.guide ?? c.id),
       styleLabel: DRESSED_LABEL,
       have: c.have,
+      file: c.file,
       redo: !!c.redo,
       note: c.note ?? "",
       frames: WALK_FRAMES,
@@ -550,7 +562,7 @@
     // Its right row came squat (193 sheet px where the others stand 196 to
     // 205), so the game packs the left and mirrors it for the right. The side
     // in IMAGE 1 is that left stand mirrored too, and faces RIGHT as the others'.
-    walker({
+    {
       id: "farmer",
       ko: "농부 소년",
       en: "FARMER",
@@ -558,6 +570,7 @@
       ref: `${REFS}farmer-design.png`,
       sides: true,
       have: `${SHEETS}farmer-walk.png`,
+      file: again("farmer"),
       redo: true,
       came: 204,
       bg: "#FF00FF",
@@ -579,11 +592,11 @@
         "Each boot comes down on its heel and rolls flat as his weight goes over it, the knee behind it bending softly; the arms swing freely from the shoulders, the fists half open.",
       sway: "The tips of the hair and the tunic's hem",
       kept: "the tunic, the belt and the wraps",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}farmer-walk.png`)} ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
-    }),
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote("farmer")} ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
+    },
     // Its left row came 4.5% taller than the right, so the game packs the
     // right and mirrors it for the left
-    walker({
+    {
       id: "fisher",
       ko: "어부 요리사",
       en: "FISHER",
@@ -591,6 +604,7 @@
       ref: `${REFS}fisher-design.png`,
       sides: true,
       have: `${SHEETS}fisher-walk.png`,
+      file: again("fisher"),
       redo: true,
       came: 196,
       bg: "#00FF00",
@@ -612,12 +626,12 @@
         "Each boot comes down on its heel, then lies flat under his whole weight; the arms swing low, close to the jacket, and the hat stays level.",
       sway: "The hair and the ends of the neckerchief",
       kept: "the hat, its brim and the jacket",
-      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}fisher-walk.png`)} ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
-    }),
+      note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote("fisher")} ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
+    },
     // Its left row came 2% taller than the right, so the game packs the right
     // and mirrors it for the left; the right is set on its body's box, as its
     // swinging hem carried the head on the feet
-    walker({
+    {
       id: "traveler",
       ko: "순례자 수녀",
       en: "TRAVELER",
@@ -626,6 +640,7 @@
       ref: `${REFS}traveler-design.png`,
       sides: true,
       have: `${SHEETS}traveler-walk.png`,
+      file: again("traveler"),
       redo: true,
       came: 204,
       bg: "#00FF00",
@@ -648,16 +663,23 @@
       sway: "The hair, the veil and the habit's hem",
       kept: "the headband, the collar and the cross",
       skirt: "habit",
-      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote(`${SHEETS}traveler-walk.png`)} ${checkNote("베일·수도복 자락")} 더 볼 것: 베일이 1행에서 양쪽 같은 폭이고 3·4행에서 늘 등 쪽에 있는지, 흰 깃과 십자가가 2행에 나오지 않는지.`,
-    }),
+      note: `${REDO_NOTE} 수도복이 무릎을 가려 앞·뒤에서 발이 하나만 보이는 칸이 많았으므로, 자락 아래 두 발로 걸음을 보이라는 줄(SKIRT)이 더 있습니다. 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 4행이 2% 크게 와서 3행을 뒤집어 썼습니다. 옆걸음은 자락이 흔들려 발이 아니라 몸 전체의 가운데에 맞춥니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote("traveler")} ${checkNote("베일·수도복 자락")} 더 볼 것: 베일이 1행에서 양쪽 같은 폭이고 3·4행에서 늘 등 쪽에 있는지, 흰 깃과 십자가가 2행에 나오지 않는지.`,
+    },
   ];
 
   Object.assign(P, {
     FIGURE_SPACING,
+    arms,
+    momentsOf,
+    heldLine,
     checkNote,
     walker,
     hero,
     heroWalk,
-    villagers,
+  });
+  // Each one's walk and then the same one way a sheet. Made when ../cards.js
+  // reads them, as people-ways.js loads after this file.
+  Object.defineProperty(P, "villagers", {
+    get: () => villagers.flatMap((c) => [walker(c), ...P.personWays(c)]),
   });
 })();
