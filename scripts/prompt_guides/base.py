@@ -549,8 +549,9 @@ class Figure:
     ) -> None:
         """The eyes on a head at `p` of radius `r`, one from the side, none
         from behind: `apart` from its middle from the front, `ahead` of it from
-        the side and `up`, all in `r`. `look`: "open", "wide" (white round a
-        small pupil), "shut" (a line)."""
+        the side and `up`, all in `r`. `look`: "open", "wide" (larger, as
+        dark: white round a small pupil was copied with the pose, and the WOLF
+        came with a round white eye for its yellow one), "shut" (a line)."""
         if self.view == "back":
             return
         x, y = self.flat(p)
@@ -566,8 +567,7 @@ class Figure:
                     d.stroke(lid, 3)
                     continue
                 if look == "wide":
-                    d.oval((at, y), 9 * size, 12 * size, WHITE)
-                    d.oval((at, y), 4.5 * size, 6 * size, LINE, 0)
+                    d.oval((at, y), 8 * size, 13 * size, LINE, 0)
                     continue
                 d.oval((at, y), 6 * size, 10 * size, LINE, 0)
 

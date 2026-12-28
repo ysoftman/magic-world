@@ -428,11 +428,11 @@
   const restRow = (c, gait) => {
     const rest = { ...gait.rest, ...c.rest };
     return [
-      `ROW 4, seven separate pictures and NOT part of the movement: the character ${BODIES[c.body].rest}. THREE VIEWS: column 1 from the FRONT, column 2 from BEHIND, columns 3 to 7 from the side, facing LEFT, the last three as it notices someone.`,
+      `ROW 4, seven pictures, NOT part of the movement: the character ${BODIES[c.body].rest}. THREE VIEWS: column 1 from the FRONT, column 2 from BEHIND, columns 3 to 7 from the side, facing LEFT. Wide eyes keep IMAGE 1's colours: never a white ring with a dot.`,
       ...columns([
         `FROM THE FRONT, the face to the viewer: row 1's column 1, breathed out: ${rest.breath.replace(/^breathed out: /, "")}`,
-        "FROM BEHIND, no face: row 2's column 1, breathed out likewise",
-        "row 3's column 1, breathed out likewise",
+        "FROM BEHIND, no face: row 2's column 1, likewise",
+        "row 3's column 1, likewise",
         `row 3's column 1 once more: ${rest.blink}`,
         `notice: ${rest.notice}`,
         `alert: ${rest.alert}`,

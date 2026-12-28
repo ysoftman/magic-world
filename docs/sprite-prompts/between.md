@@ -16,8 +16,8 @@
 
 2. 그 그림 한 장과 프롬프트를 이미지 생성기에 넘긴다. 줄마다 1·4열이 무엇인지, 2·3열에서 팔·무기·머리가 어디 있는지 적는다.
 3. 받은 그림을 고치지 않고 `art-src/sheets/<이름>-between.png` 로 둔다.
-4. `scripts/battle_cuts/drawn.py` 의 `DRAWN` 에 칸마다 자리(`x`)와 크기, 뜬 칸이면 땅 위 높이를 적고 `battle-cuts.py <키> --debug
-폴더` 로 이어지는지 본다. `tests/unit/battleCuts` 의 표에도 새 칸을 넣는다.
+4. `scripts/battle_cuts/drawn.py` 의 `DRAWN` 에 칸마다 자리(`x`)와 크기, 뜬 칸이면 땅 위 높이를 적는다.
+   `battle-cuts.py <키> --debug 폴더` 로 이어지는지 보고 `tests/unit/battleCuts` 의 표에도 새 칸을 넣는다.
 
 ## 알아 둔 것 (2026-12-28)
 

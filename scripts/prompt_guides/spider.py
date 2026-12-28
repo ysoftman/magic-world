@@ -291,8 +291,8 @@ def head(d: Dummy, at: Spot, side: bool, look: Look) -> None:
             dip = 2.5 if r > 3 else 0
             d.stroke([(px - r, py), (px, py + dip), (px + r, py)], 2.5)
         elif look.eyes == "wide" and r > 3:
-            d.oval((px, py), r + 1.2, r + 2.4, WHITE, 2)
-            d.oval((px, py), 2.8, 3.6, LINE, 0)
+            # as dark as at rest (base.py `face`)
+            d.oval((px, py), r + 1.2, r + 3, LINE, 0)
         else:
             d.oval((px, py), r, 1.2 * r, LINE, 0)
 
