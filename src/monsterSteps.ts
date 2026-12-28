@@ -142,14 +142,6 @@ export const MONSTER_STEPS: Readonly<Record<string, Steps>> = {
   goldSlime: jelly([60, 80], 8, 0.18),
   magmaSlime: jelly([70, 80], 8, 0.18),
   king: jelly([110, 120], 8, 0.11),
-  goblin: {
-    cell: [80, 80],
-    walks: {
-      down: march([20, 60, 36, 70], [45, 60, 60, 70], 3, 1),
-      up: march([30, 60, 37, 70], [37, 60, 49, 70], 3, 1),
-      side: stride([43, 61, 57, 70], [23, 60, 38, 70], 4, 2, 1),
-    },
-  },
   cursedGoblin: {
     cell: [70, 80],
     walks: {

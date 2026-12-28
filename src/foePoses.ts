@@ -188,12 +188,13 @@ export function petBlow(kind: string, has: (pose: FoePose) => boolean): PetBlow 
 
 /**
  * The map picture's scale over the battle texture's. The map's sheet is the
- * battle's packed again at half the size (sheetMonsters.ts), so for 22 of
+ * battle's packed again at half the size (sheetMonsters.ts), so for most of
  * the 23 species the plain battle picture at half size is the map picture:
  * as many texels, within a texel in height and in where its middle is,
- * measured. The TROLL KING's battle sheet alone is packed smaller
- * (scripts/pack-sheets.py TROLL_BATTLE, 20/37 where its map's is 5/16), so
- * its poses are halved by less.
+ * measured. A species with a map sheet of its own (scripts/pack-sheets.py MAPS)
+ * is packed near the height of that half. The TROLL KING's battle sheet alone
+ * is packed smaller (TROLL_BATTLE there, 20/37 where its map's is 5/16), so its
+ * poses are halved by less.
  */
 const PET_HALF = 1 / 2;
 const PET_SCALE: Readonly<Record<string, number>> = { troll: 5 / 16 / (20 / 37) };

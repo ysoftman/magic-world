@@ -1600,6 +1600,25 @@ BATTLES: dict[str, dict] = {
 # the sheet's magenta by over 0.1; none with it, (60, 3, 73) to (3, 3, 16) on
 # average. Its greens never have red and blue over green.
 #
+# The GOBLIN's, put together by goblin-walk-sheet.py: 54px tall at rest and 48
+# wide, its eight poses' 52 and 54 (269 sheet px at 5/26; 194 here). It stands
+# straight and slim where they crouch, so not by its height alone, as the
+# WOLF: at 4/15, their height, its texels are 0.77 times theirs and its head
+# from ear to ear 37px to 40; at 5/18 0.83 and 38, its height 2px over, its
+# side as tall as a companion's blow beside it (the battle's half, 53). Its
+# tallest ends 19px under the "!"'s ink, its feet line where theirs was.
+# `at`: the sheet has every body over the middle of its cell already, so each
+# stands on that. By its span, club and all, a turn from front to back moved
+# its head 3.5px and the side's steps moved theirs 1.1, and by its head
+# (`head`) the sway of an ear moved it 0.7 there. So the head keeps its column
+# within 0.3px through every row, and the skirt within 1.1 through a turn. It
+# sinks 1 and 2px on each foot, as drawn.
+# `scales`: the last three are drawn larger, and at 5/19 the head of the one
+# that has seen the hero (`alert`) is where the side's was within half a px.
+# `despill`: of the 55082 opaque texels within two of the empty, 19664 kept
+# the sheet's blue by over 0.1; none with it, (1, 2, 45) to (1, 2, 3) on
+# average.
+#
 # The BAT's: 37px tall from its ears to its feet and 59 wide at rest, its
 # eight poses' 36 and 60 (216 sheet px at 1/6; 134 here), its feet line where
 # theirs was. Its fourth row came as the side's beat over again, not the
@@ -1623,6 +1642,19 @@ BATTLES: dict[str, dict] = {
 # average. Its violet lies further in than that rim, under its outline.
 MAPS: dict[str, dict] = {
     "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
+    "goblin": {
+        "scale": (5, 18),
+        "scales": dict.fromkeys(["notice", "alert", "alert2"], (5, 19)),
+        "at": {
+            **{
+                name: (256 * (i % 7) + 128, 256 * (i // 7) + 247)
+                for i, name in enumerate(MAP)
+            },
+            "notice": (1172, 1015),
+            "alert": (1428, 1015),
+            "alert2": (1686, 1015),
+        },
+    },
     "bat": {
         "names": [*MAP[:21], "beat1", "alert", *(f"beat{i}" for i in range(3, 8))],
         "only": [*MAP[:21], "alert"],

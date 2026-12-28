@@ -54,12 +54,12 @@ describe("what a monster steps with", () => {
   });
 
   test("bent out of three pictures only at the cell the boxes were read off", () => {
-    const { cell } = MONSTER_STEPS.goblin;
+    const { cell } = MONSTER_STEPS.cursedGoblin;
     const sheet = { cell: [...cell], foot: 10, cols: 3, frames: STANDS };
-    expect(walkArt("goblin", { goblinField: sheet })).toBe("bent");
-    expect(walkArt("goblin", { goblinField: { ...sheet, cell: [cell[0] + 2, cell[1]] } })).toBe("none");
-    expect(walkArt("goblin", { goblinField: { ...sheet, frames: ["idle", "back"] } })).toBe("none");
-    expect(walkArt("goblin", {})).toBe("none");
+    expect(walkArt("cursedGoblin", { cursedGoblinField: sheet })).toBe("bent");
+    expect(walkArt("cursedGoblin", { cursedGoblinField: { ...sheet, cell: [cell[0] + 2, cell[1]] } })).toBe("none");
+    expect(walkArt("cursedGoblin", { cursedGoblinField: { ...sheet, frames: ["idle", "back"] } })).toBe("none");
+    expect(walkArt("cursedGoblin", {})).toBe("none");
     expect(walkArt("nobody", { nobodyField: sheet })).toBe("none");
   });
 });

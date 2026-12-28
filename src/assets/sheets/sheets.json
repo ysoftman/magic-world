@@ -428,10 +428,39 @@
     "frames": ["idle"]
   },
   "goblinField": {
-    "cell": [80, 80],
+    "cell": [70, 80],
     "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cols": 7,
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "idle2",
+      "back2",
+      "sideOut",
+      "sideBlink",
+      "notice",
+      "alert",
+      "alert2"
+    ]
   },
   "goblinIcon": {
     "cell": [32, 32],
