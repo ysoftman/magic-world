@@ -517,6 +517,7 @@
     motion: "전투 사이 컷",
     between: "전투 빈칸",
   };
+  const WAY_KO = { front: "앞", back: "뒤", side: "옆" };
   // One map card of each kind of movement, to look at before the others are
   // made. The bat's, the goblin's and the wolf's came, and are in the game
   // (`done`).
@@ -547,7 +548,8 @@
   };
 
   // ---- a foe's cards: its battle (`id`), the drawings between that one's
-  // (`id`-motion, of one with `between`) and its walks (`id`-map)
+  // (`id`-motion, of one with `between`), its walks (`id`-map) and those one
+  // way a sheet (`id`-way-front, -back and -side, of one in ways.js)
   // `body`: its gait (gaits/<body>.js); `fine`: the art pixels it is tall,
   // `coarse`: its present sheet has far fewer; `size`: its height at rest on
   // each sheet; `largest`: the pose that sets the battle sheet's scale (a
@@ -630,6 +632,41 @@
       },
       sheet: gapSheet(c, gap),
     };
+    // its walks one way a sheet (ways.js)
+    const own = P.WAYS[c.id];
+    const ways = Object.entries(own ? WAY_KO : {}).map(([way, ko]) => {
+      const file = fileName(newSheet(c, "map")).replace(
+        /\.png$/,
+        `-${way}.png`,
+      );
+      const came = own.came.includes(way);
+      const waits = came && !c.done?.map;
+      return {
+        id: `${c.id}-way-${way}`,
+        group: c.group,
+        ko: `${c.ko} · 맵 걸음 ${ko}`,
+        en: c.en,
+        note: `${came ? `받은 시트(${file})입니다. ${waits ? "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. " : "조립해 맵에 넣었습니다. "}` : ""}맵 이동 시트의 ${ko}모습 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않는 일이 잦은데, 한 방향씩은 첫 장부터 맞게 왔습니다. 그림 1 은 ${way === "front" ? "크게 뽑은 옆모습과 뒷모습(받은 앞모습이 없어 돌려 그리게 합니다)" : `크게 뽑은 ${ko}모습`}이고, 그림 2 는 그 방향의 자세 안내입니다. ${came ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: 1행과 2행이 서로 다른 발인지, 눈${c.seen.front.includes("club") ? "과 무기 든 손" : ""}이 칸마다 같은지, 머리와 몸의 크기가 같은지 봅니다.`,
+        ref: `${REFS}foe-${c.id}${way === "front" ? "" : `-${way}`}.png`,
+        refLabel:
+          way === "front"
+            ? "크게 뽑은 옆모습과 뒷모습(디자인 기준)"
+            : `크게 뽑은 ${ko}모습(디자인 기준)`,
+        style: `${REFS}way-${c.id}-${way}.png`,
+        styleLabel: "이 방향의 자세 안내",
+        have: came && SHEETS + file,
+        haveLabel: "받은 시트(첨부하지 않음)",
+        waits,
+        frames: P.wayFrames(way),
+        smeta: {
+          canvas: "1248x832",
+          grid: way === "side" ? "5x2" : "4x2",
+          bg: c.bg,
+          game: `맵 ${onScreen(c.h, c.map ?? k / 2)}`,
+        },
+        sheet: P.waySheet(c, way),
+      };
+    });
     return [
       card("battle", {
         note: noteOf(
@@ -662,6 +699,7 @@
         smeta: { grid: "7x4", game: `맵 ${onScreen(c.h, c.map ?? k / 2)}` },
         sheet: mapSheet(c, gait),
       }),
+      ...ways,
     ];
   }
 

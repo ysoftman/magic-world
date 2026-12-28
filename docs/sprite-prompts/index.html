@@ -641,8 +641,9 @@
           <p class="lead">
             ‘전투 빈칸’ 카드는 시트를 통째로 그리는 대신 게임의 두 자세 사이에
             끼울 네 장만 받습니다. 지금까지 받은 것 가운데 같은 캐릭터로 가장 잘
-            온 방법이라 전투는 이것부터 뽑습니다. 받아서 게임에 쓰는 시트는 필터
-            ‘받은 것’에 모여 있습니다.
+            온 방법이라 전투는 이것부터 뽑습니다. ‘맵 한 방향’ 카드는 맵 걸음을
+            앞·뒤·옆으로 나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에
+            모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -914,6 +915,7 @@
     <script src="cards/betweens/wings.js"></script>
     <script src="cards/betweens/spider.js"></script>
     <script src="cards/gaps.js"></script>
+    <script src="cards/ways.js"></script>
     <script src="cards/foe.js"></script>
     <script src="cards/bosses.js"></script>
     <script src="cards/monsters.js"></script>
@@ -981,6 +983,7 @@
             : []),
           ["받은 것", (c) => !!c.have && !c.redo],
           ["전투 빈칸", (c) => c.id.endsWith("-between")],
+          ["맵 한 방향", (c) => c.id.includes("-way-")],
           ["남은 것", (c) => !isDone(c)],
         ]);
         document.getElementById("kinds").textContent = new Set(
@@ -1030,8 +1033,8 @@
             pics.push({
               tag: "참고",
               src: c.have,
-              label: "지금 게임의 시트(첨부하지 않음)",
-              alt: `${c.ko} 지금 게임의 시트`,
+              label: c.haveLabel ?? "지금 게임의 시트(첨부하지 않음)",
+              alt: `${c.ko} ${c.haveLabel ?? "지금 게임의 시트"}`,
               aside: true,
             });
           return pics;
@@ -1078,7 +1081,10 @@
           const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
           if (c.redo)
             return `<span class="again"><span class="got">다시 뽑을 시트</span>${box}</span>`;
-          return c.have ? `<span class="got">받아서 쓰는 중</span>` : box;
+          // `waits`: received, and not in the game yet
+          return c.have
+            ? `<span class="got">${c.waits ? "받음 · 게임에는 아직" : "받아서 쓰는 중"}</span>`
+            : box;
         };
 
         list.innerHTML = cards

@@ -29,6 +29,8 @@ the sheets' own layout, its left limbs blue and its right limbs orange, as tall
 as the card asks its figure to be:
 
 walk-guide.png, walk-guide-<id>.png  the people's walks (people.py)
+way-<id>-<way>.png  one way of that movement alone, on larger cells (WAYS), and
+    foe-<id>-<way>.png, the design seen that way
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
 battle-<id>.png  the twelve frames of a foe's battle sheet, the same dummy
@@ -323,6 +325,73 @@ def foe(pack: ModuleType, key: str) -> np.ndarray:
     return shown([side, back], FOES[key])
 
 
+# ---- a walk asked one way a sheet (cards/ways.js `P.WAYS`, LAYS: the same cells)
+
+# the foes with such cards
+ONE_WAY = ["orc", "yeti"]
+# a way's row on the map guide (7x4) and its cells there, two rows of them: a
+# number is a step's column; the last row has what stands still
+WAYS = {
+    "front": (0, [[1, 2, 3, "stand"], [4, 5, 6, "breath"]]),
+    "back": (1, [[1, 2, 3, "stand"], [4, 5, 6, "breath"]]),
+    "side": (2, [[1, 2, 3, "stand", "alert"], [4, 5, 6, "blink", "stand"]]),
+}
+WAY_WIDE, WAY_HIGH = 1248, 832
+
+
+def drawn(picture: np.ndarray, far: int) -> np.ndarray:
+    """Where a picture is not its top left px's colour."""
+    return np.abs(picture.astype(int) - picture[2, 2]).sum(axis=2) > far
+
+
+def way_design(both: np.ndarray, way: str) -> np.ndarray:
+    """One of the two figures of a foe's design (`foe`: its side, its back), in
+    the middle of a square."""
+    cols = np.flatnonzero(drawn(both, 60).any(axis=0))
+    gap = int(np.argmax(np.diff(cols)))
+    left, right = (0, gap) if way == "side" else (gap + 1, len(cols) - 1)
+    figure = both[:, cols[left] : cols[right] + 1]
+    high, wide = figure.shape[:2]
+    out = np.full((high, high, 3), both[2, 2], np.uint8)
+    out[:, (high - wide) // 2 :][:, :wide] = figure
+    return out
+
+
+def way_guide(guide: np.ndarray, way: str) -> np.ndarray:
+    """One way's poses out of a foe's map guide, larger, in that sheet's layout:
+    every row's feet on one line, a lifted one as far over it as it was."""
+    row, lay = WAYS[way]
+    wide, high = WIDTH / 7, HEIGHT // 4
+    ink = drawn(guide, 30)
+
+    def cell(name: int | str) -> tuple[np.ndarray, int, int]:
+        """Its figure, the row it is from and its lowest px there."""
+        still = {"stand": (row, 0), "breath": (3, row), "blink": (3, 3)}
+        r, c = still.get(name, (3, 5)) if isinstance(name, str) else (row, name)
+        box = np.s_[r * high : (r + 1) * high, round(c * wide) : round((c + 1) * wide)]
+        x, y, w, h = cv2.boundingRect(ink[box].astype(np.uint8))
+        return guide[box][y : y + h, x : x + w], r, y + h
+
+    cells = {name: cell(name) for line in lay for name in line}
+    room = WAY_WIDE / len(lay[0])
+    widest = max(figure.shape[1] for figure, _, _ in cells.values())
+    tallest = max(figure.shape[0] for figure, _, _ in cells.values())
+    times = min((room - 36) / widest, 300 / tallest)
+    out = np.full((WAY_HIGH, WAY_WIDE, 3), guide[2, 2], np.uint8)
+    for i, line in enumerate(lay):
+        for j, name in enumerate(line):
+            figure, r, foot = cells[name]
+            large = cv2.resize(
+                figure, None, fx=times, fy=times, interpolation=cv2.INTER_CUBIC
+            )
+            ground = max(low for _, of, low in cells.values() if of == r)
+            base = (i + 1) * WAY_HIGH // 2 - 56 - round((ground - foot) * times)
+            h, w = large.shape[:2]
+            x = round((j + 0.5) * room - w / 2)
+            out[base - h : base, x : x + w] = large
+    return out
+
+
 def largest(mask: np.ndarray) -> np.ndarray:
     """The largest piece of a mask, 1 where it is."""
     _, pieces, stats, _ = cv2.connectedComponentsWithStats(
@@ -406,6 +475,16 @@ def makers() -> dict[str, Make]:
     make |= guides("hero_battle")
     for key in FOES:
         make[f"foe-{key}"] = lambda key=key: foe(packer(), key)
+    for key in ONE_WAY:
+        for way in WAYS:
+            make[f"way-{key}-{way}"] = lambda key=key, way=way: way_guide(
+                make[f"gait-{key}"](), way
+            )
+        # the front has no picture of its own: its card attaches foe-<id>.png
+        for way in ("back", "side"):
+            make[f"foe-{key}-{way}"] = lambda key=key, way=way: way_design(
+                foe(packer(), key), way
+            )
     return make
 
 

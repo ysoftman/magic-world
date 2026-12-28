@@ -1,4 +1,4 @@
-// Load order: common → walk → gaits/* → foe → bosses, monsters, variants → npcs → ../cards.js. First:
+// Load order: common → walk → gaits/*, betweens/*, gaps, ways → foe → bosses, monsters, variants → npcs → ../cards.js. First:
 // it makes window.SPRITE_PACK, which the others take their names from and add theirs to.
 //
 // Cards of the Sprite Prompt Pack (index.html reads this).
