@@ -57,7 +57,7 @@ import { PixelText } from "./pixelText";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
 import { fieldStance } from "./sheetMonsters";
-import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk } from "./sheets";
+import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk, SHEET_HERO, wantCuts } from "./sheets";
 import { shrineSpent } from "./shrine";
 import { SKILL_SHEET_KEYS } from "./skillFx";
 import { TECH_SHEET_KEYS } from "./techFx";
@@ -2357,4 +2357,13 @@ export function meetFoe(
   const { feet } = fieldStance(scene, texture);
   playFx(scene, "fx-poof", endX, endY + feet - 4, OVERRUN_PUFF_MS, 1).setDepth(OVERRUN_PUFF_DEPTH);
   return "overrun";
+}
+
+/**
+ * Asks for the drawings the fighters of the battle against `kinds` move in
+ * (sheets.ts wantCuts), as the field fades out on them: some 200KB each, here
+ * by the time it opens.
+ */
+export function askCuts(...kinds: readonly string[]): void {
+  for (const who of [SHEET_HERO, ...kinds.map((kind) => ENEMIES[kind]?.texture)]) if (who) void wantCuts(who);
 }

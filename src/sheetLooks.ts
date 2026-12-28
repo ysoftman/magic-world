@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import heroMapUrl from "./assets/heroRegions/hero.png";
+import heroCutsMapUrl from "./assets/heroRegions/heroCuts.png";
 import heroFieldMapUrl from "./assets/heroRegions/heroField.png";
 import heroWalkMapUrl from "./assets/heroRegions/heroWalk.png";
 import regions from "./assets/heroRegions/regions.json";
@@ -71,14 +72,20 @@ interface SheetMap {
   /** the parts this sheet draws in colours of its own, not the battle sheet's */
   colours?: Readonly<Partial<Record<Part, PartColour>>>;
 }
-// the hero's sheets (sheets.ts): the battle's, the maps' (where the walk sheet did not load), and the maps' walks
-type LookSheet = "hero" | "heroField" | "heroWalk";
+// the hero's sheets (sheets.ts): the battle's, the cuts between its poses (bakeCuts), the maps' (where the walk sheet
+// did not load), and the maps' walks
+type LookSheet = "hero" | "heroCuts" | "heroField" | "heroWalk";
 const META = regions as unknown as {
   parts: readonly string[];
   step: number;
   colours: Readonly<Record<Part, PartColour>>;
 } & Readonly<Record<LookSheet, SheetMap>>;
-const MAP_URLS: Readonly<Record<LookSheet, string>> = { hero: heroMapUrl, heroField: heroFieldMapUrl, heroWalk: heroWalkMapUrl };
+const MAP_URLS: Readonly<Record<LookSheet, string>> = {
+  hero: heroMapUrl,
+  heroCuts: heroCutsMapUrl,
+  heroField: heroFieldMapUrl,
+  heroWalk: heroWalkMapUrl,
+};
 const isLookSheet = (sheet: string): sheet is LookSheet => sheet in MAP_URLS;
 const mapKey = (sheet: string): string => `heroLooks:${sheet}`;
 
@@ -102,7 +109,7 @@ export function preloadHeroLooks(scene: Phaser.Scene): void {
   let blue: SheetTint | null | undefined;
   setSheetTint((...frame) => {
     if (blue === undefined) blue = painter(scene, null, null);
-    blue?.(...frame);
+    return blue?.(...frame) ?? true;
   });
 }
 
@@ -279,9 +286,11 @@ function painter(scene: Phaser.Scene, look: LookColours | null, base: LookColour
   }
   if (!shifts.size) return null;
   return (sheet, name, frame, x, y) => {
+    if (!isLookSheet(sheet)) return true;
     const map = mapOf(scene, sheet);
     const parts = shifts.get(sheet);
-    if (map && parts && isLookSheet(sheet)) paint(map, parts, frame, x, y, META[sheet].ink[name]);
+    if (map && parts) paint(map, parts, frame, x, y, META[sheet].ink[name]);
+    return map !== null || !look;
   };
 }
 

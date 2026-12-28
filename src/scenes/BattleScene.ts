@@ -157,7 +157,7 @@ import type { PixelText } from "../pixelText";
 import { endPracticeRun, type PracticeRun, practiceEnemy, practiceHp, randomStep } from "../practice";
 import { openRelicBout, relicAtk, relicDef } from "../relics";
 import { type KeeperBout, keeperDef } from "../seals";
-import { bakeCuts, dropCuts, heroFrame, heroSheetOn, SHEET_HERO, sheetDraws } from "../sheets";
+import { bakeCuts, dropCuts, heroFrame, heroSheetOn, SHEET_HERO, sheetDraws, wantCuts } from "../sheets";
 import { type BlessingDef, takeBlessingCharge } from "../shrine";
 import { playSkill, SKILL_HITS, SKILL_SHEET_KEYS, type SkillStage } from "../skillFx";
 import { playSkillSfx, skillSfxHits } from "../skillSfx";
@@ -7384,17 +7384,24 @@ export class BattleScene extends Phaser.Scene {
         : breathOf((pose) => this.tall(f.poses?.get(pose) ?? f.plain));
   }
 
-  // The drawings between `who`'s poses that no sheet has (sheets.ts
-  // bakeCuts: some 20 of 1-3ms, a species), bent over the opening's frames in
-  // the same queue as its sheets; until they are in it moves in the poses it
-  // has. The companion strikes in its species' (petPoses, which keeps its own
+  // The drawings between `who`'s poses (sheets.ts bakeCuts: some 20 of
+  // 1-3ms, a species), over the opening's frames in the same queue as its
+  // sheets and before the rest of it once their picture is here; until they
+  // are in it moves in the poses it has. The companion strikes in its species' (petPoses, which keeps its own
   // small copies: bent for it once a session).
   private warmCuts(who: string): void {
-    warmWork(this, bakeCuts(this, who), () => {
+    let over = false;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      over = true;
+    });
+    const baked = (): void => {
       for (const f of this.foes) if (f.enemy.texture === who) this.readPoses(f);
       const pet = this.companionPoses;
       const kind = this.companionKind();
       if (pet && kind === who) this.companionPoses = petPoses(this, kind, pet.stands) ?? pet;
+    };
+    void wantCuts(who).then((picture) => {
+      if (!over) warmWork(this, bakeCuts(this, who, picture), baked, true);
     });
   }
 

@@ -764,9 +764,10 @@ export function warmSheets(scene: Phaser.Scene, sheets: Record<string, PixelShee
  * Does `work` in the same queue as `scene`'s sheets (warmSheets), as many of
  * its pieces a frame as fit in the budget, and `done` once it is through:
  * the battle's cuts bent out of its fighters' pictures (sheets.ts bakeCuts),
- * a piece one of them, 1-3ms. Left where it is should the scene shut down.
+ * a piece one of them, 1-3ms. `next`: before all that waits there. Left where
+ * it is should the scene shut down.
  */
-export function warmWork(scene: Phaser.Scene, work: Iterator<void>, done: () => void): void {
+export function warmWork(scene: Phaser.Scene, work: Iterator<void>, done: () => void, next = false): void {
   const step = (ms: number): boolean => {
     const end = performance.now() + ms;
     do {
@@ -774,13 +775,14 @@ export function warmWork(scene: Phaser.Scene, work: Iterator<void>, done: () => 
     } while (performance.now() < end);
     return false;
   };
-  enqueue(scene, [{ baker: () => ({ step, drop: () => {} }), done }]);
+  enqueue(scene, [{ baker: () => ({ step, drop: () => {} }), done }], next);
 }
 
-function enqueue(scene: Phaser.Scene, fresh: Waiting[]): void {
+function enqueue(scene: Phaser.Scene, fresh: Waiting[], next = false): void {
   const queued = queues.get(scene);
   if (queued) {
-    queued.push(...fresh);
+    if (next) queued.unshift(...fresh);
+    else queued.push(...fresh);
     return;
   }
   if (!fresh.length) return;

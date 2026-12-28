@@ -5,7 +5,9 @@
 
 src/assets/sheets/{hero,heroField,heroWalk}.png  the packed sheets (pack-sheets.py), read only
 art-src/sheets/hero-walk.png  the walk sheet (hero-walk-sheet.py), read only
-src/assets/heroRegions/<key>.png  a texel for each of the sheet's: red the part
+src/assets/cuts/{hero.png,cuts.json}  the cuts between his battle poses
+    (battle-cuts.py hero), read only
+src/assets/heroRegions/<key>.png  (the cuts' is heroCuts) a texel for each of the sheet's: red the part
     (its number in REGIONS x STEP, 0 where no look changes it), green how much
     of the texel is that part (0..255), blue 0, alpha 255 (nothing for a
     browser to premultiply)
@@ -42,6 +44,13 @@ are sorted where they were drawn, on the supplied sheet at its full size
 brought down to the packed frames' texels as the packer's resize weighs
 the sheet px under each (at 10/31, 31 px a side to 10 texels).
 
+The cuts are the battle sheet's own drawings with their parts turned
+(battle_cuts/hero.py), so they are not sorted anew, which could call one
+sleeve the armour in a pose and the trousers in the cut after it: what each
+texel of the poses was sorted into is cut and turned the same way, and how
+much of a texel is the part is read off the cut's own colours by the rule of
+the sheet's frames.
+
 After writing, format regions.json with biome (bunx biome check --write);
 --check compares its values, not its text.
 
@@ -54,10 +63,12 @@ Needs numpy and opencv-python.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 from pathlib import Path
 
 import cv2
@@ -66,6 +77,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 SHEETS = ROOT / "src" / "assets" / "sheets"
 OUT = ROOT / "src" / "assets" / "heroRegions"
+CUT_SHEETS = ROOT / "src" / "assets" / "cuts"
+# the cuts' key here and in the game, which their files do without
+CUTS = "heroCuts"
 
 # the parts (sheetLooks.ts REGIONS: the same order), and the red of a part's texels
 REGIONS = ["hair", "armour", "leather", "trousers", "cape"]
@@ -516,23 +530,32 @@ def colours_of(frames: dict) -> dict:
 
 
 def cells(key: str) -> tuple[np.ndarray, list[tuple[str, int, int, int, int]]]:
-    packed = json.loads((SHEETS / "sheets.json").read_text())[key]
-    cw, ch = packed["cell"]
-    cols = packed["cols"]
-    sheet = cv2.imread(str(SHEETS / f"{key}.png"), cv2.IMREAD_UNCHANGED)
+    packed = json.loads((SHEETS / "sheets.json").read_text())
+    if key == CUTS:
+        # in cells of the battle sheet's
+        cw, ch = packed["hero"]["cell"]
+        cols = script("battle-cuts").ACROSS
+        names = json.loads((CUT_SHEETS / "cuts.json").read_text())["hero"].split()
+        path = CUT_SHEETS / "hero.png"
+    else:
+        cw, ch = packed[key]["cell"]
+        cols, names = packed[key]["cols"], packed[key]["frames"]
+        path = SHEETS / f"{key}.png"
+    sheet = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
     at = [
         (name, (i % cols) * cw, (i // cols) * ch, cw, ch)
-        for i, name in enumerate(packed["frames"])
+        for i, name in enumerate(names)
     ]
     return sheet, at
 
 
-def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
-    """the battle sheet's map, its parts' colours, and each frame's parts and shares"""
+def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict, dict]:
+    """the battle sheet's map, its parts' colours, each frame's parts and
+    shares, and what each frame's texels were sorted into"""
     sheet, at = cells("hero")
     out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
     out[..., 3] = 255
-    labs, parts, ms, frames = [], [], [], {}
+    labs, parts, ms, frames, kinds = [], [], [], {}, {}
     for name, x, y, cw, ch in at:
         cell = sheet[y : y + ch, x : x + cw]
         cls, _ = classify(cell, 1.0, name in LYING)
@@ -544,10 +567,79 @@ def battle(debug: Path | None) -> tuple[np.ndarray, dict, dict]:
         parts.append(part.ravel())
         ms.append(m.ravel())
         frames[name] = (cell, part, m)
+        kinds[name] = cls
         if debug:
             cv2.imwrite(str(debug / f"hero-{name}.png"), picture(cell, part, m, cls))
     colours = stats(np.concatenate(labs), np.concatenate(parts), np.concatenate(ms))
-    return out, colours, frames
+    return out, colours, frames, kinds
+
+
+def cuts(frames: dict, kinds: dict, debug: Path | None) -> np.ndarray:
+    """The map of the cuts between the battle poses. battle_cuts/hero.py makes
+    them out of the poses as they were drawn, reading nothing of them but
+    their alpha: given the same poses painted with where one kind of texel is
+    (`kinds`), it cuts and turns that as it does the picture."""
+    maker = script("battle-cuts")
+    poses, ratio = maker.poses_of("hero", maker.packer())
+    make = importlib.import_module("battle_cuts.hero").cuts
+    meta = json.loads((SHEETS / "sheets.json").read_text())["hero"]
+    sheet, at = cells(CUTS)
+    made = make(poses)
+    for name, x, y, cw, ch in at:
+        cell = maker.cell_of(made[name], ratio, meta, f"hero {name}")
+        if not np.array_equal(cell[..., [2, 1, 0, 3]], sheet[y : y + ch, x : x + cw]):
+            sys.exit(
+                f"cuts/hero.png is of other cuts ({name}): run battle-cuts.py hero"
+            )
+
+    # where a cell lies on the canvas the cuts are made on (cell_of)
+    (num, den), (cw, ch) = ratio, meta["cell"]
+    w, h = cw * den // num, ch * den // num
+    left = maker.FEET[0] - w // 2
+    top = maker.FEET[1] + meta["foot"] * den // num - h
+    window = (slice(top, top + h), slice(left, left + w))
+    # every kind, sorted into nothing too, three to a picture
+    every = [0, *range(1, len(REGIONS) + 1), OUTLINE, SKIN, WHITE, GOLD, KEPT]
+    votes: dict[str, list] = {name: [] for name, *_ in at}
+    for i in range(0, len(every), 3):
+        told = {}
+        for name, pose in poses.items():
+            there = frames[name][0][..., 3] > 0
+            where = np.zeros((ch, cw, 3), np.uint8)
+            for j, kind in enumerate(every[i : i + 3]):
+                where[..., j] = (kinds[name] == kind) & there
+            told[name] = pose.copy()
+            told[name][..., :3] = 0
+            told[name][window][..., :3] = cv2.resize(
+                where, (w, h), interpolation=cv2.INTER_NEAREST_EXACT
+            )
+        for name, pic in make(told).items():
+            seen = (pic[..., :3] * pic[..., 3:])[window]
+            # at each texel's middle, not over all it covers: at 5/8 a texel
+            # that has not moved would lose to its neighbours in every fifth
+            # row and column, here it is always most of its own
+            votes[name].append(
+                cv2.resize(seen, (cw, ch), interpolation=cv2.INTER_LINEAR)
+            )
+
+    out = np.zeros(sheet.shape[:2] + (4,), np.uint8)
+    out[..., 3] = 255
+    for name, x, y, cw, ch in at:
+        cell = sheet[y : y + ch, x : x + cw]
+        lab = oklab(cell[..., 2::-1])
+        alpha = cell[..., 3]
+        vote = np.concatenate(votes[name], -1)[..., : len(every)]
+        cls = np.array(every, np.uint8)[vote.argmax(-1)]
+        # the rim and the outline by the cut's own texels (classify()), with
+        # the outline a cut drew over the side it opened
+        cls[(alpha < 200) | (lab[..., 0] < 0.13) | (vote.max(-1) < 0.1)] = OUTLINE
+        cls[alpha == 0] = 0
+        part, m = shares(cls, lab, alpha > 0, 1.0)
+        out[y : y + ch, x : x + cw, 2] = part * STEP
+        out[y : y + ch, x : x + cw, 1] = np.round(m * 255).astype(np.uint8)
+        if debug:
+            cv2.imwrite(str(debug / f"{CUTS}-{name}.png"), picture(cell, part, m, cls))
+    return out
 
 
 def phased(
@@ -596,11 +688,13 @@ def reduced(
     return shares_.argmax(-1).astype(np.uint8), np.clip(shares_.max(-1), 0, 1)
 
 
-def packer():
-    """pack-sheets.py as a module: its table of the sheets, how it keys a
-    sheet's background away and finds its frames"""
+@cache
+def script(name: str):
+    """another script here as a module: pack-sheets for its table of the
+    sheets, how it keys a sheet's background away and finds its frames,
+    battle-cuts for how it makes a cut a cell"""
     spec = importlib.util.spec_from_file_location(
-        "pack_sheets", ROOT / "scripts" / "pack-sheets.py"
+        name.replace("-", "_"), ROOT / "scripts" / f"{name}.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -614,7 +708,7 @@ def drawn(key: str, debug: Path | None) -> tuple[dict, tuple[int, int]]:
     size, where a belt is rows high, by the battle's rules at the size the
     sheet's hero is to the battle's (the map's hero is half the battle's, so
     a sheet den/num times its map size is den/num/2 the battle's)."""
-    pack = packer()
+    pack = script("pack-sheets")
     spec = pack.SHEETS[key]
     num, den = spec["scale"]
     s = den / num / 2
@@ -735,12 +829,13 @@ def main() -> None:
     check = "--check" in sys.argv
     if debug:
         debug.mkdir(parents=True, exist_ok=True)
-    hero, colours, frames = battle(debug)
+    hero, colours, frames, kinds = battle(debug)
     walk, ratio = drawn("heroWalk", debug)
     maps = {
         "hero": hero,
         "heroField": field("heroField", frames, (1, 2), debug),
         "heroWalk": field("heroWalk", walk, ratio, debug),
+        CUTS: cuts(frames, kinds, debug),
     }
     meta: dict = {"parts": REGIONS, "step": STEP, "colours": colours}
     for key in maps:

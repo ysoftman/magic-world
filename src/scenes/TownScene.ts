@@ -79,6 +79,7 @@ import {
   addExitArrow,
   addRoamer,
   askAbyssDive,
+  askCuts,
   boundCameraToMap,
   buildTileLayers,
   createWalkAnimations,
@@ -1804,6 +1805,7 @@ export class TownScene extends Phaser.Scene {
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     Sfx.boss();
+    askCuts(run.lineup[0]);
     encounterOut(this.cameras.main, 300, () => {
       this.scene.start("Battle", { enemy: run.lineup[0], from: "Town", arena: run });
     });
@@ -1816,6 +1818,7 @@ export class TownScene extends Phaser.Scene {
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     Sfx.boss();
     const run = startPracticeRun();
+    askCuts(practiceEnemy(0));
     encounterOut(this.cameras.main, 300, () => {
       this.scene.start("Battle", { enemy: practiceEnemy(0), from: "Town", practice: run });
     });
@@ -2742,6 +2745,7 @@ export class TownScene extends Phaser.Scene {
     }
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
+    askCuts(kind);
     encounterOut(this.cameras.main, 300, () => {
       this.scene.start("Battle", { enemy: kind, from: "Town", elite: met, opening });
     });

@@ -28,6 +28,7 @@ import {
   addBorderDressing,
   addRoamer,
   addTownExitSign,
+  askCuts,
   askWarpHome,
   boundCameraToMap,
   buildTileLayers,
@@ -621,6 +622,7 @@ export class SnowScene extends Phaser.Scene {
     this.player.setVelocity(0, 0);
     this.encounterCooldown = ENCOUNTER_COOLDOWN;
     this.exitingSnow = true;
+    askCuts(kind, ...pack);
     encounterOut(this.cameras.main, 300, () => {
       noteFightSpot(this, { x: this.player.x, y: this.player.y, weather: weatherToday("snow") });
       this.scene.start("Battle", { enemy: kind, from: "Snow", keeper, elite: met, opening, pack });

@@ -38,6 +38,7 @@ import {
   addBorderDressing,
   addRoamer,
   addTownExitLabel,
+  askCuts,
   askWarpHome,
   boundCameraToMap,
   buildTileLayers,
@@ -949,6 +950,7 @@ export class AbyssScene extends Phaser.Scene {
       caught: GameState.caught.length,
     };
     const bout: AbyssBout = { floor: run.floor, guardian, cursed };
+    askCuts(kind);
     encounterOut(this.cameras.main, 300, () => {
       this.scene.start("Battle", { enemy: kind, from: "Abyss", abyss: bout });
     });
