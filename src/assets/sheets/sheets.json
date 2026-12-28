@@ -540,10 +540,35 @@
     "frames": ["idle"]
   },
   "wolfField": {
-    "cell": [80, 70],
-    "foot": 10,
+    "cell": [72, 84],
+    "foot": 18,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "idle2",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "back2",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "wolfIcon": {
     "cell": [36, 32],

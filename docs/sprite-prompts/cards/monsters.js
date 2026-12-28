@@ -221,6 +221,7 @@
       ko: "늑대 (마을 들판)",
       en: "WOLF",
       have: `${SHEETS}wolf.png`,
+      done: { map: "wolf-walk.png" },
       h: 280,
       battle: WOLF_BATTLE,
       bg: "#00FF00",

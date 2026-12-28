@@ -1585,6 +1585,17 @@ MAP_OF_FOUR = {
     "names": [f"{way}{i}" for way in ("down", "up", "side") for i in range(1, 5)]
     + ["idle", "back", "side", "alert"],
 }
+# A way a row put together from sheets of one way each (wolf-walk-sheet.py): its
+# stand, its six steps and what the last cell of such a sheet is for.
+MAP_BY_WAY = [
+    name
+    for way, stand, last in (
+        ("down", "idle", "idle2"),
+        ("up", "back", "back2"),
+        ("side", "side", "alert"),
+    )
+    for name in (stand, *(f"{way}{i}" for i in range(1, 7)), last)
+]
 # Another monster's is a line: its key, and the `scale` its idle stands as
 # tall at as the eight poses' does. Left out, a run names the nearest ratios
 # (nearest_ratios) and stops. The file is the eight poses' name and "-battle"
@@ -1669,6 +1680,22 @@ MOTIONS: dict[str, dict] = {}
 # `despill`: of the 38749 opaque texels within two of the empty, 23681 kept
 # the sheet's blue by over 0.1; none with it, (2, 2, 51) to (2, 2, 3) on
 # average. Its violet lies further in than that rim, under its outline.
+#
+# The WOLF's, put together by wolf-walk-sheet.py from three sheets, so a ratio
+# a way (`scales`): the front is drawn at 0.8 of the other two's size. At rest
+# 54px tall and 45 wide from the front, 56 and 49 from behind, 54 and 68 from
+# the side; its eight poses' were 53 and 64, 44 and 54, 52 and 77. Its side is
+# its battle's idle (107px) at half; the front is as tall for it, though that
+# has 0.74 of the old one's texels, whose tail lay out beside it, and the back
+# the 2 over that keeps it as broad as the front in the shoulders. Its feet
+# line is where theirs was.
+# `at`: the sheet has every body over the middle of its cell already, by its
+# head from behind and its whole length from the side. A row's head keeps its
+# column within 0.3px and sinks 1-3 on each foot, as drawn. `alert` holds its
+# head 6px higher and ends 1px under the "!"'s ink.
+# `despill`: of the 38937 opaque texels within two of the empty, 27111 kept
+# the sheet's blue by over 0.1; none with it, (4, 4, 75) to (4, 4, 5) on
+# average. Its blue-violet fur lies further in, under its outline.
 MAPS: dict[str, dict] = {
     "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
     "goblin": {
@@ -1717,6 +1744,21 @@ MAPS: dict[str, dict] = {
             "alert": (336, 917),
         },
         "refill": 0.35,
+    },
+    "wolf": {
+        "cols": 8,
+        "across": 8,
+        "rows": 3,
+        "names": MAP_BY_WAY,
+        "scale": (3, 10),
+        "scales": {
+            **dict.fromkeys(MAP_BY_WAY[8:16], (3, 14)),
+            **dict.fromkeys(MAP_BY_WAY[16:], (3, 11)),
+        },
+        "at": {
+            name: (320 * (i % 8) + 160, 300 * (i // 8) + (291 if i < 8 else 290))
+            for i, name in enumerate(MAP_BY_WAY)
+        },
     },
 }
 # A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the

@@ -483,8 +483,9 @@
   const fileName = (path) => path.split("/").pop();
   const SHEET_KO = { battle: "전투", map: "맵 이동", motion: "전투 사이 컷" };
   // One map card of each kind of movement, to look at before the others are
-  // made. The bat's and the goblin's came, and are in the game (`done`).
-  const FIRST = ["slime", "wolf"];
+  // made. The bat's, the goblin's and the wolf's came, and are in the game
+  // (`done`).
+  const FIRST = ["slime"];
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
     return [
@@ -492,7 +493,7 @@
         ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
         : "",
       which === "map" && FIRST.includes(c.id)
-        ? "먼저 뽑아 볼 두 장(슬라임·늑대 맵) 가운데 하나입니다. 나머지는 이 결과를 보고 뽑습니다."
+        ? "먼저 뽑아 볼 한 장입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
       what,
       c.done?.[which]

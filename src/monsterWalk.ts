@@ -82,14 +82,14 @@ export const PACES: Readonly<Record<string, Pace>> = {
   goldSlime: hops(40),
   magmaSlime: hops(40),
   king: hops(56),
-  // what its side's feet cover on the ground in the sheet's two steps
+  // the goblin's and the wolf's: what the side's feet cover on the ground in their sheets' two steps
   goblin: legs(37),
   cursedGoblin: legs(42),
   orc: legs(46),
   yeti: legs(48),
   fireImp: legs(44),
   gildedImp: legs(44),
-  wolf: legs(52),
+  wolf: legs(42),
   salamander: legs(44),
   spider: legs(40),
   troll: legs(62),
