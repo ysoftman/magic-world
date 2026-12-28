@@ -16,5 +16,6 @@
     "orc",
     "wasp",
     "iceGolem",
+    "salamander-way-side",
   ]);
 })();
