@@ -51,8 +51,6 @@
   - 몬스터 전투의 사이 컷(4x3, `<id>-motion` 카드): 지금은 부위를 잘라 조립한 컷으로 돈다(새로 그려 온 칸이 있으면 그것이
     먼저다). 종마다 첫 전투 시트를 받은 뒤 뽑는다. GOBLIN 은 바로 뽑을 수 있다: `art-src/sheets/goblin-motion.png` 를 받으면
     패커 `MOTIONS` 에 한 줄을 넣고 전투를 본다. 두 장의 그림체·머리 크기가 안 맞으면 쓸 칸만 `only` 로 넣는다.
-  - 생성기로 빈칸 채우기(`docs/sprite-prompts/between.md`)는 열한 종을 넣었다. 남은 열두 종(`cards/gaps.js` 에 `done` 이 없는 것)은 시트와 프롬프트가 있으니
-    무료 Gemini 앱으로 한 종에 한 장씩 받아 넣는다.
   - 몬스터 맵(7x4): 시트를 `<지금 이름>-walk.png` 로 받아 패커 `MAPS` 에 한 줄을 넣으면 게임이 그 칸으로 걷는다. 그 종의
     `MONSTER_STEPS` 줄을 지운다. 4행의 숨 내쉰 칸(`idle2 back2 sideOut`)·눈 감은 칸(`sideBlink`)·알아챔 앞뒤 칸(`notice alert2`)은
     게임이 아직 쓰지 않는다: 서 있는 로머의 숨·깜빡임과 `!` 의 앞뒤 자세로 쓸 수 있다.

@@ -35,6 +35,18 @@ const DRAWN: Readonly<Record<string, string>> = {
   iceGolem: "pushA pushB attackB",
   fireImp: "drawA drawB attackA attackB",
   gildedImp: "pushA attackA attackB",
+  king: "dashA attackA attackB",
+  spider: "pushA pushB recoverA recoverB",
+  slime: "coilA coilB followA followB",
+  goldSlime: "coilA coilB attackA attackB",
+  magmaSlime: "coilA coilB attackA attackB",
+  salamander: "coilA coilB followA followB",
+  wisp: "pushA pushB followA followB",
+  bat: "coilA coilB attackA attackB",
+  frostMoth: "coilA coilB attackA attackB",
+  auroraMoth: "coilA coilB attackA attackB",
+  wasp: "coilA coilB followA followB",
+  silverWasp: "coilA coilB followA followB",
 };
 
 // a PNG's width and height, from its header

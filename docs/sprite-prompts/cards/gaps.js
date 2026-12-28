@@ -246,6 +246,7 @@
       ],
     },
     king: {
+      done: true,
       rows: ["draw - - push", "attack - - follow"],
       zoom: 0.72,
       back: "green",
@@ -266,6 +267,7 @@
       ],
     },
     salamander: {
+      done: true,
       rows: ["coil - - push", "follow - - recover"],
       zoom: 0.72,
       back: "green",
@@ -286,6 +288,7 @@
       ],
     },
     spider: {
+      done: true,
       rows: ["push - - lunge", "recover - - settle"],
       zoom: 0.72,
       back: "green",
@@ -307,6 +310,7 @@
       ],
     },
     wisp: {
+      done: true,
       rows: ["push - - lunge", "follow - - recover"],
       zoom: 0.7,
       back: "green",
@@ -326,6 +330,7 @@
       ],
     },
     slime: {
+      done: true,
       rows: ["coil - - push", "follow - - recover"],
       zoom: 0.76,
       back: "blue",
@@ -346,6 +351,7 @@
       ],
     },
     goldSlime: {
+      done: true,
       rows: ["coil - - push", "attack - - follow"],
       zoom: 0.76,
       back: "blue",
@@ -365,6 +371,7 @@
       ],
     },
     magmaSlime: {
+      done: true,
       rows: ["coil - - push", "attack - - follow"],
       zoom: 0.76,
       back: "blue",
@@ -385,6 +392,7 @@
       ],
     },
     bat: {
+      done: true,
       rows: ["coil - - push", "attack - - follow"],
       zoom: 0.7,
       back: "green",
@@ -404,6 +412,7 @@
       ],
     },
     wasp: {
+      done: true,
       rows: ["coil - - push", "follow - - recover"],
       zoom: 0.8,
       back: "green",
@@ -424,6 +433,7 @@
       ],
     },
     silverWasp: {
+      done: true,
       rows: ["coil - - push", "follow - - recover"],
       zoom: 0.8,
       back: "green",
@@ -444,6 +454,7 @@
       ],
     },
     frostMoth: {
+      done: true,
       rows: ["coil - - push", "attack - - follow"],
       zoom: 0.78,
       back: "green",
@@ -465,6 +476,7 @@
       ],
     },
     auroraMoth: {
+      done: true,
       rows: ["coil - - push", "attack - - follow"],
       zoom: 0.78,
       back: "green",

@@ -32,7 +32,7 @@ BACKS = {"blue": (0.0, 0.0, 1.0), "green": (0.0, 1.0, 0.0), "magenta": (1.0, 0.0
 
 # a file, the size the sheet was given at (its px over the received sheet's),
 # and by its name each frame's cell (row, column), x, size and, off the ground,
-# how high (canvas px)
+# how high (canvas px; under 0 for a flier's wing that sweeps below its feet)
 Frame = tuple[int, int, int, float] | tuple[int, int, int, float, int]
 DRAWN: dict[str, tuple[str, float, dict[str, Frame]]] = {
     # the club from one hand into two and up over the crown, then down. drawB is
@@ -149,6 +149,128 @@ DRAWN: dict[str, tuple[str, float, dict[str, Frame]]] = {
             "lunge": (0, 2, 105, 1, 10),
             "attackA": (1, 1, 119, 0.95),
             "attackB": (1, 2, 116, 0.93),
+        },
+    ),
+    # its second frame up came a fifth over its bulk and taller than push is
+    "king": (
+        "king-slime-between.png",
+        0.72,
+        {
+            "dashA": (0, 1, 113, 0.94),
+            "attackA": (1, 1, 91, 1.03),
+            "attackB": (1, 2, 97, 1),
+        },
+    ),
+    "spider": (
+        "spider-between.png",
+        0.72,
+        {
+            "pushA": (0, 1, 84, 1.06),
+            "pushB": (0, 2, 108, 0.96),
+            "recoverA": (1, 1, 100, 1.03),
+            "recoverB": (1, 2, 84, 1.04),
+        },
+    ),
+    "slime": (
+        "slime-between.png",
+        0.76,
+        {
+            "coilA": (0, 1, 130, 0.94),
+            "coilB": (0, 2, 106, 0.97),
+            "followA": (1, 1, 95, 1),
+            "followB": (1, 2, 101, 1),
+        },
+    ),
+    "goldSlime": (
+        "golden-slime-between.png",
+        0.76,
+        {
+            "coilA": (0, 1, 130, 0.94),
+            "coilB": (0, 2, 105, 0.96),
+            "attackA": (1, 1, 120, 0.97, 16),
+            "attackB": (1, 2, 123, 0.96),
+        },
+    ),
+    "magmaSlime": (
+        "magma-slime-between.png",
+        0.76,
+        {
+            "coilA": (0, 1, 135, 0.93),
+            "coilB": (0, 2, 110, 0.93),
+            "attackA": (1, 1, 112, 1),
+            "attackB": (1, 2, 115, 1),
+        },
+    ),
+    "salamander": (
+        "salamander-between.png",
+        0.72,
+        {
+            "coilA": (0, 1, 140, 1),
+            "coilB": (0, 2, 126, 0.98),
+            "followA": (1, 1, 114, 1),
+            "followB": (1, 2, 114, 0.98),
+        },
+    ),
+    # the fliers, down to the wasps, are laid by their eyes, on the way from one
+    # neighbour's to the other's: by the whole of them the wings pull the body about
+    "wisp": (
+        "wisp-between.png",
+        0.70,
+        {
+            "pushA": (0, 1, 99, 1, 11),
+            "pushB": (0, 2, 97, 1, 20),
+            "followA": (1, 1, 81, 1, 9),
+            "followB": (1, 2, 83, 1, 9),
+        },
+    ),
+    "bat": (
+        "bat-between.png",
+        0.70,
+        {
+            "coilA": (0, 1, 101, 0.98, -3),
+            "coilB": (0, 2, 90, 1, -12),
+            "attackA": (1, 1, 93, 1, -4),
+            "attackB": (1, 2, 81, 1, -14),
+        },
+    ),
+    "frostMoth": (
+        "frost-moth-between.png",
+        0.78,
+        {
+            "coilA": (0, 1, 129, 1, 13),
+            "coilB": (0, 2, 124, 1, 33),
+            "attackA": (1, 1, 123, 1, 14),
+            "attackB": (1, 2, 115, 1, 17),
+        },
+    ),
+    "auroraMoth": (
+        "aurora-moth-between.png",
+        0.78,
+        {
+            "coilA": (0, 1, 130, 1, -8),
+            "coilB": (0, 2, 126, 0.98, 20),
+            "attackA": (1, 1, 115, 1, 1),
+            "attackB": (1, 2, 130, 0.95, 20),
+        },
+    ),
+    "wasp": (
+        "wasp-between.png",
+        0.80,
+        {
+            "coilA": (0, 1, 149, 1.02, 5),
+            "coilB": (0, 2, 141, 1.02, 10),
+            "followA": (1, 1, 116, 0.98, 17),
+            "followB": (1, 2, 114, 1, -20),
+        },
+    ),
+    "silverWasp": (
+        "silver-wasp-between.png",
+        0.80,
+        {
+            "coilA": (0, 1, 145, 1, -14),
+            "coilB": (0, 2, 140, 1, -24),
+            "followA": (1, 1, 122, 1.02, 9),
+            "followB": (1, 2, 112, 1.02, -26),
         },
     ),
 }
