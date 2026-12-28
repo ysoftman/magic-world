@@ -37,7 +37,7 @@ from .base import (
     dim,
     leant,
 )
-from .battle import battle_guide
+from .battle import battle_guide, between, motion_guide
 from .biped import (
     CLOTH,
     CURSED,
@@ -605,6 +605,83 @@ GOBLIN_POSES = rest(4.6) | {
     ),
 }
 
+# Its second sheet's (battle.py MOTION; docs/sprite-prompts/cards/monsters.js
+# `between`), but for those a mix of the first's makes as they should be
+GOBLIN_POSES = between(
+    GOBLIN_POSES,
+    {
+        "idle": Pose(club=Club((71, 69), 58), near=Arm((-36, 54), (-1, 0))),
+        # on its toes, set on the hero, and a bounce lower
+        "ready": Pose(
+            hip=(8, -7),
+            bow=14,
+            nod=-4,
+            front=Step(38, 0),
+            rear=Step(-34, 0, toe=-20),
+            club=Club((78, 72), 74),
+            near=Arm((-44, 62), (-1, 0)),
+            ears=(-10, 10),
+        ),
+        "ready2": Pose(
+            hip=(12, -14),
+            bow=20,
+            nod=-6,
+            front=Step(38, 0),
+            rear=Step(-34, 0, toe=-28),
+            club=Club((82, 62), 66),
+            near=Arm((-46, 56), (-1, 0)),
+            ears=(-14, -6),
+            tips=-4,
+            rags=(0, 5),
+        ),
+        # the club on its way up past the face
+        "draw": Pose(
+            hip=(-2, -4),
+            bow=-6,
+            nod=2,
+            front=Step(38, 0, toe=10),
+            rear=Step(-30, 0),
+            club=Club((70, 118), 104, elbow=(1, -0.3)),
+            near=Arm((-50, 56), (-1, 0)),
+            ears=(-10, 14),
+            rags=(6, 0),
+        ),
+        # wound up as far as it goes, over the rear foot
+        "coil": Pose(
+            hip=(-14, -17),
+            bow=-24,
+            nod=10,
+            front=Step(40, 0, toe=14),
+            rear=Step(-32, 0),
+            club=Club((44, 146), 156, elbow=(1, -0.3)),
+            near=Arm((-62, 48), (-1, 0)),
+            mouth="grit",
+            ears=(-60, -24),
+            rags=(-4, 0),
+        ),
+        # crouching back in, the club dragged across (a mix of the two crouches
+        # puts the near knee through the ground)
+        "settle": Pose(
+            hip=(5, -17),
+            bow=36,
+            shrug=4,
+            head=(1, -7),
+            nod=1,
+            front=Step(37, 0),
+            rear=Step(-37, 0),
+            club=Club((60, 40), 4, over=150),
+            near=Arm((-35, 53), (-1, 0.15)),
+            ears=(-65, -21),
+            rags=(5, 1),
+        ),
+        "blink": Pose(
+            club=Club((71, 69), 58),
+            near=Arm((-36, 54), (-1, 0)),
+            eyes=("shut", "shut"),
+        ),
+    },
+)
+
 
 def goblin(m: Moment, cursed: bool = False) -> Figure:
     w = Fighter(m, CURSED if cursed else GOBLIN, GOBLIN_POSES[m.name], "ears")
@@ -835,6 +912,10 @@ def troll(m: Moment) -> Figure:
     return f
 
 
+# the guides of second sheets, of the foes whose first is in
+MOTIONS: dict[str, Callable[[], np.ndarray]] = {
+    "goblin": lambda: motion_guide("goblin", lambda _, m: goblin(m)),
+}
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "goblin": lambda: battle_guide("goblin", lambda _, m: goblin(m)),
     "cursedGoblin": lambda: battle_guide("cursedGoblin", lambda _, m: goblin(m, True)),

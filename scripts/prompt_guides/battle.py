@@ -49,13 +49,20 @@ out what height their tallest pictures leave.
 `battle_guide` prints how large the pictures came and every pair that stands
 nearer than the 40 px the cards ask. Then draw the pose less wide or less tall,
 not the dummy smaller.
+
+The frames between. A foe's second battle sheet has the drawings that go between
+those of the first (MOTION, foe.js MOTION_FRAMES). `motion_guide` draws its
+guide, at the first one's scale, from the same function: `between` mixes its
+poses out of the first's, field by field, and a foe gives by hand those a mix
+does not make (a club that hangs at rest has no place to mix from).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass, replace
 from itertools import pairwise
+from typing import Any
 
 import cv2
 import numpy as np
@@ -69,6 +76,22 @@ NAMES = [
     "charge", "lunge", "attack", "recover",
     "hurt", "reel", "gather", "rage",
 ]  # fmt: skip
+# The second sheet's: into the blow, through it and out, and between the rest.
+# Each with the two of NAMES it is mixed from and how far it is on its way.
+MOTION = {
+    "ready": ("idle", "recover", 0.35),
+    "ready2": ("idle", "recover", 0.5),
+    "draw": ("idle", "charge", 0.5),
+    "coil": ("lunge", "charge", 1.2),
+    "push": ("charge", "lunge", 0.5),
+    "swing": ("lunge", "attack", 0.5),
+    "follow": ("attack", "recover", 0.5),
+    "settle": ("recover", "gather", 0.5),
+    "flung": ("hurt", "reel", 0.4),
+    "steady": ("reel", "idle", 0.5),
+    "uncurl": ("gather", "idle", 0.5),
+    "blink": ("idle", "idle", 0),
+}
 
 # How tall a foe at rest is on its battle sheet (`size.battle` in
 # docs/sprite-prompts/cards/, a variant's its kind's)
@@ -121,7 +144,44 @@ class Frame(Moment):
         return None
 
 
-FRAMES = [Frame(name, n + 1) for n, name in enumerate(NAMES)]
+def frames(names: list[str]) -> list[Frame]:
+    return [Frame(name, n + 1) for n, name in enumerate(names)]
+
+
+FRAMES = frames(NAMES)
+
+
+def mixed(a: Any, b: Any, t: float) -> Any:
+    """`t` of the way from `a` to `b`, number by number; what is no number, or
+    is not in both, is the nearer one's."""
+    near = a if t < 0.5 else b
+    if isinstance(a, bool | str) or isinstance(b, bool | str):
+        return near
+    if isinstance(a, int | float) and isinstance(b, int | float):
+        return a + (b - a) * t
+    if isinstance(a, tuple | list) and isinstance(b, tuple | list):
+        if len(a) != len(b):
+            return near
+        return type(a)(mixed(p, q, t) for p, q in zip(a, b, strict=True))
+    if is_dataclass(a) and type(a) is type(b):
+        each = {
+            f.name: mixed(getattr(a, f.name), getattr(b, f.name), t) for f in fields(a)
+        }
+        return replace(a, **each)
+    return near
+
+
+def between[P](poses: dict[str, P], own: dict[str, P]) -> dict[str, P]:
+    """A foe's poses with MOTION's: its `own`, and the rest mixed. An `idle`
+    among its own is what the mixes start from, the stand with all of its
+    places written out."""
+    of = poses | own
+    made = {
+        name: mixed(of[a], of[b], t)
+        for name, (a, b, t) in MOTION.items()
+        if name not in own
+    }
+    return poses | made | {k: v for k, v in own.items() if k != "idle"}
 
 
 def spaced(spans: list[Span], wanted: list[float], length: float) -> list[float]:
@@ -145,7 +205,16 @@ def spaced(spans: list[Span], wanted: list[float], length: float) -> list[float]
 def battle_guide(who: str, draw: Pose, tall: float | None = None) -> np.ndarray:
     """A foe's battle guide, 1536x1024: `draw("side", m)` for every one of
     FRAMES, at the one scale that makes `idle` `tall` (TALLS)."""
-    tall = TALLS[who] if tall is None else tall
+    return _guide(f"battle-{who}", draw, FRAMES, TALLS[who] if tall is None else tall)
+
+
+def motion_guide(who: str, draw: Pose) -> np.ndarray:
+    """The guide of its second sheet, the frames of MOTION at the same scale."""
+    return _guide(f"motion-{who}", draw, frames(list(MOTION)), TALLS[who])
+
+
+def _guide(title: str, draw: Pose, cells: list[Frame], tall: float) -> np.ndarray:
+    names = [m.name for m in cells]
 
     def ink(m: Moment, scale: float) -> Ink:
         return inked(draw("side", m), scale, AROUND, ABOVE, BELOW)
@@ -155,9 +224,11 @@ def battle_guide(who: str, draw: Pose, tall: float | None = None) -> np.ndarray:
         # not at once: the outlines do not grow with it
         _, top, _, low = ink(FRAMES[0], scale).box()
         scale *= tall / (low - top)
-    inks = [ink(m, scale) for m in FRAMES]
+    inks = [ink(m, scale) for m in cells]
     boxes = [i.box() for i in inks]
-    for m, (left, top, right, low) in zip(FRAMES, boxes, strict=True):
+    # the breath is placed by its first frame, so that its feet stay put
+    at_rest = names[:COLS] == NAMES[:COLS]
+    for m, (left, top, right, low) in zip(cells, boxes, strict=True):
         if max(-left, right) >= AROUND or -top >= ABOVE or low >= BELOW:
             print(f"  {m.name}: cut off, it is drawn too far from its ground point")
 
@@ -166,7 +237,7 @@ def battle_guide(who: str, draw: Pose, tall: float | None = None) -> np.ndarray:
     for r, row in enumerate(rows):
         wanted = []
         for c, n in enumerate(row):
-            left, _, right, _ = boxes[0 if r == 0 else n]
+            left, _, right, _ = boxes[0 if at_rest and r == 0 else n]
             wanted.append(WIDTH / COLS * (c + 0.5) - (left + right) / 2)
         xs += spaced([(boxes[n][0], boxes[n][2]) for n in row], wanted, WIDTH)
     # the rows' lines, the same gap over, between and under them, where a
@@ -197,23 +268,24 @@ def battle_guide(who: str, draw: Pose, tall: float | None = None) -> np.ndarray:
         part = part[: under.shape[0], : under.shape[1]]
         np.copyto(under, part, where=(part != np.array(PAPER, np.uint8)))
         placed.append((x / FINE, y / FINE, (x + wide) / FINE, (y + high) / FINE))
-    report(who, scale, placed, gap)
+    report(title, names, scale, placed, gap)
     return cv2.resize(canvas, (WIDTH, HEIGHT), interpolation=cv2.INTER_AREA)
 
 
 def report(
-    who: str,
+    title: str,
+    names: list[str],
     scale: float,
     boxes: list[tuple[float, float, float, float]],
     gap: float,
 ) -> None:
     """How large the pictures are, and all that are nearer each other or the
     edges than the cards ask."""
-    print(f"battle-{who}: drawn at {scale:.3f}")
+    print(f"{title}: drawn at {scale:.3f}")
     for r in range(ROWS):
         row = range(r * COLS, (r + 1) * COLS)
         sizes = [
-            f"{NAMES[n]} {boxes[n][2] - boxes[n][0]:.0f}x{boxes[n][3] - boxes[n][1]:.0f}"
+            f"{names[n]} {boxes[n][2] - boxes[n][0]:.0f}x{boxes[n][3] - boxes[n][1]:.0f}"
             for n in row
         ]
         wide = sum(boxes[n][2] - boxes[n][0] for n in row)
@@ -224,11 +296,11 @@ def report(
     for n, (left, top, right, low) in enumerate(boxes):
         edge = min(left, WIDTH - right, top, HEIGHT - low)
         if edge < ROOM - 1:
-            print(f"  {NAMES[n]}: {edge:.0f} px to the edge, {ROOM} asked")
+            print(f"  {names[n]}: {edge:.0f} px to the edge, {ROOM} asked")
         for k in range(n + 1, len(boxes)):
             other = boxes[k]
             aside = max(other[0] - right, left - other[2])
             below = max(other[1] - low, top - other[3])
             if max(aside, below) < ROOM - 1:
                 near = max(aside, below)
-                print(f"  {NAMES[n]} and {NAMES[k]}: {near:.0f} px, {ROOM} asked")
+                print(f"  {names[n]} and {names[k]}: {near:.0f} px, {ROOM} asked")
