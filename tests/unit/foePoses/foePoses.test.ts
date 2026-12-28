@@ -3,27 +3,36 @@ import packed from "../../../src/assets/sheets/sheets.json";
 import {
   AWAY_POSES,
   atRest,
+  BETWEEN_POSES,
   BREATH_AHEAD_MS,
+  blowCells,
   blowPoses,
   breathAt,
   breathOf,
   breathShows,
   breathWorn,
+  type Cells,
+  cellAt,
+  cellsOf,
   type FoePose,
+  flashCell,
   flashTakes,
   MOVE_POSES,
   type PetCell,
   POSED_FOES,
   type PoseState,
-  petBlow,
   petCell,
+  petCells,
   poseBody,
   poseNow,
   poseSourceOf,
   posesDrawn,
   poseTexture,
+  RECOVER_SHARE,
+  readyCell,
   SHEET_POSES,
   type SheetCell,
+  windUpCell,
 } from "../../../src/foePoses";
 
 const ALL: readonly FoePose[] = ["idle2", "charge", "attack", "hurt", "rage"];
@@ -229,6 +238,100 @@ describe("blowPoses", () => {
   });
 });
 
+// a 4x3 sheet's frames with no second sheet
+const twelve = (p: FoePose): boolean => !BETWEEN_POSES.includes(p);
+const names = (cells: Cells | null): FoePose[] => (cells ?? []).map(([, pose]) => pose);
+
+describe("cells of a beat", () => {
+  const three: Cells = [
+    [0.4, "draw"],
+    [0.75, "charge"],
+    [1, "coil"],
+  ];
+
+  test("each till its share is gone, the last from its end on", () => {
+    expect([0, 0.39, 0.4, 0.74, 0.75, 1, 1.7].map((p) => cellAt(three, p))).toEqual([
+      "draw",
+      "draw",
+      "charge",
+      "charge",
+      "coil",
+      "coil",
+      "coil",
+    ]);
+  });
+
+  test("a missing one's time is the next one's, the last one's the one before", () => {
+    expect(cellsOf(three, only("charge", "coil"))).toEqual([
+      [0.75, "charge"],
+      [1, "coil"],
+    ]);
+    expect(cellsOf(three, only("draw", "charge"))).toEqual([
+      [0.4, "draw"],
+      [1, "charge"],
+    ]);
+    expect(cellsOf(three, only("charge"))).toEqual([[1, "charge"]]);
+    expect(cellsOf(three, only())).toBe(three);
+  });
+});
+
+describe("blowCells", () => {
+  test("without a second sheet: a pose a beat, as blowPoses has them", () => {
+    for (const has of [only(...ALL), twelve])
+      for (const kind of Object.keys(POSED_FOES)) {
+        const [poses, cells] = [blowPoses(kind, has), blowCells(kind, has)];
+        expect(cells.cue).toEqual(poses.cue && [[1, poses.cue]]);
+        expect(cells.dash).toEqual([[1, poses.dash]]);
+        expect(cells.contact).toBe(poses.contact);
+        expect(cells.home).toEqual(poses.home && [[RECOVER_SHARE, poses.home]]);
+      }
+  });
+
+  test("with one: nine drawings in a row, none twice, and back before it is home", () => {
+    const { cue, dash, contact, home } = blowCells("goblin", every);
+    const row = [...names(cue), ...names(dash), contact, ...names(home)];
+    expect(row).toEqual(["draw", "charge", "coil", "push", "lunge", "swing", "attack", "follow", "recover", "settle"]);
+    for (const cells of [cue, dash, home]) {
+      const tills = (cells ?? []).map(([till]) => till);
+      expect(tills).toEqual([...tills].sort((a, b) => a - b));
+    }
+    expect(home?.[2][0]).toBeLessThan(1);
+  });
+
+  test("a frame that came wrong left out: the others share its time", () => {
+    const has = (p: FoePose): boolean => p !== "settle" && p !== "swing";
+    expect(names(blowCells("goblin", has).dash)).toEqual(["push", "lunge"]);
+    expect(blowCells("goblin", has).home).toEqual([
+      [0.15, "follow"],
+      [RECOVER_SHARE, "recover"],
+    ]);
+  });
+});
+
+describe("the drawings between, by time", () => {
+  test("a CHG drawn back once, then rocking on the end of it", () => {
+    const seen: FoePose[] = [];
+    for (let ms = 0; ms < 900; ms += 10) {
+      const pose = windUpCell(ms, every);
+      if (seen[seen.length - 1] !== pose) seen.push(pose);
+    }
+    expect(seen).toEqual(["draw", "charge", "coil", "charge", "coil"]);
+    for (const ms of [0, 100, 500]) expect(windUpCell(ms, twelve)).toBe("charge");
+  });
+
+  test("a hurt thrown further, a reel coming upright, a roar as it is", () => {
+    expect([0, 0.6, 1.2].map((p) => flashCell("hurt", p, every))).toEqual(["hurt", "flung", "flung"]);
+    expect([0, 0.6, 1.2].map((p) => flashCell("reel", p, every))).toEqual(["reel", "steady", "steady"]);
+    expect(flashCell("rage", 0.9, every)).toBe("rage");
+    for (const pose of ["hurt", "reel"] as const) expect(flashCell(pose, 0.9, twelve)).toBe(pose);
+  });
+
+  test("set on the hero by turns, or in the one it has", () => {
+    expect([0, 200, 220, 400, 430].map((ms) => readyCell(ms, every))).toEqual(["ready", "ready", "ready2", "ready2", "ready"]);
+    for (const ms of [0, 300]) expect(readyCell(ms, only("ready"))).toBe("ready");
+  });
+});
+
 // every posed species' packed sheets, as a companion's blow reads them
 const SHEETS: Readonly<Record<string, SheetCell & { frames: readonly string[] }>> = packed;
 const KINDS = Object.keys(POSED_FOES);
@@ -238,26 +341,34 @@ const framesOf =
     SHEETS[kind].frames.includes(pose);
 const petCellOf = (kind: string): PetCell => petCell(kind, SHEETS[kind], SHEETS[`${kind}Field`]);
 
-describe("petBlow", () => {
+describe("petCells", () => {
+  // each beat's poses, a beat of one its pose alone
+  const struck = (kind: string, has: (pose: FoePose) => boolean): unknown => {
+    const { cue, dash, contact, home } = petCells(kind, has);
+    return { back: names(cue).join(" "), dash: names(dash).join(" "), contact, home: home && names(home).join(" ") };
+  };
+
   test("every species draws back, whatever its blow as a foe", () => {
-    for (const kind of KINDS) expect(petBlow(kind, framesOf(kind)).back).toBe("charge");
+    for (const kind of KINDS) expect(names(petCells(kind, framesOf(kind)).cue)).toContain("charge");
   });
 
   test("a weapon stays raised through the dash, a body is thrown from it", () => {
     const old = (pose: FoePose): boolean => ["idle2", "charge", "attack", "hurt", "rage"].includes(pose);
-    expect(petBlow("troll", old)).toEqual({ back: "charge", dash: "charge", contact: "attack", home: null });
-    expect(petBlow("wolf", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
-    expect(petBlow("king", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
+    expect(struck("troll", old)).toEqual({ back: "charge", dash: "charge", contact: "attack", home: null });
+    expect(struck("wolf", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
+    expect(struck("king", old)).toEqual({ back: "charge", dash: "attack", contact: "attack", home: null });
   });
 
-  test("a blow drawn in four is struck in four", () => {
-    expect(petBlow("goblin", () => true)).toEqual({ back: "charge", dash: "lunge", contact: "attack", home: "recover" });
+  test("a blow drawn in four is struck in four, one with the drawings between in ten", () => {
+    expect(struck("goblin", twelve)).toEqual({ back: "charge", dash: "lunge", contact: "attack", home: "recover" });
+    const ten = { back: "draw charge coil", dash: "push lunge swing", contact: "attack", home: "follow recover settle" };
+    expect(struck("goblin", every)).toEqual(ten);
   });
 
   test("every species' own sheet has the poses its blow asks for", () => {
     for (const kind of KINDS) {
-      const { back, dash, contact, home } = petBlow(kind, framesOf(kind));
-      for (const pose of [back, dash, contact, home]) if (pose) expect(SHEETS[kind].frames).toContain(pose);
+      const { cue, dash, contact, home } = petCells(kind, framesOf(kind));
+      for (const pose of [...names(cue), ...names(dash), contact, ...names(home)]) expect(SHEETS[kind].frames).toContain(pose);
     }
   });
 });
@@ -305,7 +416,13 @@ describe("posesDrawn", () => {
   });
 
   test("a 4x3 sheet: its row's and its own, its plain picture a cell of the breath", () => {
-    expect(posesDrawn("goblin", every)).toEqual(["idle", "idle2", "charge", "attack", "hurt", ...MOVE_POSES]);
+    const first = (p: FoePose): boolean => !BETWEEN_POSES.includes(p);
+    expect(posesDrawn("goblin", first)).toEqual(["idle", "idle2", "charge", "attack", "hurt", ...MOVE_POSES]);
+  });
+
+  test("a second sheet: the drawings between too, those it has", () => {
+    expect(posesDrawn("goblin", every).slice(-BETWEEN_POSES.length)).toEqual([...BETWEEN_POSES]);
+    expect(posesDrawn("goblin", (p) => p !== "swing")).not.toContain("swing");
   });
 
   test("no breath of four with a cell of it missing", () => {
@@ -362,13 +479,15 @@ describe("a breath of four", () => {
 
 describe("where a pose is worn", () => {
   test("standing there: its plain picture, its breath's and itself gathered", () => {
-    for (const p of [null, "idle", "idle1", "idle2", "idle3", "gather"] as const) expect(atRest(p)).toBe(true);
-    for (const p of ["charge", "lunge", "attack", "recover", "hurt", "reel", "rage"] as const) expect(atRest(p)).toBe(false);
+    for (const p of [null, "idle", "idle1", "idle2", "idle3", "gather", "blink", "uncurl", "ready", "ready2"] as const)
+      expect(atRest(p)).toBe(true);
+    for (const p of ["charge", "lunge", "attack", "recover", "hurt", "reel", "rage", "draw", "coil", "flung", "steady"] as const)
+      expect(atRest(p)).toBe(false);
   });
 
   test("on the way to the hero and back: never one it stands in", () => {
     for (const p of AWAY_POSES) expect(atRest(p)).toBe(false);
-    expect([...AWAY_POSES]).toEqual(["lunge", "attack", "recover"]);
+    expect([...AWAY_POSES]).toEqual(["push", "lunge", "swing", "attack", "follow", "recover", "settle"]);
   });
 });
 

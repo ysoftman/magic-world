@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { BATTLE_BODIES } from "./art/monsters";
 import packed from "./assets/sheets/sheets.json";
-import { type FoePose, petBlow, petCell, poseSourceOf, poseTexture, type SheetCell } from "./foePoses";
+import { type Cells, type FoePose, petCell, petCells, poseSourceOf, poseTexture, type SheetCell } from "./foePoses";
 import { ART_PX, readableCanvas, scale2x, texelsOf } from "./pixelart";
 import { sheetBody } from "./sheets";
 
@@ -171,15 +171,18 @@ export function battleTexture(scene: Phaser.Scene, key: string): string {
 
 const SHEETS: Readonly<Record<string, SheetCell>> = packed;
 
-/** A companion's pictures: the one it stands in, and its blow's (home null: that one at once). */
-export type PetPictures = Readonly<{ stands: string; back: string; dash: string; contact: string; home: string | null }>;
+/** The pictures of one beat of a companion's blow, each till its share of the beat is gone (foePoses.ts Cells). */
+export type PetCells = readonly (readonly [till: number, picture: string])[];
+
+/** A companion's pictures: the one it stands in, and its blow's beat by beat (home null: that one at once). */
+export type PetPictures = Readonly<{ stands: string; back: PetCells; dash: PetCells; contact: string; home: PetCells | null }>;
 
 /**
  * The pictures a companion of `kind` strikes in (BattleScene companionLunge
  * and companionCast), the texture of each beat of its blow (foePoses.ts
- * petBlow): its species' battle poses at the size of the map picture
+ * petCells): its species' battle poses at the size of the map picture
  * `stands` it stands in, on that picture's foot line (petCell), under
- * "<key>@pet-<pose>", baked the first time (two to four small cells). It
+ * "<key>@pet-<pose>", baked the first time (two to ten small cells). It
  * breathes and walks home in its map picture. Null, and it dashes in that
  * one picture as it did, where either is no sheet's: a grid beside a sheet
  * is another drawing at another size.
@@ -191,9 +194,8 @@ export function petPoses(scene: Phaser.Scene, kind: string, stands: string): Pet
   const { realWidth, realHeight } = textures.getFrame(stands);
   if (realWidth !== map.cell[0] || realHeight !== map.cell[1]) return null;
   const cell = petCell(kind, battle, map);
-  const blow = petBlow(kind, (pose) => textures.exists(poseTexture(kind, pose)));
-  const bake = (pose: FoePose | null): string | null => {
-    if (!pose) return null;
+  const blow = petCells(kind, (pose) => textures.exists(poseTexture(kind, pose)));
+  const bake = (pose: FoePose): string | null => {
     const key = `${kind}@pet-${pose}`;
     if (textures.exists(key)) return key;
     if (!textures.exists(poseTexture(kind, pose))) return null;
@@ -209,8 +211,17 @@ export function petPoses(scene: Phaser.Scene, kind: string, stands: string): Pet
     textures.addCanvas(key, canvas);
     return key;
   };
-  const [back, dash, contact] = [bake(blow.back), bake(blow.dash), bake(blow.contact)];
-  return back && dash && contact ? { stands, back, dash, contact, home: bake(blow.home) } : null;
+  const bakeAll = (cells: Cells): PetCells | null => {
+    const out: (readonly [number, string])[] = [];
+    for (const [till, pose] of cells) {
+      const key = bake(pose);
+      if (!key) return null;
+      out.push([till, key]);
+    }
+    return out;
+  };
+  const [back, dash, contact] = [bakeAll(blow.cue), bakeAll(blow.dash), bake(blow.contact)];
+  return back && dash && contact ? { stands, back, dash, contact, home: blow.home && bakeAll(blow.home) } : null;
 }
 
 /**

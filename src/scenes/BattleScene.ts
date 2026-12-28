@@ -15,7 +15,7 @@ import {
 } from "../atb";
 import { type Attrs, attrGains, BASE_ATTRS, regenHeal } from "../attributes";
 import { BATTLE_THEME, BOSS_THEME, FOREST_BATTLE_THEME, Sfx, SNOW_BATTLE_THEME, VOLCANO_BATTLE_THEME } from "../audio";
-import { battleSource, battleTexture, type PetPictures, petPoses } from "../battleHd";
+import { battleSource, battleTexture, type PetCells, type PetPictures, petPoses } from "../battleHd";
 import {
   EXHALE_MS,
   EXHALE_WAIT_MS,
@@ -29,6 +29,7 @@ import {
   petCrouch,
   REST_POSE,
   samePose,
+  TELL_FROM,
 } from "../battleIdle";
 import {
   AOE_TAG,
@@ -112,19 +113,29 @@ import { actsAgain, ELITES, type EliteKind, rollElite } from "../elite";
 import {
   AWAY_POSES,
   atRest,
+  type BlowCells,
   BREATH_AHEAD_MS,
   type Breath,
-  blowPoses,
+  blowCells,
   breathAt,
   breathOf,
   breathShows,
   breathWorn,
+  type Cells,
+  cellAt,
+  cellsOf,
+  FOE_BLINK_GAP_MS,
+  FOE_BLINK_MS,
   type FoePose,
+  flashCell,
   flashTakes,
   poseBody,
   poseNow,
   posesDrawn,
   poseTexture,
+  readyCell,
+  UNCURL_FROM,
+  windUpCell,
 } from "../foePoses";
 import { bakeBattleFx, flash, loopFx, playFx, shake, warmFx } from "../fx";
 import { GameState, isNight, onSaved } from "../gameState";
@@ -665,10 +676,6 @@ const FOE_FLASH_WAIT_MS = 200;
 const POSE_MOVE_PX = 8;
 const POSE_MOVE_DEG = 1;
 const POSE_MOVE_SHAPE = 0.02;
-// ...and the pose a blow starts home in (a 4x3 sheet's recover, foePoses
-// blowPoses) let go this far through the way: with the freeze's last frames
-// 7-8 of it at 1x, 4-5 at BATTLE SPEED 2
-const RECOVER_SHARE = 0.55;
 // WARD's bubble round the hero (wardRing): its radius, half the 128px hero, as it ever was
 const WARD_R = 64;
 // each attack spell's projectile and the burst where it lands (fx.ts sheets)
@@ -1362,14 +1369,19 @@ class Foe {
   poses: ReadonlyMap<FoePose, string> | null = null;
   poseHeld: FoePose | null = null;
   holds = 0;
-  poseFlash: { pose: FoePose; until: number; reel: number } | null = null;
+  poseFlash: PoseFlash | null = null;
   breath: Breath | null = null;
   breathOut = false;
   breathTurn = false;
   poseHp: number;
-  // the scene time its last action started (othersTurn: flashKept), and the
-  // hero's blow on its way to it (strikeIn's dash: syncPose)
+  // the scene time its last action started (othersTurn: flashKept), its CHG's
+  // wind-up began (bossTell: foePoses windUpCell), it got set for a blow
+  // (getsSet) and its eyes next shut (blinks), and the hero's blow on its
+  // way to it (strikeIn's dash: syncPose)
   actAt = Number.NEGATIVE_INFINITY;
+  chargeAt = 0;
+  setAt = 0;
+  blinkAt = 0;
   incoming = false;
 
   /**
@@ -1396,6 +1408,17 @@ interface HeldPopup {
   endY: number;
   chain?: Phaser.Tweens.TweenChain;
   rise?: Phaser.Tweens.Tween;
+}
+
+// A foe's moment's pose (BattleScene flashPose): on from `from` till `until`,
+// drawn over `ms` (foePoses flashCell; `until` may be put off: flashToCue),
+// and the ms of reel after it
+interface PoseFlash {
+  pose: FoePose;
+  from: number;
+  ms: number;
+  until: number;
+  reel: number;
 }
 
 // A fighter's leftover still playing (BattleScene tail): the scene time it is
@@ -5637,7 +5660,7 @@ export class BattleScene extends Phaser.Scene {
   // under the next action (tail), a DOUBLE BITE's second dash waiting for it.
   // It is in its blow's pictures (petPoses) by the beats a foe's is in its
   // poses (enemyLunge), and home in its own, from where its body leaves the
-  // freeze (or, drawn in a recover, RECOVER_SHARE of the way).
+  // freeze (or, drawn in a recover, part of the way: foePoses blowCells).
   private async companionLunge(onHit: () => void): Promise<void> {
     const sprite = this.companionSprite;
     if (!sprite) return;
@@ -5650,8 +5673,11 @@ export class BattleScene extends Phaser.Scene {
     const wear = (key: string | null | undefined): void => {
       if (key && sprite.texture.key !== key) sprite.setTexture(key);
     };
-    wear(poses?.back);
-    await this.tweenPromise(sprite, { x: home - COMPANION_WINDUP_PX, ease: "Sine.easeOut" }, this.anim(WINDUP_MS, WINDUP_MIN_MS));
+    const wearAt = (cells: PetCells | undefined, p: number): void => wear(cells && cellAt(cells, p));
+    wearAt(poses?.back, 0);
+    await this.tweenPromise(sprite, { x: home - COMPANION_WINDUP_PX, ease: "Sine.easeOut" }, this.anim(WINDUP_MS, WINDUP_MIN_MS), (tween) =>
+      wearAt(poses?.back, tween.elapsed / tween.duration),
+    );
     // at the foe's place, which it may still be walking home to (homeX), and
     // is at by the contact
     const to = this.homeX(this.enemySprite) - COMPANION_DASH_GAP;
@@ -5661,14 +5687,19 @@ export class BattleScene extends Phaser.Scene {
     // four: its next cell or its reel's end came 3 frames before the bite
     const struck = this.foe;
     if (struck.breath) struck.incoming = true;
-    wear(poses?.dash);
-    await this.tweenPromise(sprite, { x: to, ease: this.dashEase(to - sprite.x, dash) }, dash, this.ghostTrail(sprite));
+    wearAt(poses?.dash, 0);
+    const trail = this.ghostTrail(sprite);
+    await this.tweenPromise(sprite, { x: to, ease: this.dashEase(to - sprite.x, dash) }, dash, (tween) => {
+      wearAt(poses?.dash, tween.elapsed / tween.duration);
+      trail();
+    });
     struck.incoming = false;
     wear(poses?.contact);
     onHit();
     await this.wait(this.hitStop(false));
     const back = this.homeMs(home - sprite.x);
-    const recover = poses?.home;
+    const recover = poses?.home ?? [];
+    const recovered = recover[recover.length - 1]?.[0] ?? 0;
     const left = sprite.x;
     this.tail(
       sprite,
@@ -5680,7 +5711,8 @@ export class BattleScene extends Phaser.Scene {
         onUpdate: (tween) => {
           const d = tween.data[0] as Phaser.Tweens.TweenData;
           if (Math.abs(sprite.x - left) < POSE_MOVE_PX) return;
-          wear(recover && d.elapsed < d.duration * RECOVER_SHARE ? recover : stands);
+          const p = d.elapsed / d.duration;
+          wear(p < recovered ? cellAt(recover, p) : stands);
         },
         onComplete: () => {
           wear(stands);
@@ -6426,6 +6458,7 @@ export class BattleScene extends Phaser.Scene {
   private async bossTell(tell: BossTell): Promise<void> {
     if (this.freezeGrace > 0) this.freezeGrace -= 1;
     this.foe.charging = true;
+    this.foe.chargeAt = this.time.now;
     // its wind-up's pose (foePoses.ts) with the colour, worn till it strikes
     this.syncPose(this.foe);
     // ...and so does the strike it winds up (atb.ts announceAtb)
@@ -6883,30 +6916,36 @@ export class BattleScene extends Phaser.Scene {
     // a throb still running (a HOWL's, a rage's) ends here, at the foe's size
     this.settleEnemyScale();
     const stand = this.holdBreath();
-    // its blow's poses (foePoses.ts blowPoses): a club raised from the cue
+    // its blow's poses (foePoses.ts blowCells): a club raised from the cue
     // (TROLL KING), or the pose it wears kept (KING SLIME: a CHG's wind-up
     // held by bossStrike, a hurt, idle2), so nothing it was wearing runs out
     // in the draw-back for a frame or two of another picture before the
     // dash's (a hurt's end showed idle2 for one, QA)
     const blow = this.blowOf(f);
-    const cue = blow.cue ?? f.poseHeld ?? this.worn(f);
-    let letGo = cue ? this.holdPose(f, cue) : () => {};
+    const worn = f.poseHeld ?? this.worn(f);
+    const cue = blow.cue ? this.drawBack(f, blow.cue) : worn && ([[1, worn]] as const);
+    const rears = cue && this.holdCells(f, cue);
     await this.tweenPromise(
       foe,
       { x: startX + PARRY_BACK_PX, ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
       PARRY_BACK_MS,
+      (tween) => rears?.at(tween.elapsed / tween.duration),
     );
     // at the hero's place and size at rest, where it is by the contact
     const targetX = HERO_X + (hero.width * HERO_SCALE + foe.width * scale) / 2 - FOE_REACH;
     if (!this.enemy.flying) this.dust(foe.x + DUST_KICK_PX, this.foe.groundY, foe);
     // then its dash's (KING SLIME: its pounce, the attack pose from here to
     // the end of the freeze on contact)
-    if (blow.dash !== blow.cue) letGo = this.holdPose(f, blow.dash);
+    const dash = this.holdCells(f, blow.dash);
+    let letGo = dash.letGo;
     await this.tweenPromise(
       foe,
       { x: targetX, ...this.posed(FOE_LEAN_FWD, STRETCH, stand), ease: this.dashEase(targetX - foe.x, FOE_DASH_MS) },
       FOE_DASH_MS,
-      trail,
+      (tween) => {
+        dash.at(tween.elapsed / tween.duration);
+        trail();
+      },
     );
     const press = this.timedPress;
     this.timedPress = undefined;
@@ -6914,12 +6953,12 @@ export class BattleScene extends Phaser.Scene {
     const now = performance.now();
     const parried = press != null && now - press <= PARRY_WINDOW_MS;
     // a club down longer than a body's (CONTACT_STOP_MS)
-    const stop =
-      blow.contact === blow.dash
-        ? this.hitStop(false)
-        : heavy
-          ? this.anim(CONTACT_STOP_HEAVY_MS, CONTACT_STOP_HEAVY_MIN_MS)
-          : this.anim(CONTACT_STOP_MS, CONTACT_STOP_MIN_MS);
+    const thrown = blow.contact === cellAt(blow.dash, 1);
+    const stop = thrown
+      ? this.hitStop(false)
+      : heavy
+        ? this.anim(CONTACT_STOP_HEAVY_MS, CONTACT_STOP_HEAVY_MIN_MS)
+        : this.anim(CONTACT_STOP_MS, CONTACT_STOP_MIN_MS);
     const back = this.homeMs(startX - foe.x);
     if (parried) {
       // Thrown back off the blade (PARRY_THROW_PX) at once, reeling a beat
@@ -6946,7 +6985,7 @@ export class BattleScene extends Phaser.Scene {
       this.tail(foe, reel, out + 2 * sway + back);
     } else {
       // brought down on contact (TROLL KING: the attack pose for the freeze)
-      if (blow.contact !== blow.dash) letGo = this.holdPose(f, blow.contact);
+      if (!thrown) letGo = this.holdPose(f, blow.contact);
       // its lean and walk, and its shape and feet apart (riseFrom takes the
       // second over as it stands up)
       const rest = { scaleX: scale, scaleY: scale, y: stand.y };
@@ -7005,11 +7044,12 @@ export class BattleScene extends Phaser.Scene {
     const foe = this.enemySprite;
     this.settleEnemyScale();
     const stand = this.holdBreath();
-    this.holdPose(f, "charge");
+    const up = this.holdCells(f, this.drawBack(f, this.blowOf(f).cue ?? [[1, "charge"]]));
     await this.tweenPromise(
       foe,
       { ...this.posed(FOE_REAR_LEAN, FOE_REAR_SHAPE, stand), ease: "Sine.easeOut" },
       this.anim(FOE_REAR_MS, FOE_REAR_MIN_MS),
+      (tween) => up.at(tween.elapsed / tween.duration),
     );
     // (a breath of four drawn cells would move the mouth: held in the plain one)
     const letGo = this.holdPose(f, upright ? (f.breath ? "idle" : null) : "attack");
@@ -7253,8 +7293,14 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // the poses `f`'s blow is held in, by what it is drawn in (foePoses.ts)
-  private blowOf(f: Foe): ReturnType<typeof blowPoses> {
-    return blowPoses(f.enemy.texture, (pose) => !!f.poses?.has(pose));
+  private blowOf(f: Foe): BlowCells {
+    return blowCells(f.enemy.texture, (pose) => !!f.poses?.has(pose));
+  }
+
+  // ...its draw-back, not drawn back anew out of a wind-up it is in (a CHG's)
+  private drawBack(f: Foe, cue: Cells): Cells {
+    const at = f.poseHeld ?? this.worn(f);
+    return at === "charge" || at === "coil" ? cellsOf(cue, (pose) => pose !== "draw") : cue;
   }
 
   // The foe's breathing (idleBob) in two drawings: its plain picture as the
@@ -7314,7 +7360,7 @@ export class BattleScene extends Phaser.Scene {
     // is kept for the action's pose)
     const struck = f.poseFlash;
     if (struck && struck.reel > 0 && this.time.now >= struck.until)
-      f.poseFlash = { pose: "reel", until: struck.until + struck.reel, reel: 0 };
+      f.poseFlash = { pose: "reel", from: struck.until, ms: struck.reel, until: struck.until + struck.reel, reel: 0 };
     if (f.poseFlash && this.time.now >= f.poseFlash.until && !this.flashKept(f, f.poseFlash.until)) f.poseFlash = null;
     const out = !standing(f) || f.down || f.goneAt !== null || this.decided;
     const worn = this.worn(f);
@@ -7323,14 +7369,17 @@ export class BattleScene extends Phaser.Scene {
       : breathShows(f.breathOut, turn, worn, this.toBreathTurn(f))
         ? "idle2"
         : null;
-    let pose = out
-      ? null
-      : poseNow({ held: f.poseHeld, flash: f.poseFlash?.pose ?? null, charging: f.charging, rest }, (p) => poses.has(p));
+    const has = (p: FoePose): boolean => poses.has(p);
+    const flash = f.poseFlash && flashCell(f.poseFlash.pose, (this.time.now - f.poseFlash.from) / f.poseFlash.ms, has);
+    let pose = out ? null : poseNow({ held: f.poseHeld, flash, charging: f.charging, rest }, has);
+    // a CHG held: drawn back, and rocking on the end of it
+    if (pose === "charge" && !f.poseHeld && !reducedMotion()) pose = windUpCell(this.time.now - f.chargeAt, has);
     // and none of the breath's swaps as the hero's blow dashes in on it
     // (incoming), its turn lost: one came a frame or two before the hurt
     // (QA); nor, of a breath in four, in its own action or about to start it
     // (the turn's reason above: a cell a frame or two before its cue)
-    if ((f.incoming || (f.breath && acting)) && !out && atRest(pose) && atRest(worn)) pose = worn;
+    // (but for its eyes, which open)
+    if ((f.incoming || (f.breath && acting)) && !out && atRest(pose) && atRest(worn)) pose = worn === "blink" ? "idle" : worn;
     this.wear(f, pose);
   }
 
@@ -7343,11 +7392,53 @@ export class BattleScene extends Phaser.Scene {
     // as in toBreathTurn: none once the tween is destroyed
     const bob = f.idle?.data?.[0] as Phaser.Tweens.TweenData | undefined;
     if (!bob) return "idle";
-    if (this.gathers(f)) return "gather";
+    const has = (pose: FoePose): boolean => !!f.poses?.has(pose);
+    if (this.gathers(f)) return has("uncurl") && this.exhaling(f) >= UNCURL_FROM ? "uncurl" : "gather";
+    if (has("ready") && this.getsSet(f, worn)) {
+      if (worn !== "ready" && worn !== "ready2") f.setAt = this.time.now;
+      return readyCell(this.time.now - f.setAt, has);
+    }
     const up = bob.isPlayingForward();
     // before its first rise it waits at the bottom
     const at = up || bob.isPlayingBackward() ? (up ? 0 : 0.5) + bob.elapsed / bob.duration / 2 : 0;
-    return breathWorn(worn, breathAt(breath, at), breathAt(breath, at + BREATH_AHEAD_MS / bob.duration / 2));
+    const cell = breathWorn(
+      worn === "blink" ? "idle" : worn,
+      breathAt(breath, at),
+      breathAt(breath, at + BREATH_AHEAD_MS / bob.duration / 2),
+    );
+    return has("blink") && this.blinks(f, cell) ? "blink" : cell;
+  }
+
+  // Whether `f`'s eyes are shut now: a moment every few seconds, and only in
+  // the plain stand they are drawn shut in (`cell`). Due in another cell of
+  // its breath, it is put off by some of a breath: opened with the stand, a
+  // blink would come at its first frame nearly every time.
+  private blinks(f: Foe, cell: FoePose): boolean {
+    const now = this.time.now;
+    if (now < f.blinkAt) return false;
+    if (cell === "idle" && now < f.blinkAt + FOE_BLINK_MS) return true;
+    f.blinkAt = now + (cell === "idle" ? Phaser.Math.Between(...FOE_BLINK_GAP_MS) : Phaser.Math.Between(300, 1500));
+    return false;
+  }
+
+  // Whether `f` is about to strike, set on the hero for it (foePoses
+  // readyCell): as its tell leans it in (idleFighters, battleIdle foeTell).
+  // Off another pose (`worn`: stood up again, a hurt run out) a little sooner,
+  // or a breath's cell shows for a frame or two between; and come upright
+  // from a hurt with its own blow begun, through that one's still beat.
+  private getsSet(f: Foe, worn: FoePose | null): boolean {
+    if (f.stuck || f.staggered || this.decided || this.help.open || this.clockHolds.size > 0 || !this.running) return false;
+    const reeled = worn === "reel" || worn === "steady";
+    if (this.staged === f.sprite) return reeled;
+    const actor = foeActor(f.slot);
+    const early = reeled || worn === "uncurl" ? FOE_FLASH_GRACE_MS / this.atb.ms[actor] : 0;
+    return this.atbQueue.includes(actor) || atbShare(this.atb, actor) >= TELL_FROM - early;
+  }
+
+  // how far `f` is through its breath out after an action (poseIdle), 0 before it
+  private exhaling(f: Foe): number {
+    const from = this.idleBook(f.sprite).exhaleFrom;
+    return from === undefined ? 0 : (this.time.now - from) / EXHALE_MS;
   }
 
   // `f` drawing itself together after an action of its own (foePoses gather):
@@ -7436,6 +7527,25 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  // `f` held in one of `cells` after another (foePoses Cells) by the action
+  // under way: `at` puts on the one of `p` (0..1) of their beat, unless
+  // another hold has taken over since; `letGo` as holdPose's
+  private holdCells(f: Foe, cells: Cells): { at: (p: number) => void; letGo: () => void } {
+    let pose = cellAt(cells, 0);
+    let letGo = this.holdPose(f, pose);
+    let hold = f.holds;
+    return {
+      at: (p) => {
+        const next = cellAt(cells, p);
+        if (next === pose || f.holds !== hold) return;
+        pose = next;
+        letGo = this.holdPose(f, pose);
+        hold = f.holds;
+      },
+      letGo: () => letGo(),
+    };
+  }
+
   // A hold's let-go (holdPose) for the tween that moves `sprite` on from the
   // freeze it was held for: called once the body is POSE_MOVE_* off where
   // the tween found it (x, lean or shape), on the tween's onStart and
@@ -7462,8 +7572,8 @@ export class BattleScene extends Phaser.Scene {
   // A foe's way back from its blow (enemyLunge's walk home, foeRear's stand
   // back up), as its tween's callbacks: the blow's pose (`held`) let go as
   // the body leaves the freeze (letGoOnMove), for its recover where it is
-  // drawn in one (foePoses blowPoses), that let go RECOVER_SHARE of the way
-  // (the tween's own, which clearTail may hurry). `left` is called as it
+  // drawn in one (foePoses blowCells), that let go where its cells end (the
+  // way's the tween's own, which clearTail may hurry). `left` is called as it
   // leaves the freeze, with the texture it left; `letGo`, for the end.
   private wayBack(
     f: Foe,
@@ -7472,12 +7582,12 @@ export class BattleScene extends Phaser.Scene {
   ): { onStart: () => void; onUpdate: (tween: Phaser.Tweens.Tween) => void; letGo: () => void } {
     const { home } = this.blowOf(f);
     let letGo = held;
-    let recovering = false;
+    let run: ReturnType<BattleScene["holdCells"]> | null = null;
     const move = this.letGoOnMove(f.sprite, () => {
       const from = f.sprite.texture.key;
       if (home) {
-        letGo = this.holdPose(f, home);
-        recovering = true;
+        run = this.holdCells(f, home);
+        letGo = run.letGo;
       } else letGo();
       left(from);
     });
@@ -7486,8 +7596,10 @@ export class BattleScene extends Phaser.Scene {
       onUpdate: (tween) => {
         move.onUpdate();
         const d = tween.data[0] as Phaser.Tweens.TweenData;
-        if (!recovering || d.elapsed < d.duration * RECOVER_SHARE) return;
-        recovering = false;
+        const p = d.elapsed / d.duration;
+        if (!run || !home) return;
+        if (p < home[home.length - 1][0]) return run.at(p);
+        run = null;
         letGo();
       },
       letGo: () => letGo(),
@@ -7546,7 +7658,7 @@ export class BattleScene extends Phaser.Scene {
     const now = this.time.now;
     const on = f.poseFlash && now < f.poseFlash.until ? f.poseFlash.pose : null;
     if (!flashTakes(pose, on)) return;
-    f.poseFlash = { pose, until: now + ms, reel };
+    f.poseFlash = { pose, from: now, ms, until: now + ms, reel };
   }
 
   // `f` back in its plain picture for good, what it holds let go: as it

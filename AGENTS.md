@@ -1254,9 +1254,16 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 숨 네 칸은 `idleBob` 의 위상으로 고른다(`breathOf`·`breathWorn`). `idle3` 가 `idle` 과 같은 키로 오면 오를 때 `idle1` 을
     거친다(GOBLIN 은 한 프레임에 10px 튀었다). 나는 종·불꽃·젤리의 네 칸은 숨이 아니니 시트를 받으면 박자를 따로 정한다.
   - 접촉 자리는 칸 폭으로 정해진다(`enemyLunge` 의 `targetX`). 새 시트는 칸 폭과 `attack` 이 뻗는 길이를 같이 본다.
+  - 둘째 전투 시트(`<지금 이름>-motion.png`, 아직 받은 것은 없다)의 사이 컷 열둘(`BETWEEN_POSES`)은 그 사이에 끼운다. 자세
+    하나를 쥐던 박자를 칸의 줄로 나누고(`Cells`, `cellAt` 이 진행률로 고른다) 박자의 길이와 PARRY 큐는 그대로다: 큐 `draw charge
+    coil`, 돌진 `push lunge swing`, 접촉은 `attack` 하나, 귀가 `follow recover settle`(`blowCells`). 빠진 칸의 시간은 다음 칸이
+    받으니(`cellsOf`) 몇 칸이 틀리게 와도, 시트가 없어도 예전 자세대로 돈다.
+  - 나머지는 피격 `hurt flung reel steady`(`flashCell`), CHG 예고 동안 `charge`·`coil` 번갈기(`windUpCell`), 숨을 고르고 일어나는
+    `uncurl`, 게이지가 거의 찬 뒤 `ready`·`ready2`(`readyCell`, `getsSet`), `idle` 칸에서만 감는 `blink` 다. 자세를 고르는 것은
+    그대로 `poseNow` 이고 이 함수들은 보이는 칸만 바꾼다. 숨 칸은 늘리지 않는다(생성기가 1px 차이를 못 그린다).
 - 전투의 동료는 맵 그림이고, 맵 시트에 걷기가 있는 종은 `<키>-side` 를 쓴다(`petPicture`, 새 맵 시트의 `idle` 은 정면). 일격은
   23종 모두 `<키>@pet-<자세>` 로 친다(`battleHd.ts` 의 `petPoses`: 전투 자세를 맵 그림의 크기와 발 줄로 줄여 굽는다). 뒤로 뺄
-  때는 어느 종이든 `charge` 이고(동료는 CHG 가 없다), 그 뒤는 적의 `blowPoses` 를 따른다.
+  때는 어느 종이든 `charge` 이고(동료는 CHG 가 없다), 그 뒤는 적의 `blowCells` 를 따른다(`petCells`).
 - 동료 자세의 배율은 절반이고 TROLL KING 만 37/64 다(`foePoses.ts` 의 `PET_SCALE`, 전투 시트만 20/37 로 묶여서). 패커의 전투·맵
   배율을 종마다 다르게 바꾸면 이 표도 고친다. 전투나 맵 시트가 안 불린 종은 맵 그림 하나로 돌진한다.
 - 언제(BattleScene `syncPose`·`poseNow`): 행동이 쥔 것(`holdPose`: 돌진~접촉 정지 `attack`, CHG 강타의 돌진 전·blast 의 뒤로
