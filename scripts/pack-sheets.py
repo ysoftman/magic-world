@@ -1542,6 +1542,23 @@ BATTLE = [
     "gather",
     "rage",
 ]
+# The second battle sheet's (4x3 too), the drawings between those: into the
+# blow, through it and out, and between the rest (foePoses.ts BETWEEN_POSES,
+# docs/sprite-prompts/cards/foe.js MOTION_FRAMES).
+MOTION = [
+    "ready",
+    "ready2",
+    "draw",
+    "coil",
+    "push",
+    "swing",
+    "follow",
+    "settle",
+    "flung",
+    "steady",
+    "uncurl",
+    "blink",
+]
 # A row a way, its stand and the six steps of its walk, and the stands that are
 # no walk: each way's breath let out, the side's eyes shut, and the hero seen.
 # Of those the game shows `alert` alone so far.
@@ -1585,6 +1602,13 @@ MAP_OF_FOUR = {
 BATTLES: dict[str, dict] = {
     "goblin": {"scale": (10, 21), "stand": {"attack": (734, 924)}},
 }
+# The second battle sheet of a monster of BATTLES, "<name>-motion.png", packed
+# into the first's (`more`): one cell and one foot line for the two, so the game
+# swaps a frame of the one for one of the other as it does within either. A line
+# is as BATTLES' are; its `scale` is its own, the one its `blink`, the plain
+# stand with its eyes shut, is as tall at as the first's idle. A frame that came
+# wrong is left out by `only`, and the game goes on without it (cellsOf).
+MOTIONS: dict[str, dict] = {}
 # A row's frames share a ground line, so a hop's height is the sheet's, and
 # are centred on their body's box; one whose arms, club or cape swing that box
 # is steadier on its head coming and going (WALK): those frames in `head`.
@@ -1718,6 +1742,15 @@ def new_sheets(monster: str) -> dict[str, dict]:
             **BATTLES[monster],
         }
         out[monster] = battle
+        if monster in MOTIONS:
+            motion = {
+                "file": f"{stem}-motion.png",
+                "cols": 4,
+                "names": MOTION,
+                "despill": True,
+                **MOTIONS[monster],
+            }
+            out[monster] = {**battle, "more": [motion]}
         if "scale" in battle:
             # its icon as big as the eight poses' was, to the nearest 1/n
             num, den = battle["scale"]
@@ -1940,26 +1973,28 @@ def frames_of(
     ]
 
 
-def nearest_ratios(key: str, spec: dict) -> str:
+def nearest_ratios(key: str, spec: dict, beside: dict | None = None) -> str:
     """The ratios that leave a new sheet's figure about as tall at rest as the
-    one it takes the place of (a keeper's walk, as its "<id>Npc")."""
+    one it takes the place of (a keeper's walk, as its "<id>Npc"; a second
+    battle sheet, as the first, `beside` it)."""
 
     def rest(of: dict) -> tuple[int, int]:
         rgba = load(SRC / of["file"], of.get("despill", 0))
         names = of["names"]
-        at = names.index("down0" if names is WALK else "idle")
+        plain = "down0" if names is WALK else "blink" if names is MOTION else "idle"
+        at = names.index(plain)
         body = frames_of(rgba, len(names), of["cols"])[at] & (rgba[..., 3] >= 0.5)
         ys = np.where(body)[0]
         return int(np.ptp(ys)) + 1, int(body.sum())
 
-    old = SHEETS.get(key) or SHEETS[key.removesuffix("Walk") + "Npc"]
+    old = beside or SHEETS.get(key) or SHEETS[key.removesuffix("Walk") + "Npc"]
     was_tall, was_texels = rest(old)
     num, den = old.get("scale", (NUM, DEN))
     was = num / den
     tall, texels = rest(spec)
     # a battle's cell is CELL_STEP's, whole sheet px at a CELL_STEP/n; a map's
     # any small ratio's (on_feet)
-    battle = spec["names"] is BATTLE
+    battle = spec["names"] is BATTLE or spec["names"] is MOTION
     tops = [CELL_STEP] if battle else [1, 2, 3, 4, 5]
     near = {
         (top // gcd(top, n), n // gcd(top, n))
@@ -1981,9 +2016,10 @@ def nearest_ratios(key: str, spec: dict) -> str:
     )
 
 
-def pack(key: str, spec: dict, debug: Path | None) -> dict:
-    if "scale" not in spec and spec is not SHEETS.get(key):
-        sys.exit(nearest_ratios(key, spec))
+def cut_out(spec: dict, over: tuple[int, int], first: int = 0) -> list[dict]:
+    """A sheet's frames, each with what it is cut from, where it stands and its
+    ratio, its size in the cell over that of one at the ratio `over`. `first`:
+    the row its own rows are counted from."""
     rgba = load(
         SRC / spec["file"],
         spec.get("despill", 0),
@@ -2005,7 +2041,7 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
     height = float(np.median([b[3] - b[1] for b in boxes]))
 
     num, den = spec.get("scale", (NUM, DEN))
-    placed = []
+    out = []
     for i, (name, m, b) in enumerate(zip(names, masks, boxes)):
         row = range(i - i % cols, min(len(names), i - i % cols + cols))
         shared = spec.get("ground") == "row" and name not in spec.get("own", [])
@@ -2036,22 +2072,35 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         if name in spec.get("at", {}):
             ax, ground = spec["at"][name]
         n, d = spec.get("scales", {}).get(name, (num, den))
-        placed.append(
+        out.append(
             {
                 "name": name,
-                "row": i // cols,
+                "row": first + i // cols,
+                "rgba": rgba,
                 "mask": m,
                 "box": b,
                 "ground": ground,
                 "ax": round(ax),
                 "ratio": (n, d),
                 # its size in the cell over the rest's
-                "k": (n * den) / (d * num),
+                "k": (n * over[1]) / (d * over[0]),
             }
         )
-
     if "only" in spec:
-        placed = [p for p in placed if p["name"] in spec["only"]]
+        out = [p for p in out if p["name"] in spec["only"]]
+    return out
+
+
+def pack(key: str, spec: dict, debug: Path | None) -> dict:
+    if "scale" not in spec and spec is not SHEETS.get(key):
+        sys.exit(nearest_ratios(key, spec))
+    num, den = spec.get("scale", (NUM, DEN))
+    placed = cut_out(spec, (num, den))
+    for more in spec.get("more", []):
+        if "scale" not in more:
+            sys.exit(nearest_ratios(f"{key}, {more['file']}", more, spec))
+        placed += cut_out(more, (num, den), max(p["row"] for p in placed) + 1)
+
     step = spec.get("step", CELL_STEP)
     half = (
         max(max(p["ax"] - p["box"][0], p["box"][2] - p["ax"]) * p["k"] for p in placed)
@@ -2096,7 +2145,7 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
             int(ys.min()),
             int(ys.max()) + 1,
         )
-        cut = rgba[y0:y1, x0:x1].copy()
+        cut = p["rgba"][y0:y1, x0:x1].copy()
         cut[..., 3] *= p["mask"][y0:y1, x0:x1]
         dx, dy = sw // 2 - (p["ax"] - x0), ground_src - (p["ground"] - y0)
         if dx < 0 or dy < 0 or dx + cut.shape[1] > sw or dy + cut.shape[0] > sh:

@@ -866,6 +866,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     전투 10/21(키 104px), SLIME 맵 3/8(키 52px, 발 줄 30px), BAT 맵 3/11(키 37px, 발 줄 6px),
     GOBLIN 맵 5/18(키 54px, 발 줄 30px)이다. 한 줄의 칸 수가 배치마다 다르니(`sheets.json` 의 `cols`) 칸 위치는 늘 `cols` 로
     계산한다.
+  - 둘째 전투 시트는 `MOTIONS` 한 줄이다. 첫 시트와 같은 텍스처·칸·발 줄에 이어 묶고(`more`) 배율은 제 것이다: `blink` 의 키가 첫
+    시트의 `idle` 과 같아지는 값을 `scale` 을 빼고 돌려 찾는다. 틀리게 온 칸은 `only` 에서 뺀다. 바닥에 닿은 곤봉은 `follow` 도
+    `attack` 처럼 `stand` 가 든다.
   - 받은 시트의 걸음이 틀리면 버리기 전에 조립해 본다. GOBLIN 맵 `goblin-walk.png` 는 받은 `goblin-walk-1.png` 에서 서 있는 몸 하나에
     칸마다 맞는 다리를 받쳐 `scripts/goblin-walk-sheet.py`(3행은 `goblin_walk_side.py`)가 만든다: 받은 그림은 앞·뒤 여섯 걸음 중
     다섯이 같은 발이고 옆은 늘 가까운 다리가 앞이었다. 고치면 이 스크립트 → 패커 `--only goblin` 순으로 돌린다. 앞·뒤·옆의 몸이
