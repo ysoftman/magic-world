@@ -49,7 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from battle_cuts.rig import FEET, Pic, area, cut, empty, moved, over, painted, without
-from walk_cells import cuts_script, filled, write
+from walk_cells import cuts_script, filled, rimmed, write
 from walk_side import at, cells
 
 WIDE, HIGH, GROUND = 320, 300, 290
@@ -63,6 +63,8 @@ type Lines = tuple[tuple[int, int, int], int, int]
 # its outline, and its stones in the shade and in the light
 DARK, SHADE, BRIGHT = (12, 14, 52), (52, 58, 136), (176, 222, 248)
 MIDDLING = (94, 150, 214)
+# the outline, blacker than it came: on the abyss's floor at night DARK is lost
+OUTER = (4, 3, 24)
 
 
 def mirrored(points: Points, across: int) -> Points:
@@ -82,7 +84,7 @@ def crisp(pic: Pic) -> Pic:
     spurs of a px or two go, and what is under the ground, and its narrow gaps
     are filled. In the outline's colour are a rim that a cut has bared, a gap
     that was filled, which is blacker, and what is dark and greenish or red,
-    that a background left."""
+    that a background left. Then the outline is made OUTER."""
     solid = cv2.morphologyEx(
         (pic[..., 3] > 0.5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)
     )
@@ -102,7 +104,7 @@ def crisp(pic: Pic) -> Pic:
     )
     left |= (labels > 0) & (stats[labels, cv2.CC_STAT_AREA] < 6)
     out[rim & (light > 0.35) | (light < 0.1) | left, :3] = np.array(DARK) / 255
-    return out
+    return rimmed(out, 0, np.array(OUTER) / 255, band=6)
 
 
 def unlined(pic: Pic, lines: Lines) -> Pic:
