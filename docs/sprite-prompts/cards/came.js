@@ -38,5 +38,7 @@
     "slime",
     "wolf",
     "bat",
+    "goldSlime",
+    "salamander",
   ]);
 })();
