@@ -48,5 +48,11 @@
     "gildedImp-way-side",
     "gildedImp-way-front",
     "gildedImp-way-back",
+    "farmer-way-side",
+    "traveler-way-side",
+    "guard-way-front",
+    "flameDrake-map",
+    "wasp-map",
+    "spider-way-side",
   ]);
 })();
