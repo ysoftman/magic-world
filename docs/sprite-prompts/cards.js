@@ -20,7 +20,11 @@ window.SPRITE_CARDS = (() => {
   // that sheet and is not one to draw again; one the game has (`have`, and no
   // `redo`) stays as it is. `file`: the sheet's name in art-src/sheets. A card
   // whose sheet a script makes (P.MADE) shows that one and is not one to draw
-  // either, in the game or not; `made` tells it from one that came.
+  // either, in the game or not; `made` tells it from one that came. Nor is one
+  // of P.COVERED, unless its sheet came or is in the game all the same: its note
+  // says why (`covered`), and no longer where to keep the sheet.
+  const KEEP =
+    /받은 그림은 \S+ 로 저장합니다\. (?:(?:지금 게임이 쓰는 )?\S+(?: 와 \S+)? 는 덮어쓰지 않습니다\. )?/;
   const kept = (c) => {
     const waits = !!c.redo || !c.have;
     if (P.MADE[c.id])
@@ -32,11 +36,18 @@ window.SPRITE_CARDS = (() => {
         waits,
         redo: false,
       };
-    return c.file && P.CAME.has(c.id) && waits
+    if (c.file && P.CAME.has(c.id) && waits)
+      return {
+        have: P.SHEETS + c.file,
+        haveLabel: "받은 시트(첨부하지 않음)",
+        waits,
+        redo: false,
+      };
+    return P.COVERED[c.id] && waits
       ? {
-          have: P.SHEETS + c.file,
-          haveLabel: "받은 시트(첨부하지 않음)",
-          waits,
+          note: `뽑지 않습니다. ${P.COVERED[c.id]} ${c.note.replace(KEEP, "")}`,
+          file: undefined,
+          covered: true,
           redo: false,
         }
       : {};

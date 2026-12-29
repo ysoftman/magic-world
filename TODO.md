@@ -34,14 +34,15 @@
   - 보스 시트 셋(TROLL KING·MOSS GOLEM·FLAME DRAKE)은 아직 패커 `despill` 을 안 켰다(받은 시트의 테두리에 키 색이 남은 px:
     14393·13063·8920, GOBLIN 은 켜기 전 14548). 켜고 전투·맵에서 키 색이 남은 테두리 텍셀 수와 외곽선 색을 전·후로 견준다.
 
-- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 53장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
-  `bat-walk.png`·`goblin-walk-1.png`·`wolf-walk-*.png` 다섯 종류이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 그 뒤 몬스터 맵 카드를 주인공 걷기와 같은 7x4(여섯 걸음)로 바꿔 네 걸음인
-  `slime-map.png` 도 다시 뽑는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
+- 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 17장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
+  `bat-walk.png`·`goblin-walk-1.png`·`wolf-walk-*.png` 다섯 종류이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 네 걸음인 `slime-map.png` 는
+  맞게 돌아 다시 뽑지 않는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
   lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). 사용자 결정(2026-12-29)으로
-  전투 4x3 은 ChatGPT(하루 두 장), 나머지는 Gemini(다섯 시간에 15~18장)로 뽑는다. 2026-12-29 오후까지
-  받고 남은 것은 전투 9, 사람 걷기 26(앞 9·뒤 8·옆 9), 맵 7(젤리 셋·나는 종 넷), 서 있는 NPC 7, `-motion` 23 이다. 이제 걷기·맵·서 있는
-  NPC 도 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(시험 일곱 장이 모두 같은 캐릭터로 왔다. NPC 의 뒤만 카드 그대로 보낸다). 뽑지 않고 있는 그림으로 만드는
-  것: 거미의 세 방향(`spider-walk-sheet.py` 가 만들었다), FARMER 뒤, FISHER 앞·뒤, SLIME 맵. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
+  전투 4x3 은 ChatGPT(하루 두 장), 나머지는 Gemini(다섯 시간에 15~18장)로 뽑는다. agy 의 그림 한도도 쓴다
+  (한 주에 일곱 장쯤, 다음은 2027-01-02 23:48). 2026-12-29 저녁까지 받고 남은 것은 전투 9, 사람 걷기 22(FISHER 옆, NPC 앞 6·뒤 7·옆 8),
+  서 있는 NPC 6, `-motion` 23 이다. 몬스터 맵은 다 받았다. 걷기·서 있는 NPC 도 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(NPC 의
+  뒤만 카드 그대로 보낸다). 받은 카드는 `cards/came.js` 의 `P.CAME`, 스크립트가 지금 그림으로 만드는 것은 `P.MADE`, 다른 카드가 대신해
+  뽑지 않는 것은 `P.COVERED` 에 있고, 시트마다 고칠 칸과 게임에 넣을 때의 값은 `docs/sprite-prompts/received.md` 에 있다.
   전투 4x3 은 지금 자세 여섯을 두고 빈 여섯 칸만 받는 카드로 바꿨다. `-motion` 카드 22종은 옛 열두 자세와 인형 안내 기준이라 같은
   방식으로 다시 쓴 뒤에 보낸다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만

@@ -636,7 +636,7 @@
             늘리거나 걸음을 바로잡은
             <span id="redo"></span>장을 다시 뽑습니다(필터 ‘다시 뽑을 것’).
             고블린·박쥐·늑대 맵은 받아서 게임에 넣었습니다. 걷는 그림이 없던
-            마을 NPC 여덟은 ‘걷기’ 카드로 걷기 시트를 새로 뽑습니다.
+            마을 NPC 여덟은 ‘걷기 앞·뒤·옆’ 카드로 한 방향씩 새로 뽑습니다.
           </p>
           <p class="lead">
             ‘전투 빈칸’ 카드는 시트를 통째로 그리는 대신 게임의 두 자세 사이에
@@ -645,7 +645,9 @@
             지금은 모든 종이 그렇습니다. ‘맵 한 방향’ 카드는 맵 걸음을
             앞·뒤·옆으로 나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에
             모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다. 필터
-            ‘만든 것’은 스크립트가 지금 그림으로 만들어 뽑지 않는 시트입니다.
+            ‘만든 것’은 스크립트가 지금 그림으로 만들어 뽑지 않는 시트이고,
+            ‘뽑지 않는 것’은 한 방향 카드가 대신하거나 지금 게임의 시트로 충분해
+            뽑지 않는 시트입니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -840,10 +842,8 @@
                 그리지 않습니다.
               </li>
               <li>
-                보스·몬스터·변종을 뽑는 순서: 슬라임·늑대의 맵 두 장을 먼저
-                뽑고, 그 결과를 본 뒤 나머지를 뽑습니다. 나머지는 순서가
-                없습니다. 변종도 전투와 맵 모두 제 자세 안내가 있어 원종을
-                기다리지 않습니다.
+                보스·몬스터·변종은 뽑는 순서가 없습니다. 변종도 전투와 맵 모두
+                제 자세 안내가 있어 원종을 기다리지 않습니다.
               </li>
               <li>
                 그림 한 점은 시트에서 주인공 2.7px(네 방향 걷기는 점 격자 없이
@@ -976,8 +976,10 @@
         // apart from the one its first sheet had, and is dropped with `redo`.
         const doneKey = (c) => (c.redo ? `${c.id}:redo` : c.id);
         for (const c of cards) if (!c.redo) done.delete(`${c.id}:redo`);
-        // a received sheet counts as done, and so does one a script makes
-        const isDone = (c) => (!!c.have && !c.redo) || done.has(doneKey(c));
+        // a received sheet counts as done, and so does one a script makes, or
+        // one no one is to draw (`covered`)
+        const isDone = (c) =>
+          (!!c.have && !c.redo) || !!c.covered || done.has(doneKey(c));
         // the filters, each with the cards it shows
         const groups = new Map([
           ["전체", () => true],
@@ -988,8 +990,11 @@
           ...(cards.some((c) => c.redo)
             ? [["다시 뽑을 것", (c) => !!c.redo]]
             : []),
-          ["받은 것", (c) => !!c.have && !c.redo && !c.made],
+          ["받은 것", (c) => !!c.have && !c.redo && !c.made && !c.covered],
           ...(cards.some((c) => c.made) ? [["만든 것", (c) => !!c.made]] : []),
+          ...(cards.some((c) => c.covered)
+            ? [["뽑지 않는 것", (c) => !!c.covered]]
+            : []),
           ["전투 빈칸", (c) => c.id.endsWith("-between")],
           ["맵 한 방향", (c) => c.id.includes("-way-")],
           ["남은 것", (c) => !isDone(c)],
@@ -1091,6 +1096,7 @@
           const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
           if (c.redo)
             return `<span class="again"><span class="got">다시 뽑을 시트</span>${box}</span>`;
+          if (c.covered) return `<span class="got">뽑지 않음</span>`;
           // `waits`: received or made (`made`), and not in the game yet
           const got = c.made
             ? ["만들었음 · 게임에는 아직", "만들어서 쓰는 중"]

@@ -13,6 +13,7 @@
       ko: "킹 슬라임 (동굴 보스)",
       en: "KING SLIME",
       have: `${SHEETS}king-slime.png`,
+      came: { map: "king-slime-walk-1.png" },
       h: 280,
       bg: "#00FF00",
       body: "jelly",
