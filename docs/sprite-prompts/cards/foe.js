@@ -262,36 +262,43 @@
   // Row 1 of a body: what its two drawn cells are, then its two new ones. The
   // received idle2 is the idle a little lower; a flier's and a flame's two hold
   // their wings and their tip alike, so each of those says its own (`beat`).
-  const breathing = (sinks, rises, feet) => ({
-    title:
-      "ROW 1, ONE SLOW BREATH that loops. Column 1 is breathed in, column 3 breathed out, a little lower.",
-    down: (c) =>
-      `half way down from column 1 to column 3: ${sinks}, ${c.fill.feet ?? feet}`,
-    up: (c) =>
-      `half way up again, as low as column 2, never as tall as column 1: ${rises}, ${c.fill.feet ?? feet}`,
+  //
+  // Asked for "half way down" and "as low as column 2", the two came lower than
+  // the breathed out frame itself (KING SLIME 192 px between 219 and 215, SLIME
+  // 183 and 170 between 204 and 197), and the WOLF's as another pose, its tail
+  // down and a fourth leg out. So each is one of the two drawn over again, what
+  // stays where it is is named (`fill.stays`), and no line says low or sunk.
+  const HALFWAY =
+    "Their tops are both halfway between the tops of columns 1 and 3, never lower than column 3's.";
+  const breathing = (stays, sinks, rises) => ({
+    title: (c) =>
+      `ROW 1, ONE SLOW BREATH that loops, so slight that the four frames look nearly alike. Column 1 is breathed in, column 3 breathed out. Columns 2 and 4 are these two drawn over again, NOT a new pose and NOT a crouch: ${c.fill.stays ?? stays} exactly as in column 1${c.fill.feet ? `, ${c.fill.feet}` : ""}. ${HALFWAY}`,
+    down: () => `column 1 over again, ${sinks} a touch`,
+    up: () =>
+      `column 3 over again, risen a touch, not yet as tall as column 1: ${rises}`,
   });
   const FILL_RESTS = {
     biped: breathing(
-      "the shoulders sinking",
-      "the chest filling, the shoulders low",
-      "both feet flat on the same spots",
+      "the feet, the legs, the arms and the hands",
+      "the shoulders settling",
+      "the chest filling, the shoulders coming up",
     ),
     quadruped: breathing(
-      "the back and the head sinking",
-      "the chest filling, the back low",
+      "the legs that are seen and the raised tail",
+      "the back and the head settling",
+      "the chest filling, the back coming up",
     ),
     spider: breathing(
-      "the head and the abdomen sinking between the knees",
-      "the head rising first, the abdomen low",
-      "every foot on its same spot",
+      "all the legs, their knees and their feet",
+      "the head and the abdomen settling between the knees",
+      "the head coming up first, then the abdomen",
     ),
     jelly: {
-      title:
-        "ROW 1, ONE SLOW WOBBLE that loops. Column 1 is its shape at rest, column 3 is sunk a little lower.",
-      down: (c) =>
-        `half way down from column 1 to column 3, ${c.loose} a moment behind and still up`,
-      up: (c) =>
-        `rising again, as low as column 2, never as tall as column 1: the rim drawn in a little, the same amount of jelly, ${c.loose} still low, the base on the ground`,
+      title: (c) =>
+        `ROW 1, ONE SLOW WOBBLE that loops, so slight that the four frames look nearly alike. Column 1 is its shape at rest, column 3 has settled a little. Columns 2 and 4 are these two drawn over again, NOT a new shape and NOT a squash: the same amount of jelly, as wide as column 1, the base, the eyes and ${c.loose} the same. ${HALFWAY}`,
+      down: () => "column 1 over again, settling a touch",
+      up: () =>
+        "column 3 over again, risen a touch, not yet as tall as column 1",
     },
     wings: {
       title: "ROW 1, HOVERING, one beat of the wings that loops.",
@@ -306,7 +313,7 @@
   };
   const fillRest = (c) => {
     const rest = FILL_RESTS[c.body];
-    if (!c.fill.beat) return [rest.title, rest.down(c), rest.up(c)];
+    if (!c.fill.beat) return [rest.title(c), rest.down(c), rest.up(c)];
     const [now, down, up] = c.fill.beat;
     return [
       `${rest.title} Columns 1 and 3 have ${stop(now)} ${rest.still}`,

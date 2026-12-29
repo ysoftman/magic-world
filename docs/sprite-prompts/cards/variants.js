@@ -46,7 +46,7 @@
         hurt: "the eyes squeezed shut",
         reel: "the body swung over to the LEFT past its middle, lopsided, a little taller than at rest, the tip left behind far over to the RIGHT",
         gather:
-          "sunk low and dense, narrower than the squash of row 2, the base drawn in all round, the tip pulled down to a short stub, the eyes narrowed and fixed ahead",
+          "settled low and round, all the jelly of row 1 still in it: as tall as the squash of row 2 and nearly as wide, the sides bulging, the same smooth round base flat on the ground, the tip shorter, the two eyes open as in row 1, without brows, fixed ahead",
         rage: "its rage, with angry brows, small spikes and a ragged base",
       },
       note: {
@@ -86,7 +86,7 @@
         hurt: "the eyes squeezed shut",
         reel: "the body swung over to the LEFT past its middle, lopsided, a little taller than at rest, the tip left behind far over to the RIGHT",
         gather:
-          "sunk low and dense, narrower than the squash of row 2, the base drawn in all round, the tip pulled down to a short stub, the eyes narrowed and fixed ahead",
+          "settled low and round, all the jelly of row 1 still in it: as tall as the squash of row 2 and nearly as wide, the sides bulging, the same smooth round base flat on the ground, the tip shorter, the two eyes open as in row 1, without brows, fixed ahead",
         rage: "its rage, with angry brows, small spikes and a ragged base",
       },
       note: {
@@ -250,6 +250,7 @@
         who: "chubby imp cast in shining gold with amber shading: the big round head with two ringed ivory horns and a small spike of gold between them, pointed ears, slanted bright turquoise eyes, the toothy mouth, clawed hands and feet, two amber bat wings on gold ribs, the thin gold tail with its arrowhead",
         exact:
           "Two horns, two arms, two legs, two wings, one tail, always at the RIGHT; an arm never covers the face; no coins, no sparkles",
+        stays: "the feet, the legs, the arms, the wings and the tail",
         blow: "POUNCE",
         charge: "is crouched, both fists up beside the head, grinning",
         lunge:

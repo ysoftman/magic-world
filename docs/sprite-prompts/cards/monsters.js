@@ -669,6 +669,7 @@
         who: "chubby red imp: the big round head with two ringed ivory horns curling up, pointed ears, slanted yellow eyes, the scowling mouth with its white fangs, the paler round belly, clawed hands and feet, two dark red bat wings, the thin tail with its arrowhead",
         exact:
           "Two horns, two arms, two legs, two wings, one tail, always at the RIGHT; no fire",
+        stays: "the feet, the legs, the arms, the wings and the tail",
         blow: "POUNCE",
         charge: "is rising, both clawed hands thrown up, the teeth bared",
         lunge:
@@ -727,7 +728,8 @@
         who: "red-orange lizard: the blunt head with a pointed frill behind the jaw, a slanted yellow eye, the long toothy mouth, the jagged crest of orange and yellow points from the crown to the tail, the smooth yellow-orange throat and belly, short clawed legs, the thick tail curling up at the RIGHT, its tip hooked back to the LEFT",
         exact:
           "One head, one tail, never more than four legs; the crest is part of the body, no loose flames, no fire at the mouth",
-        feet: "the front foot at the LEFT held a little off the ground as in columns 1 and 3, the other feet on the same spots",
+        stays: "the legs and the curled tail",
+        feet: "the front foot at the LEFT a little off the ground, the others on the same spots",
         blow: "BITE",
         charge:
           "is reared up on its hind legs, the front claws drawn up, the mouth shut",
