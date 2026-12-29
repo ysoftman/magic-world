@@ -85,6 +85,7 @@ CUTS = "heroCuts"
 REGIONS = ["hair", "armour", "leather", "trousers", "cape"]
 STEP = 40
 HAIR, ARMOUR, LEATHER, TROUSERS, CAPE = range(1, 6)
+PARTS_BUT_HAIR = (ARMOUR, LEATHER, TROUSERS, CAPE)
 
 # Frames of the hero lying down (pack-sheets.py `flat`): what shows of the
 # body is the sleeves, the legs under the cape, so all its blue is armour (a
@@ -254,7 +255,8 @@ def classify(
     # hair all round it and more than 20 * area texels is the skin itself,
     # the neck or an ear seen through the hair (46 to 94 texels). Not in the
     # battle sheet, where a speck moved the hair's middle and with it a
-    # texel of one frame between the armour and the trousers.
+    # texel of one frame between the armour and the trousers: its glints, and
+    # the larger ones of this sheet, are told by their colour in glints().
     if apart:
         light = op & (cls == 0) & (L >= 0.60) & ((H < 75) | (H > 330)) & (C >= 0.018)
         lit = (cls == SKIN) | (cls == GOLD)
@@ -332,7 +334,60 @@ def classify(
         comp = lab_d == i
         if (comp & cape).any():
             cls[comp] = ARMOUR
+    # last, so that it moves nothing the trousers were split by
+    glints(cls, op, L, C, H, wide)
+    shadows(cls, s, wide)
     return cls, L
+
+
+def glints(
+    cls: np.ndarray,
+    op: np.ndarray,
+    L: np.ndarray,
+    C: np.ndarray,
+    H: np.ndarray,
+    wide: int,
+) -> None:
+    """The hair's glints as hair: an orange as light as the skin or as yellow
+    as the gold, sorted as those or as nothing, which stayed orange in every
+    look (white, black and fair hair). What tells one from the forehead seen
+    between the bangs, or an ear, with hair round it too, is that it is the
+    stronger colour: over a blot's texels a chroma of 0.146 to 0.18 of the
+    lightness at a hue of 45 to 63, where the skin's is 0.141 at most, or its
+    shading redder than 45. A speck of 8 texels or fewer with nothing but
+    hair round it is one whatever its colour: no skin seen through the hair is
+    both."""
+    lit = op & np.isin(cls, (0, SKIN, GOLD)) & (L >= 0.45) & (C >= 0.03) & (H < 110)
+    n, labels = components(lit)
+    for i in range(1, n):
+        comp = labels == i
+        beside = share(ring(comp, wide), cls, HAIR)
+        strong = np.median(C[comp] / L[comp]) >= 0.145 and np.median(H[comp]) >= 45
+        speck = comp.sum() <= 8 * (wide / 2) ** 2 and beside >= 0.98
+        if speck or (strong and beside >= 0.9):
+            cls[comp] = HAIR
+
+
+def shadows(cls: np.ndarray, s: float, wide: int) -> None:
+    """What was sorted as hair but is the shading beside it, kept as painted:
+    the browns of the brows, the ear's hollow and the jaw's edge, and the dark
+    line between the scarf and the shoulder, all joined to the hair by a line
+    a texel or two wide (white hair drew them white). They are its thin parts
+    (what a square of four texels does not fit in, past two of what it does)
+    with as much of something else round them as of hair; a lock's tip has the
+    outline round it."""
+    hair = (cls == HAIR).astype(np.uint8)
+    side = round(4 * s)
+    core = cv2.morphologyEx(hair, cv2.MORPH_OPEN, np.ones((side, side), np.uint8))
+    core = cv2.dilate(core, np.ones((3, 3), np.uint8), iterations=wide)
+    n, labels = components((hair > 0) & (core == 0))
+    for i in range(1, n):
+        comp = labels == i
+        if (
+            share(ring(comp, wide), cls, SKIN, WHITE, KEPT, GOLD, *PARTS_BUT_HAIR)
+            >= 0.4
+        ):
+            cls[comp] = KEPT
 
 
 def split_trousers(cls: np.ndarray, body: np.ndarray, s: float) -> None:

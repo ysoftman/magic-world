@@ -21,9 +21,12 @@ import { bakeHeroSheets, frameOf, heroSheetOn, type SheetTint, setSheetTint, set
 // lighter than BLUE's, about the middle of the part's shades: the part's
 // darkest and lightest are pressed towards it as far as keeps them inside
 // FLOOR..CEIL (a white cape's lit folds would else all be white), never under
-// MIN_SPREAD of the spread they had. Its chroma is scaled and its hue turned
-// by the look's against BLUE's, then pulled in till the colour is one a
-// screen can show. A texel moves its share of the way.
+// MIN_SPREAD of the spread they had. Its chroma is scaled by the look's
+// against BLUE's and its hue turned to the look's from the one the sheet
+// draws (its middle there), not from BLUE's: a sheet drawn anew had its hair
+// 22 degrees off BLUE's brown, and every look's hair came out as far past its
+// own, the fair ones a lime green. Then it is pulled in till the colour is
+// one a screen can show. A texel moves its share of the way.
 //
 // A new look repaints the frames as they are cut from the sheet (frameOf),
 // so each battle picture, its body and the map frames are baked again under
@@ -200,17 +203,17 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 // `own`: the part's colour in the sheet painted, where that is not the
 // battle sheet's: its darkest, middle and lightest go to the battle
 // sheet's, its chroma and hue to that one's, and the look moves it on.
-function shiftOf(part: Part, slot: keyof LookColours, look: LookColours | null, base: LookColours | null, own?: PartColour): Shift {
+export function shiftOf(part: Part, slot: keyof LookColours, look: LookColours | null, base: LookColours | null, own?: PartColour): Shift {
   const to = META.colours[part];
   const from = own ?? to;
-  let [lighter, chroma, turn] = [0, 1, 0];
+  let [lighter, chroma, hue] = [0, 1, (to.h * Math.PI) / 180];
   if (look && base) {
-    const [L0, C0, h0] = lch(base[slot]);
+    const [L0, C0] = lch(base[slot]);
     const [L1, C1, h1] = lch(look[slot]);
-    [lighter, chroma, turn] = [L1 - L0, C1 / Math.max(C0, 1e-4), h1 - h0];
+    [lighter, chroma, hue] = [L1 - L0, C1 / Math.max(C0, 1e-4), h1];
   }
   const centre = clamp(to.L + lighter, FLOOR, CEIL);
-  turn += ((to.h - from.h) * Math.PI) / 180;
+  const turn = hue - (from.h * Math.PI) / 180;
   return {
     mid: from.L,
     centre,

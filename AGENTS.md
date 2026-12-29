@@ -1052,8 +1052,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `heroField` 만 막히면 걷기 시트만, 둘 다 막히면 격자다. 시트 주인공에는 장비 겹쳐 그리기, 기울기·찌그러짐 tween, soulFx 를
   쓰지 않고(프레임이 곧 자세다), 상태 시트가 떠 있는 동안은 프레임을 바꾸지 않는다.
 - 주인공 외형(`src/sheetLooks.ts`): `bakeHero` 가 `frameOf` 로 자른 프레임을 다시 칠해 같은 키에 제자리로 굽는다(`put`). 칠할 곳은
-  영역 지도(`src/assets/heroRegions/`: 머리·갑옷·가죽·바지·망토와 그 몫)이고, BLUE 와 외형 색의 차이만큼 OKLab 에서 옮겨 명암을
-  지킨다. 주인공 시트(걷기 시트 포함)를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check`
+  영역 지도(`src/assets/heroRegions/`: 머리·갑옷·가죽·바지·망토와 그 몫)이고, OKLab 에서 밝기·채도는 BLUE 와 외형 색의
+  차이만큼, 색상은 시트가 그린 색에서 외형 색으로 옮겨 명암을 지킨다(색상까지 BLUE 기준이던 때는 시트의 갈색이 BLUE 의 갈색과 22°
+  달라 금발이 연두색이었다). 머리 안의 주황 빛점은 피부·금색과 색이 겹쳐 `glints()` 가 색의 세기와 둘레로 가른다: 빠지면 흰·검은
+  머리에 주황 점으로 남는다(`tests/unit/heroLooks` 가 본다). 주인공 시트(걷기 시트 포함)를 다시 묶으면 `scripts/hero-regions.py` 를 돌리고 `regions.json` 에 biome 을 건다(`--check`
   는 값으로 견준다. 어긋난 프레임은 원래 색이고 dev 는 console.error). `heroWalk` 는 전투 짝 프레임이 없어 받은 원본에서 직접
   분류해 패커의 줄이기대로 내리고(10/31 이면 31 sheet px 를 10텍셀로), 조금 밝게 온 머리 색(`MATCHED`, `regions.json` 의
   `heroWalk.colours`: 전투와 OKLab 0.014 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도).
