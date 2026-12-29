@@ -53,6 +53,7 @@ from walk_side import (
     relit,
     shorn,
     tidied,
+    without,
 )
 
 # a way's sheet: its cells to a row, the one that stands, its steps in the order
@@ -170,6 +171,92 @@ def orc(ways: dict[str, Cells]) -> None:
     )
 
 
+# ---------------------------------------------------------------------- troll
+
+TROLL_SIDE = (132, 360)
+TROLL_SKIN = [(30, 38, 30), (48, 64, 42), (66, 78, 46), (85, 92, 45), (97, 103, 44), (121, 126, 50), (150, 156, 54), (185, 190, 70)]  # fmt: skip
+TROLL_HIDE = [(40, 22, 20), (62, 36, 30), (95, 48, 34), (130, 70, 44)]
+TROLL_FAR = [(0.17, 0.17), (0.30, 0.23), (0.40, 0.30), (0.50, 0.35), (0.63, 0.41), (0.75, 0.50)]  # fmt: skip
+TROLL_NEAR = [(0.17, 0.17), (0.26, 0.30), (0.33, 0.40), (0.37, 0.46), (0.43, 0.60), (0.60, 0.68)]  # fmt: skip
+
+
+def troll(ways: dict[str, Cells]) -> None:
+    """As the orc's. The second step keeps its own arm with the club."""
+    side = ways["side"]
+
+    def lit(pic: Pic, poly: Points, near: bool) -> Pic:
+        light = TROLL_NEAR if near else TROLL_FAR
+        return relit(pic, at(poly, TROLL_SIDE), [TROLL_SKIN], light, [TROLL_HIDE])
+
+    ahead = [(58, 330), (92, 322), (92, 300), (104, 278), (119, 284), (120, 306), (144, 308), (144, 320), (124, 362), (58, 362)]  # fmt: skip
+    behind = [(142, 308), (180, 304), (222, 312), (222, 362), (160, 362), (180, 338), (142, 340)]  # fmt: skip
+    side[6] = lit(lit(side[6], ahead, near=False), behind, near=True)
+    # the far foot behind the second step is the last one's as it came, darker
+    rear = [(150, 316), (180, 314), (190, 300), (206, 288), (236, 294), (236, 340), (200, 360), (182, 350), (182, 342), (150, 334)]  # fmt: skip
+    foot = cut(lit(side[7], rear, near=False), at(rear, TROLL_SIDE))
+    ahead = [(88, 340), (108, 334), (100, 300), (108, 296), (118, 310), (140, 312), (152, 330), (154, 362), (88, 362)]  # fmt: skip
+    behind = [(150, 318), (180, 312), (196, 300), (200, 290), (236, 294), (236, 340), (200, 360), (180, 350), (180, 336), (150, 336)]  # fmt: skip
+    side[7] = lit(lit(side[7], ahead, near=False), behind, near=True)
+    club = [(0, 250), (72, 250), (74, 266), (82, 273), (113, 273), (113, 312), (107, 330), (0, 335)]  # fmt: skip
+    leg = [(108, 308), (152, 308), (152, 362), (86, 362), (86, 340), (108, 332)]
+    body = [
+        (60, 150), (240, 150), (240, 340), (183, 340),
+        # the skirt's hem
+        (182, 311), (176, 307), (168, 309), (159, 319), (148, 310), (138, 321), (126, 308), (112, 314),
+        (112, 264), (80, 264), (60, 262),
+    ]  # fmt: skip
+    hips = at([(112, 296), (182, 296), (182, 322), (112, 322)], TROLL_SIDE)
+    came = shorn(cut(side[3], at(body, TROLL_SIDE)), hips, [TROLL_SKIN], [TROLL_HIDE])
+    came = tidied(came)
+    side[2] = over(
+        moved(foot, by=(-14, 4)),
+        moved(cut(side[2], at(leg, TROLL_SIDE), at(club, TROLL_SIDE)), by=(2, 0)),
+        moved(came, by=(-1, 10)),
+    )
+
+
+# -------------------------------------------------------------- cursed goblin
+
+CURSED_SIDE = (142, 360)
+CURSED_SKIN = [(29, 20, 50), (53, 37, 80), (79, 52, 119), (99, 60, 143), (118, 73, 157), (141, 85, 176), (155, 100, 189), (176, 116, 205), (189, 136, 212)]  # fmt: skip
+CURSED_HIDE = [(42, 32, 49), (66, 48, 69), (88, 69, 75), (107, 86, 83), (125, 105, 85)]
+CURSED_FAR = [(0.17, 0.17), (0.31, 0.25), (0.56, 0.45), (0.70, 0.55), (0.80, 0.62)]
+
+
+def cursed_goblin(ways: dict[str, Cells]) -> None:
+    """The far leg darker in the steps it leads. The last one came with the far
+    foot lifted again: that goes, the leg it stands on is the far one, and the
+    third's near leg passes in front of it."""
+    side = ways["side"]
+
+    def dark(i: int, poly: Points) -> Pic:
+        return relit(
+            side[i], at(poly, CURSED_SIDE), [CURSED_SKIN], CURSED_FAR, [CURSED_HIDE]
+        )
+
+    side[6] = dark(6, [(66, 334), (98, 322), (104, 306), (118, 300), (134, 312), (130, 362), (66, 356)])  # fmt: skip
+    side[7] = dark(7, [(106, 308), (124, 304), (150, 312), (156, 326), (162, 362), (102, 362)])  # fmt: skip
+    came = dark(8, [(112, 306), (172, 306), (184, 334), (184, 362), (122, 362), (112, 348)])  # fmt: skip
+    lifted = [(110, 290), (119, 290), (119, 312), (138, 312), (138, 326), (145, 336), (143, 343), (133, 346), (126, 350), (110, 350)]  # fmt: skip
+    body = [
+        (0, 120), (240, 120), (240, 330), (180, 330), (180, 309),
+        # the skirt's hem
+        (172, 313), (165, 313), (159, 305), (156, 305), (147, 314), (143, 314), (135, 305), (132, 305), (123, 313),
+        (119, 313), (119, 290), (110, 290), (110, 330), (0, 330),
+    ]  # fmt: skip
+    leg = [
+        (131, 314), (138, 314), (146, 309), (150, 309), (158, 314), (164, 316), (159, 324), (161, 332), (168, 334),
+        (168, 362), (110, 362), (110, 350), (118, 345), (128, 342), (133, 334), (131, 324),
+    ]  # fmt: skip
+    near = cut(side[3], at(leg, CURSED_SIDE))
+    x, y = at([(145, 300)], CURSED_SIDE)
+    side[8] = over(
+        without(came, at(lifted, CURSED_SIDE)),
+        moved(near, 8, (x, y), (-6, -13)),
+        cut(came, at(body, CURSED_SIDE)),
+    )
+
+
 FOES = {
     "salamander": Foe(
         name="salamander",
@@ -191,6 +278,24 @@ FOES = {
         alert=(5, 4),
         mend=orc,
         green=False,
+        gaps=True,
+    ),
+    "troll": Foe(
+        name="troll-king",
+        feet={"front": (174, 359), "back": (140, 358), "side": TROLL_SIDE},
+        cell=(340, 320, 310),
+        level={"side": (4, 0, -1, -4, 7, 1)},
+        mend=troll,
+        green=False,
+        gaps=True,
+    ),
+    "cursedGoblin": Foe(
+        name="cursed-goblin",
+        feet={"front": (178, 360), "back": (134, 358), "side": CURSED_SIDE},
+        cell=(340, 340, 330),
+        charge=((5, 21), (1, 5), 146, 297),
+        level={"side": (-1, 0, 0, -1, 0, -2)},
+        mend=cursed_goblin,
         gaps=True,
     ),
 }
