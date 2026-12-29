@@ -1,0 +1,122 @@
+"""What the walk sheets put together from a foe's own drawings share
+(spider-walk-sheet.py, flame-drake-walk-sheet.py): the drawings on the canvas of
+the battle's cuts (battle_cuts/rig.py), and the sheet they are written to.
+
+The sheet is on the flat green the generators are asked for, a px that is part
+see-through as far to it as pack-sheets.py `load` keys back out, so nothing of a
+drawing is lost on the way to the game and back.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from types import ModuleType
+
+import cv2
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / "art-src" / "sheets"
+# run with -I, which leaves this folder out of the path, and no __pycache__ in it
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.dont_write_bytecode = True
+
+from battle_cuts.rig import FEET, Pic, empty
+
+GREEN = (0, 255, 0)
+# the outline's black
+INK = (0.02, 0.02, 0.05)
+# where pack-sheets.py has a px out and in, by its RGB distance from the background
+OUT, IN = 0.24, 0.5
+
+
+def cuts_script() -> ModuleType:
+    """battle-cuts.py, which reads a foe's battle poses onto the canvas."""
+    path = ROOT / "scripts" / "battle-cuts.py"
+    spec = importlib.util.spec_from_file_location("battle_cuts_script", path)
+    if spec is None or spec.loader is None:
+        sys.exit(f"cannot read {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def inked(pic: Pic, least: int = 0) -> Pic:
+    """`pic` with what its sheet's green left inside it in the outline's black,
+    and with it the gaps of under `least` px it shows the ground through: a
+    speck of either is a hole in the figure on the map."""
+    r, g, b = (pic[..., i] for i in range(3))
+    speck = (g > np.maximum(r, b) + 0.1) & (pic[..., 3] > 0)
+    clear = (pic[..., 3] < 0.5).astype(np.uint8)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(clear, connectivity=4)
+    speck |= (clear > 0) & (stats[labels, cv2.CC_STAT_AREA] < least)
+    out = pic.copy()
+    out[speck, :3] = INK
+    out[speck & (clear > 0), 3] = 1
+    return out
+
+
+def filled(pic: Pic) -> Pic:
+    """`pic` with no px inside it part see-through, but on its rim: on the
+    sheet's green one there is mixed with the green, and keyed back out it
+    keeps some, where `despill` clears the two px next to the empty alone."""
+    solid = (pic[..., 3] > 0.5).astype(np.uint8)
+    disc = np.ones((5, 5), np.uint8)
+    deep = cv2.erode(cv2.morphologyEx(solid, cv2.MORPH_CLOSE, disc), disc) > 0
+    out = pic.copy()
+    a = out[deep, 3:]
+    out[deep, :3] = out[deep, :3] * a + np.array(INK, np.float32) * (1 - a)
+    out[deep, 3] = 1
+    return out
+
+
+def from_cell(cell: np.ndarray, feet: tuple[int, int]) -> Pic:
+    """A cell of a sheet on the canvas, its point `feet` (x, y) on FEET."""
+    high, wide = cell.shape[:2]
+    x, y = FEET[0] - feet[0], FEET[1] - feet[1]
+    pic = empty()
+    pic[y : y + high, x : x + wide] = cell
+    return pic
+
+
+def write(
+    file: str, rows: Sequence[Sequence[Pic]], wide: int, high: int, feet: int
+) -> None:
+    """The sheet `file` of `rows` in cells `wide` x `high`: a picture's column
+    FEET[0] in the middle of its cell, its ground `feet` px under the top."""
+    x, y = FEET[0] - wide // 2, FEET[1] - feet
+    sheet = np.full((high * len(rows), wide * len(rows[0]), 3), GREEN, np.uint8)
+    for r, row in enumerate(rows):
+        for c, pic in enumerate(row):
+            pic = filled(pic)
+            inside = pic[y : y + high, x : x + wide]
+            if np.count_nonzero(pic[..., 3]) != np.count_nonzero(inside[..., 3]):
+                sys.exit(f"{file}: the picture {c + 1} of row {r + 1} leaves its cell")
+            a = inside[..., 3:].astype(np.float64)
+            bgr, green = inside[..., 2::-1] * 255, np.array(GREEN)
+            apart = np.linalg.norm(bgr - green, axis=2, keepdims=True) / 255
+            share = np.minimum((OUT + (IN - OUT) * a) / np.maximum(apart, IN), 1)
+            share = np.where(a >= 1, 1, np.where(a > 0, share, 0))
+            bgr = bgr * share + green * (1 - share)
+            sheet[r * high : (r + 1) * high, c * wide : (c + 1) * wide] = bgr.round()
+    cv2.imwrite(str(SRC / file), sheet)
+    print(f"{file} {sheet.shape[1]}x{sheet.shape[0]}")
+    if len(sys.argv) > 1:
+        big = cv2.resize(sheet, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+        out = Path(sys.argv[1]) / f"{Path(file).stem}-2x.png"
+        cv2.imwrite(str(out), big)
+
+
+__all__ = [
+    "FEET",
+    "SRC",
+    "Pic",
+    "cuts_script",
+    "filled",
+    "from_cell",
+    "inked",
+    "write",
+]
