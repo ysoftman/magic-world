@@ -87,6 +87,31 @@ def filled(pic: Pic, gaps: bool = False) -> Pic:
     return out
 
 
+def rimmed(
+    pic: Pic,
+    wide: int,
+    ink: Sequence[float] = INK,
+    band: int = 0,
+    dark: float = 0.36,
+) -> Pic:
+    """`pic` with `wide` px more of outline round it in `ink`: over its old edge
+    too, whose soft px have the sheet's background in them. With a `band` the
+    outline it came with is in `ink` as well: what is as `dark` (its highest
+    channel) no further than that from the edge."""
+
+    def disc(by: int) -> np.ndarray:
+        return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * by + 1,) * 2)
+
+    solid = (pic[..., 3] > 0.5).astype(np.uint8)
+    out = pic.copy()
+    if band:
+        near = (cv2.erode(solid, disc(band)) == 0) & (pic[..., 3] > 0)
+        out[near & (pic[..., :3].max(axis=2) < dark), :3] = ink
+    edge = cv2.erode(solid, np.ones((3, 3), np.uint8)) == 0
+    out[(cv2.dilate(solid, disc(wide)) > 0) & edge] = [*ink, 1]
+    return out
+
+
 def from_cell(cell: np.ndarray, feet: tuple[int, int]) -> Pic:
     """A cell of a sheet on the canvas, its point `feet` (x, y) on FEET."""
     high, wide = cell.shape[:2]
@@ -161,6 +186,7 @@ __all__ = [
     "filled",
     "from_cell",
     "inked",
+    "rimmed",
     "saved",
     "write",
 ]

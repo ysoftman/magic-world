@@ -42,7 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from battle_cuts.rig import FEET, Pic, cut, moved, over, tidied, without
-from walk_cells import SRC, cuts_script, enlarged, from_cell, inked, saved
+from walk_cells import SRC, cuts_script, enlarged, from_cell, inked, rimmed, saved
 
 # the sheets' cells, and the point of one that lies on the canvas' FEET while it
 # is put right
@@ -204,17 +204,6 @@ def wisp(ways: Ways) -> None:
     back[3] = patched(back[3], turned(back[2], (-1, 0)), STAR)
 
 
-def rimmed(pic: Pic, wide: int) -> Pic:
-    """`pic` with `wide` px more of outline round it, in the flame's own navy:
-    over its old edge too, whose soft px have the sheet's green in them."""
-    solid = (pic[..., 3] > 0.5).astype(np.uint8)
-    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * wide + 1,) * 2)
-    edge = cv2.erode(solid, np.ones((3, 3), np.uint8)) == 0
-    out = pic.copy()
-    out[(cv2.dilate(solid, disc) > 0) & edge] = [*NAVY, 1]
-    return out
-
-
 # ----------------------------------------------------------------------- table
 
 
@@ -339,7 +328,7 @@ def main() -> None:
                 ]
             )
         if kind.rim:
-            placed = [[rimmed(pic, kind.rim) for pic in way] for way in placed]
+            placed = [[rimmed(pic, kind.rim, NAVY) for pic in way] for way in placed]
         front, side, back = placed
         battle, _ = script.poses_of(key, pack)
         stands = [front[3], back[3], side[3], alert(key, kind, battle["charge"])]

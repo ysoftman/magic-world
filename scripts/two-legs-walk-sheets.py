@@ -17,6 +17,10 @@ from every side: on the right of the picture from the front, on the left from
 behind, the near one to the left. A step is moved so that its lowest px is on the
 ground line and its head over the stand's.
 
+Some outlines came thinner or paler than the battle sheet's, and on the floors
+the foe walks they were lost: those are blackened, and some is drawn round them
+(`Foe.rim`).
+
 The ways are drawn at sizes of their own, so each takes its own ratio in the
 packer. `alert` is the battle's `charge`, moved so that its near eye is over the
 side's once both are packed, or the startled cell of the side's sheet. The eighth
@@ -39,7 +43,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from walk_cells import BLUE, GREEN, INK, cuts_script, enlarged, saved
+from walk_cells import BLUE, GREEN, cuts_script, enlarged, rimmed, saved
 from walk_side import (
     FEET,
     Pic,
@@ -66,6 +70,8 @@ WAYS = {
 }
 # a gap of fewer px than this is a speck, not a gap
 SPECK = 40
+# as dark as the outlines of the map's now, and how wide one is in a sheet
+OUTLINE, BAND = (0.01, 0.01, 0.015), 7
 
 # a way's cells by their number, on the canvas
 type Cells = dict[int, Pic]
@@ -87,6 +93,9 @@ class Foe:
     # in it (the canvas); or a cell of the side's sheet, and how far it goes
     charge: tuple[tuple[int, int], tuple[int, int], int, int] | None = None
     alert: tuple[int, int] = (5, 0)
+    # the ways whose outline is put in OUTLINE, and how many px more of it are
+    # drawn round them
+    rim: dict[str, int] = field(default_factory=dict)
     # what is put right in the cells that came, in place
     mend: Callable[[dict[str, Cells]], None] = lambda ways: None
     # how far over the others the background's colour is in what it left inside
@@ -99,29 +108,6 @@ class Foe:
     @property
     def key(self) -> Sequence[int]:
         return (1,) if self.green else (2,)
-
-
-# ----------------------------------------------------------------- salamander
-
-# how wide its outline is, and what is as dark there is outline
-BAND, BROWN = 7, 0.36
-
-
-def blackened(pic: Pic) -> Pic:
-    """`pic` with its outline in black: it came a dark olive from the front and
-    from behind, and black from the side."""
-    solid = (pic[..., 3] > 0.5).astype(np.uint8)
-    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * BAND + 1,) * 2)
-    rim = cv2.erode(solid, disc) == 0
-    out = pic.copy()
-    out[rim & (pic[..., 3] > 0) & (pic[..., :3].max(axis=2) < BROWN), :3] = INK
-    return out
-
-
-def salamander(ways: dict[str, Cells]) -> None:
-    for way in ("front", "back"):
-        for i, pic in ways[way].items():
-            ways[way][i] = blackened(pic)
 
 
 # ------------------------------------------------------------------------ orc
@@ -407,15 +393,14 @@ def moss_golem(ways: dict[str, Cells]) -> None:
 FOES = {
     "salamander": Foe(
         name="salamander",
-        feet={"front": (156, 360), "back": (156, 359), "side": (125, 357)},
+        feet={"front": (156, 360), "back": (157, 359), "side": (125, 357)},
         cell=(340, 320, 310),
-        charge=((5, 16), (5, 24), 58, 224),
+        rim={"front": 2, "back": 2, "side": 1},
         level={
             "front": (-5, -5, 0, 1, 1, -5),
             "back": (0, 0, 0, -5, -5, 0),
             "side": (0, 1, 0, 0, 1, 0),
         },
-        mend=salamander,
     ),
     "orc": Foe(
         name="orc",
@@ -423,6 +408,7 @@ FOES = {
         cell=(340, 320, 310),
         level={"side": (0, 0, -3, -6, 0, -3)},
         alert=(5, 4),
+        rim={"front": 1},
         mend=orc,
         green=False,
         gaps=True,
@@ -432,6 +418,7 @@ FOES = {
         feet={"front": (174, 359), "back": (140, 358), "side": TROLL_SIDE},
         cell=(340, 320, 310),
         level={"side": (4, 0, -1, -4, 7, 1)},
+        rim={"front": 0},
         mend=troll,
         green=False,
         gaps=True,
@@ -442,6 +429,7 @@ FOES = {
         cell=(340, 340, 330),
         charge=((5, 21), (1, 5), 146, 297),
         level={"side": (-1, 0, 0, -1, 0, -2)},
+        rim={"front": 1, "back": 1, "side": 1},
         mend=cursed_goblin,
         gaps=True,
     ),
@@ -459,6 +447,7 @@ FOES = {
         feet={"front": MOSS_FRONT, "back": (155, 359), "side": MOSS_SIDE},
         cell=(340, 320, 310),
         level={"back": (-5, -5, 0, 5, 5, 0), "side": (-2, 1, 1, 0, -2, 1)},
+        rim={"front": 0, "back": 0},
         mend=moss_golem,
         green=False,
         gaps=True,
@@ -486,6 +475,9 @@ def rows_of(key: str, foe: Foe, script, pack: dict) -> list[list[Pic]]:
         for way, (across, _, _) in WAYS.items()
     }
     foe.mend(ways)
+    for way, wide in foe.rim.items():
+        for i, pic in ways[way].items():
+            ways[way][i] = rimmed(pic, wide, OUTLINE, BAND)
     rows = []
     for way, (_, stand, steps) in WAYS.items():
         still = grounded(ways[way][stand])
