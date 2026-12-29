@@ -62,10 +62,12 @@ def inked(pic: Pic, least: int = 0, green: float = 0.1) -> Pic:
     return out
 
 
-def filled(pic: Pic) -> Pic:
+def filled(pic: Pic, gaps: bool = False) -> Pic:
     """`pic` with no px inside it part see-through, but on its rim: on the
     sheet's green one there is mixed with the green, and keyed back out it
-    keeps some, where `despill` clears the two px next to the empty alone."""
+    keeps some, where `despill` clears the two px next to the empty alone.
+    A gap in it is bridged where it is under 5 px wide, unless `gaps` are kept:
+    then only one that is as narrow all over goes."""
     solid = (pic[..., 3] > 0.5).astype(np.uint8)
     disc = np.ones((5, 5), np.uint8)
     deep = cv2.erode(cv2.morphologyEx(solid, cv2.MORPH_CLOSE, disc), disc) > 0
@@ -73,6 +75,12 @@ def filled(pic: Pic) -> Pic:
     a = out[deep, 3:]
     out[deep, :3] = out[deep, :3] * a + np.array(INK, np.float32) * (1 - a)
     out[deep, 3] = 1
+    if gaps:
+        clear = 1 - solid
+        _, labels = cv2.connectedComponents(clear, connectivity=4)
+        wide = labels[cv2.erode(clear, disc) > 0]
+        kept = (clear > 0) & np.isin(labels, np.unique(wide))
+        out[kept] = pic[kept]
     return out
 
 
@@ -86,15 +94,21 @@ def from_cell(cell: np.ndarray, feet: tuple[int, int]) -> Pic:
 
 
 def saved(
-    file: str, rows: Sequence[Sequence[Pic]], wide: int, high: int, feet: int
+    file: str,
+    rows: Sequence[Sequence[Pic]],
+    wide: int,
+    high: int,
+    feet: int,
+    gaps: bool = False,
 ) -> np.ndarray:
     """The sheet `file` of `rows` in cells `wide` x `high`, written: a picture's
-    column FEET[0] in the middle of its cell, its ground `feet` px under the top."""
+    column FEET[0] in the middle of its cell, its ground `feet` px under the top.
+    `gaps` as `filled` has it."""
     x, y = FEET[0] - wide // 2, FEET[1] - feet
     sheet = np.full((high * len(rows), wide * len(rows[0]), 3), GREEN, np.uint8)
     for r, row in enumerate(rows):
         for c, pic in enumerate(row):
-            pic = filled(pic)
+            pic = filled(pic, gaps)
             inside = pic[y : y + high, x : x + wide]
             if np.count_nonzero(pic[..., 3]) != np.count_nonzero(inside[..., 3]):
                 sys.exit(f"{file}: the picture {c + 1} of row {r + 1} leaves its cell")
@@ -117,10 +131,15 @@ def enlarged(sheet: np.ndarray, file: str, folder: Path) -> None:
 
 
 def write(
-    file: str, rows: Sequence[Sequence[Pic]], wide: int, high: int, feet: int
+    file: str,
+    rows: Sequence[Sequence[Pic]],
+    wide: int,
+    high: int,
+    feet: int,
+    gaps: bool = False,
 ) -> None:
     """`saved`, and `enlarged` into the folder a script of one sheet was given."""
-    sheet = saved(file, rows, wide, high, feet)
+    sheet = saved(file, rows, wide, high, feet, gaps)
     if len(sys.argv) > 1:
         enlarged(sheet, file, Path(sys.argv[1]))
 
