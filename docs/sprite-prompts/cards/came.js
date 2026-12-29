@@ -40,5 +40,13 @@
     "bat",
     "goldSlime",
     "salamander",
+    "cursedGoblin-way-front",
+    "cursedGoblin-way-back",
+    "fireImp-way-side",
+    "fireImp-way-front",
+    "fireImp-way-back",
+    "gildedImp-way-side",
+    "gildedImp-way-front",
+    "gildedImp-way-back",
   ]);
 })();
