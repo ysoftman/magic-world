@@ -85,6 +85,8 @@
     [FISHER]: "fisher-walk-ways.png",
     "salamander-map": "salamander-walk.png",
     "orc-map": "orc-walk.png",
+    "troll-map": "troll-king-walk.png",
+    "cursedGoblin-map": "cursed-goblin-walk.png",
   };
   const MADE = {
     "spider-map": SPIDER,
@@ -97,6 +99,8 @@
     "gildedImp-map": "scripts/gilded-imp-walk-sheet.py",
     "salamander-map": TWO_LEGS,
     "orc-map": TWO_LEGS,
+    "troll-map": TWO_LEGS,
+    "cursedGoblin-map": TWO_LEGS,
     "farmer-way-back": FARMER,
     "fisher-way-front": FISHER,
     "fisher-way-back": FISHER,
@@ -109,10 +113,8 @@
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
     "yeti-map": BY_WAY,
-    "troll-map": BY_WAY,
     "mossGolem-map": BY_WAY,
     "iceGolem-map": BY_WAY,
-    "cursedGoblin-map": BY_WAY,
     "elder-walk": BY_WAY,
     "shop-walk": BY_WAY,
     "guard-walk": BY_WAY,
