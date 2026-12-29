@@ -13,9 +13,13 @@
 // first sheet that came has that name, by the card where the script makes more
 // than one sheet. Such an id stays when the sheet is in the game.
 //
-// And the cards nothing makes and no one is to draw either (P.COVERED): a
-// card's id and why, as its note says it. Other cards ask for the same drawings,
-// or the game's do. The card stays, for its prompt.
+// And the cards with no sheet to show that no one is to draw either (P.COVERED):
+// a card's id and why, as its note says it. Other cards ask for the same
+// drawings, the game's do, or a script draws them and its sheet is not in
+// art-src/sheets yet. The card stays, for its prompt.
+//
+// P.WALKED: the townsfolk whose three ways a script has put together, and the
+// sheet it makes of them, as those ways' cards say (people-ways.js).
 (() => {
   window.SPRITE_PACK.CAME = new Set([
     "orc-way-side",
@@ -90,9 +94,14 @@
   const FARMER = "scripts/farmer-walk-sheet.py";
   const FISHER = "scripts/fisher-walk-sheet.py";
   const TWO_LEGS = "scripts/two-legs-walk-sheets.py";
+  const WALKED = {
+    farmer: "farmer-walk-ways.png",
+    fisher: "fisher-walk-ways.png",
+    traveler: "traveler-walk-ways.png",
+  };
   const NAMED = {
-    [FARMER]: "farmer-walk-ways.png",
-    [FISHER]: "fisher-walk-ways.png",
+    [FARMER]: WALKED.farmer,
+    [FISHER]: WALKED.fisher,
     "salamander-map": "salamander-walk.png",
     "orc-map": "orc-walk.png",
     "yeti-map": "yeti-walk.png",
@@ -127,6 +136,9 @@
   const BY_WAY = "앞·뒤·옆을 한 방향씩 받는 카드 셋이 대신합니다.";
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
+    // the generator would not draw it. To P.MADE once the sheet is made
+    "hunter-way-front":
+      "Gemini 가 거절해서 scripts/npc-walk-sheets.py 가 처음 시트(npc-hunter.png)의 서 있는 한 칸으로 여섯 걸음을 만듭니다. 옆을 받으면 앞·뒤와 함께 npc-hunter-walk.png 로 조립합니다.",
     "elder-walk": BY_WAY,
     "shop-walk": BY_WAY,
     "guard-walk": BY_WAY,
@@ -139,5 +151,5 @@
     fisher: BY_WAY,
     traveler: BY_WAY,
   };
-  Object.assign(window.SPRITE_PACK, { MADE, madeSheet, COVERED });
+  Object.assign(window.SPRITE_PACK, { MADE, madeSheet, COVERED, WALKED });
 })();

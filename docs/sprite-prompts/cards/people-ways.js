@@ -260,6 +260,7 @@
       const file = `${c.sides ? "" : "npc-"}${who}-walk-${way}.png`;
       const row = step ?? goes(c).toLowerCase();
       const came = P.CAME.has(id);
+      const whole = P.WALKED[who];
       // no one is to draw it: a script makes it (came.js, P.MADE)
       const made = P.MADE[id]
         ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다. `
@@ -272,7 +273,7 @@
         group: c.group ?? "마을 사람",
         ko: `${name} · 걷기 ${short}`,
         en: c.en,
-        note: `${made}${came ? `받은 시트(${file})입니다. 앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. ` : ""}걷기 시트의 ${long} 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않거나 앞모습 줄에 뒷모습이 섞여 왔는데, 몬스터는 한 방향씩 받으니 첫 장부터 맞게 왔습니다. 그림 1 은 ${design}이고, 그림 2 는 이 사람의 옷${c.held ? "과 든 물건" : ""}을 회색으로 입힌 인형의 이 방향 자세 안내입니다.${way === "side" ? ` ${goes(c) === "LEFT" ? "왼쪽만 받고 오른쪽" : "오른쪽만 받고 왼쪽"}은 게임이 뒤집습니다.` : ""} ${came || made ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: 1행과 2행이 서로 다른 발인지, ${look}, ${c.loose ? `${c.loose} 모양이` : "머리와 옷이"} 칸마다 같은지, 손이 공이 아니라 손가락이 있는 주먹이고 디자인대로 맨손이나 장갑인지${c.held ? ", 든 물건이 여덟 칸 모두 같은 손에 있고 길이가 같은지" : ""}, 키가 같은지, 배경이 ${COLOUR[c.bg][1]}으로 왔는지 봅니다.`,
+        note: `${made}${came ? `받은 시트(${file})입니다. ${whole ? `앞·뒤·옆을 ${whole} 로 조립했고 게임에는 아직 넣지 않았습니다. ` : "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. "}` : ""}걷기 시트의 ${long} 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않거나 앞모습 줄에 뒷모습이 섞여 왔는데, 몬스터는 한 방향씩 받으니 첫 장부터 맞게 왔습니다. 그림 1 은 ${design}이고, 그림 2 는 이 사람의 옷${c.held ? "과 든 물건" : ""}을 회색으로 입힌 인형의 이 방향 자세 안내입니다.${way === "side" ? ` ${goes(c) === "LEFT" ? "왼쪽만 받고 오른쪽" : "오른쪽만 받고 왼쪽"}은 게임이 뒤집습니다.` : ""} ${came || made ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: 1행과 2행이 서로 다른 발인지, ${look}, ${c.loose ? `${c.loose} 모양이` : "머리와 옷이"} 칸마다 같은지, 손이 공이 아니라 손가락이 있는 주먹이고 디자인대로 맨손이나 장갑인지${c.held ? ", 든 물건이 여덟 칸 모두 같은 손에 있고 길이가 같은지" : ""}, 키가 같은지, 배경이 ${COLOUR[c.bg][1]}으로 왔는지 봅니다.`,
         ref: c.sides ? `${REFS}way-${who}-${way}-design.png` : c.ref,
         refLabel: c.sides
           ? `지금 시트의 ${long}(디자인 기준)`
