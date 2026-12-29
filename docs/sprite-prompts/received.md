@@ -5,7 +5,8 @@
 
 받은 그림(`art-src/sheets/`)은 고치지 않는다. 고친 시트는 조립 스크립트가 따로 만든다(`scripts/wolf-walk-sheet.py` 의 `MENDS` 처럼
 같은 시트의 다른 칸에서 같은 부위를 가져온다). 아래의 고칠 방법은 그림을 보고 정한 것이고, 사본에 붙여 본 것에는 “(붙여 봄)” 이라고
-적었다.
+적었다. 조립 스크립트가 있는 시트는 스크립트 이름과 게임에 넣을 때 할 일, 남은 흠만 적는다.
+세 방향으로 받은 몬스터 아홉 종은 모두 조립했다.
 
 ## 칸 번호
 
@@ -87,7 +88,8 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
 - 앞·뒤의 그림은 지금 맵 그림보다 곧게 서 있다. 키만 맞추지 말고 머리 크기도 견준다.
 - SALAMANDER 앞은 두 배율이 크게 다르다: 지금 맵의 앞 그림은 비스듬히 엎드린 몸이고 새 그림은 정면이다. 넓이에 맞춘 0.21 이면 키가 62px 라
   `!` 에 닿아, 세 방향의 머리가 같은 크기로 보이는 1/6·2/11·5/16 으로 묶는다.
-- 조립한 종의 배율은 “걷기” 의 그 항목에 있다: FIRE IMP, GILDED IMP, SALAMANDER, ORC, YETI, TROLL KING, MOSS GOLEM, CURSED GOBLIN.
+- 조립한 종의 배율은 “걷기” 의 그 항목에 있다: FIRE IMP, GILDED IMP, SALAMANDER, ORC, YETI, TROLL KING, MOSS GOLEM,
+  GLACIER GOLEM, CURSED GOBLIN.
 - 맵 한 장으로 받은 아홉 종은 세 방향이 같은 배율로 그려져 방향마다 배율을 나눌 까닭이 없다: FLAME DRAKE 4/9(키 101·106·97), 나머지
   여덟은 “걷기” 의 표다. WASP 옆의 키 배율이 낮은 것은 지금 맵 그림의 날개가 낮아서다.
 - FARMER 는 앞·옆을 7/36(맵 59·58px)으로, 처음 시트에서 만드는 뒤를 2/7(56px)로 묶는다. TRAVELER 는 세 방향 모두 7/36(59px), FISHER 는
@@ -97,18 +99,6 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
 
 ## 걷기
 
-- **GLACIER GOLEM 앞** `glacier-golem-walk-front.png`: 여섯 걸음과 4번을 쓴다. 1·2·5·6번은 팔의 수정이 뿔처럼 튀어나와 3·7번의 팔로
-  바꾼다. 3·7번은 든 발의 밑이 빈 통으로 보여 4번의 발로 바꾼다. 여덟 칸 모두 주먹이 세로줄 셋을 그은 공이라 줄을 지운다. 8번은
-  별(오른쪽 허벅지)을 4번으로 메운다.
-- **GLACIER GOLEM 옆** `glacier-golem-walk-side.png`: 여섯 걸음과 4번, 5번, 9번(눈빛이 꺼짐)을 쓴다. 4·9·10번을 뺀
-  칸의 주먹이 안내 인형의 공이라 4번의 바위 주먹으로 바꾼다. 10번은 별(다리 사이)이라 뺀다. 자세 안내에서 온 문제 셋도 고친다:
-  - 2번의 가까운 주먹이 1·3번보다 앞에 나와, 걸으면 한 칸만 튄다. 3번의 팔로 바꾼다.
-  - 6·7번은 앞에 디딘 먼 다리가 가까운 다리처럼 밝아 1·2번과 같은 발로 읽힌다. 어둡게 칠하고, 뒤로 뻗은 가까운 다리는 어두우니 밝게 칠한다.
-  - 1·2·6·7번의 뒤로 뻗은 발이 얇은 판이다. 3·4번의 발을 돌려 붙인다.
-- **GLACIER GOLEM 뒤** `glacier-golem-walk-back.png`: 여섯 걸음과 4번을 쓴다. 여섯 걸음 모두 든 발이 밑이 벌어진 종 모양이다: 벌어진 아래쪽을
-  지우고 4번의 같은 쪽 발을 종의 윗선에 맞춰 붙인다. 발은 1·5번 74x62px, 2·6번 70x60px, 3·7번 64x56px 로 늘린다(붙여 봄). 지울 때 곁의
-  디딘 발이 깎이면 4번의 발로 메운다. 1·2번의 오른팔과 5·6번의 왼팔은 수정이 뿔처럼 튀어나와 3·7번의 팔로 바꾼다. 8번은 별(오른쪽
-  허벅지)을 4번으로 메운다.
 - **맵 한 장으로 받은 여덟 종** `<지금 이름>-walk-1.png`: GOLDEN SLIME, MAGMA SLIME, KING SLIME, WASP, SILVER WASP, FROST MOTH, AURORA MOTH,
   NIGHT WISP. `scripts/map-walk-sheets.py`(`--only 키`)가 `<지금 이름>-walk.png`(4x4, 패커의 `MAP_OF_FOUR`)를 만든다. 넷째 걸음은 서 있는
   칸이고 `alert` 는 처음 전투 시트의 `charge` 다. 어느 칸의 무엇을 고치는지와 별을 메우는 법은 그 파일에 있다. 게임에 넣을 때:
@@ -164,13 +154,14 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
   - 남은 흠: 옆의 뒤로 뻗은 발이 얇은 판이고, 옆 6번의 가까운 주먹에 외곽선이 한 겹 더 있고, 주먹이 안내 인형의 공이다. 맵에서는 1~2px 라 눈에
     띄지 않는다. 옆 9번은 코와 송곳니가 없는 다른 얼굴이라 눈 감기로 쓰지 못한다.
   - `src/monsterSteps.ts` 에서 GILDED IMP 의 줄을 지운다.
-- **세 방향으로 받은 SALAMANDER, ORC, YETI, TROLL KING, MOSS GOLEM, CURSED GOBLIN** `<지금 이름>-walk-front.png`·`-back.png`·`-side.png`:
-  `scripts/two-legs-walk-sheets.py`(`--only 키`)가 셋으로 `<지금 이름>-walk.png`(8x3, 패커의 `MAP_BY_WAY`)를 만든다. 어느 칸의 무엇을
-  고치는지는 그 파일의 종별 함수에 있다. 게임에 넣을 때:
+- **세 방향으로 받은 SALAMANDER, ORC, YETI, TROLL KING, MOSS GOLEM, GLACIER GOLEM, CURSED GOBLIN**
+  `<지금 이름>-walk-front.png`·`-back.png`·`-side.png`: `scripts/two-legs-walk-sheets.py`(`--only 키`)가,
+  GLACIER GOLEM 은 `scripts/glacier-golem-walk-sheet.py` 가 셋으로 `<지금 이름>-walk.png`(8x3, 패커의 `MAP_BY_WAY`)를 만든다.
+  어느 칸의 무엇을 고치는지는 그 파일에 있다. 게임에 넣을 때:
   - 패커의 `MAPS` 에 종마다 `cols`·`across` 8, `rows` 3, `names` `MAP_BY_WAY` 와 아래 값으로 한 줄을 넣는다. `scale` 은 앞이고 뒤
     (`MAP_BY_WAY[8:16]`)·옆(`[16:23]`)·`alert` 는 `scales` 다. `at` 은
-    `{name: (340 * (i % 8) + 170, 320 * (i // 8) + 310) for i, name in enumerate(MAP_BY_WAY)}` 다. CURSED GOBLIN 만 행이 340px 간격이고 발 줄이
-    330 이라 둘째 값이 `340 * (i // 8) + 330` 이다.
+    `{name: (340 * (i % 8) + 170, 320 * (i // 8) + 310) for i, name in enumerate(MAP_BY_WAY)}` 다. 둘은 칸이 다르다: CURSED GOBLIN 은
+    `(340 * (i % 8) + 170, 340 * (i // 8) + 330)`, GLACIER GOLEM 은 `(320 * (i % 8) + 160, 300 * (i // 8) + 290)` 이다.
 
     | 키           | 앞   | 뒤   | 옆   | `alert` | `step` | `feet` | 칸(지금)          | 맵 키 앞·뒤·옆(지금)      |
     | ------------ | ---- | ---- | ---- | ------- | ------ | ------ | ----------------- | ------------------------- |
@@ -179,15 +170,16 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
     | yeti         | 5/24 | 5/24 | 5/18 | 5/23    | 10     | 30     | 70x80 (70x80)     | 63·62·62 (61·62·63)       |
     | troll        | 2/5  | 5/13 | 5/9  | 5/9     | 10     | 50     | 130x140 (150x140) | 110·112·109 (112·112·109) |
     | mossGolem    | 5/13 | 2/5  | 5/9  | 5/9     | 10     | 50     | 140x120 (130x120) | 104·104·102 (102·107·104) |
+    | iceGolem     | 5/13 | 5/13 | 1/2  | 1/2     | 10     | 50     | 120x120 (120x120) | 106·106·99 (104·106·105)  |
     | cursedGoblin | 5/28 | 5/28 | 5/21 | 1/5     | 10     | 30     | 70x80 (70x80)     | 52·52·52 (51·53·53)       |
 
   - `step` 을 빼면 SALAMANDER 와 TROLL KING 은 칸이 시트 px 정수가 아니라고 멈춘다.
-  - `src/monsterSteps.ts` 에서 여섯 종의 줄을 지운다.
-  - `alert` 는 SALAMANDER, YETI, CURSED GOBLIN 이 처음 전투 시트의 `charge` 이고 ORC, TROLL KING, MOSS GOLEM 이 옆 시트의 5번이다. 앞의
-    셋은 옆이나 `alert` 의 배율을 바꾸면 스크립트의 `charge` 두 배율도 바꾸고 다시 돌린다. 보스와 거인은 알아채지 않아 `alert` 가 게임에 나오지
-    않는다.
-  - **외곽선을 고치는 중이다**: SALAMANDER 와 CURSED GOBLIN 의 세 방향, ORC 와 TROLL KING 의 앞, MOSS GOLEM 의 뒤. 받은 외곽선이 얇거나
-    옅어 어두운 바닥에 묻힌다. 새 시트가 오면 외곽 링 소실을 다시 재서 적는다.
+  - `src/monsterSteps.ts` 에서 일곱 종의 줄을 지운다.
+  - `alert` 는 SALAMANDER, YETI, CURSED GOBLIN 이 처음 전투 시트의 `charge` 이고 ORC, TROLL KING, MOSS GOLEM,
+    GLACIER GOLEM 이 옆 시트의 5번이다. 앞의 셋은 옆이나 `alert` 의 배율을 바꾸면 스크립트의 `charge` 두 배율도 바꾸고 다시 돌린다.
+    보스와 거인은 알아채지 않아 `alert` 가 게임에 나오지 않는다.
+  - **외곽선을 고치는 중이다**: SALAMANDER 와 CURSED GOBLIN 의 세 방향, ORC 와 TROLL KING 의 앞, MOSS GOLEM 의 뒤,
+    GLACIER GOLEM 의 세 방향. 받은 외곽선이 얇거나 옅어 어두운 바닥에 묻힌다. 새 시트가 오면 외곽 링 소실을 다시 재서 적는다.
   - SALAMANDER: 앞의 폭이 70px 에서 44px 로 준다(지금 앞 그림은 비스듬히 엎드린 몸이다).
     - 남은 흠: 옆 1번은 배 밑의 먼 쪽 두 발이 납작한 조각이다. 옆 9번(눈 감기)은 쓰지 않았지만 그대로 쓸 수 있다.
   - ORC: 발 줄이 칸 가운데에서 27px 아래로 지금보다 1px 낮다. 전투 시트의 `charge` 는 치켜든 곤봉이 45px 위까지 올라 `!`(잉크가
@@ -201,6 +193,9 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
     - 남은 흠: 옆의 뒤로 뻗은 발이 얇은 판이다. 맵에서는 차이가 보이지 않아 그대로 뒀다. 옆 9번(눈 감기)은 쓰지 않았지만 그대로 쓸 수 있다.
   - MOSS GOLEM: 옆의 폭이 98px 에서 113px 로 는다. 받은 바탕은 파랑이다.
     - 남은 흠: 옆의 뒤로 뻗은 발이 얇은 판이다. 옆 9번은 눈을 감지 않아(4번과 같은 그림) 눈 감기로 쓰지 못한다.
+  - GLACIER GOLEM: 설원에서는 외곽선이 묻히지 않는다(눈밭·몬스터 구역·길 모두 낮·밤 0%). 심연 바닥에서 묻힌다. 옆은 키가 지금보다 6px
+    낮지만 넓이는 1.13배다. 키에 맞춰 더 키우면 옆으로 돌 때 몸이 불어나 보인다. 옆의 폭은 87px 에서 101px 로 는다.
+    - 남은 흠: 옆의 뒤로 뻗은 발이 얇은 판이다. 옆 9번(눈빛이 꺼짐)은 쓰지 않았지만 그대로 쓸 수 있다.
   - CURSED GOBLIN 의 남은 흠: 앞·옆에 있는 발목 띠가 뒤에는 없다(지금 게임의 뒷그림에도 없다). 옆의 가까운 주먹은 엄지가 둥근 원판인데 이
     시트에는 바꿀 손이 없다. 옆 5번은 입이 뼈다귀처럼 보이고 9번은 다른 얼굴이라 둘 다 쓰지 못한다: 눈 감기가 필요하면 옆 4번에 눈꺼풀을 그린다.
 - **FARMER** `farmer-walk-front.png`(앞)·`farmer-walk-side.png`(옆): `scripts/farmer-walk-sheet.py` 가 이 둘과 처음 시트
