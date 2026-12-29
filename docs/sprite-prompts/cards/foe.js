@@ -564,11 +564,14 @@
     P.CAME.has(id)
       ? `받은 시트(art-src/sheets/${file})가 있고 게임에는 아직 넣지 않았습니다.`
       : `받은 그림은 art-src/sheets/${file} 로 저장합니다.${also}`;
-  // or that no one is to draw it: a script makes it (came.js, P.MADE)
-  const madeKo = (id) =>
-    P.MADE[id]
-      ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다.`
+  // or that no one is to draw it: a script makes it (came.js, P.MADE), a map of
+  // the foe's ways where they came
+  const madeKo = (id) => {
+    const ways = P.CAME.has(id.replace(/-map$/, "-way-front"));
+    return P.MADE[id]
+      ? `뽑지 않습니다. ${P.MADE[id]} 가 ${ways ? "한 방향씩 받은 시트 셋으로" : "지금 그림으로"} ${P.madeSheet(id)} 를 만듭니다.`
       : "";
+  };
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
     const id = which === "map" ? `${c.id}-map` : c.id;
@@ -626,7 +629,8 @@
   // Its IMAGE 1 is the battle sheet that came of the card before it);
   // `stiff`: its wings have no joint to fold at; `done`: its sheets of these
   // layouts already in the game, `inGame`: one of another layout there;
-  // `came`: a sheet's name as it came, if not the plain one (cameAs).
+  // `came`: a sheet's name as it came, if not the plain one (cameAs), a way's
+  // by `front`, `back` or `side`.
   function foeCards(c) {
     const gait = GAITS[c.body];
     const k = c.battle ?? BATTLE;
@@ -710,11 +714,11 @@
     const ways = Object.entries(P.WAYS.includes(c.id) ? WAY_KO : {}).map(
       ([way, ko]) => {
         const id = `${c.id}-way-${way}`;
-        const file = fileName(newSheet(c, "map")).replace(
-          /\.png$/,
-          `-${way}.png`,
-        );
+        const file =
+          c.came?.[way] ??
+          fileName(newSheet(c, "map")).replace(/\.png$/, `-${way}.png`);
         const inMap = !!c.done?.map;
+        const whole = P.MADE[`${c.id}-map`] && P.madeSheet(`${c.id}-map`);
         const made = madeKo(id);
         const used = inMap && !made;
         const came = used || P.CAME.has(id);
@@ -723,7 +727,7 @@
           group: c.group,
           ko: `${c.ko} · 맵 걸음 ${ko}`,
           en: c.en,
-          note: `${made && `${made} `}${came ? `받은 시트(${file})입니다. ${used ? "조립해 맵에 넣었습니다. " : "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. "}` : ""}맵 이동 시트의 ${ko}모습 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않는 일이 잦은데, 한 방향씩은 첫 장부터 맞게 왔습니다. 그림 1 은 ${way === "front" ? "크게 뽑은 옆모습과 뒷모습(받은 앞모습이 없어 돌려 그리게 합니다)" : `크게 뽑은 ${ko}모습`}이고, 그림 2 는 그 방향의 자세 안내입니다. ${came || made ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: ${P.wayCheckKo(c)}, 눈${c.seen.front.includes("club") ? "과 무기 든 손" : ""}이 칸마다 같은지, 머리와 몸의 크기가 같은지 봅니다.`,
+          note: `${made && `${made} `}${came ? `받은 시트(${file})입니다. ${used ? "조립해 맵에 넣었습니다. " : whole ? `앞·뒤·옆을 ${whole} 로 조립했고 게임에는 아직 넣지 않았습니다. ` : "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. "}` : ""}맵 이동 시트의 ${ko}모습 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않는 일이 잦은데, 한 방향씩은 첫 장부터 맞게 왔습니다. 그림 1 은 ${way === "front" ? "크게 뽑은 옆모습과 뒷모습(받은 앞모습이 없어 돌려 그리게 합니다)" : `크게 뽑은 ${ko}모습`}이고, 그림 2 는 그 방향의 자세 안내입니다. ${came || made ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: ${P.wayCheckKo(c)}, 눈${c.seen.front.includes("club") ? "과 무기 든 손" : ""}이 칸마다 같은지, 머리와 몸의 크기가 같은지 봅니다.`,
           file,
           ref: `${REFS}foe-${c.id}${way === "front" ? "" : `-${way}`}.png`,
           refLabel:
@@ -806,13 +810,14 @@
   // A variant is its kind's body and sizes in its own colours, which only its
   // `look` names. Its battle poses came otherwise than its kind's, so its `fill`
   // is its own, and its map's guide is of its own build, as every foe's is, and
-  // as tall as its kind's, so it waits for no sheet. The sheets its kind has in
-  // the game are not its own.
+  // as tall as its kind's, so it waits for no sheet. The sheets its kind has, in
+  // the game or come, are not its own.
   const recoloured = (kind, c) => ({
     ...kind,
     ...VARIANT,
     done: undefined,
     inGame: undefined,
+    came: undefined,
     kin: kind.id,
     ...c,
   });

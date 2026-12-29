@@ -7,10 +7,10 @@
 // in the game: its card says so itself then (`done` in its unit's file).
 //
 // And the cards no one is to draw (P.MADE): a script puts that sheet together
-// from the pictures the game has. A card's id and its script, which names its
-// sheet as itself without "-sheet" (P.madeSheet), or as NAMED has it where the
-// first sheet that came has that name. Such an id stays when the sheet is in the
-// game.
+// from the pictures the game has, or from the ways of a foe that came (its
+// `-map` card). A card's id and its script, which names its sheet as itself
+// without "-sheet" (P.madeSheet), or as NAMED has it where the first sheet that
+// came has that name. Such an id stays when the sheet is in the game.
 //
 // And the cards nothing makes and no one is to draw either (P.COVERED): a
 // card's id and why, as its note says it. Other cards ask for the same drawings,
@@ -88,6 +88,8 @@
     "spider-way-back": SPIDER,
     // its side came (spider-walk-side.png), with no step of use in it
     "spider-way-side": SPIDER,
+    // of its three ways, each in P.CAME
+    "fireImp-map": "scripts/fire-imp-walk-sheet.py",
     "farmer-way-back": FARMER,
     "fisher-way-front": FISHER,
     "fisher-way-back": FISHER,
@@ -104,7 +106,6 @@
     "iceGolem-map": BY_WAY,
     "salamander-map": BY_WAY,
     "cursedGoblin-map": BY_WAY,
-    "fireImp-map": BY_WAY,
     "gildedImp-map": BY_WAY,
     "elder-walk": BY_WAY,
     "shop-walk": BY_WAY,

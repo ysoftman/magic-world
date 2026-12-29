@@ -647,6 +647,11 @@
       ko: "파이어 임프 (화산)",
       en: "FIRE IMP",
       have: LIKE.imp.src,
+      // its first two came bald
+      came: {
+        front: "fire-imp-walk-front-2.png",
+        back: "fire-imp-walk-back-2.png",
+      },
       h: LIKE.imp.h,
       battle: FIRE_IMP_BATTLE,
       bg: "#00FF00",
