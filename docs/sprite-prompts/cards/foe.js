@@ -568,20 +568,28 @@
     P.CAME.has(id)
       ? `받은 시트(art-src/sheets/${file})가 있고 게임에는 아직 넣지 않았습니다.`
       : `받은 그림은 art-src/sheets/${file} 로 저장합니다.${also}`;
+  // or that no one is to draw it: a script makes it (came.js, P.MADE)
+  const madeKo = (id) =>
+    P.MADE[id]
+      ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다.`
+      : "";
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
+    const id = which === "map" ? `${c.id}-map` : c.id;
+    const made = madeKo(id);
     return [
-      c.done?.[which]
+      made,
+      c.done?.[which] && !made
         ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
         : "",
       which === "map" && FIRST.includes(c.id)
         ? "먼저 뽑아 볼 한 장입니다. 나머지는 이 결과를 보고 뽑습니다."
         : "",
       what,
-      c.done?.[which]
+      c.done?.[which] || made
         ? ""
         : keepAs(
-            which === "map" ? `${c.id}-map` : c.id,
+            id,
             cameAs(c, which),
             ` 지금 게임이 쓰는 ${fileName(inGame(c, which))} 는 덮어쓰지 않습니다.`,
           ),
@@ -713,14 +721,16 @@
           /\.png$/,
           `-${way}.png`,
         );
-        const used = !!c.done?.map;
+        const inMap = !!c.done?.map;
+        const made = madeKo(id);
+        const used = inMap && !made;
         const came = used || P.CAME.has(id);
         return {
           id,
           group: c.group,
           ko: `${c.ko} · 맵 걸음 ${ko}`,
           en: c.en,
-          note: `${came ? `받은 시트(${file})입니다. ${used ? "조립해 맵에 넣었습니다. " : "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. "}` : ""}맵 이동 시트의 ${ko}모습 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않는 일이 잦은데, 한 방향씩은 첫 장부터 맞게 왔습니다. 그림 1 은 ${way === "front" ? "크게 뽑은 옆모습과 뒷모습(받은 앞모습이 없어 돌려 그리게 합니다)" : `크게 뽑은 ${ko}모습`}이고, 그림 2 는 그 방향의 자세 안내입니다. ${came ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: ${P.wayCheckKo(c)}, 눈${c.seen.front.includes("club") ? "과 무기 든 손" : ""}이 칸마다 같은지, 머리와 몸의 크기가 같은지 봅니다.`,
+          note: `${made && `${made} `}${came ? `받은 시트(${file})입니다. ${used ? "조립해 맵에 넣었습니다. " : "앞·뒤·옆이 다 모이면 한 장으로 조립해 맵에 넣습니다. "}` : ""}맵 이동 시트의 ${ko}모습 한 방향만 큰 칸에 받는 카드입니다. 7x4 한 장으로 받으면 다리가 번갈지 않는 일이 잦은데, 한 방향씩은 첫 장부터 맞게 왔습니다. 그림 1 은 ${way === "front" ? "크게 뽑은 옆모습과 뒷모습(받은 앞모습이 없어 돌려 그리게 합니다)" : `크게 뽑은 ${ko}모습`}이고, 그림 2 는 그 방향의 자세 안내입니다. ${came || made ? "" : `받은 그림은 art-src/sheets/${file} 로 저장합니다. `}받으면 볼 것: ${P.wayCheckKo(c)}, 눈${c.seen.front.includes("club") ? "과 무기 든 손" : ""}이 칸마다 같은지, 머리와 몸의 크기가 같은지 봅니다.`,
           file,
           ref: `${REFS}foe-${c.id}${way === "front" ? "" : `-${way}`}.png`,
           refLabel:
@@ -729,7 +739,7 @@
               : `크게 뽑은 ${ko}모습(디자인 기준)`,
           style: `${REFS}way-${c.id}-${way}.png`,
           styleLabel: "이 방향의 자세 안내",
-          have: used && SHEETS + file,
+          have: inMap && SHEETS + file,
           haveLabel: "받은 시트(첨부하지 않음)",
           frames: P.wayFrames(way),
           smeta: {

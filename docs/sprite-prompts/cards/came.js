@@ -5,6 +5,11 @@
 //
 // An id is added in the commit that keeps its sheet, and goes when the sheet is
 // in the game: its card says so itself then (`done` in its unit's file).
+//
+// And the cards no one is to draw (P.MADE): a script puts that sheet together
+// from the pictures the game has. A card's id and its script, which names its
+// sheet as itself without "-sheet" (P.madeSheet). Such an id stays when the
+// sheet is in the game.
 (() => {
   window.SPRITE_PACK.CAME = new Set([
     "orc-way-side",
@@ -53,6 +58,16 @@
     "guard-way-front",
     "flameDrake-map",
     "wasp-map",
-    "spider-way-side",
   ]);
+  const SPIDER = "scripts/spider-walk-sheet.py";
+  const MADE = {
+    "spider-map": SPIDER,
+    "spider-way-front": SPIDER,
+    "spider-way-back": SPIDER,
+    // its side came (spider-walk-side.png), with no step of use in it
+    "spider-way-side": SPIDER,
+  };
+  const madeSheet = (id) =>
+    MADE[id].replace(/^scripts\/(.+)-sheet\.py$/, "$1.png");
+  Object.assign(window.SPRITE_PACK, { MADE, madeSheet });
 })();

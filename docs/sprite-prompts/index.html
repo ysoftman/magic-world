@@ -644,7 +644,8 @@
             시트와 다시 뽑는 명령만 있고, 붙일 그림과 프롬프트는 없습니다.
             지금은 모든 종이 그렇습니다. ‘맵 한 방향’ 카드는 맵 걸음을
             앞·뒤·옆으로 나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에
-            모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다.
+            모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다. 필터
+            ‘만든 것’은 스크립트가 지금 그림으로 만들어 뽑지 않는 시트입니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -975,7 +976,7 @@
         // apart from the one its first sheet had, and is dropped with `redo`.
         const doneKey = (c) => (c.redo ? `${c.id}:redo` : c.id);
         for (const c of cards) if (!c.redo) done.delete(`${c.id}:redo`);
-        // a received sheet counts as done
+        // a received sheet counts as done, and so does one a script makes
         const isDone = (c) => (!!c.have && !c.redo) || done.has(doneKey(c));
         // the filters, each with the cards it shows
         const groups = new Map([
@@ -987,7 +988,8 @@
           ...(cards.some((c) => c.redo)
             ? [["다시 뽑을 것", (c) => !!c.redo]]
             : []),
-          ["받은 것", (c) => !!c.have && !c.redo],
+          ["받은 것", (c) => !!c.have && !c.redo && !c.made],
+          ...(cards.some((c) => c.made) ? [["만든 것", (c) => !!c.made]] : []),
           ["전투 빈칸", (c) => c.id.endsWith("-between")],
           ["맵 한 방향", (c) => c.id.includes("-way-")],
           ["남은 것", (c) => !isDone(c)],
@@ -1089,9 +1091,12 @@
           const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
           if (c.redo)
             return `<span class="again"><span class="got">다시 뽑을 시트</span>${box}</span>`;
-          // `waits`: received, and not in the game yet
+          // `waits`: received or made (`made`), and not in the game yet
+          const got = c.made
+            ? ["만들었음 · 게임에는 아직", "만들어서 쓰는 중"]
+            : ["받음 · 게임에는 아직", "받아서 쓰는 중"];
           return c.have
-            ? `<span class="got">${c.waits ? "받음 · 게임에는 아직" : "받아서 쓰는 중"}</span>`
+            ? `<span class="got">${got[c.waits ? 0 : 1]}</span>`
             : box;
         };
 
