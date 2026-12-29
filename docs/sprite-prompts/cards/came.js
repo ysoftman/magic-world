@@ -25,5 +25,12 @@
     "mossGolem-way-side",
     "iceGolem-way-front",
     "iceGolem-way-side",
+    "king",
+    "cursedGoblin",
+    "guard-way-back",
+    "cursedGoblin-way-side",
+    "iceGolem-way-back",
+    "salamander-way-front",
+    "salamander-way-back",
   ]);
 })();
