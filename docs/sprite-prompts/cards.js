@@ -25,12 +25,13 @@ window.SPRITE_CARDS = (() => {
   // says why (`covered`), and no longer where to keep the sheet.
   const KEEP =
     /받은 그림은 \S+ 로 저장합니다\. (?:(?:지금 게임이 쓰는 )?\S+(?: 와 \S+)? 는 덮어쓰지 않습니다\. )?/;
-  // A made card whose unit's file does not say so in its note: an NPC's
-  // standing sheet (npcs.js).
+  // A made card whose unit's file does not say so in its note: an NPC's standing
+  // sheet and its walk (npcs.js), whose own note begins with why it was asked for.
+  const ASKED = /^지금은 걷는 그림이 없어 새로 뽑는 시트입니다\. /;
   const madeNote = (c) =>
     c.note.startsWith("뽑지 않습니다.")
       ? c.note
-      : `뽑지 않습니다. ${P.MADE[c.id]} 가 처음 시트와 받은 칸으로 ${P.madeSheet(c.id)} 를 만듭니다. 4행의 옆 다섯 칸은 아직 비어 있습니다. ${c.note.replace(KEEP, "")}`;
+      : `뽑지 않습니다. ${P.MADE[c.id]} 가 받은 그림으로 ${P.madeSheet(c.id)} 를 만듭니다. ${c.note.replace(KEEP, "").replace(ASKED, "")}`;
   const kept = (c) => {
     const waits = !!c.redo || !c.have;
     if (P.MADE[c.id])

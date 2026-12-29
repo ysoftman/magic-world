@@ -7,17 +7,17 @@
 // in the game: its card says so itself then (`done` in its unit's file).
 //
 // And the cards no one is to draw (P.MADE): a script puts that sheet together
-// from the pictures the game has, or from the ways of a foe that came (its
-// `-map` card), or an NPC's standing sheet from its first and the cells that
-// came to fill it out. A card's id and its script, which names its sheet as itself
-// without "-sheet" (P.madeSheet), or as NAMED has it: by the script where the
-// first sheet that came has that name, by the card where the script makes more
-// than one sheet. Such an id stays when the sheet is in the game.
+// from the pictures the game has, or from the ways of a foe or an NPC that came
+// (its `-map` or `-walk` card), or an NPC's standing sheet from its first and the
+// cells that came to fill it out. A card's id and its script, which names its
+// sheet as itself without "-sheet" (P.madeSheet), or as NAMED has it: by the
+// script where the first sheet that came has that name, by the card where the
+// script makes more than one sheet. Such an id stays when the sheet is in the
+// game. P.REFUSED: why one of a way was not drawn, as its note says it.
 //
 // And the cards with no sheet to show that no one is to draw either (P.COVERED):
 // a card's id and why, as its note says it. Other cards ask for the same
-// drawings, the game's do, or a script draws them and its sheet is not in
-// art-src/sheets yet. The card stays, for its prompt.
+// drawings, or the game's do. The card stays, for its prompt.
 //
 // P.WALKED: the townsfolk whose three ways a script has put together, and the
 // sheet it makes of them, as those ways' cards say (people-ways.js).
@@ -105,7 +105,8 @@
   const FARMER = "scripts/farmer-walk-sheet.py";
   const FISHER = "scripts/fisher-walk-sheet.py";
   const TWO_LEGS = "scripts/two-legs-walk-sheets.py";
-  // the NPCs who stand, whose sheet lacks the five from the side
+  const NPC_WALKS = "scripts/npc-walk-sheets.py";
+  // the NPCs who stand
   const STANDS = [
     "elder",
     "shop",
@@ -116,11 +117,14 @@
     "blacksmith",
     "peddler",
   ];
-  const each = (of) => Object.fromEntries(STANDS.map((id) => [id, of(id)]));
+  // by the ids of a card of each: the standing sheet's, or `kind` after it
+  const each = (of, kind = "") =>
+    Object.fromEntries(STANDS.map((id) => [id + kind, of(id)]));
   const WALKED = {
     farmer: "farmer-walk-ways.png",
     fisher: "fisher-walk-ways.png",
     traveler: "traveler-walk-ways.png",
+    ...each((id) => `npc-${id}-walk.png`),
   };
   const NAMED = {
     [FARMER]: WALKED.farmer,
@@ -132,6 +136,9 @@
     "mossGolem-map": "moss-golem-walk.png",
     "cursedGoblin-map": "cursed-goblin-walk.png",
     ...each((id) => `npc-${id}-motion.png`),
+    ...each((id) => WALKED[id], "-walk"),
+    "hunter-way-front": WALKED.hunter,
+    "hunter-way-side": WALKED.hunter,
   };
   const MADE = {
     "spider-map": SPIDER,
@@ -153,6 +160,16 @@
     "fisher-way-front": FISHER,
     "fisher-way-back": FISHER,
     ...each(() => "scripts/npc-stand-sheets.py"),
+    // each of its three ways, which are in P.CAME
+    ...each(() => NPC_WALKS, "-walk"),
+    // but for these two (REFUSED), out of his first sheet
+    "hunter-way-front": NPC_WALKS,
+    "hunter-way-side": NPC_WALKS,
+  };
+  const REFUSED = {
+    "hunter-way-front": "Gemini 가 거절해서 다시 보내지 않습니다.",
+    "hunter-way-side":
+      "Gemini 가 거절해서 다시 보내지 않습니다. 옆얼굴 그림이 없어, 앞으로 선 몸에 왼쪽으로 걷는 다리만 단 대역입니다.",
   };
   const madeSheet = (id) =>
     NAMED[id] ??
@@ -161,22 +178,15 @@
   const BY_WAY = "앞·뒤·옆을 한 방향씩 받는 카드 셋이 대신합니다.";
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
-    // the generator would not draw these two. To P.MADE once the sheet is made
-    "hunter-way-front":
-      "Gemini 가 거절해서 scripts/npc-walk-sheets.py 가 처음 시트(npc-hunter.png)의 서 있는 한 칸으로 여섯 걸음을 만듭니다. 아직 시트로 내지는 않았습니다.",
-    "hunter-way-side":
-      "Gemini 가 앞모습과 같은 까닭으로 거절해서 다시 보내지 않습니다. 옆모습은 아직 없습니다.",
-    "elder-walk": BY_WAY,
-    "shop-walk": BY_WAY,
-    "guard-walk": BY_WAY,
-    "hunter-walk": BY_WAY,
-    "gambler-walk": BY_WAY,
-    "arena-walk": BY_WAY,
-    "blacksmith-walk": BY_WAY,
-    "peddler-walk": BY_WAY,
     farmer: BY_WAY,
     fisher: BY_WAY,
     traveler: BY_WAY,
   };
-  Object.assign(window.SPRITE_PACK, { MADE, madeSheet, COVERED, WALKED });
+  Object.assign(window.SPRITE_PACK, {
+    MADE,
+    madeSheet,
+    REFUSED,
+    COVERED,
+    WALKED,
+  });
 })();

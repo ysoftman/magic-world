@@ -263,7 +263,7 @@
       const whole = P.WALKED[who];
       // no one is to draw it: a script makes it (came.js, P.MADE)
       const made = P.MADE[id]
-        ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다. `
+        ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다. ${P.REFUSED[id] ? `${P.REFUSED[id]} ` : ""}`
         : "";
       const design = c.sides
         ? `지금 시트에서 크게 뽑은 ${long}`
