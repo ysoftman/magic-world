@@ -41,10 +41,10 @@ way-<id>-<way>.png  one way of that movement alone, on larger cells: a foe's
     (people_ways.py), with a villager's way-<who>-<way>-design.png
 gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
-battle-<id>.png  the twelve frames of a foe's battle sheet, the same dummy
-    (battle.py: how; battle_<body>.py). Only the GOBLIN's card attaches its own.
-motion-<id>.png  its second battle sheet, the frames between those twelve
-    (battle.py MOTION)
+battle-goblin.png  the twelve frames of the GOBLIN's battle sheet, the same dummy
+    (battle.py: how; battle_biped.py). The other foes' cards attach fill-<id>.png.
+motion-<id>.png  a foe's second battle sheet, the frames between those twelve
+    (battle.py MOTION; battle_<body>.py)
 stand-guide-<id>.png  a standing NPC's sheet (stand.py)
 hero-battle-guide.png  the hero's battle sheet (hero_battle.py)
 
@@ -479,7 +479,7 @@ def filled(key: str) -> np.ndarray:
 
 # the kinds of bodies, a module each, whose GUIDES are by the foes' ids
 BODIES = ["biped", "quadruped", "spider", "jelly", "wings", "flame"]
-# and those of the battle guides
+# and those of the guides of the second battle sheets
 BATTLES = [
     "battle_biped",
     "battle_brute",
@@ -523,8 +523,8 @@ def makers() -> dict[str, Make]:
             )
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
+    make |= {f"battle-{who}": draw for who, draw in guides("battle_biped").items()}
     for body in BATTLES:
-        make |= {f"battle-{who}": draw for who, draw in guides(body).items()}
         make |= {f"motion-{who}": draw for who, draw in guides(body, "MOTIONS").items()}
     make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
     make |= guides("hero_battle")

@@ -1,6 +1,8 @@
-"""The pose guides of the foes' battle cards: a grey dummy in the twelve frames
-of a battle sheet (4 columns x 3 rows, docs/sprite-prompts/cards/foe.js), the
-same dummy as in its map guide.
+"""The pose guides of the foes' battle sheets (4 columns x 3 rows,
+docs/sprite-prompts/cards/foe.js), a grey dummy, the same as in the foe's map
+guide: the twelve frames of the first sheet for the GOBLIN, whose card alone
+attaches them (the others' have their own poses, fill.py), and for every foe the
+twelve of the second that go between those.
 
 A foe's guide is one function, as base.py describes them, that draws it in one
 of NAMES. `battle_guide` calls it for the twelve cells:
@@ -54,7 +56,9 @@ The frames between. A foe's second battle sheet has the drawings that go between
 those of the first (MOTION, foe.js MOTION_FRAMES). `motion_guide` draws its
 guide, at the first one's scale, from the same function: `between` mixes its
 poses out of the first's, field by field, and a foe gives by hand those a mix
-does not make (a club that hangs at rest has no place to mix from).
+does not make (a club that hangs at rest has no place to mix from). So of the
+first sheet's poses a foe's table has `idle`, which sets the scale, and those its
+mixes are made from.
 """
 
 from __future__ import annotations

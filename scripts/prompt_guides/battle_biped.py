@@ -1,13 +1,13 @@
-"""The battle guides of the foes on two legs with a club: goblin, cursedGoblin,
-orc, troll.
+"""The guides of the second battle sheets of the foes on two legs with a club,
+goblin, cursedGoblin, orc and troll, and of the goblin's first.
 
 The bodies are biped.py's own (`goblin_on`, `orc_on`, `troll_on`), put on a
 `Fighter`, a `Walker` that stands as a `Pose` says and not as a step of the walk
 does: the dummy of the map guide and the one here cannot come apart.
 
-The poses are the columns of the cards (`blow` and the rest in
-docs/sprite-prompts/cards/monsters.js and bosses.js, the breath in foe.js):
-change them together.
+The words for the poses are docs/sprite-prompts/cards/betweens/biped.js, for the
+goblin's first sheet `blow` and the rest in cards/monsters.js and the breath in
+foe.js: change them together.
 The FAR foot, on the side of the club, is the front one in every frame, as in
 the stand of the designs, so that no leg changes places between two frames.
 """
@@ -700,7 +700,8 @@ def goblin(m: Moment, cursed: bool = False) -> Figure:
     return f
 
 
-ORC_POSES = rest(4, -16) | {
+ORC_POSES = {
+    "idle": Pose(knot=-16),
     "charge": Pose(
         hip=(-8, -10),
         bow=-19,
@@ -727,47 +728,6 @@ ORC_POSES = rest(4, -16) | {
         knot=-76,
         end=2,
     ),
-    "attack": Pose(
-        hip=(14, -16),
-        bow=33,
-        fore=42,
-        head=(-8, 0),
-        nod=8,
-        front=Step(50, 0),
-        rear=Step(-52, 0),
-        club=Club((88, 62), -40, both=True, over=60),
-        near=Arm(over=-60, long=1.2),
-        mouth="grit",
-        rags=(-12, 12),
-        knot=4,
-    ),
-    "recover": Pose(
-        hip=(18, -18),
-        bow=46,
-        fore=16,
-        nod=-6,
-        front=Step(42, 0),
-        rear=Step(-44, 0),
-        club=Club((80, 34), -12),
-        near=Arm((32, 42), (0, 1), open=(1, 0.1), over=-120),
-        rags=(10, 2),
-        knot=92,
-        end=1.25,
-    ),
-    "hurt": Pose(
-        hip=(-8, -5),
-        bow=-26,
-        nod=-14,
-        front=Step(34, 0),
-        rear=Step(-32, 0, toe=12),
-        club=Club((68, 58), -6),
-        near=Arm((-24, 80), (-1, -0.6)),
-        eyes=("tight", "tight"),
-        mouth="grit",
-        rags=(12, 5),
-        knot=80,
-        end=1.25,
-    ),
     "reel": Pose(
         hip=(2, -7),
         bow=8,
@@ -792,20 +752,6 @@ ORC_POSES = rest(4, -16) | {
         club=Club((34, 32), 10, over=150),
         near=Arm(None, (-1, 0)),
         knot=-24,
-    ),
-    "rage": Pose(
-        hip=(10, -5),
-        bow=20,
-        full=1.06,
-        shrug=4,
-        nod=-8,
-        front=Step(44, 0),
-        rear=Step(-44, 0),
-        club=Club((86, 92), 82),
-        near=Arm((-62, 54), (-1, 0)),
-        mouth="yell",
-        rags=(-4, 2),
-        end=1.25,
     ),
 }
 
@@ -941,7 +887,8 @@ def orc(m: Moment) -> Figure:
     return f
 
 
-TROLL_POSES = rest(3.1) | {
+TROLL_POSES = {
+    "idle": Pose(),
     "charge": Pose(
         hip=(-8, -11),
         bow=-18,
@@ -965,19 +912,6 @@ TROLL_POSES = rest(3.1) | {
         mouth="ajar",
         rags=(-14, 6),
     ),
-    "attack": Pose(
-        hip=(14, -22),
-        bow=38,
-        fore=42,
-        head=(-6, 0),
-        nod=8,
-        front=Step(54, 0),
-        rear=Step(-54, 0),
-        club=Club((104, 55), -31, both=True, over=60),
-        near=Arm(over=-60),
-        mouth="grit",
-        rags=(14, 8),
-    ),
     "recover": Pose(
         hip=(8, -12),
         bow=34,
@@ -987,18 +921,6 @@ TROLL_POSES = rest(3.1) | {
         rear=Step(-40, 0),
         club=Club((62, 34), -10, (-1, -0.5)),
         near=Arm(None, (-1, 0)),
-    ),
-    "hurt": Pose(
-        hip=(-8, -6),
-        bow=-24,
-        nod=-14,
-        front=Step(36, 0, toe=18),
-        rear=Step(-30, 0),
-        club=Club((74, 56), -24),
-        near=Arm((-78, 178), (-1, 0)),
-        eyes=("tight", "tight"),
-        mouth="yell",
-        rags=(12, 5),
     ),
     "reel": Pose(
         hip=(2, -6),
@@ -1022,19 +944,6 @@ TROLL_POSES = rest(3.1) | {
         rear=Step(-34, 0),
         club=Club((60, 38), 4),
         near=Arm((-58, 21), (-1, 0)),
-    ),
-    "rage": Pose(
-        hip=(10, -8),
-        bow=20,
-        head=(8, 2),
-        nod=-10,
-        front=Step(48, 0),
-        rear=Step(-48, 0),
-        # spread as wide as still leaves the gap to the next frame
-        club=Club((114, 106), 54),
-        near=Arm((-74, 98), (0, -1)),
-        mouth="yell",
-        rags=(-12, 10),
     ),
 }
 
@@ -1137,16 +1046,14 @@ def troll(m: Moment) -> Figure:
     return f
 
 
-# the guides of second sheets, of the foes whose first is in
+# the second sheets', the frames between (battle.py MOTION)
 MOTIONS: dict[str, Callable[[], np.ndarray]] = {
     "goblin": lambda: motion_guide("goblin", lambda _, m: goblin(m)),
     "cursedGoblin": lambda: motion_guide("cursedGoblin", lambda _, m: goblin(m, True)),
     "orc": lambda: motion_guide("orc", lambda _, m: orc(m)),
     "troll": lambda: motion_guide("troll", lambda _, m: troll(m)),
 }
+# the first sheet's, of the one foe whose card has no `fill` (foe.js)
 GUIDES: dict[str, Callable[[], np.ndarray]] = {
     "goblin": lambda: battle_guide("goblin", lambda _, m: goblin(m)),
-    "cursedGoblin": lambda: battle_guide("cursedGoblin", lambda _, m: goblin(m, True)),
-    "orc": lambda: battle_guide("orc", lambda _, m: orc(m)),
-    "troll": lambda: battle_guide("troll", lambda _, m: troll(m)),
 }

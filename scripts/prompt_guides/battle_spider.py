@@ -1,6 +1,6 @@
-"""The battle guide of the SPIDER: the dummy of its map guide (spider.py) in the
-twelve frames of its battle card (docs/sprite-prompts/cards/monsters.js
-`spider`). Change the two together.
+"""The guide of the SPIDER's second battle sheet: the dummy of its map guide
+(spider.py) in the frames of battle.py MOTION. The words for them are
+docs/sprite-prompts/cards/betweens/spider.js: change both together.
 
 A table a frame and flat, as there: where the head, the chest and the abdomen
 are, and the knee and the tip of every leg. The head and the abdomen each have
@@ -28,21 +28,18 @@ from .base import (
     Point,
     curve,
 )
-from .battle import battle_guide, between, motion_guide
+from .battle import between, motion_guide
 from .spider import FAR, NEAR, TOOTH, Leg, Spot, abdomen, paint_leg
 
 MOUTH = (72, 62, 58)
-# one art pixel of the card: the stand is about 40 of them tall
-ART = 2.83
 
 
 @dataclass(frozen=True)
 class Tufts:
-    """How they are moved from their place on the head, and how much longer."""
+    """How they are moved from their place on the head."""
 
     x: float = 0
     up: float = 0
-    long: float = 0
 
 
 @dataclass(frozen=True)
@@ -63,136 +60,23 @@ class Pose:
     tufts: Tufts = field(default_factory=Tufts)
 
 
-def rest(head: float, back: float, knees: float, tufts: float) -> Pose:
-    """The stand with the head that much lower, the abdomen (`back`), the knees
-    given outward by `knees`, the tufts by `tufts` over their place."""
-    chest = (head + back) / 2
-
-    def legs(table: list[Leg], last: float) -> list[tuple[Spot, Spot, Spot]]:
-        out = []
-        for n, leg in enumerate(table):
-            (rx, ry), (kx, ky), (tx, ty) = leg.root, leg.knee, leg.tip
-            # the outermost legs, nearer than on the map
-            near = 3.0 if n == last else 0.0
-            way = 1 if kx > rx else -1
-            kx, tx = kx - way * near, tx - way * near
-            knee = (kx + way * knees, ky - 0.5 * chest)
-            out.append(((rx, ry - chest), knee, (tx, ty)))
-        return out
-
-    return Pose(
-        head=(-36, 47 - head),
-        chest=(-10, 45 - chest),
-        abdomen=(20, 69 - back),
-        near=legs(NEAR, 3),
-        far=legs(FAR, 0),
-        tufts=Tufts(up=tufts),
-    )
+def stood(table: list[Leg], last: int) -> list[tuple[Spot, Spot, Spot]]:
+    """The legs of the map guide's stand, the outermost one, `last`, 3 px nearer."""
+    out = []
+    for n, leg in enumerate(table):
+        (rx, ry), (kx, ky), (tx, ty) = leg.root, leg.knee, leg.tip
+        near = (3.0 if n == last else 0.0) * (1 if kx > rx else -1)
+        out.append(((rx, ry), (kx - near, ky), (tx - near, ty)))
+    return out
 
 
 POSES: dict[str, Pose] = {
-    "idle": rest(0, 0, 0, 0),
-    # the head goes first, both ways, the abdomen and the tufts after it
-    "idle1": rest(1.5 * ART, 0.4 * ART, 1.5, ART),
-    "idle2": rest(3 * ART, 3 * ART, 3, 0),
-    "idle3": rest(1.5 * ART, 2.6 * ART, 1.5, -ART),
-    "charge": Pose(
-        head=(-26, 74),
-        chest=(-2, 58),
-        abdomen=(34, 57),
-        tilt=14,
-        near=[
-            ((-4, 62), (2, 126), (-33, 112)),
-            ((4, 48), (18, 72), (8, 0)),
-            ((10, 46), (46, 70), (44, 0)),
-            ((16, 46), (66, 70), (77, 1)),
-        ],
-        far=[
-            ((-22, 78), (-52, 128), (-84, 112)),
-            ((-16, 62), (-48, 82), (-54, 14)),
-            ((-10, 60), (-24, 84), (-14, 14)),
-            ((10, 50), (62, 88), (70, 13)),
-        ],
-        tufts=Tufts(x=2),
-    ),
-    # off the ground, its lowest tip well over the line
-    "lunge": Pose(
-        head=(-40, 53),
-        chest=(-12, 52),
-        abdomen=(28, 66),
-        tilt=-4,
-        near=[
-            ((-12, 56), (-26, 98), (-74, 80)),
-            ((-2, 46), (12, 44), (-14, 14)),
-            ((6, 46), (30, 42), (12, 12)),
-            ((14, 50), (56, 58), (84, 20)),
-        ],
-        far=[
-            ((-24, 62), (-52, 110), (-92, 96)),
-            ((-14, 48), (-18, 34), (-38, 16)),
-            ((4, 44), (44, 38), (34, 18)),
-            ((12, 54), (62, 74), (88, 38)),
-        ],
-        bite=0.4,
-        tufts=Tufts(x=5, up=-1),
-    ),
-    "attack": Pose(
-        head=(-46, 38),
-        chest=(-14, 54),
-        abdomen=(24, 90),
-        tilt=-10,
-        near=[
-            ((-10, 56), (-14, 88), (-30, 0)),
-            ((0, 54), (14, 72), (8, 0)),
-            ((8, 58), (42, 78), (40, 0)),
-            ((14, 62), (62, 86), (76, 0)),
-        ],
-        far=[
-            ((-26, 58), (-62, 92), (-88, 5)),
-            ((-16, 60), (-36, 98), (-8, 13)),
-            ((0, 60), (24, 60), (24, 14)),
-            ((12, 66), (62, 106), (66, 13)),
-        ],
-        bite=1,
-        tufts=Tufts(x=2, up=1),
-    ),
-    "recover": Pose(
-        head=(-22, 31),
-        chest=(0, 38),
-        abdomen=(26, 54),
-        near=[
-            ((0, 46), (-46, 82), (-62, 0)),
-            ((4, 40), (12, 78), (2, 0)),
-            ((10, 40), (40, 88), (28, 0)),
-            ((16, 42), (63, 86), (52, 0)),
-        ],
-        far=[
-            ((-14, 48), (-64, 90), (-86, 7)),
-            ((-10, 48), (-30, 98), (-34, 12)),
-            ((-4, 48), (-6, 102), (14, 14)),
-            ((12, 48), (59, 104), (65, 13)),
-        ],
-        tufts=Tufts(up=2),
-    ),
-    "hurt": Pose(
-        head=(-12, 37),
-        chest=(10, 40),
-        abdomen=(42, 55),
-        tilt=9,
-        near=[
-            ((8, 54), (-55, 81), (-38, 0)),
-            ((8, 42), (18, 70), (12, 0)),
-            ((14, 42), (52, 78), (46, 0)),
-            ((20, 44), (80, 78), (78, 0)),
-        ],
-        far=[
-            ((-6, 52), (-76, 82), (-57, 8)),
-            ((-4, 54), (-26, 96), (-22, 13)),
-            ((2, 54), (2, 100), (-2, 14)),
-            ((20, 48), (74, 94), (66, 12)),
-        ],
-        eyes=("shut", "shut"),
-        tufts=Tufts(x=-4),
+    "idle": Pose(
+        head=(-36, 47),
+        chest=(-10, 45),
+        abdomen=(20, 69),
+        near=stood(NEAR, 3),
+        far=stood(FAR, 0),
     ),
     "reel": Pose(
         head=(-46, 55),
@@ -230,27 +114,6 @@ POSES: dict[str, Pose] = {
             ((-8, 46), (-14, 106), (-16, 13)),
             ((14, 46), (56, 108), (66, 12)),
         ],
-    ),
-    "rage": Pose(
-        head=(-28, 76),
-        chest=(-4, 64),
-        abdomen=(30, 86),
-        tilt=10,
-        near=[
-            ((-4, 72), (6, 124), (34, 156)),
-            ((2, 58), (12, 80), (-4, 0)),
-            ((10, 58), (44, 82), (40, 0)),
-            ((16, 62), (68, 84), (78, 0)),
-        ],
-        far=[
-            ((-24, 82), (-58, 112), (-82, 152)),
-            ((-20, 66), (-52, 92), (-66, 12)),
-            ((-12, 62), (-28, 92), (-28, 14)),
-            ((14, 60), (64, 104), (70, 13)),
-        ],
-        eyes=("glare", "glare"),
-        bite=1,
-        tufts=Tufts(up=1, long=9),
     ),
 }
 
@@ -448,11 +311,6 @@ def eye(d: Dummy, at: Point, r: float, look: str) -> None:
         d.stroke([(x - r, y), (x, y + dip), (x + r, y)], 3)
         return
     d.oval((x, y), r, 1.2 * r, LINE, 0)
-    if look == "glare" and r > 3:
-        lid = [(x - 1.3 * r, y - 0.2 * r), (x + 1.3 * r, y - 1.1 * r)]
-        lid += [(x + 1.3 * r, y - 1.6 * r), (x - 1.3 * r, y - 1.6 * r)]
-        d.shape(lid, HEAD, 0)
-        d.stroke(lid[:2], 3)
 
 
 def head(d: Dummy, p: Pose) -> None:
@@ -466,7 +324,7 @@ def head(d: Dummy, p: Pose) -> None:
         return x + a * c + b * s, y + a * s - b * c
 
     for at in (-6.0, 10.0):
-        tip = (at + 4 + p.tufts.x, 25 + p.tufts.up + p.tufts.long)
+        tip = (at + 4 + p.tufts.x, 25 + p.tufts.up)
         d.shape([on(at - 5, 13), on(*tip), on(at + 5, 13)], HAIR)
     # shut, the fangs come out from under the chin, open they are in the mouth
     wide = p.bite >= 0.5
@@ -501,10 +359,6 @@ def spider(view: str, m: Moment) -> Figure:
     return f
 
 
-# its second sheet's, the frames between (battle.py MOTION)
 MOTIONS: dict[str, Callable[[], np.ndarray]] = {
     "spider": lambda: motion_guide("spider", spider)
-}
-GUIDES: dict[str, Callable[[], np.ndarray]] = {
-    "spider": lambda: battle_guide("spider", spider)
 }

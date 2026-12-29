@@ -1,8 +1,8 @@
-"""The battle guides of the foes on wings: the bat, the wasps and the moths.
+"""The guides of the second battle sheets of the foes on wings: the bat, the wasps
+and the moths.
 
-The dummies of wings.py in the twelve frames of a battle card (battle.py). The
-words for the poses are the cards' own, docs/sprite-prompts/cards/monsters.js
-(`battle`), and the beat at rest foe.js's: change them together.
+The dummies of wings.py in the frames of battle.py MOTION. The words for the
+poses are docs/sprite-prompts/cards/betweens/wings.js: change both together.
 
 Their map guides are seen square from the side, a battle card's figure is turned
 a little toward the viewer. So the bat's and the moths' far wings go out to the
@@ -41,7 +41,7 @@ from .base import (
     dim,
     hung,
 )
-from .battle import battle_guide, between, motion_guide
+from .battle import between, motion_guide
 from .wings import (
     AURORA_WINGS,
     FUR,
@@ -157,9 +157,6 @@ class Bat:
 
 BAT = {
     "idle": Bat(Skin(36, -16), Skin(34, -14)),
-    "idle1": Bat(Skin(-8, -70), Skin(-22, -80)),
-    "idle2": Bat(Skin(42, -100, 0.84), Skin(16, -120, 0.9)),
-    "idle3": Bat(Skin(66, 56), Skin(66, 56)),
     "charge": Bat(
         Skin(58, 36),
         Skin(74, 56),
@@ -170,52 +167,6 @@ BAT = {
         look="narrow",
         feet=(40, 34),
         legs=0.7,
-    ),
-    "lunge": Bat(
-        Skin(56, 6, 0.8),
-        Skin(74, 24, 0.8),
-        (RIGHT, RIGHT),
-        head=(26, 74),
-        nod=30,
-        belly=(-14, 90),
-        bow=44,
-        ears=70,
-        jaws=0.25,
-        feet=(-84, -78),
-    ),
-    "attack": Bat(
-        Skin(52, 22),
-        Skin(84, 58),
-        (RIGHT, RIGHT),
-        head=(42, 92),
-        nod=-4,
-        belly=(-14, 82),
-        bow=0,
-        ears=24,
-        jaws=1,
-        look="narrow",
-        feet=(46, 40),
-    ),
-    "recover": Bat(
-        Skin(-128, -112, 0.9, hung=True, fan=84),
-        Skin(-20, -74),
-        head=(2, 104),
-        nod=2,
-        belly=(0, 74),
-        bow=-34,
-        ears=22,
-        feet=(-8, -14),
-    ),
-    "hurt": Bat(
-        Skin(24, -78, 0.8),
-        Skin(20, -84, 0.8),
-        head=(-6, 104),
-        nod=-26,
-        belly=(4, 74),
-        bow=-60,
-        ears=-72,
-        look="tight",
-        feet=(84, 76),
     ),
     "reel": Bat(
         Skin(14, -10),
@@ -239,16 +190,6 @@ BAT = {
         look="narrow",
         feet=(20, 10),
         legs=0.6,
-    ),
-    "rage": Bat(
-        Skin(22, 2),
-        Skin(22, 2),
-        head=(26, 98),
-        nod=-6,
-        ears=-6,
-        jaws=1,
-        look="narrow",
-        feet=(-48, 12),
     ),
 }
 
@@ -475,52 +416,11 @@ class Wasp:
     legs: list[Point] = field(default_factory=lambda: HANGING)
     far_legs: list[Point] | None = None
     feelers: tuple[Point, Point] = FEELERS
-    mouth: float = 0
     look: str = "open"
 
 
 WASPS = {
     "idle": Wasp(Stiff(4, -34), Stiff(36, 20)),
-    "idle1": Wasp(Stiff(-86, -50, hung=True), Stiff(-116, -74, hung=True)),
-    "idle2": Wasp(Stiff(-24, -48, 0.42, 0.96), Stiff(-1, -13, 0.42, 0.96)),
-    "idle3": Wasp(Stiff(56, 14), Stiff(92, 64, long=0.83)),
-    "charge": Wasp(
-        Stiff(36, 4, long=0.94),
-        Stiff(64, 44, long=0.8),
-        chest=(-6, 118),
-        head=(12, 144),
-        nod=-6,
-        tail=(-14, -4, 0, 2),
-        waist=(-6, -6),
-        legs=[(76, -46), (56, -62), (34, -70)],
-        feelers=((-52, -78), (-66, -92)),
-        look="narrow",
-    ),
-    "lunge": Wasp(
-        Stiff(4, -22),
-        Stiff(28, 14),
-        chest=(4, 114),
-        head=(22, 140),
-        nod=-10,
-        tail=(-6, 24, 40, 46),
-        waist=(-4, -14),
-        legs=[(-6, -44), (-30, -58), (-52, -70)],
-        feelers=((-38, -72), (-54, -88)),
-        look="narrow",
-    ),
-    "attack": Wasp(
-        Stiff(34, 0),
-        Stiff(66, 46, long=0.86),
-        chest=(0, 116),
-        head=(4, 145),
-        nod=-14,
-        tail=(10, 58, 86, 92),
-        waist=(2, -12),
-        legs=[(112, 62), (-30, -58), (-62, -24)],
-        far_legs=[(126, 78), (-14, -44), (-48, -10)],
-        feelers=((-34, -56), (-48, -72)),
-        look="narrow",
-    ),
     "recover": Wasp(
         Stiff(-6, -44),
         Stiff(40, 16),
@@ -531,18 +431,6 @@ WASPS = {
         waist=(-10, -13),
         legs=[(30, 0), (6, -8), (-16, -22)],
         feelers=((48, 96), (34, 80)),
-    ),
-    "hurt": Wasp(
-        Stiff(-14, -50, 0.6, 0.9),
-        Stiff(12, -8, 0.6, 0.9),
-        chest=(-6, 114),
-        head=(6, 142),
-        nod=-28,
-        tail=(20, 44, 50, 44),
-        waist=(0, -12),
-        legs=[(84, -30), (66, -40), (44, -50)],
-        feelers=((-34, -96), (-52, -116)),
-        look="tight",
     ),
     "reel": Wasp(
         Stiff(20, -24),
@@ -567,18 +455,6 @@ WASPS = {
         waist=(-14, -8),
         legs=[(64, -58), (44, -66), (24, -74)],
         feelers=((70, 104), (56, 90)),
-        look="narrow",
-    ),
-    "rage": Wasp(
-        Stiff(40, 4),
-        Stiff(100, 74, long=0.88),
-        tail=(-50, -12, 34, 62),
-        legs=[(78, 46), (30, -2), (-46, -10)],
-        far_legs=[(58, 24), (6, -14), (-24, -36)],
-        head=(31, 131),
-        nod=-4,
-        feelers=((2, 4), (-10, -8)),
-        mouth=1,
         look="narrow",
     ),
 }
@@ -701,12 +577,7 @@ def wasp(_view: str, m: Moment, k: Stinger = WASP) -> Figure:
     r = k.head / 25
     eyes(f, head, ((9 * r, 2), (8, 13)), ((21.5 * r, 3), (2.6, 9)), p.look)
     # the small pointed mouth
-    if p.mouth:
-        f.shape([head(22, -8), head(6, -12), head(14, -29)], MOUTH, 13)
-        f.taper([head(6, -16), head(14, -32)], [8, 2], HORN, 14)
-        f.taper([head(20, -10), head(31, -17)], [9, 2], HORN, 15)
-    else:
-        f.taper([head(18 * r, -15 * r), head(24 * r, -25 * r)], [9, 2], HORN, 15)
+    f.taper([head(18 * r, -15 * r), head(24 * r, -25 * r)], [9, 2], HORN, 15)
 
     for own, pose in zip("LR", (p.near, p.far), strict=True):
         far = own == "R"
@@ -752,15 +623,11 @@ class Moth:
     legs: tuple[float, float] = (33, 18)
     feelers: tuple[Point, Point] = ((10, -27), (38, 0))
     tuft: float = 1
-    mouth: float = 0
     look: str = "open"
 
 
 MOTHS = {
     "idle": Moth(Stiff(14, -38), Stiff(16, -42)),
-    "idle1": Moth(Stiff(-32, -104, 0.84, 1.1), Stiff(-44, -82, 0.92, 1.08)),
-    "idle2": Moth(Stiff(-10, -38, 0.4, 0.96), Stiff(-8, -38, 0.4, 0.96)),
-    "idle3": Moth(Stiff(70, 26), Stiff(74, 30)),
     "charge": Moth(
         Stiff(40, 2),
         Stiff(66, 40),
@@ -785,44 +652,6 @@ MOTHS = {
         feelers=((-58, -84), (-48, -72)),
         look="narrow",
     ),
-    "attack": Moth(
-        Stiff(-44, -74),
-        Stiff(24, -14),
-        (LEFT, LEFT),
-        head=(6, 122),
-        nod=-10,
-        chest=(6, 101),
-        bow=-10,
-        tail=(-84, -112, -138),
-        waist=(-12, 0),
-        legs=(70, 40),
-        feelers=((56, 84), (76, 104)),
-        look="narrow",
-    ),
-    "recover": Moth(
-        Stiff(38, -20, 0.86),
-        Stiff(40, -20, 0.86),
-        head=(8, 114),
-        nod=-4,
-        tail=(-4, 2, 6),
-        waist=(-4, -8),
-        legs=(20, 4),
-        feelers=((26, 4), (48, 22)),
-    ),
-    "hurt": Moth(
-        Stiff(28, -40, 0.6, 0.94, crook=-46),
-        Stiff(46, -14, 0.6, 0.94, crook=-46),
-        head=(-4, 122),
-        nod=-26,
-        chest=(-2, 102),
-        bow=-26,
-        tail=(26, 34, 30),
-        waist=(0, -8),
-        legs=(110, 96),
-        feelers=((-40, -86), (-30, -80)),
-        tuft=1.16,
-        look="tight",
-    ),
     "reel": Moth(
         Stiff(26, -30),
         Stiff(58, 14, 0.5, 0.9),
@@ -835,29 +664,6 @@ MOTHS = {
         legs=(50, -4),
         feelers=((14, 0), (72, 150)),
         look="open shut",
-    ),
-    "gather": Moth(
-        Stiff(74, 50, 0.9),
-        Stiff(86, 64, 0.9),
-        (RIGHT, RIGHT),
-        head=(16, 108),
-        nod=22,
-        tail=(-10, 44, 84),
-        legs=(84, 74),
-        feelers=((-50, -84), (-40, -74)),
-        look="narrow",
-    ),
-    "rage": Moth(
-        Stiff(32, -34),
-        Stiff(34, -34),
-        head=(22, 116),
-        nod=4,
-        tail=(-20, 14, 50),
-        legs=(56, 30),
-        feelers=((-14, -26), (44, 34)),
-        tuft=1.35,
-        mouth=1,
-        look="narrow",
     ),
 }
 
@@ -988,9 +794,6 @@ def moth(_view: str, m: Moment, aurora: bool = False) -> Figure:
 
     f.ball(head(0, 0), (19, 21, 18), HEAD, 14)
     eyes(f, head, ((7, 1), (6.4, 10.5)), ((15.5, 2), (2.4, 7)), p.look)
-    if p.mouth:
-        lips = [head(16, -6), head(6, -8), head(7, -16), head(13, -17)]
-        f.shape(lips, MOUTH, 62, 1.8, smooth=True)
     size = (29, 20, 10) if aurora else (27, 17, 9)
     collar = ruff(size[0] * p.tuft, size[1] * p.tuft, size[2])
     f.shape([chest(a, -b) for a, b in collar], FUR, 8)
@@ -1018,18 +821,10 @@ def moth(_view: str, m: Moment, aurora: bool = False) -> Figure:
     return f
 
 
-# its second sheet's, the frames between (battle.py MOTION)
 MOTIONS: dict[str, Callable[[], np.ndarray]] = {
     "bat": lambda: motion_guide("bat", bat),
     "wasp": lambda: motion_guide("wasp", wasp),
     "frostMoth": lambda: motion_guide("frostMoth", moth),
     "silverWasp": lambda: motion_guide("silverWasp", lambda v, m: wasp(v, m, SILVER)),
     "auroraMoth": lambda: motion_guide("auroraMoth", lambda v, m: moth(v, m, True)),
-}
-GUIDES: dict[str, Callable[[], np.ndarray]] = {
-    "bat": lambda: battle_guide("bat", bat),
-    "wasp": lambda: battle_guide("wasp", wasp),
-    "frostMoth": lambda: battle_guide("frostMoth", moth),
-    "silverWasp": lambda: battle_guide("silverWasp", lambda v, m: wasp(v, m, SILVER)),
-    "auroraMoth": lambda: battle_guide("auroraMoth", lambda v, m: moth(v, m, True)),
 }

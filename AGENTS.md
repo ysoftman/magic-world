@@ -691,7 +691,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     gather`)을 비운 `refs/fill-<id>.png` 이고, 생성기는 빈칸만 채운다. `scripts/prompt_guides/fill.py` 가 만들고(그림의 흠을 지우는 표는
     `MENDS`) 칸별 문구는 종 데이터의 `fill` 이라 같이 고친다. 변종에도 제 `fill` 이 있어야 한다(없으면 원종의 문구가 나온다).
   - 자세 안내는 걷기 `walk-guide.png`(주인공)·`walk-guide-<id>.png`(마을 사람·NPC, 옷·물건을 회색으로 입힘), 서 있는 NPC
-    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-<id>.png`(지금은 GOBLIN 카드만 쓴다) 이고 몬스터는
+    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-goblin.png`(GOBLIN 카드만 쓴다. 나머지 22종의 것은 2026-12-29 에 지웠다) 이고 몬스터는
     변종까지 제 체형으로 그린다. `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
     새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 칸이니 같이 고친다: `people.py` 와
     `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`, `stand.py`(1·2·4행)·`stand_<id>.py`(3행 고유 동작)와 `cards/npcs.js`,
@@ -713,7 +713,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 몬스터 23종은 전투 카드가 하나 더 있다(`<id>-motion`): 첫 전투 시트의 열두 자세 사이에 끼울 열두 칸이다. 그림 1 은 받은 첫
     전투 시트(디자인이자 앞뒤 자세)라 그것을 먼저 받아야 하고, 그림 2 는 `refs/motion-<id>.png` 다. 한 장에 24칸을 넣으면 칸이
     작아져 그림이 3분의 2로 준다. 칸별 문구는 `cards/betweens/<몸>.js`(`P.BETWEENS`, 변종은 원종 것을 물려받음), 안내의 자세는
-    `battle_<몸>.py` 의 `between(...)` 과 `MOTIONS` 라 같이 고친다(두 자세를 섞어 만들고, 섞어서 이상한 것만 손으로 적는다).
+    `battle_<몸>.py` 의 `between(...)` 과 `MOTIONS` 라 같이 고친다(두 자세를 섞어 만들고, 섞어서 이상한 것만 손으로 적는다). 첫 시트의 자세는
+    GOBLIN 말고는 `idle` 과 섞는 재료만 표에 있다.
     공용 문장은 `foe.js` 의 `BETWEEN`·`motionSheet` 이고 SILVER WASP·AURORA MOTH 카드가 8,000자에 닿아 있어 길게 고치지 못한다.
   - ‘전투 빈칸’ 카드(`<id>-between`)는 게임의 두 자세 사이에 끼울 네 칸만 받는다: 종마다의 줄·배율·바탕·문구는 `cards/gaps.js`,
     공용 문장은 `foe.js` 의 `gapSheet`, 그림 1 은 `battle-cuts.py --gaps` 가 만든 `refs/between-<id>.png` 다. 받아서 게임에 넣으면
@@ -846,7 +847,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 걷기는 7x4 한 장보다 **한 방향씩 4x2 로** 뽑는다(그림 1 디자인, 그림 2 그 방향의 자세 안내, 1248x832). 7x4 로 받은 GOBLIN·WOLF 는
   다리가 번갈지 않았는데 한 방향만 뽑은 WOLF 의 뒤와 옆은 첫 장에서 여섯 걸음이 다 맞았다.
 - 전투 4x3 은 안내 인형이 아니라 **게임의 지금 자세 여섯을 둔 시트의 빈칸을 채우게** 한다(`refs/fill-<id>.png`, 2026-12-28 시험 세 장이 모두
-  맞았다: 두었던 칸은 그대로 돌아오고 새 칸은 같은 얼굴·크기·발 줄). 안내 인형(`refs/battle-<id>.png`)으로 뽑은 열두 장은 일곱이 인형의
+  맞았다: 두었던 칸은 그대로 돌아오고 새 칸은 같은 얼굴·크기·발 줄). 회색 안내 인형으로 뽑은 열두 장은 일곱이 인형의
   머리나 몸으로, 다섯이 얇은 외곽선으로 와서 버렸다. `-motion` 카드는 아직 인형 안내라 같은 방식으로 다시 쓰기 전에는 보내지 않는다.
 - 그림 1 이 크게 뽑은 디자인 하나인 한 방향 걷기 카드도 안내 인형의 생김새(코·손·귀·머리털·발목 띠)를 베낀다. 안내에는 디자인에 없는
   모양을 그리지 않는다. 받은 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 적고, 게임에 넣으면 그 줄을 지운다.
