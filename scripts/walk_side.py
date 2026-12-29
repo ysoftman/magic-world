@@ -203,5 +203,6 @@ __all__ = [
     "over",
     "relit",
     "shorn",
+    "tidied",
     "without",
 ]

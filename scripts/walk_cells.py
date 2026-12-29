@@ -152,6 +152,8 @@ def write(
 __all__ = [
     "BLUE",
     "FEET",
+    "GREEN",
+    "INK",
     "SRC",
     "Pic",
     "cuts_script",
