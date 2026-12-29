@@ -32,5 +32,11 @@
     "iceGolem-way-back",
     "salamander-way-front",
     "salamander-way-back",
+    "troll",
+    "mossGolem",
+    "flameDrake",
+    "slime",
+    "wolf",
+    "bat",
   ]);
 })();
