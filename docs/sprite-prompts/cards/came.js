@@ -9,8 +9,9 @@
 // And the cards no one is to draw (P.MADE): a script puts that sheet together
 // from the pictures the game has, or from the ways of a foe that came (its
 // `-map` card). A card's id and its script, which names its sheet as itself
-// without "-sheet" (P.madeSheet), or as NAMED has it where the first sheet that
-// came has that name. Such an id stays when the sheet is in the game.
+// without "-sheet" (P.madeSheet), or as NAMED has it: by the script where the
+// first sheet that came has that name, by the card where the script makes more
+// than one sheet. Such an id stays when the sheet is in the game.
 //
 // And the cards nothing makes and no one is to draw either (P.COVERED): a
 // card's id and why, as its note says it. Other cards ask for the same drawings,
@@ -78,9 +79,12 @@
   const SPIDER = "scripts/spider-walk-sheet.py";
   const FARMER = "scripts/farmer-walk-sheet.py";
   const FISHER = "scripts/fisher-walk-sheet.py";
+  const TWO_LEGS = "scripts/two-legs-walk-sheets.py";
   const NAMED = {
     [FARMER]: "farmer-walk-ways.png",
     [FISHER]: "fisher-walk-ways.png",
+    "salamander-map": "salamander-walk.png",
+    "orc-map": "orc-walk.png",
   };
   const MADE = {
     "spider-map": SPIDER,
@@ -88,25 +92,27 @@
     "spider-way-back": SPIDER,
     // its side came (spider-walk-side.png), with no step of use in it
     "spider-way-side": SPIDER,
-    // of its three ways, each in P.CAME
+    // each of its three ways, which are in P.CAME
     "fireImp-map": "scripts/fire-imp-walk-sheet.py",
+    "gildedImp-map": "scripts/gilded-imp-walk-sheet.py",
+    "salamander-map": TWO_LEGS,
+    "orc-map": TWO_LEGS,
     "farmer-way-back": FARMER,
     "fisher-way-front": FISHER,
     "fisher-way-back": FISHER,
   };
   const madeSheet = (id) =>
-    NAMED[MADE[id]] ?? MADE[id].replace(/^scripts\/(.+)-sheet\.py$/, "$1.png");
+    NAMED[id] ??
+    NAMED[MADE[id]] ??
+    MADE[id].replace(/^scripts\/(.+)-sheet\.py$/, "$1.png");
   const BY_WAY = "앞·뒤·옆을 한 방향씩 받는 카드 셋이 대신합니다.";
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
-    "orc-map": BY_WAY,
     "yeti-map": BY_WAY,
     "troll-map": BY_WAY,
     "mossGolem-map": BY_WAY,
     "iceGolem-map": BY_WAY,
-    "salamander-map": BY_WAY,
     "cursedGoblin-map": BY_WAY,
-    "gildedImp-map": BY_WAY,
     "elder-walk": BY_WAY,
     "shop-walk": BY_WAY,
     "guard-walk": BY_WAY,
