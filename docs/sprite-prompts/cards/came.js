@@ -85,6 +85,7 @@
     [FISHER]: "fisher-walk-ways.png",
     "salamander-map": "salamander-walk.png",
     "orc-map": "orc-walk.png",
+    "yeti-map": "yeti-walk.png",
     "troll-map": "troll-king-walk.png",
     "cursedGoblin-map": "cursed-goblin-walk.png",
   };
@@ -99,6 +100,7 @@
     "gildedImp-map": "scripts/gilded-imp-walk-sheet.py",
     "salamander-map": TWO_LEGS,
     "orc-map": TWO_LEGS,
+    "yeti-map": TWO_LEGS,
     "troll-map": TWO_LEGS,
     "cursedGoblin-map": TWO_LEGS,
     "farmer-way-back": FARMER,
@@ -112,7 +114,6 @@
   const BY_WAY = "앞·뒤·옆을 한 방향씩 받는 카드 셋이 대신합니다.";
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
-    "yeti-map": BY_WAY,
     "mossGolem-map": BY_WAY,
     "iceGolem-map": BY_WAY,
     "elder-walk": BY_WAY,
