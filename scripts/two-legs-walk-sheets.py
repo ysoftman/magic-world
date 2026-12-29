@@ -6,7 +6,7 @@ handed over for each.
 reads   art-src/sheets/<name>-walk-front.png  4x2, toward the camera
         art-src/sheets/<name>-walk-back.png   4x2, away from it
         art-src/sheets/<name>-walk-side.png   5x2, to the left
-        art-src/sheets/<name>.png             the first battle sheet, for `alert`
+        art-src/sheets/<name>.png             the first battle sheet, for `charge`
 writes  art-src/sheets/<name>-walk.png        8x3: a way a row, its stand, its
         six steps and one more (pack-sheets.py MAP_BY_WAY)
         with a folder, the sheet twice as large there too
@@ -18,9 +18,10 @@ behind, the near one to the left. A step is moved so that its lowest px is on th
 ground line and its head over the stand's.
 
 The ways are drawn at sizes of their own, so each takes its own ratio in the
-packer. `alert`, the battle's `charge`, is moved so that its near eye is over the
-side's once both are packed. The eighth of the front and of the back is the stand
-again: the cell that came for it has the generator's star on it.
+packer. `alert` is the battle's `charge`, moved so that its near eye is over the
+side's once both are packed, or the startled cell of the side's sheet. The eighth
+of the front and of the back is the stand again: the cell that came for it has the
+generator's star on it.
 """
 
 from __future__ import annotations
@@ -335,6 +336,74 @@ def yeti(ways: dict[str, Cells]) -> None:
     )
 
 
+# ---------------------------------------------------------------- moss golem
+
+MOSS_FRONT = (155, 360)
+MOSS_SIDE = (131, 361)
+MOSS_STONE = [(20, 20, 42), (39, 37, 48), (57, 54, 61), (82, 72, 73), (106, 94, 80), (122, 105, 86), (142, 125, 91), (167, 150, 99), (190, 171, 106), (208, 184, 122)]  # fmt: skip
+MOSS_GREEN = [(30, 45, 45), (54, 73, 49), (73, 99, 46), (90, 122, 41), (112, 150, 35), (130, 165, 45), (160, 180, 70)]  # fmt: skip
+MOSS_FAR = [(0.17, 0.17), (0.28, 0.23), (0.42, 0.33), (0.55, 0.42), (0.73, 0.55)]
+MOSS_NEAR = [(0.17, 0.17), (0.24, 0.29), (0.32, 0.42), (0.47, 0.61), (0.55, 0.70), (0.73, 0.80)]  # fmt: skip
+
+
+def moss_golem(ways: dict[str, Cells]) -> None:
+    """From the front the lifted sole came with the background showing through
+    it: the stand's foot of that side goes there. From the side the eyes of the
+    stand, which has no white in them, and the legs as the yeti's."""
+    front, side = ways["front"], ways["side"]
+    soles = {
+        3: (
+            [(58, 311), (72, 311), (72, 315), (138, 315), (138, 338), (58, 338)],
+            [(70, 340), (80, 334), (150, 334), (150, 362), (70, 362)],
+            (-9, -20),
+        ),
+        7: (
+            [(172, 315), (240, 315), (240, 311), (254, 311), (254, 338), (172, 338)],
+            [(160, 334), (232, 334), (242, 340), (242, 362), (160, 362)],
+            (8, -20),
+        ),
+    }
+    for i, (gone, foot, by) in soles.items():
+        came = moved(cut(front[4], at(foot, MOSS_FRONT)), by=by)
+        front[i] = over(without(front[i], at(gone, MOSS_FRONT)), came)
+
+    eyes = cut(
+        side[4],
+        at([(92, 243), (100, 238), (108, 234), (120, 233), (120, 252), (118, 257), (98, 257), (92, 250)], MOSS_SIDE),
+        at([(66, 240), (84, 240), (84, 256), (66, 258)], MOSS_SIDE),
+    )  # fmt: skip
+    for i, by in ((1, (2, 7)), (3, (-1, 1)), (6, (0, 6)), (7, (2, 10))):
+        side[i] = over(side[i], moved(eyes, by=by))
+
+    def lit(pic: Pic, poly: Points, near: bool) -> Pic:
+        light = MOSS_NEAR if near else MOSS_FAR
+        return relit(pic, at(poly, MOSS_SIDE), [MOSS_STONE, MOSS_GREEN], light)
+
+    ahead = [(40, 360), (40, 334), (66, 328), (68, 306), (78, 300), (92, 299), (104, 308), (110, 318), (104, 334), (100, 362)]  # fmt: skip
+    behind = [(124, 326), (138, 318), (172, 316), (184, 324), (180, 336), (152, 362), (132, 362), (132, 345), (124, 338)]  # fmt: skip
+    side[6] = lit(lit(side[6], ahead, near=False), behind, near=True)
+    behind = [(156, 326), (172, 326), (188, 318), (200, 300), (214, 300), (218, 310), (188, 358), (166, 356), (166, 338), (156, 334)]  # fmt: skip
+    ahead = [(80, 312), (92, 304), (106, 306), (122, 318), (130, 330), (134, 362), (74, 362), (74, 346), (92, 338)]  # fmt: skip
+    side[7] = lit(lit(side[7], ahead, near=False), behind, near=True)
+    body = [
+        (0, 160), (240, 160), (240, 338), (132, 338), (132, 346), (113, 346), (113, 337), (95, 337), (95, 306),
+        (98, 300), (98, 285), (74, 280), (64, 268), (56, 250), (0, 250),
+    ]  # fmt: skip
+    # the third's far leg is up before these, so they are the second's own
+    arm = [
+        (0, 250), (50, 250), (62, 264), (72, 279), (84, 284), (124, 285), (124, 301), (104, 304), (97, 304),
+        (88, 308), (84, 336), (0, 340),
+    ]  # fmt: skip
+    foot = [(80, 362), (80, 346), (96, 341), (96, 330), (139, 330), (139, 362)]
+    rear = [(138, 338), (146, 326), (156, 310), (170, 308), (188, 320), (190, 330), (162, 362), (138, 362)]  # fmt: skip
+    side[2] = over(
+        moved(cut(side[1], at(rear, MOSS_SIDE)), by=(5, -9)),
+        moved(cut(side[3], at(foot, MOSS_SIDE)), by=(-4, 0)),
+        moved(cut(side[3], at(body, MOSS_SIDE)), by=(0, 7)),
+        moved(cut(side[2], at(arm, MOSS_SIDE)), by=(-3, -3)),
+    )
+
+
 FOES = {
     "salamander": Foe(
         name="salamander",
@@ -383,6 +452,15 @@ FOES = {
         charge=((5, 18), (5, 23), 109, 282),
         level={"side": (-4, 0, 0, 2, 2, 2)},
         mend=yeti,
+        gaps=True,
+    ),
+    "mossGolem": Foe(
+        name="moss-golem",
+        feet={"front": MOSS_FRONT, "back": (155, 359), "side": MOSS_SIDE},
+        cell=(340, 320, 310),
+        level={"back": (-5, -5, 0, 5, 5, 0), "side": (-2, 1, 1, 0, -2, 1)},
+        mend=moss_golem,
+        green=False,
         gaps=True,
     ),
 }
