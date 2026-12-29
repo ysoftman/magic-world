@@ -5,8 +5,6 @@
 reads   art-src/sheets/gilded-imp-walk-front.png  4x2, toward the camera
         art-src/sheets/gilded-imp-walk-back.png   4x2, away from it
         art-src/sheets/gilded-imp-walk-side.png   5x2, to the left
-        art-src/sheets/gilded-imp.png             the first battle sheet, for
-        `alert`
 writes  art-src/sheets/gilded-imp-walk.png        8x3: a way a row, its stand,
         its six steps and one more (pack-sheets.py MAP_BY_WAY)
         with a folder, the sheet twice as large there too
@@ -16,7 +14,8 @@ writes  art-src/sheets/gilded-imp-walk.png        8x3: a way a row, its stand,
          the ankle band of the doll the walk was asked for with. What it hid is
          taken from the stand, turned as far as the step's body is (LEAN).
   side   As it came, but for the light on the legs: the near one is the bright
-         one, the far one the dark one, in all six (LIGHT).
+         one, the far one the dark one, in every cell (LIGHT). `alert` is the
+         fifth, its eyes wide and its fists up.
 
 A round begins with its own left foot from every side: on the right of the
 picture from the front, on the left from behind, the near one to the left. A
@@ -25,11 +24,10 @@ step is moved so that its head is over the stand's.
 Its outline came thinner and browner than the battle sheet's, and on the
 volcano's ash it was lost: it is darkened, and some is drawn round it (`rimmed`).
 
-The front and the back are drawn larger than the side, and `alert` (the battle's
-`charge`) larger still, so each takes a ratio of its own in the packer: 1/4, the
-side's 3/10 (SIDE_RATIO) and ALERT_RATIO. `alert` is moved so that its near eye
-is over the side's once both are packed. The eighth of the front and of the back
-is the stand again: the cell that came for it has the generator's star on it.
+The front and the back are drawn larger than the side, so each takes a ratio of
+its own in the packer: 1/4, and 3/10 for the side and `alert`. The eighth of the
+front and of the back is the stand again: the cell that came for it has the
+generator's star on it.
 """
 
 from __future__ import annotations
@@ -46,9 +44,9 @@ sys.dont_write_bytecode = True
 
 from battle_cuts.rig import Pic, area, moved, painted
 from walk_cells import cuts_script, write
-from walk_side import alerted, at, cells, cleaned
+from walk_side import at, cells
 
-WIDE, HIGH, GROUND = 460, 340, 330
+WIDE, HIGH, GROUND = 300, 270, 260
 # its outline, by the median, and how wide it is
 INK = (0.14, 0.03, 0.06)
 RIM = 4
@@ -173,15 +171,14 @@ def back_row(pack: dict) -> list[Pic]:
 ASIDE = {1: 0, 2: -1, 3: -2, 6: 0, 7: 2, 8: 3}
 # what the far foot's claws keep of their colour
 CLAW_SHADE = np.array((0.74, 0.62, 0.54), np.float32)
-SIDE_RATIO, ALERT_RATIO = (3, 10), (2, 9)
-# the near eye in the side's stand (in px of a cell) and in the battle's `charge`
-# (on the canvas)
-EYES = (98, 281)
+# what brings the near eye of `alert` over the stand's, and its feet to the ground
+NOTICED = (-5, -2)
 # The legs in the other's light, in px of a cell: the near one to be brighter,
 # the far one darker
 LIGHT: dict[int, list[tuple[bool, Points]]] = {
     3: [(False, [(46, 344), (46, 332), (60, 322), (50, 306), (50, 292), (66, 280), (72, 292), (78, 306), (84, 318), (86, 334), (66, 342)])],
     4: [(False, [(44, 357), (44, 342), (60, 330), (60, 304), (69, 300), (81, 314), (90, 320), (95, 332), (92, 340), (84, 346), (82, 357)])],
+    5: [(False, [(36, 360), (36, 346), (54, 333), (62, 322), (62, 303), (70, 303), (78, 313), (90, 320), (93, 334), (92, 346), (89, 360)])],
     6: [
         (False, [(54, 300), (67, 297), (74, 306), (88, 315), (90, 320), (82, 332), (78, 358), (15, 358), (15, 330), (45, 328), (52, 316)]),
         (True, [(116, 357), (118, 345), (131, 334), (136, 318), (128, 306), (136, 300), (150, 306), (162, 320), (150, 336), (136, 352)]),
@@ -216,29 +213,22 @@ def lit(pic: Pic, poly: Points, near: bool) -> Pic:
     return out
 
 
-def side_row(pack: dict, charge: Pic) -> list[Pic]:
+def side_row(pack: dict) -> list[Pic]:
     came = came_of(pack, "side", 5, SIDE)
     for i, legs in LIGHT.items():
         for near, poly in legs:
             came[i] = lit(came[i], poly, near)
-    eye, stand = (EYES[1], 0), (at([(EYES[0], 0)], SIDE)[0], 0)
-    charge = cleaned(charge, (2,), SPECK)
-    alert = alerted(charge, eye, stand, SIDE_RATIO, ALERT_RATIO)
-    return [came[4], *(moved(came[i], by=(x, 0)) for i, x in ASIDE.items()), alert]
+    steps = [moved(came[i], by=(x, 0)) for i, x in ASIDE.items()]
+    return [came[4], *steps, moved(came[5], by=NOTICED)]
 
 
 def main() -> None:
-    script = cuts_script()
-    pack = script.packer()
-    battle, _ = script.poses_of("gildedImp", pack)
-    *side, alert = side_row(pack, battle["charge"])
+    pack = cuts_script().packer()
+    ways = front_row(pack), back_row(pack), side_row(pack)
     rows = [
         [rimmed(pic, wide) for pic in row]
-        for row, wide in zip(
-            (front_row(pack), back_row(pack), side), WIDER, strict=True
-        )
+        for row, wide in zip(ways, WIDER, strict=True)
     ]
-    rows[2].append(alert)
     write("gilded-imp-walk.png", rows, WIDE, HIGH, GROUND, gaps=True)
 
 
