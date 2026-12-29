@@ -49,6 +49,8 @@ from walk_cells import SRC, cuts_script, enlarged, from_cell, inked, saved
 W, H = 312, 277
 MIDDLE, BASE = 156, 258
 WIDE, HIGH, GROUND = 400, 380, 360
+# the wisp's outline, by the median
+NAVY = (0.0, 0.035, 0.24)
 
 # the three ways, in the order of the sheets that came
 type Ways = tuple[list[Pic], list[Pic], list[Pic]]
@@ -202,6 +204,17 @@ def wisp(ways: Ways) -> None:
     back[3] = patched(back[3], turned(back[2], (-1, 0)), STAR)
 
 
+def rimmed(pic: Pic, wide: int) -> Pic:
+    """`pic` with `wide` px more of outline round it, in the flame's own navy:
+    over its old edge too, whose soft px have the sheet's green in them."""
+    solid = (pic[..., 3] > 0.5).astype(np.uint8)
+    disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * wide + 1,) * 2)
+    edge = cv2.erode(solid, np.ones((3, 3), np.uint8)) == 0
+    out = pic.copy()
+    out[(cv2.dilate(solid, disc) > 0) & edge] = [*NAVY, 1]
+    return out
+
+
 # ----------------------------------------------------------------------- table
 
 
@@ -221,6 +234,8 @@ class Kind:
     eyes: tuple[tuple[int, int], tuple[int, int]] | None = None
     # what is greener than this is the sheet's (walk_cells.py `inked`)
     green: float = 0.1
+    # how much outline is drawn round each, px
+    rim: int = 0
 
 
 KINDS = {
@@ -264,8 +279,15 @@ KINDS = {
         eyes=((101, 155), (263, 465)),
         green=0.35,
     ),
+    # its outline came thinner than the battle sheet's: packed, the town's scrub
+    # at night took 41% of its outer px where it takes 33 of the map's now
+    # (AGENTS.md's measure), and 26 with these two
     "wisp": Kind(
-        "wisp", wisp, (262, 254, 261), ((-1, -1, 0), (-6, -5, -6), (0, -1, -1))
+        "wisp",
+        wisp,
+        (262, 254, 261),
+        ((-1, -1, 0), (-6, -5, -6), (0, -1, -1)),
+        rim=2,
     ),
 }
 
@@ -316,6 +338,8 @@ def main() -> None:
                     for pic, x in zip(way, aside, strict=True)
                 ]
             )
+        if kind.rim:
+            placed = [[rimmed(pic, kind.rim) for pic in way] for way in placed]
         front, side, back = placed
         battle, _ = script.poses_of(key, pack)
         stands = [front[3], back[3], side[3], alert(key, kind, battle["charge"])]
