@@ -80,15 +80,20 @@ def headed(pic: Pic, head: Pic, chin: list[int], by: tuple[int, int]) -> Pic:
     return over(without(pic, shifted), moved(head, by=by))
 
 
-def cells(pack: dict, file: str, clean: Callable[[Pic], Pic]) -> dict[int, Pic]:
+def cells(
+    pack: dict,
+    file: str,
+    clean: Callable[[Pic], Pic],
+    feet: tuple[int, int] = LARGE,
+) -> dict[int, Pic]:
     """The eight frames of a sheet of one way by their number, from 1, each
-    `clean` of what its background left inside it."""
+    `clean` of what its background left inside it; `feet`: LARGE of this one."""
     rgba = pack["load"](SRC / file, 1)
     out = {}
     for i in range(8):
         r, c = divmod(i, 4)
         cell = rgba[r * H : (r + 1) * H, c * W : (c + 1) * W]
-        out[i + 1] = clean(tidied(from_cell(cell, LARGE)))
+        out[i + 1] = clean(tidied(from_cell(cell, feet)))
     return out
 
 
