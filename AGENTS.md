@@ -861,6 +861,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   맞았다.
 - ChatGPT 의 무료 한도는 24시간에 두 장이었고(2026-12-29, 한 번 잰 값), 차면 images 페이지에 `0 images left. Wait for your usage to reset
   at 12:37 PM` 이 뜬다. 한도가 차 있으면 첨부부터 거절된다(`Retry uploading`, 429). 거절되면 우회하지 않고 그 시각을 기다린다.
+- Codex 의 무료 계정에는 그림 도구가 없다(OpenAI 요금 문서, 2026-12-29 확인). Antigravity CLI(`agy`)의 그림 한도는 `agy usage` 가 보여 주는
+  글 한도와 따로이고 한 주에 일곱 장쯤이다. 차면 429 에 풀릴 때까지 남은 시간이 나온다.
 - 받은 원본은 고치지 않고 `art-src/sheets/` 에 두고, 게임에 넣기 전에 지금 그림과 나란히 놓고 얼굴·무기·크기·발 순서를 본다. 끝나면
   `task.finish({ keep: [] })` 로 작업 공간을 닫는다.
 
