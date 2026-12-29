@@ -1,35 +1,39 @@
 """The walk sheets of the NPCs who stand (src/npcWalk.ts), put together from
 those of one way that were handed over.
 
-    ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/npc-walk-sheets.py folder [--only id,...]
+    ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/npc-walk-sheets.py [folder] [--only id,...]
 
 reads   art-src/sheets/npc-<id>-walk-front.png  4x2, toward the camera, 340 px tall
         art-src/sheets/npc-<id>-walk-back.png   4x2, away from it, 301 to 305
+        art-src/sheets/npc-<id>-walk-side.png   4x2, to the left, 331 to 337, GAMBLER 365
         art-src/sheets/npc-hunter.png           4x1, HUNTER's stand, 379
-writes  folder/npc-<id>-walk.png                7xN: a way a row (down, up), its
-        stand and its six steps, on the background they came on
+writes  art-src/sheets/npc-<id>-walk.png        7x3: a way a row (down, up, left),
+        its stand and its six steps, on the background they came on
 
-Until the third way has come (npc-<id>-walk-side.png) it is a look at the rows
-there are and nothing goes into art-src. SHOP, GAMBLER and ELDER have no front yet.
+Into `folder` instead, to look at them. HUNTER has no side, which was refused as
+his front was: his two rows go to a folder only.
 
 Nothing is resized, so each way takes a ratio of its own in the packer
 (`scales`): what makes its stand as tall on a map as the standing sheet's.
 
 A cell came with the head and the trunk of its stand, moved. What is made anew is
 the height they are carried at, one of two a texel of the map apart (6 px here
-from the front, 5 from behind), down while a foot lands and takes the weight;
-and what did not come right:
+from the front and the side, 5 from behind), down while a foot lands and takes
+the weight; and what did not come right:
 
-  front  The two in which a foot swings past came in each other's row but for
-         ARENA's, and the first with the foot of the fifth ahead: its legs are
-         turned left to right under the stand. In the second and the sixth the
-         foot behind had come down to the ground: they are the stand with that
-         boot lifted (`on_one`). HUNTER's was refused: every step is made of his
-         stand's boots.
+  front  The two in which a foot swings past came in each other's row, or both
+         on the same foot, but for ARENA's, and most of the first with the wrong
+         foot ahead or none: it is the fifth's legs, turned left to right under
+         the stand. In the second and the sixth the foot behind had come down to
+         the ground: they are the stand with that boot lifted (`on_one`), or
+         changed places. HUNTER's was refused: every step is made of his stand's
+         boots.
   back   GUARD's boot is brown in two, BLACKSMITH's hand on the hammer gloved in
          four, and ELDER's staff ends in the air.
+  side   npc_walk_side.py.
 
-Both begin with the same foot, his left: the one on the right from the front.
+Every row begins with the same foot, his left: the one on the right from the
+front, and from the side the near one.
 """
 
 from __future__ import annotations
@@ -45,15 +49,24 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from battle_cuts.rig import FEET, Pic, cut, moved, outlined, over, tidied, without
+from battle_cuts.rig import (
+    FEET,
+    Pic,
+    cut,
+    empty,
+    moved,
+    outlined,
+    over,
+    painted,
+    tidied,
+    without,
+)
+from npc_walk_side import ALL, SIDE, SLIT, from_the_side, greened, shifted
 from walk_cells import GREEN, INK, SRC, cuts_script, from_cell, inked, saved
 from walk_people import Points, at, cells, closed, let_down, lit, turned
 
 WIDE, HIGH, GROUND = 340, 404, 390
 MAGENTA = (255, 0, 255)
-ALL = [0, 0, 640, 0, 640, 640, 0, 640]
-# a gap in a figure of fewer px than this is no gap on a map: under two texels
-SLIT = 60
 
 
 def purged(pic: Pic) -> Pic:
@@ -62,14 +75,6 @@ def purged(pic: Pic) -> Pic:
     r, g, b = (out[..., i] for i in range(3))
     out[(np.minimum(r, b) > g + 0.1) & (out[..., 3] > 0), :3] = INK
     return out
-
-
-def greened(pic: Pic) -> Pic:
-    return inked(pic, SLIT)
-
-
-def shifted(points: Points, by: tuple[int, int]) -> Points:
-    return [(x + by[0], y + by[1]) for x, y in points]
 
 
 def mirrored(points: Points, axis: float) -> Points:
@@ -480,6 +485,151 @@ def arena(pack: dict) -> list[Pic]:
     ]
 
 
+def sunk(pic: Pic, legs: Points, feet: tuple[int, int], down: int, by: int = 0) -> Pic:
+    """`pic` moved `by` px down, and all of it but its `legs` `down` more."""
+    own = at(shifted(legs, (0, by)), feet)
+    return tidied(let_down(moved(pic, by=(0, by)), own, down))
+
+
+# the legs under the skirt, by the cell
+GAMBLER_LEGS: dict[int, Points] = {
+    4: [(106, 350), (110, 343), (117, 337), (148, 337), (156, 332), (178, 334),
+        (186, 342), (196, 352), (196, 380), (106, 380)],
+    5: [(112, 350), (126, 347), (136, 338), (140, 330), (142, 326), (165, 330),
+        (183, 337), (190, 338), (200, 345), (200, 382), (112, 382)],
+    6: [(112, 349), (116, 347), (150, 346), (158, 342), (163, 334), (175, 334),
+        (179, 346), (196, 351), (196, 375), (112, 375)],
+    7: [(110, 344), (116, 338), (122, 336), (146, 336), (150, 331), (172, 332),
+        (180, 340), (186, 345), (186, 382), (110, 382)],
+}  # fmt: skip
+GAMBLER_SEAM: Points = [(100, 325), (205, 325), (205, 356), (100, 356)]
+# under the skirt where the turned leg does not reach it
+GAMBLER_SHADE: Points = [(150, 336), (182, 336), (182, 349), (150, 349)]
+
+
+def gambler(pack: dict) -> list[Pic]:
+    """It came with the foot on the left ahead in the first two, down in the
+    second, and the one on the right down in the last three."""
+    feet = (147, 374)
+    came = came_front(pack, "gambler", feet)
+    stand, legs = came[4], GAMBLER_LEGS
+    above = without(stand, at(legs[4], feet))
+    ahead_, past = (
+        moved(turned(cut(came[n], at(legs[n], feet)), FEET[0]), by=(0, -3))
+        for n in (5, 7)
+    )
+    shade = painted(empty(), at(GAMBLER_SHADE, feet), (8, 5, 10))
+    row = [
+        stand,
+        over(shade, ahead_, moved(above, by=(0, SINK))),
+        sunk(came[6], legs[6], feet, -5, 5),
+        sunk(came[7], legs[7], feet, 3, -3),
+        sunk(came[5], legs[5], feet, 8, -3),
+        came[2],
+        over(past, above),
+    ]
+    return [tidied(closed(p, at(GAMBLER_SEAM, feet))) for p in row]
+
+
+SHOP_LEGS: dict[int, Points] = {
+    5: [(80, 336), (86, 332), (106, 332), (108, 322), (116, 322), (140, 334),
+        (146, 341), (175, 343), (196, 338), (206, 328), (210, 332), (210, 380),
+        (80, 380)],
+    6: [(110, 345), (116, 340), (133, 336), (150, 341), (162, 342), (190, 337),
+        (204, 330), (208, 335), (208, 380), (110, 380)],
+}  # fmt: skip
+# all of the fifth under the chin but the hair
+SHOP_DRESS: Points = [
+    (118, 210), (128, 207), (150, 213), (168, 204), (178, 207), (193, 205),
+    (208, 222), (218, 238), (216, 250), (210, 262), (206, 283), (222, 296),
+    (236, 311), (232, 325), (214, 338), (214, 380), (74, 380), (72, 309), (90, 297),
+    (86, 276), (94, 262), (94, 240), (104, 222),
+]  # fmt: skip
+# the hair the dress was over, and a lock in it
+SHOP_HAIR: list[tuple[Points, tuple[int, int, int]]] = [
+    ([(92, 198), (206, 198), (222, 238), (222, 262), (212, 284), (96, 284),
+      (84, 250)], (62, 36, 32)),
+    ([(198, 212), (212, 232), (211, 258), (203, 274), (203, 250), (196, 230)],
+     (88, 52, 42)),
+]  # fmt: skip
+SHOP_SEAM: Points = [(76, 318), (226, 318), (226, 350), (76, 350)]
+
+
+def shop(pack: dict) -> list[Pic]:
+    """The first came with both arms down: it is the fifth, turned left to right
+    from the neck down."""
+    feet = (146, 374)
+    came = came_front(pack, "shop", feet)
+    fifth = came[5]
+    hair = empty()
+    for lock, colour in SHOP_HAIR:
+        hair = painted(hair, at(lock, feet), colour)
+    dress = turned(cut(fifth, at(SHOP_DRESS, feet)), FEET[0])
+    first = over(hair, without(fifth, at(SHOP_DRESS, feet)), dress)
+    row = [
+        sunk(first, mirrored(SHOP_LEGS[5], feet[0]), feet, 2, -1),
+        came[2],
+        moved(came[7], by=(0, -1)),
+        sunk(fifth, SHOP_LEGS[5], feet, 2, -1),
+        sunk(came[6], SHOP_LEGS[6], feet, 5),
+        moved(came[3], by=(0, -1)),
+    ]
+    seam = at(SHOP_SEAM, feet)
+    return [came[4], *(tidied(closed(p, seam)) for p in row)]
+
+
+ELDER_LEGS: dict[int, Points] = {
+    2: [(110, 350), (118, 347), (146, 347), (152, 355), (196, 356), (204, 349),
+        (246, 347), (258, 355), (258, 380), (110, 380)],
+    3: [(118, 348), (126, 346), (160, 348), (176, 346), (186, 334), (200, 328),
+        (218, 328), (226, 336), (236, 344), (246, 350), (246, 380), (118, 380)],
+    4: [(98, 362), (100, 352), (112, 345), (146, 346), (150, 353), (176, 355),
+        (204, 353), (208, 347), (244, 344), (256, 350), (256, 380), (104, 380),
+        (101, 372)],
+    5: [(98, 338), (102, 333), (125, 332), (150, 342), (162, 350), (200, 354),
+        (210, 348), (240, 346), (250, 350), (250, 380), (98, 380), (98, 350)],
+    6: [(101, 352), (116, 347), (146, 347), (152, 355), (196, 356), (204, 349),
+        (246, 347), (258, 355), (258, 380), (103, 380), (101, 366)],
+    7: [(110, 352), (118, 347), (150, 349), (160, 350), (185, 346), (190, 342),
+        (228, 344), (232, 348), (232, 380), (110, 380)],
+}  # fmt: skip
+ELDER_SEAM: Points = [(76, 325), (256, 325), (256, 360), (76, 360)]
+
+
+def elder(pack: dict) -> list[Pic]:
+    """The one in which his left swings past did not come: it is the seventh's
+    feet turned under the stand."""
+    feet = (176, 374)
+    came = came_front(pack, "elder", feet)
+    stand = came[4]
+    # the staff was cut off flat 12 px over the ground in the steps
+    foot = moved(
+        cut(stand, at([(78, 340), (101, 340), (103, 378), (78, 378)], feet)),
+        by=(-1, -8),
+    )
+    for n in (1, 2, 3, 5, 6, 7):
+        # in the fifth the shoe is before it
+        x = 97 if n == 5 else 102
+        rest = without(came[n], at([(76, 342), (x, 342), (x, 366), (76, 366)], feet))
+        came[n] = over(foot, rest) if n == 5 else over(rest, foot)
+    above = without(
+        stand,
+        at(ELDER_LEGS[4], feet),
+        at([(76, 342), (103, 342), (103, 380), (76, 380)], feet),
+    )
+    past = turned(cut(came[7], at(ELDER_LEGS[7], feet)), FEET[0])
+    row = [
+        sunk(came[3], ELDER_LEGS[3], feet, 4),
+        sunk(came[2], ELDER_LEGS[2], feet, 3),
+        over(moved(past, by=(0, -1)), above, foot),
+        sunk(came[5], ELDER_LEGS[5], feet, 3),
+        sunk(came[6], ELDER_LEGS[6], feet, 3),
+        moved(came[7], by=(0, -1)),
+    ]
+    seam = at(ELDER_SEAM, feet)
+    return [stand, *(tidied(closed(p, seam)) for p in row)]
+
+
 # by the px of npc-hunter.png
 HUNTER = Boots(
     (226, 643),
@@ -511,22 +661,48 @@ FRONT = {
     "peddler": peddler,
     "blacksmith": blacksmith,
     "arena": arena,
+    "gambler": gambler,
+    "shop": shop,
+    "elder": elder,
     "hunter": hunter,
 }
 
+# ---- together
+
+
+# How far along the front goes, so that its stand is on a map where the standing
+# sheet's idle is (npc-<id>.png as src/assets/sheets has it): it jumped up to
+# 3.6 px there and back with every stroll. Within 0.3 px with these.
+ALONG = {
+    "guard": 3,
+    "peddler": -13,
+    "blacksmith": -1,
+    "arena": -5,
+    "elder": 21,
+    "shop": -8,
+    "gambler": -15,
+}
+
+
+def rows_of(pack: dict, who: str) -> list[list[Pic]]:
+    """What there is of the three ways: down, up and left."""
+    down = [moved(p, by=(ALONG.get(who, 0), 0)) for p in FRONT[who](pack)]
+    rows = [down, from_behind(pack, who)]
+    return [*rows, from_the_side(pack, who)] if who in SIDE else rows
+
 
 def main() -> None:
-    if len(sys.argv) < 2 or sys.argv[1].startswith("-"):
-        sys.exit("a folder to look at them in: the side has not come yet")
-    folder = Path(sys.argv[1]).resolve()
-    only = sys.argv[3].split(",") if sys.argv[2:3] == ["--only"] else list(BACK)
+    args = sys.argv[1:]
+    folder = Path(args.pop(0)).resolve() if args and args[0] != "--only" else SRC
+    only = args[1].split(",") if args[:1] == ["--only"] else list(BACK)
     pack = cuts_script().packer()
     for who in only:
-        rows = [FRONT[who](pack)] if who in FRONT else []
-        rows.append(from_behind(pack, who))
+        if who not in SIDE and folder == SRC:
+            print(f"npc-{who}-walk.png: no side yet, only into a folder")
+            continue
         ground = MAGENTA if who == "hunter" else GREEN
         file = str(folder / f"npc-{who}-walk.png")
-        saved(file, rows, WIDE, HIGH, GROUND, on=ground)
+        saved(file, rows_of(pack, who), WIDE, HIGH, GROUND, on=ground)
 
 
 if __name__ == "__main__":
