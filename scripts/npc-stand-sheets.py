@@ -25,9 +25,9 @@ What came wrong, and what there was none of:
               arms are laid as they came, the glove taken off the one that
               holds the hammer and the palm his glove of another cell.
   PEDDLER     the green behind his bottle was in its glass, now the glass's own.
-  HUNTER      refused: his arm and his bow are turned out of his own four. The
-              two of his act with fingers on the string (act1, act2) are left
-              empty, so the game does without that row.
+  HUNTER      refused: his arm and his bow are turned out of his own four. None
+              has fingers that reach the string, so his act is not the card's:
+              he leans the bow over, looks at it, looks up and lets it back.
 
 The five from the side are empty for all: none has come. What stands on the
 ground (ELDER's staff, GUARD's spear, HUNTER's bow) stays there as they breathe.
@@ -827,6 +827,33 @@ HUNTER_ARM: Poly = [
 ]  # fmt: skip
 
 
+# his two irises under the lash, and the white that is beside each once it has gone
+# to the left; the rest of where it was is skin
+HUNTER_EYES: Sequence[tuple[Poly, Poly]] = [
+    (
+        [267.5, 322, 285, 322, 285, 341, 283.5, 345, 281, 348, 273, 348, 270, 345, 267.5, 341],
+        [267.5, 322, 285, 322, 285, 336, 282, 341, 267.5, 341],
+    ),
+    (
+        [328.5, 316, 346, 316, 346, 341, 344.5, 345, 342, 348, 328.5, 348, 326, 345, 323.5, 341, 323.5, 322, 328.5, 322],
+        [328.5, 316, 346, 316, 346, 341, 323.5, 341, 323.5, 322, 328.5, 322],
+    ),
+]  # fmt: skip
+
+
+def aside(pic: Pic) -> Pic:
+    """HUNTER with his eyes on the bow, an art px to the left."""
+    out, skin = pic.copy(), pic[352, 300, :3]
+    # the light under the right one's edge
+    out[341:348, 340:349, :3] = skin
+    for iris, white in HUNTER_EYES:
+        out[area(iris), :3] = skin
+        out[area(white), :3] = 0.95
+    for iris, _ in HUNTER_EYES:
+        out = over(out, moved(cut(pic, iris), by=(-5, 0)))
+    return out
+
+
 def hunter(s: Stand) -> dict[str, Pic]:
     idle = s.idle
     first = laid(idle, s.talk, HUNTER_ARM)
@@ -847,16 +874,19 @@ def hunter(s: Stand) -> dict[str, Pic]:
     bow = tidied(cut(idle, held))
     edge: Poly = [230, 436, 252, 436, 252, 540, 230, 540]
 
-    def tilted(pic: Pic, deg: float) -> Pic:
-        return over(
-            tidied(outlined(without(pic, held), edge, width=4)),
-            moved(bow, deg, about=(212, 460), by=(6, 0)),
-        )
+    def tilted(pic: Pic, deg: float, nod: float = 0) -> Pic:
+        body = tidied(outlined(without(pic, held), edge, width=4))
+        if nod:
+            body = s.sunk(body, nod, 0, HUNTER_BARE)
+        return over(body, moved(bow, deg, about=(212, 460), by=(6, 0)))
 
-    # the two with his fingers on the string are not to be had of what there is
+    # not the card's, his fingers on the string: he leans the bow, looks it over
+    # and lets it back
     return talking(s, up, first, second) | {
-        "act0": s.sunk(tilted(idle, -10), s.px, 0, HUNTER_BARE),
-        "act3": tilted(first, -35),
+        "act0": tilted(idle, -10, s.px),
+        "act1": tilted(aside(idle), -19, s.px),
+        "act2": tilted(aside(up), -28, s.px),
+        "act3": tilted(aside(first), -35, s.px),
         "act4": tilted(up, -35),
         "act5": tilted(idle, -17),
         "act6": tilted(idle, -6),
