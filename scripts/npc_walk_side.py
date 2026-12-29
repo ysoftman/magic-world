@@ -3,13 +3,14 @@ and six steps from the side, from the sheet of it that was handed over.
 
 reads   art-src/sheets/npc-<id>-walk-side.png   4x2, the near foot first; the
         fourth and the eighth are the stand that was sent, not from the side
+        art-src/sheets/npc-hunter.png           4x1, its first cell
 
 Most came with the near foot ahead in both rows. So in the second half of a step
 its legs are lit the other way about, the far one darker, the near arm comes
 forward where it was behind, and what is missing is made of the legs of another
 cell under the body of one (`Cells.step`). No stand came: it is a body whose
-legs are closed over its near leg, twice. HUNTER's was refused, and no sheet has
-his face from the side to make one of.
+legs are closed over its near leg, twice. HUNTER's was refused: `hunter_side`
+stands in for it.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from battle_cuts.rig import (
+    FEET,
     Pic,
     area,
     cut,
@@ -30,7 +32,7 @@ from battle_cuts.rig import (
     tidied,
     without,
 )
-from walk_cells import inked
+from walk_cells import INK, SRC, from_cell, inked
 from walk_people import Points, at, cells, closed, lit
 
 ALL = [0, 0, 640, 0, 640, 640, 0, 640]
@@ -619,6 +621,101 @@ def elder_side(c: Cells) -> list[Pic]:
     ]  # fmt: skip
 
 
+# by the px of npc-hunter.png: the leg on the left, whose boot points that way,
+# its hip, and all there is of the two
+HUNTER_FEET = (226, 643)
+HUNTER_LEG: Points = [
+    (176, 589), (197, 589), (199, 578), (217, 578), (217, 641), (157, 641), (157, 622),
+    (168, 611), (173, 600),
+]  # fmt: skip
+HUNTER_HIP = (200, 572)
+HUNTER_LEGS: Points = [
+    (149, 594), (168, 594), (168, 572), (300, 572), (307, 594), (307, 646), (149, 646),
+]  # fmt: skip
+# the inside of the cape behind them, its edge first
+HUNTER_LINING: list[tuple[Points, tuple[int, int, int]]] = [
+    ([(144, 570), (309, 570), (309, 612), (144, 612)], (3, 3, 8)),
+    ([(147, 570), (309, 570), (309, 606), (147, 606)], (46, 58, 38)),
+]
+# what is before them: all down to the belt, the tunic under it, the hand
+# and the outside of the cape
+HUNTER_BEFORE: list[Points] = [
+    [(40, 200), (400, 200), (400, 560), (40, 560)],
+    [(162, 555), (205, 555), (204, 574), (199, 590), (176, 590), (170, 584),
+     (170, 574), (162, 570)],
+    [(203, 555), (225, 555), (225, 577), (203, 577)],
+    [(222, 555), (250, 555), (250, 590), (240, 596), (232, 588)],
+    [(246, 555), (290, 555), (290, 584), (278, 601), (245, 601)],
+    [(306, 555), (364, 555), (364, 640), (307, 640)],
+]  # fmt: skip
+HUNTER_BOW: Points = [
+    (96, 555), (136, 555), (138, 575), (146, 592), (148, 625), (140, 642), (104, 642),
+]  # fmt: skip
+HUNTER_SEAM = (144, 556, 306, 646)
+
+
+def purged(pic: Pic) -> Pic:
+    """`inked` for a figure on magenta."""
+    out = inked(pic, SLIT, 2)
+    r, g, b = (out[..., i] for i in range(3))
+    out[(np.minimum(r, b) > g + 0.1) & (out[..., 3] > 0), :3] = INK
+    return out
+
+
+def hunter_stand(pack: dict) -> Pic:
+    rgba = pack["load"](SRC / "npc-hunter.png", 1)
+    (x, y), half = HUNTER_FEET, 160
+    cell = rgba[y - 390 : y + 10, x - half : x + half]
+    return purged(tidied(from_cell(cell, (half, 390))))
+
+
+def hunter_side(pack: dict) -> list[Pic]:
+    """HUNTER's side was refused, and no sheet has his face from there: this
+    stands in for it. It is the stand from the front, which is turned a little to
+    the left, on two of its left leg, whose boot points that way."""
+    stand, feet = hunter_stand(pack), HUNTER_FEET
+    leg = cut(stand, at(HUNTER_LEG, feet))
+    back = without(stand, at(HUNTER_LEGS, feet))
+    lining = empty()
+    for part, colour in HUNTER_LINING:
+        lining = painted(lining, at(part, feet), colour)
+    back = over(lining, back)
+    front = cut(stand, *(at(p, feet) for p in HUNTER_BEFORE))
+    bow = cut(stand, at(HUNTER_BOW, feet))
+
+    def foot(x: int, deg: float, up: int = 0, *, far: bool = False) -> Pic:
+        """The leg swung `deg` forward, its boot over the column `x` and so far up."""
+        pic = moved(leg, deg, about=at([HUNTER_HIP], feet))
+        pic[..., 3] = pic[..., 3] > 0.5
+        ys, xs = np.where(pic[..., 3] > 0.5)
+        low = ys.max()
+        there = xs[ys > low - 24]
+        ground = FEET[1] - (4 if far else 0) - up
+        column = at([(x, 0)], feet)[0]
+        by = (round(column - (there.min() + there.max()) / 2), round(ground - low))
+        pic = moved(pic, by=by)
+        return lit(pic, ALL, FAR) if far else pic
+
+    def step(near: Pic, far: Pic, down: int) -> Pic:
+        whole = over(
+            moved(back, by=(0, down)), far, moved(bow, by=(0, down)), near,
+            moved(front, by=(0, down)),
+        )  # fmt: skip
+        return tidied(closed(whole, at(box(*HUNTER_SEAM), feet)))
+
+    lands, stands, past = (169, 31), (204, 0), (238, 0)
+    leaves, lifts, swings = (270, -30), (258, -36, 12), (216, -14, 12)
+    return [
+        stand,
+        step(foot(*lands), foot(*leaves, far=True), 6),
+        step(foot(*stands), foot(*lifts, far=True), 6),
+        step(foot(*past), foot(*swings, far=True), 0),
+        step(foot(*leaves), foot(*lands, far=True), 6),
+        step(foot(*lifts), foot(*stands, far=True), 6),
+        step(foot(*swings), foot(*past, far=True), 0),
+    ]
+
+
 def glass(pic: Pic, neck: list[int]) -> Pic:
     """GAMBLER: the green the bottle's `neck` shows of the background, as glass."""
     out = pic.copy()
@@ -643,6 +740,9 @@ SIDE = {
 
 
 def from_the_side(pack: dict, who: str) -> list[Pic]:
+    """The stand and the six steps to the left."""
+    if who == "hunter":
+        return hunter_side(pack)
     way = SIDE[who]
     neck = at(
         [(70, 220), (92, 220), (92, 234), (98, 243), (62, 243), (70, 234)], way.feet

@@ -6,12 +6,12 @@ those of one way that were handed over.
 reads   art-src/sheets/npc-<id>-walk-front.png  4x2, toward the camera, 340 px tall
         art-src/sheets/npc-<id>-walk-back.png   4x2, away from it, 301 to 305
         art-src/sheets/npc-<id>-walk-side.png   4x2, to the left, 331 to 337, GAMBLER 365
-        art-src/sheets/npc-hunter.png           4x1, HUNTER's stand, 379
+        art-src/sheets/npc-hunter.png           4x1, HUNTER's stand, 379, for both
 writes  art-src/sheets/npc-<id>-walk.png        7x3: a way a row (down, up, left),
         its stand and its six steps, on the background they came on
 
-Into `folder` instead, to look at them. HUNTER has no side, which was refused as
-his front was: his two rows go to a folder only.
+Into `folder` instead, to look at them. HUNTER's front and side were refused:
+both rows are made of the stand of his first sheet, on its magenta.
 
 Nothing is resized, so each way takes a ratio of its own in the packer
 (`scales`): what makes its stand as tall on a map as the standing sheet's.
@@ -61,20 +61,20 @@ from battle_cuts.rig import (
     tidied,
     without,
 )
-from npc_walk_side import ALL, SIDE, SLIT, from_the_side, greened, shifted
-from walk_cells import GREEN, INK, SRC, cuts_script, from_cell, inked, saved
+from npc_walk_side import (
+    ALL,
+    HUNTER_FEET,
+    from_the_side,
+    greened,
+    hunter_stand,
+    purged,
+    shifted,
+)
+from walk_cells import GREEN, SRC, cuts_script, saved
 from walk_people import Points, at, cells, closed, let_down, lit, turned
 
 WIDE, HIGH, GROUND = 340, 404, 390
 MAGENTA = (255, 0, 255)
-
-
-def purged(pic: Pic) -> Pic:
-    """`inked` for a figure on magenta."""
-    out = inked(pic, SLIT, 2)
-    r, g, b = (out[..., i] for i in range(3))
-    out[(np.minimum(r, b) > g + 0.1) & (out[..., 3] > 0), :3] = INK
-    return out
 
 
 def mirrored(points: Points, axis: float) -> Points:
@@ -632,7 +632,7 @@ def elder(pack: dict) -> list[Pic]:
 
 # by the px of npc-hunter.png
 HUNTER = Boots(
-    (226, 643),
+    HUNTER_FEET,
     [(155, 612), (223, 612), (223, 650), (155, 650)],
     [(229, 612), (287, 612), (287, 650), (229, 650)],
     10,
@@ -641,10 +641,7 @@ HUNTER = Boots(
 
 
 def hunter(pack: dict) -> list[Pic]:
-    rgba = pack["load"](SRC / "npc-hunter.png", 1)
-    (x, y), half = HUNTER.feet, 160
-    cell = rgba[y - 390 : y + 10, x - half : x + half]
-    stand = purged(tidied(from_cell(cell, (half, 390))))
+    stand = hunter_stand(pack)
     return [
         stand,
         ahead(stand, HUNTER, right=True),
@@ -685,10 +682,9 @@ ALONG = {
 
 
 def rows_of(pack: dict, who: str) -> list[list[Pic]]:
-    """What there is of the three ways: down, up and left."""
+    """The three ways: down, up and left."""
     down = [moved(p, by=(ALONG.get(who, 0), 0)) for p in FRONT[who](pack)]
-    rows = [down, from_behind(pack, who)]
-    return [*rows, from_the_side(pack, who)] if who in SIDE else rows
+    return [down, from_behind(pack, who), from_the_side(pack, who)]
 
 
 def main() -> None:
@@ -697,9 +693,6 @@ def main() -> None:
     only = args[1].split(",") if args[:1] == ["--only"] else list(BACK)
     pack = cuts_script().packer()
     for who in only:
-        if who not in SIDE and folder == SRC:
-            print(f"npc-{who}-walk.png: no side yet, only into a folder")
-            continue
         ground = MAGENTA if who == "hunter" else GREEN
         file = str(folder / f"npc-{who}-walk.png")
         saved(file, rows_of(pack, who), WIDE, HIGH, GROUND, on=ground)
