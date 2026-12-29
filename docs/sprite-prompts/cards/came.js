@@ -90,6 +90,16 @@
     "arena-way-back",
     "blacksmith-way-back",
     "peddler-way-back",
+    "gambler-way-front",
+    "shop-way-front",
+    "elder-way-front",
+    "arena-way-side",
+    "shop-way-side",
+    "peddler-way-side",
+    "gambler-way-side",
+    "blacksmith-way-side",
+    "guard-way-side",
+    "elder-way-side",
   ]);
   const SPIDER = "scripts/spider-walk-sheet.py";
   const FARMER = "scripts/farmer-walk-sheet.py";
@@ -151,9 +161,11 @@
   const BY_WAY = "앞·뒤·옆을 한 방향씩 받는 카드 셋이 대신합니다.";
   const COVERED = {
     "slime-map": "지금 게임의 네 칸(slime-map.png)이 맞게 돕니다.",
-    // the generator would not draw it. To P.MADE once the sheet is made
+    // the generator would not draw these two. To P.MADE once the sheet is made
     "hunter-way-front":
-      "Gemini 가 거절해서 scripts/npc-walk-sheets.py 가 처음 시트(npc-hunter.png)의 서 있는 한 칸으로 여섯 걸음을 만듭니다. 옆을 받으면 앞·뒤와 함께 npc-hunter-walk.png 로 조립합니다.",
+      "Gemini 가 거절해서 scripts/npc-walk-sheets.py 가 처음 시트(npc-hunter.png)의 서 있는 한 칸으로 여섯 걸음을 만듭니다. 아직 시트로 내지는 않았습니다.",
+    "hunter-way-side":
+      "Gemini 가 앞모습과 같은 까닭으로 거절해서 다시 보내지 않습니다. 옆모습은 아직 없습니다.",
     "elder-walk": BY_WAY,
     "shop-walk": BY_WAY,
     "guard-walk": BY_WAY,
