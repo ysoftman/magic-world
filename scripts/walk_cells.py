@@ -3,7 +3,8 @@
 drawings on the canvas of the battle's cuts (battle_cuts/rig.py), and the sheet
 they are written to.
 
-The sheet is on the flat green the generators are asked for, a px that is part
+The sheet is on the flat green the generators are asked for (BGR, as cv2 has
+it), or on another colour that is none of the foe's (`on`), a px that is part
 see-through as far to it as pack-sheets.py `load` keys back out, so nothing of a
 drawing is lost on the way to the game and back.
 """
@@ -28,6 +29,8 @@ sys.dont_write_bytecode = True
 from battle_cuts.rig import FEET, Pic, empty
 
 GREEN = (0, 255, 0)
+# for a foe that is green itself
+BLUE = (255, 0, 0)
 # the outline's black
 INK = (0.02, 0.02, 0.05)
 # where pack-sheets.py has a px out and in, by its RGB distance from the background
@@ -100,12 +103,13 @@ def saved(
     high: int,
     feet: int,
     gaps: bool = False,
+    on: tuple[int, int, int] = GREEN,
 ) -> np.ndarray:
     """The sheet `file` of `rows` in cells `wide` x `high`, written: a picture's
     column FEET[0] in the middle of its cell, its ground `feet` px under the top.
-    `gaps` as `filled` has it."""
+    `gaps` as `filled` has it; `on`: the background's colour."""
     x, y = FEET[0] - wide // 2, FEET[1] - feet
-    sheet = np.full((high * len(rows), wide * len(rows[0]), 3), GREEN, np.uint8)
+    sheet = np.full((high * len(rows), wide * len(rows[0]), 3), on, np.uint8)
     for r, row in enumerate(rows):
         for c, pic in enumerate(row):
             pic = filled(pic, gaps)
@@ -113,11 +117,11 @@ def saved(
             if np.count_nonzero(pic[..., 3]) != np.count_nonzero(inside[..., 3]):
                 sys.exit(f"{file}: the picture {c + 1} of row {r + 1} leaves its cell")
             a = inside[..., 3:].astype(np.float64)
-            bgr, green = inside[..., 2::-1] * 255, np.array(GREEN)
-            apart = np.linalg.norm(bgr - green, axis=2, keepdims=True) / 255
+            bgr, ground = inside[..., 2::-1] * 255, np.array(on)
+            apart = np.linalg.norm(bgr - ground, axis=2, keepdims=True) / 255
             share = np.minimum((OUT + (IN - OUT) * a) / np.maximum(apart, IN), 1)
             share = np.where(a >= 1, 1, np.where(a > 0, share, 0))
-            bgr = bgr * share + green * (1 - share)
+            bgr = bgr * share + ground * (1 - share)
             sheet[r * high : (r + 1) * high, c * wide : (c + 1) * wide] = bgr.round()
     cv2.imwrite(str(SRC / file), sheet)
     print(f"{file} {sheet.shape[1]}x{sheet.shape[0]}")
@@ -137,14 +141,16 @@ def write(
     high: int,
     feet: int,
     gaps: bool = False,
+    on: tuple[int, int, int] = GREEN,
 ) -> None:
     """`saved`, and `enlarged` into the folder a script of one sheet was given."""
-    sheet = saved(file, rows, wide, high, feet, gaps)
+    sheet = saved(file, rows, wide, high, feet, gaps, on)
     if len(sys.argv) > 1:
         enlarged(sheet, file, Path(sys.argv[1]))
 
 
 __all__ = [
+    "BLUE",
     "FEET",
     "SRC",
     "Pic",
