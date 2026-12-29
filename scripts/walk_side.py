@@ -27,7 +27,17 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from battle_cuts.rig import FEET, Pic, area, cut, moved, over, tidied, without
+from battle_cuts.rig import (
+    FEET,
+    Pic,
+    area,
+    cut,
+    moved,
+    over,
+    painted,
+    tidied,
+    without,
+)
 from walk_cells import INK, SRC, from_cell
 
 # a sheet's px across, and a cell's down
@@ -201,6 +211,7 @@ __all__ = [
     "jointed",
     "moved",
     "over",
+    "painted",
     "relit",
     "shorn",
     "tidied",
