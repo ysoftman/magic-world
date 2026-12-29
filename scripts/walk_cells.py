@@ -1,6 +1,7 @@
 """What the walk sheets put together from a foe's own drawings share
-(spider-walk-sheet.py, flame-drake-walk-sheet.py): the drawings on the canvas of
-the battle's cuts (battle_cuts/rig.py), and the sheet they are written to.
+(spider-walk-sheet.py, flame-drake-walk-sheet.py, map-walk-sheets.py): the
+drawings on the canvas of the battle's cuts (battle_cuts/rig.py), and the sheet
+they are written to.
 
 The sheet is on the flat green the generators are asked for, a px that is part
 see-through as far to it as pack-sheets.py `load` keys back out, so nothing of a
@@ -44,12 +45,14 @@ def cuts_script() -> ModuleType:
     return module
 
 
-def inked(pic: Pic, least: int = 0) -> Pic:
+def inked(pic: Pic, least: int = 0, green: float = 0.1) -> Pic:
     """`pic` with what its sheet's green left inside it in the outline's black,
     and with it the gaps of under `least` px it shows the ground through: a
-    speck of either is a hole in the figure on the map."""
+    speck of either is a hole in the figure on the map. What is greener than
+    red and blue by `green` is the sheet's: more than that for a figure with a
+    green of its own."""
     r, g, b = (pic[..., i] for i in range(3))
-    speck = (g > np.maximum(r, b) + 0.1) & (pic[..., 3] > 0)
+    speck = (g > np.maximum(r, b) + green) & (pic[..., 3] > 0)
     clear = (pic[..., 3] < 0.5).astype(np.uint8)
     _, labels, stats, _ = cv2.connectedComponentsWithStats(clear, connectivity=4)
     speck |= (clear > 0) & (stats[labels, cv2.CC_STAT_AREA] < least)
@@ -82,11 +85,11 @@ def from_cell(cell: np.ndarray, feet: tuple[int, int]) -> Pic:
     return pic
 
 
-def write(
+def saved(
     file: str, rows: Sequence[Sequence[Pic]], wide: int, high: int, feet: int
-) -> None:
-    """The sheet `file` of `rows` in cells `wide` x `high`: a picture's column
-    FEET[0] in the middle of its cell, its ground `feet` px under the top."""
+) -> np.ndarray:
+    """The sheet `file` of `rows` in cells `wide` x `high`, written: a picture's
+    column FEET[0] in the middle of its cell, its ground `feet` px under the top."""
     x, y = FEET[0] - wide // 2, FEET[1] - feet
     sheet = np.full((high * len(rows), wide * len(rows[0]), 3), GREEN, np.uint8)
     for r, row in enumerate(rows):
@@ -104,10 +107,22 @@ def write(
             sheet[r * high : (r + 1) * high, c * wide : (c + 1) * wide] = bgr.round()
     cv2.imwrite(str(SRC / file), sheet)
     print(f"{file} {sheet.shape[1]}x{sheet.shape[0]}")
+    return sheet
+
+
+def enlarged(sheet: np.ndarray, file: str, folder: Path) -> None:
+    """The sheet `file` twice as large, into `folder` to look at."""
+    big = cv2.resize(sheet, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
+    cv2.imwrite(str(folder / f"{Path(file).stem}-2x.png"), big)
+
+
+def write(
+    file: str, rows: Sequence[Sequence[Pic]], wide: int, high: int, feet: int
+) -> None:
+    """`saved`, and `enlarged` into the folder a script of one sheet was given."""
+    sheet = saved(file, rows, wide, high, feet)
     if len(sys.argv) > 1:
-        big = cv2.resize(sheet, None, fx=2, fy=2, interpolation=cv2.INTER_NEAREST)
-        out = Path(sys.argv[1]) / f"{Path(file).stem}-2x.png"
-        cv2.imwrite(str(out), big)
+        enlarged(sheet, file, Path(sys.argv[1]))
 
 
 __all__ = [
@@ -115,8 +130,10 @@ __all__ = [
     "SRC",
     "Pic",
     "cuts_script",
+    "enlarged",
     "filled",
     "from_cell",
     "inked",
+    "saved",
     "write",
 ]
