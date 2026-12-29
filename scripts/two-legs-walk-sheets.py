@@ -257,6 +257,84 @@ def cursed_goblin(ways: dict[str, Cells]) -> None:
     )
 
 
+# ---------------------------------------------------------------------- yeti
+
+YETI_SIDE = (116, 360)
+YETI_FUR = [(14, 26, 67), (27, 44, 98), (40, 60, 125), (66, 89, 155), (89, 112, 177), (105, 128, 190), (125, 148, 207), (154, 172, 220), (188, 198, 232), (226, 230, 246), (245, 246, 252)]  # fmt: skip
+# the edge of a white lock, as bright and bluer
+YETI_EDGE = [*YETI_FUR[:-2], (206, 215, 254)]
+YETI_FAR = [(0.17, 0.17), (0.30, 0.27), (0.55, 0.50), (0.75, 0.66), (0.88, 0.76), (0.97, 0.83)]  # fmt: skip
+YETI_NEAR = [(0.17, 0.17), (0.33, 0.39), (0.49, 0.62), (0.60, 0.70), (0.70, 0.74), (0.85, 0.85), (0.97, 0.97)]  # fmt: skip
+# the ring round each thumb: where its middle is in the cell and how wide it is
+YETI_THUMBS = {
+    1: ((192.4, 300, 9), (29.4, 293, 9)),
+    2: ((165.2, 305.4, 10), (34.6, 300, 9)),
+    3: ((185.8, 299.4, 9.5), (36, 290.6, 9)),
+    4: ((186.8, 292.4, 9.5),),
+    6: ((149.2, 285.4, 10.5), (52.2, 292.4, 8.5)),
+    7: ((152.6, 294, 10.5), (42.8, 304.6, 9)),
+    8: ((185.8, 284.6, 9.5), (35.4, 300.8, 9)),
+}
+
+
+def unringed(pic: Pic, middle: tuple[float, float], wide: float) -> Pic:
+    """`pic` without the ring round a thumb, but where it is the fist's own
+    outline and the fold over the fingers: each px takes the nearest skin."""
+    bright = pic[..., :3].max(axis=2)
+    rows, cols = np.indices(bright.shape)
+    x, y = cols - middle[0], rows - middle[1]
+    off = np.hypot(x, y)
+    turn = np.degrees(np.arctan2(y, x))
+    ring = (abs(off - wide) < 4) & (turn > -115) & (turn < 35) & (bright < 0.4)
+    skin = (off < wide * 2) & (bright > 0.44) & (bright < 0.75) & (pic[..., 3] > 0.9)
+    _, near = cv2.distanceTransformWithLabels(
+        (~skin).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL
+    )
+    colours = np.zeros((near.max() + 1, 3), np.float32)
+    colours[near[skin]] = pic[skin][:, :3]
+    out = pic.copy()
+    out[ring, :3] = colours[near[ring]]
+    return out
+
+
+def yeti(ways: dict[str, Cells]) -> None:
+    """No rings round the thumbs, which the map's picture has not. The far leg
+    darker and the near foot brighter in the steps the far one leads. The second
+    step is the third a little lower, on its near foot, with the last foot behind."""
+    side = ways["side"]
+    for i, thumbs in YETI_THUMBS.items():
+        for x, y, wide in thumbs:
+            middle = at([(x, y)], YETI_SIDE)
+            side[i] = unringed(side[i], (middle[0], middle[1]), wide)
+
+    def lit(pic: Pic, poly: Points, near: bool) -> Pic:
+        light = YETI_NEAR if near else YETI_FAR
+        return relit(pic, at(poly, YETI_SIDE), [YETI_FUR, YETI_EDGE], light)
+
+    ahead = [(40, 330), (66, 330), (70, 306), (84, 312), (100, 320), (117, 323), (98, 362), (40, 350)]  # fmt: skip
+    foot = [(146, 346), (156, 334), (178, 312), (194, 320), (164, 362), (142, 362)]
+    side[6] = lit(lit(side[6], ahead, near=False), foot, near=True)
+    behind = [(130, 324), (184, 322), (198, 300), (218, 298), (222, 312), (196, 354), (178, 352), (178, 339), (130, 344)]  # fmt: skip
+    rear = cut(lit(side[7], behind, near=False), at(behind, YETI_SIDE))
+    ahead = [(78, 310), (92, 318), (110, 326), (128, 331), (136, 362), (76, 362)]
+    foot = [(178, 338), (184, 322), (198, 300), (218, 298), (222, 312), (196, 354), (178, 352)]  # fmt: skip
+    side[7] = lit(lit(side[7], ahead, near=False), foot, near=True)
+    # the last step's near knee is up; the far one's, which stands, is not
+    knee = [(66, 302), (71, 291), (79, 298), (89, 305), (98, 311), (99, 326), (91, 330), (80, 332), (68, 318)]  # fmt: skip
+    stood = [(96, 344), (112, 340), (142, 332), (144, 316), (156, 320), (156, 362), (94, 362)]  # fmt: skip
+    side[8] = lit(without(side[8], at(knee, YETI_SIDE)), stood, near=False)
+    body = [
+        (0, 130), (240, 130), (240, 330), (164, 330), (148, 347), (100, 347), (97, 343), (97, 315), (91, 311),
+        (83, 304.5), (75, 297), (69, 288), (62, 284), (60, 291), (60, 306), (57, 313), (50, 318), (0, 318),
+    ]  # fmt: skip
+    sole = [(82, 346), (92, 342), (99, 341), (146, 340), (146, 362), (82, 362)]
+    side[2] = over(
+        moved(rear, by=(5, 0)),
+        moved(cut(side[3], at(sole, YETI_SIDE)), by=(-4, 0)),
+        moved(cut(side[3], at(body, YETI_SIDE)), by=(0, 6)),
+    )
+
+
 FOES = {
     "salamander": Foe(
         name="salamander",
@@ -296,6 +374,15 @@ FOES = {
         charge=((5, 21), (1, 5), 146, 297),
         level={"side": (-1, 0, 0, -1, 0, -2)},
         mend=cursed_goblin,
+        gaps=True,
+    ),
+    "yeti": Foe(
+        name="yeti",
+        feet={"front": (155, 360), "back": (155, 359), "side": YETI_SIDE},
+        cell=(340, 320, 310),
+        charge=((5, 18), (5, 23), 109, 282),
+        level={"side": (-4, 0, 0, 2, 2, 2)},
+        mend=yeti,
         gaps=True,
     ),
 }
