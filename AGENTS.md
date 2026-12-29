@@ -717,8 +717,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     GOBLIN 말고는 `idle` 과 섞는 재료만 표에 있다.
     공용 문장은 `foe.js` 의 `BETWEEN`·`motionSheet` 이고 SILVER WASP·AURORA MOTH 카드가 8,000자에 닿아 있어 길게 고치지 못한다.
   - ‘전투 빈칸’ 카드(`<id>-between`)는 게임의 두 자세 사이에 끼울 네 칸만 받는다: 종마다의 줄·배율·바탕·문구는 `cards/gaps.js`,
-    공용 문장은 `foe.js` 의 `gapSheet`, 그림 1 은 `battle-cuts.py --gaps` 가 만든 `refs/between-<id>.png` 다. 받아서 게임에 넣으면
-    그 종에 `done: true` 를 적는다(페이지의 ‘받은 것’ 에 들어간다).
+    공용 문장은 `foe.js` 의 `gapSheet`, 그림 1 은 `battle-cuts.py --gaps` 로 만드는 `refs/between-<id>.png` 다. 받아서 게임에
+    넣으면 그 종에 `done: true` 를 적고 그 그림을 지운다: 카드에는 받은 시트와 그림을 다시 만드는 명령만 남는다(지금 23종 모두, 사용자
+    결정 2026-12-29). 다시 뽑는 순서는 `between.md` 에 있다.
   - ‘맵 한 방향’ 카드(`<id>-way-front|back|side`)는 다리로 걷는 몬스터(`cards/ways.js` 의 `P.WAYS`)의 맵 걸음을 한 방향씩 받는다. 문구는
     몸(두 발·네 발·거미)마다 `gaits/<몸>.js` 의 칸별 문구를 쓴다. 그림은 `sprite-prompt-refs.py` 의 `ONE_WAY`·`WAYS` 라 칸을 바꾸면 둘을
     같이 고친다. 젤리·나는 종·불꽃은 7x4 카드로 받는다. 세 방향을 조립해 게임에 넣으면 그 종의 데이터에 `done: { map }` 을 적는다.
@@ -832,7 +833,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 사용자에게 알린다. 다른 서비스나 유료 기능, 로컬 이미지 모델은 사용자가 말할 때만 쓴다.
 
 - 무엇을 보내나: 시트를 통째로 뽑을 때는 `docs/sprite-prompts/` 의 카드 프롬프트와 그림 1·2, 두 자세 사이의 칸만 필요하면 빈칸
-  시트와 그 프롬프트(같은 페이지의 ‘전투 빈칸’ 카드, 방법은 `docs/sprite-prompts/between.md`). 그림과 프롬프트 말고 사용자·프로젝트 정보는 보내지 않는다.
+  시트와 그 프롬프트(만드는 법과 다시 뽑는 법은 `docs/sprite-prompts/between.md`). 그림과 프롬프트 말고 사용자·프로젝트 정보는 보내지 않는다.
 - 로그인·가입·약관 동의·CAPTCHA 는 대신 하지 않고 `task.handOff()` 로 사용자에게 넘긴다. 계정·설정 화면의 글자는 읽지 않는다
   (비밀 키가 출력에 찍힌 적이 있다).
 - Gemini(확인함, 2026-12-28): `https://gemini.google.com/image` 에서 `input[type=file][accept='image/*']` 에 그림을 넣고

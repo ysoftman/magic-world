@@ -640,8 +640,9 @@
           </p>
           <p class="lead">
             ‘전투 빈칸’ 카드는 시트를 통째로 그리는 대신 게임의 두 자세 사이에
-            끼울 네 장만 받습니다. 지금까지 받은 것 가운데 같은 캐릭터로 가장 잘
-            온 방법이라 전투는 이것부터 뽑습니다. ‘맵 한 방향’ 카드는 맵 걸음을
+            끼울 네 장만 받는 카드입니다. 받아서 게임에 넣은 종의 카드에는 받은
+            시트와 다시 뽑는 명령만 있고, 붙일 그림과 프롬프트는 없습니다.
+            지금은 모든 종이 그렇습니다. ‘맵 한 방향’ 카드는 맵 걸음을
             앞·뒤·옆으로 나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에
             모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다.
           </p>
@@ -929,7 +930,8 @@
     <script>
       {
         const cards = window.SPRITE_CARDS;
-        // the first picture is an explicit source path in its card (cards/)
+        // the first picture is an explicit source path in its card (cards/);
+        // none, of a card with nothing to attach (`remake`)
         const refSrc = (c) => c.ref;
         // a sheet, received (art-src/sheets) or made for a card to attach
         // (refs/), not a small game picture
@@ -1003,15 +1005,20 @@
             localStorage.setItem(KEY, JSON.stringify([...done]));
           } catch (e) {}
         };
-        const promptOf = (c) => c.sheet;
+        // what a card has to copy: its prompt, or the command that makes its
+        // picture 1 again
+        const promptOf = (c) => c.sheet ?? c.remake;
+        const promptKo = (c) => (c.sheet ? "프롬프트" : "명령");
         // The pictures of a card, as its thumbnails and the viewer show them:
         // the ones it attaches, in order, then the game's sheet where picture 1
         // is another one, only to compare with. `refLabel` and `styleLabel`:
-        // the card's own words for its picture 1 and 2.
+        // the card's own words for its picture 1 and 2. A card with nothing to
+        // attach shows the game's sheet alone.
         const picsOf = (c) => {
           const own = !!c.have && refSrc(c) === c.have;
-          const pics = [
-            {
+          const pics = [];
+          if (refSrc(c))
+            pics.push({
               tag: "그림 1",
               src: refSrc(c),
               label:
@@ -1020,12 +1027,9 @@
                   ? c.redo
                     ? "지금 게임의 시트(디자인 기준)"
                     : "받은 시트"
-                  : c.ref
-                    ? "캐릭터 시트"
-                    : "디자인"),
-              alt: `${c.ko} ${c.refLabel ?? (own ? (c.redo ? "지금 게임의 시트" : "받은 시트") : "지금 게임 그림과 주요 색")}`,
-            },
-          ];
+                  : "캐릭터 시트"),
+              alt: `${c.ko} ${c.refLabel ?? (own ? (c.redo ? "지금 게임의 시트" : "받은 시트") : "캐릭터 시트")}`,
+            });
           if (c.style)
             pics.push({
               tag: "그림 2",
@@ -1035,7 +1039,7 @@
             });
           if (c.have && !own)
             pics.push({
-              tag: "참고",
+              tag: refSrc(c) ? "참고" : "받은 시트",
               src: c.have,
               label: c.haveLabel ?? "지금 게임의 시트(첨부하지 않음)",
               alt: `${c.ko} ${c.haveLabel ?? "지금 게임의 시트"}`,
@@ -1107,8 +1111,8 @@
         ${c.note ? `<div class="note">${noteHtml(c.note)}</div>` : ""}
         <pre id="p-${esc(c.id)}"></pre>
         <div class="acts">
-          <button type="button" data-copy="prompt" data-id="${esc(c.id)}">프롬프트 복사</button>
-          <button type="button" class="sec" data-copy="ref" data-id="${esc(c.id)}">그림 1 경로 복사</button>
+          <button type="button" data-copy="prompt" data-id="${esc(c.id)}">${promptKo(c)} 복사</button>
+          ${refSrc(c) ? `<button type="button" class="sec" data-copy="ref" data-id="${esc(c.id)}">그림 1 경로 복사</button>` : ""}
           ${c.style ? `<button type="button" class="sec" data-copy="style" data-id="${esc(c.id)}">그림 2 경로 복사</button>` : ""}
           <span class="msg" id="m-${esc(c.id)}" aria-live="polite"></span>
           ${state(c)}
@@ -1159,7 +1163,7 @@
         const metaHtml = (c) => {
           const m = c.smeta;
           const attached = picsOf(c).filter((p) => !p.aside).length;
-          return `<div class="tags"><span class="attach">첨부 ${attached}장</span><span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span>${m.height ? `<span>키 약 ${esc(m.height)}</span>` : ""}<span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
+          return `<div class="tags">${attached ? `<span class="attach">첨부 ${attached}장</span>` : ""}<span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span>${m.height ? `<span>키 약 ${esc(m.height)}</span>` : ""}<span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
         };
         for (const c of cards) {
           document.getElementById("meta-" + c.id).innerHTML = metaHtml(c);
@@ -1259,7 +1263,7 @@
             say(
               c,
               what === "prompt"
-                ? "프롬프트를 복사했습니다"
+                ? `${promptKo(c)}${c.sheet ? "를" : "을"} 복사했습니다`
                 : "경로를 복사했습니다",
             );
           } catch (err) {

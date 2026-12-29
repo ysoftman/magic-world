@@ -532,6 +532,10 @@
     ].join("\n");
   };
 
+  // The command that makes such a card's IMAGE 1, the sheet with its cells empty.
+  const blankSheet = (id, gap) =>
+    `~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/battle-cuts.py ${id} --gaps docs/sprite-prompts/${REFS}between-${id}.png --rows "${gap.rows.join("/")}" --zoom ${gap.zoom} --back ${gap.back}`;
+
   // ---- the new sheets' files: beside the present one, which the game goes
   // on using (`have`), and not over it. A map's is named as every walk sheet
   // is; the SLIME's 4x4 in the game is slime-map.png.
@@ -665,16 +669,27 @@
     };
     const gap = P.GAPS[c.id];
     const got = gap?.done && fileName(newSheet(c, "between"));
+    // One in the game shows what came and how to make its blank sheet again:
+    // there is no picture for its prompt to go with (between.md).
     const between = gap && {
       id: `${c.id}-between`,
       group: c.group,
       ko: `${c.ko} · ${SHEET_KO.between}`,
       en: c.en,
-      note: `${got ? `받은 시트(${got})에서 쓸 칸을 골라 전투에 넣었습니다. ` : ""}부위를 잘라 돌려서는 이어지지 않는 두 자세 사이에 끼울 그림 네 장을 받는 카드입니다. 그림 1 은 게임의 자세 둘을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸만 채웁니다. ${got ? "" : `받은 그림은 art-src/sheets/${fileName(newSheet(c, "between"))} 로 저장합니다. `}받으면 볼 것: 빈칸 넷의 머리·눈·무기가 양옆 칸과 같은 캐릭터인지, 2열과 3열이 서로 다르고 양옆 사이의 자세인지, 몸이 양옆보다 커지지 않았는지 봅니다(크기와 자리는 넣을 때 칸마다 맞춥니다).`,
-      file: got ? undefined : fileName(newSheet(c, "between")),
-      ref: `${REFS}between-${c.id}.png`,
-      refLabel: "가운데를 비운 시트",
-      have: got && SHEETS + got,
+      ...(got
+        ? {
+            note: `받은 시트(${got})에서 쓸 칸을 골라 전투에 넣었습니다. 부위를 잘라 돌려서는 이어지지 않는 두 자세 사이에 끼운 그림이고, 1·4열이 게임의 자세, 2·3열이 받은 그림입니다. 붙일 그림과 프롬프트는 없습니다. 다시 뽑을 때만 아래 명령으로 빈칸 시트를 만들고 docs/sprite-prompts/between.md 의 ‘다시 뽑기’ 를 따릅니다.`,
+            have: SHEETS + got,
+            haveLabel: "2·3열이 받은 그림",
+            remake: blankSheet(c.id, gap),
+          }
+        : {
+            note: `부위를 잘라 돌려서는 이어지지 않는 두 자세 사이에 끼울 그림 네 장을 받는 카드입니다. 그림 1 은 게임의 자세 둘을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸만 채웁니다. 받은 그림은 art-src/sheets/${fileName(newSheet(c, "between"))} 로 저장합니다. 받으면 볼 것: 빈칸 넷의 머리·눈·무기가 양옆 칸과 같은 캐릭터인지, 2열과 3열이 서로 다르고 양옆 사이의 자세인지, 몸이 양옆보다 커지지 않았는지 봅니다(크기와 자리는 넣을 때 칸마다 맞춥니다).`,
+            file: fileName(newSheet(c, "between")),
+            ref: `${REFS}between-${c.id}.png`,
+            refLabel: "가운데를 비운 시트",
+            sheet: gapSheet(c, gap),
+          }),
       frames: gap.rows.map((row) => {
         const [first, , , last] = row.split(" ");
         return `${first} ${first}A ${first}B ${last}`;
@@ -685,7 +700,6 @@
         bg: BACK[gap.back],
         game: `전투 ${onScreen(c.h, k)}`,
       },
-      sheet: gapSheet(c, gap),
     };
     // its walks one way a sheet (ways.js)
     const ways = Object.entries(P.WAYS.includes(c.id) ? WAY_KO : {}).map(

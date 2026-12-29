@@ -3,11 +3,14 @@
 // across: a hand that changes its grip, a neck that folds (P.GAPS, by the
 // foe's id; foe.js foeCards makes the card, between.md tells the method).
 //
-// A card attaches one picture, refs/between-<id>.png: the two poses of a row in
-// columns 1 and 4 and nothing in 2 and 3. It is made by
+// A card still to come attaches one picture, refs/between-<id>.png: the two
+// poses of a row in columns 1 and 4 and nothing in 2 and 3. It is made by
 //   scripts/battle-cuts.py <id> --gaps docs/sprite-prompts/refs/between-<id>.png
 //     --rows "<rows, joined by />" --zoom <zoom> --back <back>
-// `done`: its sheet came and is in the game. `back`: the ground asked for, a colour the foe has nothing of (the foe's
+// `done`: its sheet came and is in the game. Its card then shows that sheet and
+// this command, no prompt, and the picture is deleted: without `done` the card
+// asks for the frames again. Keep the lines of one that is done for that.
+// `back`: the ground asked for, a colour the foe has nothing of (the foe's
 // other cards have their own, `bg`).
 // `who`: what it looks like, in the words that kept it the same foe. `exact`:
 // the parts a generator adds or drops. `no`: what it would draw beside it.
