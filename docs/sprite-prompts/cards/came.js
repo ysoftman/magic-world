@@ -8,7 +8,8 @@
 //
 // And the cards no one is to draw (P.MADE): a script puts that sheet together
 // from the pictures the game has, or from the ways of a foe that came (its
-// `-map` card). A card's id and its script, which names its sheet as itself
+// `-map` card), or an NPC's standing sheet from its first and the cells that
+// came to fill it out. A card's id and its script, which names its sheet as itself
 // without "-sheet" (P.madeSheet), or as NAMED has it: by the script where the
 // first sheet that came has that name, by the card where the script makes more
 // than one sheet. Such an id stays when the sheet is in the game.
@@ -94,6 +95,18 @@
   const FARMER = "scripts/farmer-walk-sheet.py";
   const FISHER = "scripts/fisher-walk-sheet.py";
   const TWO_LEGS = "scripts/two-legs-walk-sheets.py";
+  // the NPCs who stand, whose sheet lacks the five from the side
+  const STANDS = [
+    "elder",
+    "shop",
+    "guard",
+    "hunter",
+    "gambler",
+    "arena",
+    "blacksmith",
+    "peddler",
+  ];
+  const each = (of) => Object.fromEntries(STANDS.map((id) => [id, of(id)]));
   const WALKED = {
     farmer: "farmer-walk-ways.png",
     fisher: "fisher-walk-ways.png",
@@ -108,6 +121,7 @@
     "troll-map": "troll-king-walk.png",
     "mossGolem-map": "moss-golem-walk.png",
     "cursedGoblin-map": "cursed-goblin-walk.png",
+    ...each((id) => `npc-${id}-motion.png`),
   };
   const MADE = {
     "spider-map": SPIDER,
@@ -128,6 +142,7 @@
     "farmer-way-back": FARMER,
     "fisher-way-front": FISHER,
     "fisher-way-back": FISHER,
+    ...each(() => "scripts/npc-stand-sheets.py"),
   };
   const madeSheet = (id) =>
     NAMED[id] ??
