@@ -38,8 +38,10 @@
   `bat-walk.png`·`goblin-walk-1.png`·`wolf-walk-*.png` 다섯 종류이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 그 뒤 몬스터 맵 카드를 주인공 걷기와 같은 7x4(여섯 걸음)로 바꿔 네 걸음인
   `slime-map.png` 도 다시 뽑는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
   lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). 사용자 결정(2026-12-29)으로
-  전투 4x3 은 ChatGPT(하루 두 장), 나머지는 Gemini(다섯 시간에 15~18장)로 뽑는다. 전투 두 장(GOLDEN SLIME·SALAMANDER)을 받아 93장이 남았다: 전투 9, 한 방향 걷기 43, 맵 7x4
-  10, 서 있는 NPC 8, `-motion` 23. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
+  전투 4x3 은 ChatGPT(하루 두 장), 나머지는 Gemini(다섯 시간에 15~18장)로 뽑는다. 2026-12-29 오후까지
+  받고 남은 것은 전투 9, 사람 걷기 26(앞 9·뒤 8·옆 9), 맵 7(젤리 셋·나는 종 넷), 서 있는 NPC 7, `-motion` 23 이다. 이제 걷기·맵·서 있는
+  NPC 도 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(시험 일곱 장이 모두 같은 캐릭터로 왔다. NPC 의 뒤만 카드 그대로 보낸다). 뽑지 않고 있는 그림으로 만드는
+  것: 거미의 세 방향, FARMER 뒤, FISHER 앞·뒤, SLIME 맵. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
   전투 4x3 은 지금 자세 여섯을 두고 빈 여섯 칸만 받는 카드로 바꿨다. `-motion` 카드 22종은 옛 열두 자세와 인형 안내 기준이라 같은
   방식으로 다시 쓴 뒤에 보낸다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만
