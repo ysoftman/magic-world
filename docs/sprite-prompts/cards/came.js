@@ -75,6 +75,16 @@
     "traveler-way-front",
     "traveler-way-back",
     "peddler-way-front",
+    "blacksmith-way-front",
+    "arena-way-front",
+    "fisher-way-side",
+    "elder-way-back",
+    "shop-way-back",
+    "hunter-way-back",
+    "gambler-way-back",
+    "arena-way-back",
+    "blacksmith-way-back",
+    "peddler-way-back",
   ]);
   const SPIDER = "scripts/spider-walk-sheet.py";
   const FARMER = "scripts/farmer-walk-sheet.py";
