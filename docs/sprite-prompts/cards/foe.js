@@ -549,6 +549,9 @@
   const newSheet = (c, which) =>
     c.have.replace(/\.png$/, `-${FILE[which]}.png`);
   const fileName = (path) => path.split("/").pop();
+  // the name the sheet that came is kept under: `came` gives it where a script
+  // makes the sheet of the plain name from it
+  const cameAs = (c, which) => c.came?.[which] ?? fileName(newSheet(c, which));
   const SHEET_KO = {
     battle: "전투",
     map: "맵 이동",
@@ -579,7 +582,7 @@
         ? ""
         : keepAs(
             which === "map" ? `${c.id}-map` : c.id,
-            file,
+            cameAs(c, which),
             ` 지금 게임이 쓰는 ${fileName(inGame(c, which))} 는 덮어쓰지 않습니다.`,
           ),
       `받으면 볼 것: ${stopKo(check)}`,
@@ -621,7 +624,8 @@
   // (betweens/<body>.js, one's own by its own id first; none, no such card.
   // Its IMAGE 1 is the battle sheet that came of the card before it);
   // `stiff`: its wings have no joint to fold at; `done`: its sheets of these
-  // layouts already in the game, `inGame`: one of another layout there.
+  // layouts already in the game, `inGame`: one of another layout there;
+  // `came`: a sheet's name as it came, if not the plain one (cameAs).
   function foeCards(c) {
     const gait = GAITS[c.body];
     const k = c.battle ?? BATTLE;
@@ -633,7 +637,7 @@
       ref: c.have,
       refLabel: "처음 받은 시트(디자인 기준)",
       // the name to keep it under in art-src/sheets, of one still to come
-      file: c.done?.[which] ? undefined : fileName(newSheet(c, which)),
+      file: c.done?.[which] ? undefined : cameAs(c, which),
       have: inGame(c, which),
       redo: !c.done?.[which],
       ...own,

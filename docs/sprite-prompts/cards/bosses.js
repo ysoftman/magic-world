@@ -238,13 +238,15 @@
       },
     },
     // Its attack is its breath's pose, and its plain blow's too. At
-    // rest it came on three legs, one hind leg left out.
+    // rest it came on three legs, one hind leg left out. Its map sheet is put
+    // together of the one that came (scripts/flame-drake-walk-sheet.py).
     {
       ...BOSS,
       id: "flameDrake",
       ko: "플레임 드레이크 (화산 보스)",
       en: "FLAME DRAKE",
       have: `${SHEETS}flame-drake.png`,
+      came: { map: "flame-drake-walk-1.png" },
       h: 310,
       bg: "#00FF00",
       body: "quadruped",

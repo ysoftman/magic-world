@@ -41,7 +41,7 @@
   전투 4x3 은 ChatGPT(하루 두 장), 나머지는 Gemini(다섯 시간에 15~18장)로 뽑는다. 2026-12-29 오후까지
   받고 남은 것은 전투 9, 사람 걷기 26(앞 9·뒤 8·옆 9), 맵 7(젤리 셋·나는 종 넷), 서 있는 NPC 7, `-motion` 23 이다. 이제 걷기·맵·서 있는
   NPC 도 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(시험 일곱 장이 모두 같은 캐릭터로 왔다. NPC 의 뒤만 카드 그대로 보낸다). 뽑지 않고 있는 그림으로 만드는
-  것: 거미의 세 방향, FARMER 뒤, FISHER 앞·뒤, SLIME 맵. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
+  것: 거미의 세 방향(`spider-walk-sheet.py` 가 만들었다), FARMER 뒤, FISHER 앞·뒤, SLIME 맵. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
   전투 4x3 은 지금 자세 여섯을 두고 빈 여섯 칸만 받는 카드로 바꿨다. `-motion` 카드 22종은 옛 열두 자세와 인형 안내 기준이라 같은
   방식으로 다시 쓴 뒤에 보낸다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만
