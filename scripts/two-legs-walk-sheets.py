@@ -93,9 +93,12 @@ class Foe:
     # in it (the canvas); or a cell of the side's sheet, and how far it goes
     charge: tuple[tuple[int, int], tuple[int, int], int, int] | None = None
     alert: tuple[int, int] = (5, 0)
-    # the ways whose outline is put in OUTLINE, and how many px more of it are
+    # the ways whose outline is put in `ink`, and how many px more of it are
     # drawn round them
     rim: dict[str, int] = field(default_factory=dict)
+    ink: tuple[float, float, float] = OUTLINE
+    # a way whose outline came lighter: how dark is outline there (`rimmed`)
+    dark: dict[str, float] = field(default_factory=dict)
     # what is put right in the cells that came, in place
     mend: Callable[[dict[str, Cells]], None] = lambda ways: None
     # how far over the others the background's colour is in what it left inside
@@ -435,10 +438,14 @@ FOES = {
     ),
     "yeti": Foe(
         name="yeti",
-        feet={"front": (155, 360), "back": (155, 359), "side": YETI_SIDE},
+        feet={"front": (156, 360), "back": (156, 359), "side": YETI_SIDE},
         cell=(340, 320, 310),
         charge=((5, 18), (5, 23), 109, 282),
         level={"side": (-4, 0, 0, 2, 2, 2)},
+        rim={"front": 0, "back": 0, "side": 0},
+        # the navy of its battle sheet's, darker: that is the ABYSS's floor at night
+        ink=(0, 0.012, 0.063),
+        dark={"back": 0.55},
         mend=yeti,
         gaps=True,
     ),
@@ -476,8 +483,9 @@ def rows_of(key: str, foe: Foe, script, pack: dict) -> list[list[Pic]]:
     }
     foe.mend(ways)
     for way, wide in foe.rim.items():
+        dark = foe.dark.get(way, 0.36)
         for i, pic in ways[way].items():
-            ways[way][i] = rimmed(pic, wide, OUTLINE, BAND)
+            ways[way][i] = rimmed(pic, wide, foe.ink, BAND, dark)
     rows = []
     for way, (_, stand, steps) in WAYS.items():
         still = grounded(ways[way][stand])
