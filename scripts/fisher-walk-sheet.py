@@ -1,13 +1,16 @@
-"""The fisher's walk sheet, put together from the first that was handed over.
+"""The fisher's walk sheet, put together from the two that were handed over.
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/fisher-walk-sheet.py [folder]
 
 reads   art-src/sheets/fisher-walk.png       7x4, the whole card's, 196 px tall
+        art-src/sheets/fisher-walk-side.png  4x2, to the right alone, 300
 writes  art-src/sheets/fisher-walk-ways.png  7x3: a way a row (down, up, right),
         its stand and its six steps (the first 21 names of pack-sheets.py WALK)
         with a folder, the sheet twice as large there too
 
-As it was handed over, on green, and nothing is resized: 2/7 in the packer.
+As they were handed over, on green, and nothing is resized: the front and the
+back take 2/7 in the packer, the side a ratio of its own, 7/37 (`scales`). He
+stands 57 px tall on a map from every side.
 
 In the first sheet the same foot came ahead twice running from the front, and
 from behind the fifth and the sixth frame go backwards and the first is the
@@ -20,11 +23,13 @@ lands and takes the weight. (`stepped` in walk_people.py, as the farmer's back.)
   front  The left fist of the third frame is before the jacket: its arms go over
          the trunk (FRONT).
   back   BACK.
-  side   To come, 4x2 and drawn half as large again (fisher-walk-side.png, the
-         card fisher-way-side). Until then it is the first sheet's, as it came.
+  side   The steps as they came, under the stand's head, but for the seventh: in
+         it the near foot is down already, where it should swing past the far
+         one. The far leg is the third's near one there, darker, and the near
+         boot is turned and moved back under its knee (PAST).
 
-The front and the back begin with the same foot, as the farmer's do
-(farmer-walk-sheet.py).
+The three begin with the same foot, as the farmer's do (farmer-walk-sheet.py):
+the side came with the near one first.
 """
 
 from __future__ import annotations
@@ -36,10 +41,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
+from battle_cuts.rig import Pic, cut, moved, outlined, over, tidied
 from walk_cells import cuts_script, inked, write
-from walk_people import Row, Step, first, stepped
+from walk_people import (
+    Points,
+    Row,
+    Step,
+    at,
+    cells,
+    closed,
+    column,
+    first,
+    headed,
+    let_down,
+    lit,
+    stepped,
+)
 
-FIRST = "fisher-walk.png"
+FIRST, ASIDE = "fisher-walk.png", "fisher-walk-side.png"
 WIDE, HIGH, GROUND = 252, 324, 312
 
 FRONT = Row(
@@ -103,8 +122,86 @@ BACK = Row(
     ],
 )  # fmt: skip
 
-# The first sheet's frames to the right, by the middle of each one's box
-SIDE_AT = [(x, 725) for x in (117, 344, 562, 779, 994, 1209, 1426)]
+# ---- the side, to the right, on LARGE
+
+# Under the hat, the hair and the chin, over the neckerchief
+SIDE_CHIN: Points = [
+    (0, 0), (312, 0), (312, 214), (208, 214), (200, 220), (180, 221), (168, 216),
+    (150, 210), (135, 207), (122, 207), (116, 211), (113, 217), (0, 217),
+]  # fmt: skip
+# Where a cell's head goes from the stand's: across, where it was drawn, and at
+# one of two heights a texel of the map apart
+SIDE_HEAD = {2: (2, 5), 3: (0, 0), 5: (0, 5), 6: (0, 5), 7: (0, 0)}
+# The first cell's was drawn 7 px over the lower one: its jacket goes down there
+# with it, over the legs
+SIDE_LEGS: Points = [
+    (40, 303), (106, 303), (114, 297), (138, 295), (152, 287), (170, 284),
+    (178, 292), (184, 298), (230, 298), (230, 370), (40, 370),
+]  # fmt: skip
+SIDE_HEM: Points = [(60, 290), (230, 290), (230, 322), (60, 322)]
+# The seventh cell: the jacket, the near thigh over it, and the boot; the leg the
+# third stands on.
+PAST_JACKET: Points = [
+    (0, 0), (312, 0), (312, 301), (192, 301), (186, 297), (180, 291), (170, 290),
+    (168, 285), (152, 285), (150, 289), (133, 290), (122, 300), (112, 305), (0, 305),
+]  # fmt: skip
+PAST_THIGH: Points = [
+    (122, 300), (133, 290), (150, 289), (152, 285), (168, 285), (170, 290),
+    (180, 291), (186, 297), (192, 301), (191, 314), (181, 316), (175, 322),
+    (168, 326), (160, 329), (151, 330), (144, 323), (136, 312),
+]  # fmt: skip
+PAST_BOOT: Points = [
+    (196, 316), (181, 316), (175, 322), (168, 326), (161, 330), (156, 334),
+    (163, 345), (170, 364), (190, 366), (224, 345), (224, 312), (204, 312),
+]  # fmt: skip
+PAST_LEG: Points = [
+    (112, 293), (159, 293), (159, 322), (150, 326), (149, 336), (158, 341),
+    (166, 344), (168, 364), (108, 364), (112, 345),
+]  # fmt: skip
+# the open sides of the thigh and the boot, and where all of it meets
+PAST_KNEE: Points = [
+    (186, 297),
+    (200, 297),
+    (200, 325),
+    (140, 345),
+    (150, 326),
+    (176, 318),
+]
+PAST_ANKLE: Points = [(150, 300), (200, 300), (200, 322), (150, 345)]
+PAST_SEAM: Points = [(95, 285), (215, 285), (215, 362), (95, 362)]
+ALL: Points = [(0, 0), (312, 0), (312, 416), (0, 416)]
+
+
+def past(seventh: Pic, third: Pic) -> Pic:
+    leg = outlined(lit(cut(third, at(PAST_LEG)), at(ALL), 0.76), width=3)
+    boot = outlined(cut(seventh, at(PAST_BOOT)), at(PAST_ANKLE), width=2)
+    ankle = (column(176), at([(176, 322)])[1])
+    boot = moved(boot, 30, about=ankle, by=(-13, -8))
+    # its edge is half see-through once it is turned, and of the ground's colour
+    boot[..., 3] = boot[..., 3] > 0.5
+    parts = [
+        moved(leg, by=(11, 0)),
+        outlined(boot, width=2),
+        cut(seventh, at(PAST_JACKET)),
+        outlined(cut(seventh, at(PAST_THIGH)), at(PAST_KNEE), width=4),
+    ]
+    return closed(over(*parts), at(PAST_SEAM))
+
+
+def side(pack) -> list[Pic]:
+    came = cells(pack, ASIDE, inked)
+    stand, chin = came[4], at(SIDE_CHIN)
+    head = cut(stand, chin)
+    steps = came | {7: past(came[7], came[3])}
+    out = [stand]
+    for n in (5, 6, 7, 1, 2, 3):
+        if n == 1:
+            low = let_down(headed(steps[n], head, chin, (1, -2)), at(SIDE_LEGS), 7)
+            step = closed(low, at(SIDE_HEM))
+        else:
+            step = headed(steps[n], head, chin, SIDE_HEAD[n])
+        out.append(tidied(step))
+    return out
 
 
 def main() -> None:
@@ -112,8 +209,7 @@ def main() -> None:
     rows = [
         stepped(first(pack, FIRST, way.places, inked), way) for way in (FRONT, BACK)
     ]
-    rows.append(first(pack, FIRST, SIDE_AT, inked))
-    write("fisher-walk-ways.png", rows, WIDE, HIGH, GROUND)
+    write("fisher-walk-ways.png", [*rows, side(pack)], WIDE, HIGH, GROUND)
 
 
 if __name__ == "__main__":
