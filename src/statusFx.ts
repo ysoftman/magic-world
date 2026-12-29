@@ -20,7 +20,7 @@ import * as stunned from "pixelfx/fx/status/stunned";
 import { battleSource } from "./battleHd";
 import { bakePixelSheet, type PixelSheet, warmSheets } from "./fx";
 import { GameState } from "./gameState";
-import { densityOf, finish, hiFrame } from "./hiresPaint";
+import { densityOf, finish, hiFrame, wholeCell } from "./hiresPaint";
 import { ART_PX, texelsOf } from "./pixelart";
 
 // The battle's status and recovery effects: pixelfx effects that act on a
@@ -687,7 +687,8 @@ function mergeQuarters(frame: FxFrame, low: FxFrame[]): void {
       if (q === 0) continue;
       const i = row + (sx >> 1);
       const c = low[q].color[i];
-      if (c !== base.color[i]) color[y * w + x] = c;
+      // none where the frame has nothing: a texel off a piece's edge (hiresPaint.ts thin)
+      if (c !== base.color[i] && color[y * w + x]) color[y * w + x] = c;
     }
   }
 }
@@ -715,7 +716,14 @@ export function hdBody(fx: FxModule, subs: Actor[]): FxModule {
     actorAlpha: real.actorAlpha,
     create(opts: Record<string, unknown>): Live {
       let reads = 0;
-      const own = { ...opts, actor: { ...subs[0], pixels: watched(subs[0].pixels, () => reads++) } };
+      // the frame being drawn: a cell drawn with a colour of the body's stays
+      // whole on it, as the body's other quarters are put in by cells
+      let onto: FxFrame | null = null;
+      const read = (): void => {
+        reads++;
+        if (onto) wholeCell(onto);
+      };
+      const own = { ...opts, actor: { ...subs[0], pixels: watched(subs[0].pixels, read) } };
       const main = live(own);
       // its colours kept in what create made: every frame shows them
       const kept = reads > 0;
@@ -731,9 +739,11 @@ export function hdBody(fx: FxModule, subs: Actor[]): FxModule {
         },
         draw(p: unknown, t: number): void {
           const painter = p as Drawing;
-          reads = 0;
-          drawLayers(main, painter, t, own);
           const frame = painter.frame;
+          reads = 0;
+          onto = frame;
+          drawLayers(main, painter, t, own);
+          onto = null;
           if ((!kept && reads === 0) || densityOf(frame) !== HD_RES) return;
           // what the hi-res painter holds to the frame's end (a fire's
           // puffs, a black star's unlit cells) put in before the merge reads
@@ -761,9 +771,9 @@ export function hdBody(fx: FxModule, subs: Actor[]): FxModule {
 // sheets are baked as any "@hd" battler's are (hdBody, at HD_RES, the body
 // in four of its texels' colours: quartersOf), and one that repaints its
 // body (StatusSheet.repaints) gets a fine sheet at FINE_RES over its front
-// (fineBody): the body's texels whose own colour, as the effect painted it,
-// is not the one the sheet under it shows there. Baked at HD_RES alone the
-// body came out in 4px blocks over the sheet's 1px picture.
+// (fineBody): the body's texels, each in its own colour as the effect
+// painted it. Baked at HD_RES alone the body came out in 4px blocks over the
+// sheet's 1px picture.
 const FINE_RES = 4;
 
 // effect pixels a fine sheet's crop reaches round the body: past the light
@@ -836,9 +846,11 @@ const FINE_PIECES = 4;
  * drawn once at HD_RES as its sheet under this draws it (for its light) and
  * once per sub of `subs` (`sub` x `sub` of them, actorOf) at a texel a pixel
  * with no light, as hdBody draws its quarters; into the frame (`sub` texels a
- * pixel) go only the texels whose sub painted the body another colour than
- * the sub the sheet under it shows there (`shown`), where that sheet shows
- * the body, each with the light that sheet has there. Everything else is
+ * pixel) go only the texels of the cells the body shows in (its subs painted
+ * them in more than one colour), where the sheet under it shows the body (the
+ * sub it has there: `shown`), each with the light that sheet has there: all
+ * of such a cell's, as that sheet is drawn smoothed (PixelSheet.smooth) and a
+ * texel left to it would show its neighbours' colours too. Everything else is
  * left clear, so the sheet under it shows: its flames, frost, stars and glow,
  * the battle's 2px, and the body where the quarter's colour is the texel's
  * own. A frame the effect drew with no colour of the body is left clear
@@ -889,7 +901,11 @@ function fineBody(
         const made = lives[k];
         if (made) return made;
         // the main in its first quarter's colours (hdBody's), counting reads
-        const actor = k === 0 ? { ...subs[shown[0]], pixels: watched(subs[shown[0]].pixels, () => reads++) } : subs[k - 1];
+        const read = (): void => {
+          reads++;
+          if (onto) wholeCell(onto);
+        };
+        const actor = k === 0 ? { ...subs[shown[0]], pixels: watched(subs[shown[0]].pixels, read) } : subs[k - 1];
         const o = { ...opts, actor };
         reads = 0;
         const life = { live: real.create ? real.create(o) : real, o, at: 0, t: 0 };
@@ -900,6 +916,8 @@ function fineBody(
       };
       let low: FxFrame[] = [];
       let coarse: FxFrame | null = null;
+      // coarse while the main draws, its body's cells whole as in hdBody's
+      let onto: FxFrame | null = null;
       let next = 0;
       let painted = false;
       return {
@@ -913,7 +931,7 @@ function fineBody(
           const part = piece % FINE_PIECES;
           const [w, h, ox, oy] = [frame.w / sub, frame.h / sub, frame.ox / sub, frame.oy / sub];
           if (!coarse) {
-            coarse = hiFrame(frame.w / n, frame.h / n, frame.ox / n, frame.oy / n, HD_RES);
+            coarse = hiFrame(frame.w / n, frame.h / n, frame.ox / n, frame.oy / n, HD_RES, { thin: true });
             low = subs.map(() => createFrame(w, h, ox, oy));
           }
           for (const k of pieces[part]) {
@@ -926,7 +944,9 @@ function fineBody(
             at.fade = 1;
             at.lightK = k === 0 ? Number(opts.light ?? 1) : 0;
             if (k === 0) reads = 0;
+            onto = k === 0 ? coarse : null;
             drawLayers(life.live, at, loop ? life.t % duration : Math.min(life.t, duration), life.o);
+            onto = null;
             if (k === 0) {
               finish(coarse);
               painted = kept || reads > 0;
@@ -937,6 +957,9 @@ function fineBody(
           const cw = coarse.w;
           // the colour of the body the sheet under it drew with (hdBody's main)
           const first = low[shown[0]].color;
+          // the cells the body shows in, its texels not all of one colour
+          const body = new Uint8Array(w * h);
+          for (let i = 0; i < body.length; i++) body[i] = low.some((l) => l.color[i] !== first[i]) ? 1 : 0;
           for (let y = 0; y < frame.h; y++) {
             const sy = y + frame.oy;
             const row = ((sy >> shift) - oy) * w - ox;
@@ -947,7 +970,7 @@ function fineBody(
               const i = row + (sx >> shift);
               const c = low[q].color[i];
               const under = low[shown[q]].color[i];
-              if (c === under) continue;
+              if (!c || !body[i]) continue;
               // the sheet under it shows its quarter's body there (mergeQuarters),
               // or its main's, unless that drew its own shape over the body
               const ci = crow + Math.floor(x / n);
@@ -1013,7 +1036,9 @@ export function fadeAboveCeiling(scene: Phaser.Scene, key: string, originY: numb
     ctx.fillRect(frame.cutX, top + gone, frame.cutWidth, band);
     ctx.restore();
   }
-  if (cut) tex.refresh();
+  // uploaded with the filter it has: refresh() would put a smooth sheet's
+  // (PixelSheet.smooth) back to the game's own
+  if (cut) tex.setFilter(tex.source[0].scaleMode);
 }
 
 // a battler's own seed for an effect, the same every battle
@@ -1314,7 +1339,7 @@ export class StatusFx {
     const sheets: Record<string, PixelSheet> = {};
     plan.layers.forEach((key, i) => {
       const fx = sheet.layered ? layerOf(sheet.fx, i === 0) : sheet.fx;
-      sheets[key] = { ...sheet, fx: subs ? hdBody(fx, subs) : fx, opts, res, trimFrames: res > 1 };
+      sheets[key] = { ...sheet, fx: subs ? hdBody(fx, subs) : fx, opts, res, trimFrames: res > 1, smooth: res > 1 };
       this.textures.add(key);
     });
     if (!fineSubs || !pick || !sheet.repaints) return { sheets, fine: null, feet: body.feet, res };

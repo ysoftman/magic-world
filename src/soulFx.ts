@@ -193,6 +193,7 @@ function sheetOf(body: Body, isSoft: boolean): PixelSheet {
     crop: CROP,
     res,
     trimFrames: res > 1,
+    smooth: res > 1,
   };
 }
 

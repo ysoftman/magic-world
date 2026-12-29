@@ -163,6 +163,14 @@ export interface PixelSheet {
    * cropped by hand on screen (setCrop counts in the frame's own texels).
    */
   trimFrames?: boolean;
+  /**
+   * its dots, lines and sprite pixels a texel thin (hiresPaint.ts HiOptions,
+   * at res 2) and its texture drawn smoothed (LINEAR), so a texel's stair is
+   * not a hard 2px one beside a battler drawn a texel a screen pixel. The
+   * battle's by default. Its frames stand GAP apart in the texture, or one
+   * would show the next one's edge
+   */
+  smooth?: boolean;
 }
 
 // a 32-cell battler's middle to its feet, in art cells: an impact this high
@@ -488,10 +496,14 @@ const COMPANION_SHEETS: Record<string, PixelSheet> = {
 // Texels to an effect pixel in the battle's sheets: a 4px cell is two texels
 // of 2px, the field's own art cell (hiresPaint.ts). Four times the texels at
 // that, so their frames are trimmed (PixelSheet.trimFrames): a Lv30 hero's moves
-// took 83MB of texture untrimmed. A sheet's own `res` and `trimFrames` win.
+// took 83MB of texture untrimmed. What a texel still shows beside a battler of
+// 1px ones is `smooth`'s to take off, at no texture more: at 4 texels the
+// battle's sheets are four times the size and take two to three times as long
+// to bake, and leave the dots and lines, whole cells, the 4px they were. A
+// sheet's own `res`, `trimFrames` and `smooth` win.
 const BATTLE_RES = 2;
 const battleRes = (table: Record<string, PixelSheet>): Record<string, PixelSheet> =>
-  Object.fromEntries(Object.entries(table).map(([key, sheet]) => [key, { res: BATTLE_RES, trimFrames: true, ...sheet }]));
+  Object.fromEntries(Object.entries(table).map(([key, sheet]) => [key, { res: BATTLE_RES, trimFrames: true, smooth: true, ...sheet }]));
 // the title's, at the battle's density
 const BATTLE_SHEETS = battleRes(PIXEL_SHEETS);
 
@@ -629,8 +641,11 @@ function sheetBaker(scene: Phaser.Scene, key: string, sheet: PixelSheet): { step
   const [w, h] = [(x1 - x0) * res, (y1 - y0) * res];
   const [ax, ay] = sheet.fx.meta.origin;
   const { from, to, frames } = spanOf(sheet);
-  const cols = Math.min(frames, Math.max(1, Math.floor(MAX_TEXTURE_W / w)));
-  const at = (f: number): [number, number] => [(f % cols) * w, Math.floor(f / cols) * h];
+  // whole frames drawn smoothed stand apart, as the cut ones do (packCuts)
+  const gap = sheet.smooth ? GAP : 0;
+  const cols = Math.min(frames, Math.max(1, Math.floor((MAX_TEXTURE_W + gap) / (w + gap))));
+  const rows = Math.ceil(frames / cols);
+  const at = (f: number): [number, number] => [(f % cols) * (w + gap), Math.floor(f / cols) * (h + gap)];
   // A read-frequently canvas of its own (readableCanvas, pixelart.ts), not one
   // from Phaser's CanvasPool, which opens it willReadFrequently: false first
   // and so makes a GPU canvas. Put in as a texture (addCanvas), one of those
@@ -639,7 +654,7 @@ function sheetBaker(scene: Phaser.Scene, key: string, sheet: PixelSheet): { step
   // (makeTexture) a Lv30 battle's 41 sheets took 232-335ms instead of
   // 140-197ms (headless Chrome; now 24ms). The texture drawn is the same.
   // A trimmed sheet's is made once its frames are cut and packed.
-  let canvas = sheet.trimFrames ? undefined : readableCanvas(cols * w, Math.ceil(frames / cols) * h);
+  let canvas = sheet.trimFrames ? undefined : readableCanvas(cols * (w + gap) - gap, rows * (h + gap) - gap);
   const cuts: Cut[] = [];
   // a canvas given up on: its pixels let go now rather than at a collection
   const release = (): void => {
@@ -648,8 +663,14 @@ function sheetBaker(scene: Phaser.Scene, key: string, sheet: PixelSheet): { step
     canvas.width = 0;
     canvas.height = 0;
   };
+  // setFilter in place of refresh(): it uploads the canvas as that does, which
+  // puts the game's own filter (pixelArt's NEAREST) back each time
+  const upload = (tex: Phaser.Textures.CanvasTexture): void => {
+    if (sheet.smooth) tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    else tex.refresh();
+  };
   const fx = createFx(sheet.fx, sheet.opts);
-  const frame = hiFrame(w, h, (x0 - ax) * res, (y0 - ay) * res, res);
+  const frame = hiFrame(w, h, (x0 - ax) * res, (y0 - ay) * res, res, { thin: sheet.smooth });
   const img = new ImageData(w, h);
   if (from > 0) fx.update(from);
   let f = 0;
@@ -684,7 +705,7 @@ function sheetBaker(scene: Phaser.Scene, key: string, sheet: PixelSheet): { step
     if (!sheet.trimFrames) {
       const tex = canvas && scene.textures.addCanvas(key, canvas);
       for (let i = 0; i < frames; i++) tex?.add(i, 0, ...at(i), w, h);
-      tex?.refresh();
+      if (tex) upload(tex);
       return true;
     }
     const pack = packCuts(cuts);
@@ -694,7 +715,7 @@ function sheetBaker(scene: Phaser.Scene, key: string, sheet: PixelSheet): { step
     const tex = scene.textures.addCanvas(key, canvas);
     for (const [i, c] of cuts.entries())
       tex?.add(i, 0, ...pack.at[i], c.img.width, c.img.height)?.setTrim(w, h, c.x, c.y, c.img.width, c.img.height);
-    tex?.refresh();
+    if (tex) upload(tex);
     cuts.length = 0;
     return true;
   };

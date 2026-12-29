@@ -17,6 +17,13 @@
 // - A line stays a cell thick (k texels across its run) but steps by texels,
 //   so a diagonal is a finer stair of the same weight.
 //
+// Beside a battler drawn a texel a screen pixel (sheets.ts) those whole cells
+// were what showed: 4px squares for sparks, 4px bars for a flash's rays, a
+// flame in 4px blocks. With `thin` (HiOptions, the battle's sheets) all of
+// them come out a texel thinner, 2px: a dot is a texel, a line a texel thick,
+// a cross keeps its arms, a diagonal of cells stays joined, and the stair of
+// a sprite's edge is one of texels.
+//
 // Two kinds of effect code reach past the painter's shapes:
 // - code that walks the frame in screen space itself, from p.toX/p.toY with
 //   sizes in cells (fire/_lib's solid and soft, the flame and smoke puffs):
@@ -71,10 +78,25 @@ declare module "pixelfx" {
 /** A frame with its texels to an effect pixel (k); 1 (or none) for pixelfx's own. */
 export interface HiFrame extends FxFrame {
   k?: number;
+  /** its cells and lines come out a texel thinner (HiOptions.thin) */
+  thin?: boolean;
+  /** the next cell drawn is to stay whole (wholeCell) */
+  whole?: boolean;
 }
 
 /** Texels to an effect pixel across `frame`. */
 export const densityOf = (frame: FxFrame): number => (frame as HiFrame).k ?? 1;
+
+/** Whether `frame` draws its cells thin (HiOptions.thin): for a frame of a wrapper's own to match it. */
+export const thinOf = (frame: FxFrame): boolean => !!(frame as HiFrame).thin;
+
+/**
+ * The next cell drawn into `frame` stays whole, k x k texels, `thin` or not:
+ * one of a battler's body, which has to cover the battler's own cell.
+ */
+export function wholeCell(frame: FxFrame): void {
+  (frame as HiFrame).whole = true;
+}
 
 type Fn = (...args: never[]) => unknown;
 type Colour = number | ((...a: number[]) => number);
@@ -114,6 +136,12 @@ export interface HiOptions {
    * unlight, through each())
    */
   rawCells?: boolean;
+  /**
+   * at 2 texels to a cell, what is drawn a cell at a time (a dot, a line, a
+   * sprite's or a mask's pixels) comes out a texel thinner and its stairs a
+   * texel high (header); a cell asked for by wholeCell() stays whole
+   */
+  thin?: boolean;
 }
 
 /**
@@ -139,6 +167,7 @@ const endRuns = new WeakMap<FxFrame, () => void>();
  */
 export function finish(frame: FxFrame): void {
   endRuns.get(frame)?.();
+  (frame as HiFrame).whole = false;
   const cells = emptied.get(frame);
   if (!cells?.length) return;
   const k = densityOf(frame);
@@ -161,7 +190,7 @@ export function finish(frame: FxFrame): void {
 // is kept here (the rotation's cosine and sine times k, so the transform maps
 // cells straight to texels) and its own cs and sn are NaN, so any code
 // testing them for the identity takes its general way (header).
-function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): void {
+function scaled(frame: HiFrame, k: number, { rawCells = false, thin = false }: HiOptions): void {
   frame.k = k;
   const p = painterFor(frame);
   // the frame's texels: its size, place and buffers never change
@@ -360,6 +389,84 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
     });
   }
 
+  // thin: the texels cells and lines were written to since the painter last
+  // drew any other shape (light goes in a buffer of its own, and may come
+  // between them), their colour (tc, 0 for none), their alpha (ta), whether
+  // they are of a cell to be left whole (tw) and where they are (at).
+  // settle() draws them a texel thinner, each texel by the 2 x 2 of them it
+  // is the top left of: where three or four of those are written, or two that
+  // touch by a corner alone; and a whole cell's all. A faint one is blended
+  // in, not dithered: a dot of one texel would be all there or all gone, and
+  // a faint ring of them in broken pieces.
+  const slim = thin && k === 2;
+  frame.thin = slim;
+  const tc = new Uint32Array(slim ? FW * FH : 0);
+  const ta = new Float32Array(slim ? FW * FH : 0);
+  const tw = new Uint8Array(slim ? FW * FH : 0);
+  let at: number[] = [];
+  const hold = (sx: number, sy: number, c: number, a: number, whole = false): void => {
+    const x = sx - FOX;
+    const y = sy - FOY;
+    if (x < 0 || y < 0 || x >= FW || y >= FH) return;
+    const aa = a * p.fade;
+    if (aa <= 0.004) return;
+    const i = y * FW + x;
+    if (whole) tw[i] = 1;
+    if (tc[i] && aa < 1) {
+      // a faint one over one held there already
+      if (!tw[i]) tc[i] = over(tc[i], c, aa);
+      else if (aa > BAYER[((sy & 3) << 2) | (sx & 3)]) tc[i] = c;
+      ta[i] = Math.max(ta[i], aa);
+      return;
+    }
+    if (!tc[i]) at.push(i);
+    tc[i] = c;
+    ta[i] = Math.min(1, aa);
+  };
+  const holdCell = (sx: number, sy: number, c: number, a: number): void => {
+    const whole = !!frame.whole;
+    frame.whole = false;
+    for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) hold(sx + dx, sy + dy, c, a, whole);
+  };
+  const settle = (): void => {
+    if (!at.length) return;
+    const on = at;
+    at = [];
+    const texel = (i: number): void => {
+      const x = i % FW;
+      const right = x + 1 < FW;
+      const down = i + FW < FW * FH;
+      const c0 = tc[i];
+      const c1 = right ? tc[i + 1] : 0;
+      const c2 = down ? tc[i + FW] : 0;
+      const c3 = right && down ? tc[i + FW + 1] : 0;
+      const n = (c0 ? 1 : 0) + (c1 ? 1 : 0) + (c2 ? 1 : 0) + (c3 ? 1 : 0);
+      if (!tw[i] && (n < 2 || (n === 2 && !(c0 && c3) && !(c1 && c2)))) return;
+      // the first one's colour, or the other three's if they are of one
+      let c = c0 || c1 || c2;
+      let from = c0 ? i : c1 ? i + 1 : i + FW;
+      if (!tw[i] && c1 && c1 !== c && c1 === c3 && c1 === c2) {
+        c = c1;
+        from = i + 1;
+      }
+      const aa = ta[from];
+      if (aa >= 1) FC[i] = c;
+      else if (!tw[i]) FC[i] = over(FC[i], c, aa);
+      else if (aa > BAYER[((((i - x) / FW + FOY) & 3) << 2) | ((x + FOX) & 3)]) FC[i] = c;
+    };
+    // the 2 x 2 from each written texel, and from each empty one that can have
+    // enough in it: its right one is then written. Each once: a faint one is
+    // blended in
+    for (const i of on) {
+      texel(i);
+      if (i % FW > 0 && !tc[i - 1]) texel(i - 1);
+    }
+    for (const i of on) {
+      tc[i] = 0;
+      tw[i] = 0;
+    }
+  };
+
   // Whole-cell writes after toX/toY, held until the painter is asked for
   // anything else: the point asked for (cells) and each write's cell, kind
   // (index in writes), colour and alpha or light, five numbers apiece.
@@ -377,9 +484,16 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
     for (let i = 5; disc && i < ops.length; i += 5) disc = ops[i + 2] === kind && ops[i + 3] === c && ops[i + 4] === a;
     const write = writes[kind];
     if (!disc) {
-      for (let i = 0; i < ops.length; i += 5) block(ops[i + 2], ops[i] * k, ops[i + 1] * k, ops[i + 3], ops[i + 4]);
+      for (let i = 0; i < ops.length; i += 5) {
+        if (slim && ops[i + 2] === PUT) holdCell(ops[i] * k, ops[i + 1] * k, ops[i + 3], ops[i + 4]);
+        else {
+          if (ops[i + 2] !== 2) settle();
+          block(ops[i + 2], ops[i] * k, ops[i + 1] * k, ops[i + 3], ops[i + 4]);
+        }
+      }
       return;
     }
+    if (kind !== 2) settle();
     // the disc's radius: past the farthest middle written, short of the
     // nearest middle beside the cells written that was left out
     const keyOf = (cx: number, cy: number): number => (cx + 32768) * 65536 + cy + 32768;
@@ -412,10 +526,15 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
       for (let sx = Math.max(Math.ceil(cx0 - span - 0.5), FOX); sx <= sx1; sx++) write(sx, sy, c, a);
     }
   };
-  // before any drawing: rawCells' writes into the texels, a run held drawn
-  const ready = (): void => {
+  // before any light: rawCells' writes into the texels, a run held drawn;
+  // before any other drawing (ready), the thin cells and lines held too
+  const readyLight = (): void => {
     up();
     endRun();
+  };
+  const ready = (): void => {
+    readyLight();
+    settle();
   };
   endRuns.set(frame, ready);
   // a whole-cell write: held in the run, or straight to the texel without one
@@ -423,33 +542,59 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
     up();
     if (run) {
       if (kind !== PUT || c) run.ops.push(sx, sy, kind, c, a);
-    } else writes[kind](sx, sy, c, a);
+    } else {
+      if (kind !== 2) settle();
+      writes[kind](sx, sy, c, a);
+    }
   };
   const startRun = (): { x: number; y: number; ops: number[] } => {
     up();
     if (!run) run = { x: Number.NaN, y: Number.NaN, ops: [] };
     else if (run.ops.length) {
-      ready();
+      endRun();
       run = { x: Number.NaN, y: Number.NaN, ops: [] };
     }
     return run;
   };
   const putCell = (x: number, y: number, c: number, a: number): void => {
-    ready();
+    readyLight();
     if (!c) return;
+    if (slim) {
+      holdCell(bx(x, y), by(x, y), c, a);
+      return;
+    }
     block(0, bx(x, y), by(x, y), c, a);
   };
 
   const blend = (x: number, y: number, c: number, a: number): void => {
-    ready();
-    block(1, bx(x, y), by(x, y), c, a);
+    if (!slim) {
+      ready();
+      block(1, bx(x, y), by(x, y), c, a);
+      return;
+    }
+    // over the thin cells held, onto them: a body tinted a cell at a time as
+    // it is drawn would otherwise be drawn as so many dots
+    readyLight();
+    const aa = a * p.fade;
+    if (!c || aa <= 0.004) return;
+    const [sx, sy] = [bx(x, y), by(x, y)];
+    for (let dy = 0; dy < k; dy++)
+      for (let dx = 0; dx < k; dx++) {
+        const [X0, Y0] = [sx + dx - FOX, sy + dy - FOY];
+        if (X0 < 0 || Y0 < 0 || X0 >= FW || Y0 >= FH) continue;
+        const i = Y0 * FW + X0;
+        if (tc[i]) tc[i] = over(tc[i], c, aa);
+        else FC[i] = over(FC[i], c, aa);
+      }
   };
   const dot = (x: number, y: number, c: number, a = 1): void => {
     if (a > 0) putCell(x, y, c, a);
   };
-  // every texel whose middle falls in the cells' box, with that middle in cells
+  // every texel whose middle falls in the cells' box, with that middle in
+  // cells. What fn draws by the painter's own put or blendPx draws the thin
+  // cells first (cellWrite); a shape here writing the texels itself does it
   const each = (x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, sx: number, sy: number) => void): void => {
-    ready();
+    readyLight();
     let ax = Number.POSITIVE_INFINITY;
     let bxx = Number.NEGATIVE_INFINITY;
     let ay = Number.POSITIVE_INFINITY;
@@ -548,13 +693,15 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
     px: (x: number, y: number, c: number): void => putCell(x, y, c, 1),
     dot,
     light(x: number, y: number, c: number, kk = 1): void {
-      ready();
+      readyLight();
       block(2, bx(x, y), by(x, y), c, kk);
     },
     each,
     // a cell thick: a run of k texels across the line at each texel along it
     line(x0: number, y0: number, x1: number, y1: number, c: Colour, a: Colour = 1): void {
-      ready();
+      if (slim) readyLight();
+      else ready();
+      const draw = slim ? hold : put;
       const [ax, ay, ex, ey] = [bx(x0, y0), by(x0, y0), bx(x1, y1), by(x1, y1)];
       const dx = ex - ax;
       const dy = ey - ay;
@@ -569,8 +716,8 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
         if (!cc) continue;
         const o = Math.round(along ? ay + dy * u : ax + dx * u);
         for (let j = 0; j < k; j++) {
-          if (along) put(s, o + j, cc, aa);
-          else put(o + j, s, cc, aa);
+          if (along) draw(s, o + j, cc, aa);
+          else draw(o + j, s, cc, aa);
         }
       }
     },
@@ -598,6 +745,7 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
         return;
       }
       const turn = typeof c === "function" || typeof a === "function";
+      ready();
       each(cx - r, cy - r, cx + r, cy + r, (x: number, y: number, sx: number, sy: number) => {
         const dx = x - cx;
         const dy = y - cy;
@@ -614,6 +762,7 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
         return;
       }
       const turn = typeof c === "function" || typeof a === "function";
+      ready();
       each(cx - r, cy - r, cx + r, cy + r, (x: number, y: number, sx: number, sy: number) => {
         const dx = x - cx;
         const dy = y - cy;
@@ -628,7 +777,7 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
     // the light: pixelfx's, in texels (r and R times k), each row walked only
     // where it can be lit, the light added in place (Painter.add's own sums)
     glow(x: number, y: number, r: number, c: number, kk = 0.5): void {
-      ready();
+      readyLight();
       if (r < 1 || kk <= 0.004) return;
       const cx = X(x, y);
       const cy = Y(x, y);
@@ -653,7 +802,7 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
       }
     },
     glowLine(x0: number, y0: number, x1: number, y1: number, r: number, c: number, kk = 0.5): void {
-      ready();
+      readyLight();
       if (r < 1 || kk <= 0.004) return;
       const lit = lighter(c, kk);
       if (!lit) return;
@@ -683,7 +832,7 @@ function scaled(frame: HiFrame, k: number, { rawCells = false }: HiOptions): voi
         }
     },
     glowRing(x: number, y: number, R: number, r: number, c: number, kk = 0.5): void {
-      ready();
+      readyLight();
       if (r < 1 || kk <= 0.004) return;
       const lit = lighter(c, kk);
       if (!lit) return;

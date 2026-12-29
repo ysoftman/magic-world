@@ -10,7 +10,7 @@
 // an effect pixel (hiresPaint.ts densityOf, a battle sheet's res): what a
 // wrapper measures in effect pixels it measures in that many texels.
 import { clearFrame, createFx, type FxFrame, type FxModule } from "pixelfx";
-import { densityOf, finish, hiFrame, hiView } from "./hiresPaint";
+import { densityOf, finish, hiFrame, hiView, thinOf } from "./hiresPaint";
 
 // the painter pixelfx hands an effect's draw: only its frame is read here
 interface Painting {
@@ -121,7 +121,7 @@ export function squeezeX(mod: FxModule, from: number, to: number, len: number): 
           const k = densityOf(dst);
           const [F, N, CUT] = [from * k, len * k, cut * k];
           if (!tmp || tmp.w !== dst.w + CUT || tmp.h !== dst.h || tmp.ox !== dst.ox || tmp.oy !== dst.oy)
-            tmp = hiFrame(dst.w + CUT, dst.h, dst.ox, dst.oy, k);
+            tmp = hiFrame(dst.w + CUT, dst.h, dst.ox, dst.oy, k, { thin: thinOf(dst) });
           clearFrame(tmp);
           inner.draw(tmp);
           finish(tmp);

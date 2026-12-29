@@ -1269,6 +1269,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 배율: pixelfx 1px 이 아트 한 칸(전투 4px)이다. 전투 표는 `res: 2`(`battleRes()`)로 2x2 텍셀에 굽고 `fxSprite` 가 배율을
   res 로 나눠 계단이 전투원과 같은 2px 다(`src/hiresPaint.ts`). 보스·거인도 배율 2 라 `playFx` 에 2 보다 큰 배율을 넘기지
   않는다.
+- 전투 표는 `smooth` 도 기본으로 켠다: 점·선·스프라이트 픽셀을 한 텍셀(2px)로 가늘게 그리고(`HiOptions.thin`) 텍스처를 LINEAR 로
+  그린다(4px 점과 선이 1px 로 그린 전투원 옆에서 거칠었다, 사용자 요청, 2026-12-29). `res: 4` 는 텍스처 4배·굽기 2~3배에 점과 선이
+  4px 로 남아 쓰지 않는다. `refresh()` 는 필터를 NEAREST 로 되돌리니 smooth 시트는 `setFilter` 로 올리고, 프레임 사이는 `GAP` 만큼
+  띄운다. 입자가 너무 옅은 시트는 `smooth: false` 로 되돌린다.
 - `playFx` 는 시트를 주어진 ms 에 펼친다. 꼬리는 `span` 으로 자르고 프레임은 15fps 안팎이면 된다. 전투 시트는
   `trimFrames` 로 묶는다(`fx-sk-beam` 은 `setCrop` 하므로 끈다).
 - `directional` 은 영웅 위에서 음수 scaleX 로 뒤집는다. `flipX` 는 프레임 가운데를 축으로 돌아 원점이 움직이니 쓰지 않는다.
@@ -1288,7 +1292,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   시트의 눈 아래 가면에 맞췄고(격자 때 입 자리는 시트에서 이마의 수정이었다), FLAME DRAKE 는 격자 때 값이 시트의 입에도 맞는다.
   SALAMANDER 의 FLAME SPIT 은 시트 `idle` 의 주둥이 끝(그림 가운데에서 왼쪽 48px, 같은 높이, y 406)에서 나간다.
 - pixelfx 를 올리면 시트를 전·후 픽셀 비교로, 2배 밀도는 res 1 대 2 의 ink 비·무게중심으로 다시 본다. 래퍼·
-  `hiresPaint.ts`·statusFx 의 HD 굽기·`MOSS_SPIRAL`·`drawMeteor`·오로라 `starless` 는 pixelfx 내부나 옮긴 코드에 기댄다.
+  `hiresPaint.ts`·statusFx 의 HD 굽기·`MOSS_SPIRAL`·`drawMeteor`·오로라 `starless` 는 pixelfx 내부나 옮긴 코드에 기댄다. `thin` 은 painter 의
+  `blend`·`line`·`dot` 순서에 기대니 독·shatter 의 몸에 줄무늬가 없는지 본다.
 - `fx.ts` 맨 위 `/*! pixelfx ... MIT License ... */` 줄은 지우지 않는다. Bun minify 가 남기는 배포 번들의 유일한 pixelfx
   고지다.
 
@@ -1310,6 +1315,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   처치 한 프레임이 15~25ms). 다 구워지기 전에는 아래 시트만 보이고 도는 loop 는 구워지면 얹는다. 처치는 `breaks` 앞만 굽는다.
   새 상태 시트는 `repaints` 를 정한다: 몸 색을 읽어 칠하면 켜고, 모양만 얹으면(freeze 의 얼음, burn) 끈다. 시트의 흐린 외곽
   텍셀(alpha < `SHEET_SOLID`)은 생성기 배경색이 남아 칸 색으로 칠한다.
+  smooth 시트에서도 몸 색을 읽어 칠하는 칸은 `wholeCell` 로 통째 남긴다(가늘게 하면 몸에 점무늬가 생긴다). 고운 시트는 몸이 보이는
+  칸의 텍셀을 모두 칠한다.
 
 ### 적 자세 (`src/foePoses.ts`)
 
