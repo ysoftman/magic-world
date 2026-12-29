@@ -37,8 +37,9 @@
 - 움직임이 있는 새 시트로 다시 뽑기(`docs/sprite-prompts/`, `redo` 카드 53장). 받은 것은 `goblin-battle.png`·`slime-map.png`·
   `bat-walk.png`·`goblin-walk-1.png`·`wolf-walk-*.png` 다섯 종류이고(게임에 넣었다) 주인공 걷기는 2026-12-27 에 넣었다. 그 뒤 몬스터 맵 카드를 주인공 걷기와 같은 7x4(여섯 걸음)로 바꿔 네 걸음인
   `slime-map.png` 도 다시 뽑는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
-  lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). ChatGPT 무료 한도는 2026-12-29 12:33 뒤에 풀린다. 2026-12-28 밤부터 Gemini 로 뽑는
-  중이고 108장이 남았다(2026-12-29 아침). 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
+  lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). 2026-12-29 낮부터는 사용자
+  지시로 ChatGPT 로만 뽑는다(하루 두 장). 전투 두 장(GOLDEN SLIME·SALAMANDER)을 받아 93장이 남았다: 전투 9, 한 방향 걷기 43, 맵 7x4
+  10, 서 있는 NPC 8, `-motion` 23. 받은 카드는 `cards/came.js` 에, 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 있다.
   전투 4x3 은 지금 자세 여섯을 두고 빈 여섯 칸만 받는 카드로 바꿨다. `-motion` 카드 22종은 옛 열두 자세와 인형 안내 기준이라 같은
   방식으로 다시 쓴 뒤에 보낸다.
   - 종마다의 체형으로 그린 안내 그림(`refs/gait-<id>.png`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만

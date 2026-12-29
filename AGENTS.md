@@ -854,7 +854,13 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   모양을 그리지 않는다. 받은 시트마다 고칠 칸은 `docs/sprite-prompts/received.md` 에 적고, 게임에 넣으면 그 줄을 지운다.
 - 새로운 배치나 문구는 한 장을 받아 처음 시트와 나란히 크게 놓고 본 뒤에 나머지를 보낸다. 축소판으로는 얼굴과 외곽선이 달라진 것이
   보이지 않는다(그래서 한 창의 한도 열두 장을 버렸다).
-- ChatGPT 는 로그인만 확인했고 그날 한도가 차서 ego lite 로는 아직 뽑아 보지 않았다. 처음 성공하면 순서를 여기에 적는다.
+- ChatGPT(확인함, 2026-12-29): `https://chatgpt.com/images` 에서 `accept` 가 `image/*` 이고 `multiple` 인 file input 에 그림을 넣고
+  `.ProseMirror` 에 `keyboard.insertText` 로 프롬프트를 쓴다. 첨부의 `Remove ...` 버튼과 켜진 `Send` 버튼이 보이면 누르고, 내 메시지
+  밖의 `main img` 가 naturalWidth 900 을 넘고 멈춤 버튼이 사라질 때까지(40초~2분 20초) 기다려 `page.fetch` 로 원본을 저장한다.
+  1248x832 를 보내면 **1536x1024** 로 오고(배율·px 를 16/13 배로 읽는다) 워터마크가 없다. 전투 빈칸 채우기 두 장은 숨 칸의 높이까지
+  맞았다.
+- ChatGPT 의 무료 한도는 24시간에 두 장이었고(2026-12-29, 한 번 잰 값), 차면 images 페이지에 `0 images left. Wait for your usage to reset
+  at 12:37 PM` 이 뜬다. 한도가 차 있으면 첨부부터 거절된다(`Retry uploading`, 429). 거절되면 우회하지 않고 그 시각을 기다린다.
 - 받은 원본은 고치지 않고 `art-src/sheets/` 에 두고, 게임에 넣기 전에 지금 그림과 나란히 놓고 얼굴·무기·크기·발 순서를 본다. 끝나면
   `task.finish({ keep: [] })` 로 작업 공간을 닫는다.
 
