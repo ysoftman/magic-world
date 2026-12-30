@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 from battle_cuts._imp import Doll, Lean, Part, Turn, inked, lidded, taken_apart, xy
-from battle_cuts.drawn import Between
-from battle_cuts.rig import Pic, tidied, without
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.rig import Pic, cut, empty, moved, over, painted, tidied, without
 
 # both of the frames off the ground came a fifth over its bulk
 BETWEEN = Between(
@@ -18,6 +18,28 @@ BETWEEN = Between(
         "attackB": (1, 2, 91, 0.95),
     },
 )
+SHEETS = [
+    # its idle1 has sunk no further than idle01 is to, half way there
+    Sheet(
+        "fire-imp-battle.png",
+        0.594,
+        "- idle01 - -  - lunge - follow  - reel gather -",
+        flat="idle01 lunge follow",
+        at={"reel": 430},
+        # its head on the way from attackB's to recover's
+        by={"follow": (-11, 0)},
+        key_hue=0.1,
+    ),
+    Sheet(
+        "fire-imp-motion-1.png",
+        0.594,
+        "- - - -  - - push -  - flung steady -",
+        flat="push",
+        at={"flung": 443},
+        by={"flung": (-3.2, 0)},
+        key_hue=0.1,
+    ),
+]
 
 # Polygons read off --grid, outer edge of the outline first come first served:
 # a part takes the whole line round it from what lies behind it.
@@ -216,6 +238,7 @@ INKED = {
     "idle3": 0.35,
     "idle30": 0.3,
     "swing2": 0.2,
+    "uncurl": 0.25,
     "uncurl2": 0.25,
     "steady2": 0.21,
 }
@@ -233,6 +256,39 @@ def dolls(poses: dict[str, Pic]) -> dict[str, Doll]:
     return {
         k: taken_apart(poses[k], t, JOINTS[k], heal=HEAL.get(k), drop=DROP.get(k, ()))
         for k, t in tables.items()
+    }
+
+
+# the received flung's head, and the reel's, which looked frightened
+# fmt: off
+FLUNG_HEAD = "253,350 258,344 269,344 265,338 260,325 260,310 267,295 278,284 293,276 308,271 318,273 321,279 318,288 311,297 309,306 315,308 328,304 348,303 358,307 366,302 379,299 382,293 379,282 383,278 390,277 398,280 408,291 415,305 418,320 416,332 406,343 404,350 423,350 429,352 431,357 427,366 417,380 403,393 396,399 385,402 373,400 368,399 361,404 355,412 347,418 338,424 328,427 318,427 308,425 299,429 291,425 287,418 278,413 268,403 263,393 263,385 266,380 264,372 257,362"
+REEL_HEAD = "299,320 299,300 306,283 318,270 338,257 360,253 371,264 367,277 356,288 357,290 380,288 397,291 402,296 412,291 424,291 422,278 430,267 445,268 457,281 465,305 465,324 457,336 452,342 462,343 475,352 470,365 458,382 442,394 428,400 415,402 408,402 402,399 395,406 380,414 360,416 345,414 330,410 315,402 303,390 295,375 292,362 297,354 301,345 301,330"
+REEL_NECK = "304,340 400,345 402,404 380,418 345,420 318,408 300,388 291,372 289,360 297,350"
+REEL_WING = "468,336 480,330 500,330 570,400 575,480 540,475 531,449 512,446 498,451 491,464 482,458 476,447 462,442 445,425 425,412 412,404 430,398 455,388 470,370 474,355"
+# the lunge's far wing, which its own attack has behind the horns
+LUNGE_WING = "134,296 150,298 175,304 193,316 196,330 195,345 200,360 198,374 185,370 164,366 170,350 166,332 153,316 134,309"
+# fmt: on
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The far wings the new ones were drawn without, and the reel as hurt as the frames before it and in its cell."""
+    idle = dolls(poses)["idle"]
+    head = moved(cut(new["flung"], xy(FLUNG_HEAD)), 5, (313, 425), (32, -10))
+    wing = moved(cut(new["reel"], xy(REEL_WING)), 0, (425, 405), size=(0.74, 1))
+    reel = over(
+        wing,
+        painted(empty(), xy(REEL_NECK), (3, 3, 8)),
+        without(new["reel"], xy(REEL_HEAD), xy(REEL_WING)),
+        head,
+    )
+    gather = over(moved(idle.parts["fwing"], by=(-6, 14)), new["gather"])
+    raised = cut(new["lunge"], xy(LUNGE_WING))
+    swing = over(moved(raised, 25, (200, 360), (0, 18)), cuts(poses)["swing"])
+    return {
+        "reel": tidied(reel),
+        "gather": gather,
+        "gather2": inked(Lean(1, 1.025)(gather), 0.2),
+        "swing": swing,
     }
 
 
@@ -350,7 +406,7 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     out["recover"] = rage.cut(
         Lean(-18, 0.9),
         low,
-        head=Part(attack, 2, (-2, 2)),
+        head=Part(idle, -5, (-20, 27)),
         near=Part(attack, 26),
         far=Part(rage, -32),
         nwing=Part(attack, 10),
@@ -377,15 +433,16 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         fwing=Part(idle, -8, (6, 6), (0.85, 0.95)),
         tail=Part(idle2, curl=36),
     )
-    out["uncurl"] = idle2.cut(
-        Lean(-4, 1.0),
+    # up from the received gather, which crouches less than idle2 does
+    out["uncurl"] = idle.cut(
+        Lean(-7, 0.955),
         calm,
-        head=Part(idle, -3, (-2, 2)),
-        near=Part(idle2, 3),
-        far=Part(idle2, -3),
-        nwing=Part(idle, 6, (-2, 2), (0.94, 1)),
-        fwing=Part(idle, -4, (2, 4), (0.94, 1)),
-        tail=Part(idle2, curl=20),
+        head=Part(idle, -2, (-7, 6)),
+        near=Part(idle, -8, (0, 2)),
+        far=Part(idle, 8, (0, 2)),
+        nwing=Part(idle, 5, (-2, 5), (0.96, 1)),
+        fwing=Part(idle, -3, (0, 6), (0.96, 1)),
+        tail=Part(idle, curl=-14),
     )
     struck = "tail nwing far body fleg near head"
     out["flung"] = hurt.cut(
@@ -514,14 +571,14 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         tail=Part(idle2, curl=28),
     )
     out["uncurl2"] = idle.cut(
-        Lean(-3, 0.955),
+        Lean(-4, 0.98),
         calm,
-        head=Part(idle, -1.5, (-2, 4)),
+        head=Part(idle, -1.5, (-2, 3)),
         near=Part(idle, 5, (0, 2)),
         far=Part(idle, -5, (0, 2)),
         nwing=Part(idle, 4, (-1, 3), (0.98, 1)),
         fwing=Part(idle, -2, (1, 4), (0.98, 1)),
-        tail=Part(idle, curl=12),
+        tail=Part(idle, curl=-7),
     )
     out["steady2"] = idle.cut(
         Lean(2, 0.985),
