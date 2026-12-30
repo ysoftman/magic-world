@@ -4,9 +4,14 @@ beats them down once to dart, and its tail whips out straight behind the bite.
 
 from __future__ import annotations
 
-from ._wasp import Move, Part, Shape, cuts_of
-from .drawn import Between
-from .rig import Pic, painted
+from dataclasses import dataclass
+
+import numpy as np
+
+from ._moth import stroked
+from ._wasp import Move, Part, Shape, cuts_of, held
+from .drawn import Between, Sheet
+from .rig import Pic, Point, Poly, cut, moved, outlined, over, painted, tidied, without
 
 BETWEEN = Between(
     "wasp-between.png",
@@ -18,6 +23,37 @@ BETWEEN = Between(
         "followB": (1, 2, 114, 1, -20),
     },
 )
+
+# where the middle of its near eye is in the first sheet's idle
+EYE = (283.5, 415.5)
+SHEETS = [
+    Sheet(
+        "wasp-battle.png",
+        0.46,
+        "- idle1 - idle3  - lunge - -  - - - -",
+        key_hue=0.1,
+        eye=EYE,
+        eyes={
+            "idle1": (432, 149.5, 0, 0),
+            "idle3": (1046.5, 152.5, 0, 0),
+            "lunge": (415, 425, -8, -2),
+        },
+    ),
+    Sheet(
+        "wasp-motion-1.png",
+        0.46,
+        "- ready ready2 -  - recover settle -  - - reel -",
+        key_hue=0.1,
+        eye=EYE,
+        eyes={
+            "ready": (424, 149, -6, 3),
+            "ready2": (741, 160, -6, 3),
+            "recover": (426.5, 407, -6, -1),
+            "settle": (744.5, 406, -3, -3),
+            "reel": (735, 706, 1, 7),
+        },
+    ),
+]
 
 # fmt: off
 IDLE = Shape(
@@ -137,7 +173,7 @@ MOVES = {
     "follow": Move("attack", (-6, 8), -7, (-6, -2, 4), 20, 26, 20, (-6, -6, -4, -2), (-16, -16), (18, 18, 8)),
     "recover": Move("idle", (-16, 4), -3, (4, -2, 2), 38, 42, 28, (27, 6, 4, 4), (-14, -14), (-4, -4, -4), rear=("attack", (350, 446))),
     "settle": Move("idle", (-2, 6), -5, (3, 0, 2), -14, -14, -10, (8, 6, 4, 2), (-6, -6), (8, 8, 8)),
-    "flung": Move("hurt", (14, -8), 13, (8, 6, -2), 0, 20, 14, (18, 12, 8, 4), (-14, -14), (22, 26, 24)),
+    "flung": Move("hurt", (14, -8), 13, (8, 6, -2), 0, 20, 14, (-8, -6, -4, -2), (-14, -14), (22, 26, 24)),
     "reel": Move("hurt", (6, 6), -6, (-8, -2, 5), 0, 34, 22, (-8, -4, 0, 0), (10, 10), (-12, -12, -12)),
     "steady": Move("idle", (8, 3), 5, (-4, 0, 1), 16, 18, 12, (-6, -4, -2, 0), (8, 8), (-6, -6, -6)),
     # the half steps. The far wing is all but hidden in the drawing, so on
@@ -167,3 +203,112 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     for line in SHUT:
         blink = painted(blink, line, (3, 3, 8))
     return {**out, "blink": blink}
+
+
+# The later sheets' wings: the far one, which goes behind the body, and those
+# before it, and where they hang from
+# fmt: off
+UP = [258,318, 256,300, 258,275, 266,260, 280,257, 292,264, 308,282, 320,304, 325,330, 321,350, 314,372, 309,382, 300,378, 296,362, 290,352, 281,362, 273,356, 270,342, 266,328]
+WINGS: dict[str, tuple[Point, list[Poly]]] = {
+    "ready2": ((316,398), [
+        UP,
+        [330,404, 345,392, 380,372, 408,350, 430,343, 450,344, 462,357, 454,372, 432,392, 410,405, 380,411, 345,411],
+        [313,400, 312,380, 318,360, 322,335, 330,310, 345,286, 370,262, 395,245, 420,234, 440,234, 448,250, 448,285, 438,314, 418,338, 404,354, 380,371, 350,388, 332,402],
+    ]),
+    "idle3": ((332,394), [
+        [322,376, 334,364, 360,346, 385,336, 412,330, 436,330, 446,338, 446,350, 428,362, 400,372, 370,380, 340,388, 326,388],
+        [326,388, 350,380, 380,372, 410,363, 430,356, 450,352, 480,352, 518,346, 522,380, 500,394, 480,404, 450,413, 420,414, 392,411, 370,409, 345,404, 330,400],
+    ]),
+    "idle1": ((334,394), [
+        [332,383, 350,381, 375,382, 400,387, 425,394, 446,404, 454,415, 451,424, 440,421, 400,411, 360,399, 338,396],
+        [328,392, 342,392, 370,399, 400,408, 430,416, 452,421, 480,438, 512,455, 508,482, 460,480, 430,472, 400,458, 370,438, 350,420, 336,404, 328,400],
+    ]),
+    "ready": ((326,418), [
+        [0,0, 1,0, 1,1],
+        [318,411, 328,411, 345,417, 380,435, 412,456, 424,476, 438,500, 448,528, 449,556, 442,563, 425,563, 393,551, 368,529, 350,502, 338,475, 328,445, 318,425],
+    ]),
+}
+# the head of the new ready, and that of the new ready2, which its far wing is on
+HEAD = [140,290, 262,290, 270,334, 272,361, 282,361, 300,344, 310,344, 304,362, 304,374, 312,386, 313,400, 311,425, 303,445, 290,458, 262,463, 236,480, 140,480]
+SET_HEAD = [130,290, 262,290, 270,330, 276,344, 296,340, 306,344, 303,362, 303,374, 312,386, 313,400, 305,440, 290,455, 262,460, 236,478, 130,478]
+# its back, where they leave it bare
+BACK = [308,398, 318,398, 332,401, 344,408, 350,416]
+# the foot of its raised far wing, which its horn has cut off in the new ready2
+FOOT = [316,346, 330,346, 332,390, 324,380]
+# the tail of the new settle, and what of its rim a leg is before
+TAIL = [356,426, 354,440, 346,452, 339,464, 339,490, 333,497, 330,512, 336,527, 344,530, 352,545, 356,560, 356,600, 372,600, 402,562, 428,500, 424,460, 402,434, 380,424]
+BARED = [325,455, 352,455, 352,538, 325,538]
+# fmt: on
+
+
+@dataclass
+class Beat:
+    """Wings of a frame of the later sheets, on the body of the idle or of the
+    new ready2 (`set`): how far the near ones and the far one are turned, how
+    large they are, and moved."""
+
+    of: str
+    on: str = "idle"
+    near: float = 0
+    far: float = 0
+    size: float = 1
+    by: Point = (0, 0)
+
+
+# from the roots of the new ready2's wings to the idle's
+OFF = (17, 1)
+BEATS = {
+    "idle3": Beat("ready2", near=-14, far=8, size=0.88, by=OFF),
+    "idle30": Beat("ready2", near=-4, far=17, size=0.86, by=OFF),
+    "idle01": Beat("idle3"),
+    "idle1": Beat("idle1"),
+    "ready2": Beat("ready2", "set"),
+    "ready3": Beat("idle3", "set", by=(-17.4, 8.7)),
+    "ready": Beat("ready", "set", near=14, size=0.9),
+}
+
+
+def ungreened(pic: Pic) -> Pic:
+    """`pic` without what the green ground left on its lines: it has no green."""
+    out = pic.copy()
+    other = np.maximum(out[..., 0], out[..., 2])
+    at = out[..., 1] > other + 0.06
+    at &= other < 0.55
+    out[at, 1] = other[at]
+    return out
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """A beat is over in 0.2s, so only the wings go in it, and the body under
+    them is the one it had: the idle's own, and the new ready2's."""
+    mine = [p.poly for p in (IDLE.big, IDLE.hind, IDLE.far) if p]
+    idle = {"idle": without(poses["idle"], *mine)}
+    heads = {
+        "idle": cut(poses["idle"], IDLE.head.poly, *(f.poly for f in IDLE.feelers)),
+        "set": cut(new["ready"], HEAD),
+    }
+    set_ = without(new["ready2"], SET_HEAD, *WINGS["ready2"][1])
+    bodies = {
+        "idle": held(idle, SHAPES, Move("idle", tucked=True)),
+        "set": stroked(over(set_), BACK, 9, (3, 3, 8)),
+    }
+
+    def beaten(b: Beat) -> Pic:
+        root, polys = WINGS[b.of]
+        far, *near = [
+            moved(cut(new[b.of], poly), deg, root, b.by, (b.size, b.size))
+            for poly, deg in zip(polys, [b.far, *[b.near] * 2], strict=False)
+        ]
+        if b.of == "ready2" and b.on == "idle":
+            far = over(painted(far, FOOT, (72, 112, 178)), far)
+        return tidied(over(far, bodies[b.on], *near, heads[b.on]), 200)
+
+    # the tail of the new settle on the way from under it to where the idle's is
+    settle = new["settle"]
+    tail = outlined(cut(settle, TAIL), BARED, width=5)
+    settle = over(moved(tail, -11, (345, 478)), without(settle, TAIL))
+    return {
+        **{name: beaten(b) for name, b in BEATS.items()},
+        "settle": tidied(settle, 200),
+        **{name: ungreened(new[name]) for name in ("coilA", "followA", "followB")},
+    }
