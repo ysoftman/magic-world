@@ -40,18 +40,6 @@
     "charge lunge attack recover",
     "hurt reel gather rage",
   ];
-  // Its second battle sheet, the drawings between those twelve, asked beside
-  // the first once that one is in (`between`): four pictures carried a blow of
-  // 0.7 s, each of them held 150 to 200 ms and gone at once for the next. Not
-  // 24 frames on one canvas: in 6 columns a cell less its gap is 216 px wide,
-  // and the GOBLIN's attack is 310 on the first sheet, so all of it would come
-  // a third smaller. In the packer they are MOTION, in the game BETWEEN_POSES
-  // (foePoses.ts), in the guides battle.py's MOTION.
-  const MOTION_FRAMES = [
-    "ready ready2 draw coil",
-    "push swing follow settle",
-    "flung steady uncurl blink",
-  ];
   const MAP_FRAMES = [
     "idle down1 down2 down3 down4 down5 down6",
     "back up1 up2 up3 up4 up5 up6",
@@ -71,9 +59,7 @@
   // `build`: what of a walking frame must be as in the standing one, and
   // `wrong`: how it goes wrong (bodyKept); `rest`: what row 4 of a map does;
   // `gaps`: where the background shows inside a figure (common.js background),
-  // unless the foe says its own; `dummy` and `copy`: what the battle's pose
-  // guide draws it as and what to take from that (image2Battle).
-  const GREY = "a grey dummy of this character's build";
+  // unless the foe says its own.
   const LEGS = {
     build:
       "the head is as large, the body as wide and the legs as short and as thick",
@@ -84,8 +70,6 @@
       ...LEGS,
       rest: "standing on both feet",
       gaps: "between its legs, under an arm",
-      dummy: () => `${GREY}, its NEAR limbs blue, its FAR limbs orange`,
-      copy: "how high the body is, which way it leans, where each hand, each foot and every other part is",
     },
     quadruped: {
       ...LEGS,
@@ -93,8 +77,6 @@
         "the head is as large, the trunk as long and as deep and the legs as short and as thick",
       rest: "standing square on its four feet",
       gaps: "between its legs, under the tail",
-      dummy: () => `${GREY}, its NEAR legs blue, its FAR legs orange`,
-      copy: "how high the head, the chest and the rump are, where each foot and every other part is",
     },
     spider: {
       build:
@@ -102,16 +84,12 @@
       wrong: "smaller in the body or thinner in the legs",
       rest: "standing on all eight feet",
       gaps: "between its legs",
-      dummy: () => `${GREY}, its NEAR legs blue, its FAR legs orange`,
-      copy: "how high the body hangs, which way it tilts, where each of the eight legs bends and where its tip is",
     },
     jelly: {
       build: "the jelly has the same volume and the face is as large",
       wrong: "smaller, or with a smaller face,",
       rest: "sitting still on its base",
       gaps: "under a bent tip or a lifted rim",
-      dummy: () => GREY,
-      copy: "how tall and how wide the body is, which way it bulges, how far its base is off the ground, where the eyes and the piece on its top are",
     },
     wings: {
       build:
@@ -119,20 +97,12 @@
       wrong: "smaller in the body or shorter in the wing",
       rest: "hanging still in the air",
       gaps: "between its wings, between its legs",
-      // a stiff wing is one of two on a side
-      dummy: (c) => {
-        const wing = c.stiff ? "wings" : "wing";
-        return `${GREY}, its NEAR ${wing} blue, its FAR ${wing} orange`;
-      },
-      copy: "how the body is tilted, how open or folded each wing is, where its tip is, where every other part is",
     },
     flame: {
       build: "the core is as large and the face on it as large",
       wrong: "smaller in the core or the face",
       rest: "hanging still in the air",
       gaps: "between two of its tongues",
-      dummy: () => `${GREY}, the core lightest`,
-      copy: "how tall and how broad the flame is, which way its tip and its tongues point, where the core and the face are",
     },
   };
   const hasLegs = (c) => ["biped", "quadruped", "spider"].includes(c.body);
@@ -195,8 +165,7 @@
     `IMAGE 1 (attached) is this character's present sheet in the game, 8 single poses. Take the design from it: silhouette, proportions, face, props, colours, drawing style and outline, with the same ${c.same} in all 12 frames. Take no pose, no layout and no size from it, and leave out the marks and loose drops beside its figures.`;
   // Its poses and the columns are the same twelve, so change them together.
   // Every cell faces LEFT, so the dummy's own left side is the NEAR one.
-  const image2Battle = (c) =>
-    `IMAGE 2 (attached) is a pose guide in this sheet's layout, not a character: ${BODIES[c.body].dummy(c)}. Copy its pose cell by cell: ${BODIES[c.body].copy}. The columns below put the same twelve poses in words and add the face. Do not copy its colours, its plain shapes or its smooth lines: how the character looks is IMAGE 1's.`;
+  const image2Battle = `IMAGE 2 (attached) is a pose guide in this sheet's layout, not a character: a grey dummy of this character's build, its NEAR limbs blue, its FAR limbs orange. Copy its pose cell by cell: how high the body is, which way it leans, where each hand, each foot and every other part is. The columns below put the same twelve poses in words and add the face. Do not copy its colours, its plain shapes or its smooth lines: how the character looks is IMAGE 1's.`;
   const battlePixels = (c) =>
     `PIXELS: crisp pixel art, as fine as IMAGE 1 or finer, never chunkier: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`;
   // The largest pose sets the scale and the px is what comes of it: asked for
@@ -211,7 +180,7 @@
     [
       `Pixel-art sprite sheet of ONE game character, its BATTLE ANIMATIONS: ${c.en} (${c.boss ? "boss" : "monster"}), ${c.look}.`,
       image1Battle(c),
-      image2Battle(c),
+      image2Battle,
       `${c.seen.what.toUpperCase()}, IN ALL 12 FRAMES. At rest, seen from this side, ${stop(c.seen.side)} They leave those places only where a column below says so.`,
       battlePixels(c),
       bodyPlan(c.plan),
@@ -358,74 +327,52 @@
     ].join("\n");
   };
 
-  // ---- the lines of the second battle card, the drawings between
-  // Unlike the first's, its IMAGE 1 is the sheet it goes on from, poses and
-  // all: each column is named by the two cells of it that it goes between.
-  const cell = (row, column) => `row ${row} column ${column}`;
-  const BETWEEN = {
-    ready: `a moment after IMAGE 1's ${cell(1, 1)}, set on the hero and about to strike`,
-    ready2: "the same stance a bounce lower",
-    draw: `between IMAGE 1's ${cell(1, 1)} and its ${cell(2, 1)}, on the way back`,
-    coil: `past IMAGE 1's ${cell(2, 1)}, drawn back as far as it goes`,
-    push: `between IMAGE 1's ${cell(2, 1)} and its ${cell(2, 2)}, shoving off`,
-    swing: `between IMAGE 1's ${cell(2, 2)} and its ${cell(2, 3)}, the blow half way there`,
-    follow: `between IMAGE 1's ${cell(2, 3)} and its ${cell(2, 4)}, the blow carried on through`,
-    settle: `between IMAGE 1's ${cell(2, 4)} and its ${cell(3, 3)}, drawing back in`,
-    flung: `between IMAGE 1's ${cell(3, 1)} and its ${cell(3, 2)}, thrown back the furthest`,
-    steady: `between IMAGE 1's ${cell(3, 2)} and its ${cell(1, 1)}, nearly upright again`,
-    uncurl: `between IMAGE 1's ${cell(3, 3)} and its ${cell(1, 1)}, standing up again`,
-    blink: `IMAGE 1's ${cell(1, 1)} once more, the same drawing`,
+  // ---- the second battle card, the drawings between two poses it has, asked
+  // as fillSheet asks: the poses of the foe's own that a movement goes from and
+  // to in columns 1 and 4 (refs/motion-<id>.png, prompt_guides/motion.py), the
+  // two between them empty. Asked once with a dummy in twelve poses, as the
+  // GOBLIN's first sheet was: never sent, for what a dummy did to the others.
+  //
+  // What a foe says of its own (P.BETWEENS, betweens/*.js): `who` it is and
+  // `exact`, as its `fill` does; `rows`, each its four frames, its title with
+  // what the drawn columns 1 and 4 show, and the words for columns 2 and 3;
+  // `most`, how large a new frame may be. And where the common words do not
+  // fit: `view`, how it is seen; `also`, what is said after that (BESIDE has a
+  // body's); `outside`, where the background is; `no`, which effects not to
+  // draw; `outline`, its colour.
+  const BESIDE = {
+    biped:
+      "The FRONT foot is the one at the LEFT, the REAR foot the one at the RIGHT.",
+    wings:
+      "It hovers: the wings make the big moves, the body small ones, and the eyes stay at the height they have in the frames on either side.",
   };
-  // ...in words a body with no legs to stand on, or no head apart from it, has
-  const between = (c, name) => {
-    if (name === "ready2" && c.body === "wings")
-      return "the same stance half a wingbeat later";
-    if (name === "uncurl" && !hasLegs(c))
-      return BETWEEN.uncurl.replace(
-        "standing up",
-        c.body === "wings" ? "opening up" : "rising",
-      );
-    return BETWEEN[name];
+  // the line a row stands on: not the lowest of its frames where one leaps
+  const lineOf = (c) => {
+    if (hovers(c)) return "";
+    return c.body === "biped"
+      ? " the feet on the same level line as the other frames of the row,"
+      : " the ground of a row being the level line column 1 stands on,";
   };
-  const headOf = (c) => (reshapes(c) ? "face" : "head");
-  const MOTION_ROWS = [
-    "ROW 1, GETTING SET AND WINDING UP.",
-    "ROW 2, THROUGH THE BLOW AND BACK OUT OF IT.",
-    "ROW 3, RECOVERING, four separate moments.",
-  ];
-  // The lunge, which may leave the ground, is on the first sheet.
-  const motionFeet = (c) =>
-    hovers(c)
-      ? `HEIGHT: it stands on nothing: in a row ${c.body === "flame" ? "the core is drawn at one height" : "the body is at one height, the head as a column says"}; only push, swing and follow may dip.`
-      : `FEET: every frame of a row stands on one level line, the character centred over it, ${c.body === "jelly" ? "its base" : "at least one foot"} always down on it.${c.body === "biped" ? " The front foot is the FAR one in every frame." : ""}`;
-  const motionSheet = (c, lines) =>
-    [
-      `Pixel-art sprite sheet of ONE game character: the IN-BETWEEN FRAMES of the ${c.en}'s (${c.boss ? "boss" : "monster"}) battle animations, ${c.look}.`,
-      `IMAGE 1 (attached) is this same character's sheet of 12 key poses, 4 columns x 3 rows. This new sheet holds the 12 drawings that go BETWEEN those, so that the two play as one smooth animation. Every frame is that very character: the same ${c.same}, the same colours, shading, outline and pixel size, as if one hand had drawn both sheets in one go. Do not draw any of its 12 poses again: each frame here is a new pose on the way from one of them to another.`,
-      `IMAGE 2 (attached) is a pose guide in this sheet's layout, not a character: ${BODIES[c.body].dummy(c)}. Copy its pose cell by cell: ${BODIES[c.body].copy}. The columns below put the same twelve poses in words and add the face. Do not copy its colours, its plain shapes or its smooth lines: how the character looks is IMAGE 1's.`,
-      `${c.seen.what.toUpperCase()}, IN ALL 12 FRAMES. At rest, seen from this side, ${stop(c.seen.side)} They leave those places only where a column below says so.`,
-      `PIXELS: crisp pixel art, exactly as fine as IMAGE 1, never chunkier or smoother: the character at rest about ${c.fine} art pixels tall, a dark outline about one art pixel wide.`,
-      bodyPlan(c.plan),
-      "VIEW: as in IMAGE 1, side view, slightly turned (3/4), facing LEFT toward the hero in every frame. LEFT and RIGHT are the sides of the picture; NEAR is the side of the body toward the viewer, FAR the other, its limbs a shade darker.",
+  const motionSheet = (c, lines) => {
+    const colour = backOf(c);
+    const also = lines.also ?? BESIDE[c.body];
+    return [
+      `IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the ${c.en}, 4 columns x 3 rows, on a flat ${colour} background. Six frames are drawn and six cells are still empty: columns 2 and 3 of every row. Draw the six missing frames in them, so that each row plays from left to right as one smooth motion of the same body. Keep the six frames that are there exactly as they are, pixel for pixel, in place.`,
       "",
-      sheetLine("4 columns x 3 rows of frames (12 frames)"),
-      `SIZE: one scale for every frame, never zoomed in or out. ${hasLegs(c) ? "Standing" : "At rest"} (the last frame) the character is as tall as the dummy in IMAGE 2's last cell, about ${c.size.battle} px on a ${CANVAS} canvas (more on a larger one). The ${headOf(c)} is the same size in all 12 frames.`,
-      motionFeet(c),
-      apart(""),
-      groundOf(c),
-      onlyBody(c),
+      `The character in every new frame is the one already in the sheet: the same ${stop(lines.who)} The same face, colours, markings, shading, pixel size and THICK ${lines.outline ?? "near-black"} outline as the frames beside it, never simpler, smoother, finer or thinner, and the same ${hovers(c) ? "size of head and " : ""}bulk of body. ${stop(lines.exact)}`,
       "",
-      ...MOTION_FRAMES.flatMap((row, r) => [
-        MOTION_ROWS[r],
-        ...columns(
-          row
-            .split(" ")
-            .map((name) => `${name}, ${between(c, name)}: ${lines[name]}`),
-        ),
+      `VIEW: ${stop(lines.view ?? "the character faces LEFT, seen from the side and slightly turned, in every frame")} LEFT and RIGHT are the sides of the picture.${also ? ` ${also}` : ""}`,
+      "",
+      ...lines.rows.flatMap(([, title, second, third], i) => [
+        `ROW ${i + 1}, ${title}`,
+        `Column 2: ${stop(second)}`,
+        `Column 3: ${stop(third)}`,
         "",
       ]),
-      `CHECK before finishing: every cell has the pose of that cell in IMAGE 2, and each could be slipped between the two cells of IMAGE 1 it names without a jump in the ${headOf(c)}'s size, the colours or ${c.kept}; every frame has all of its parts and nothing is drawn beside it.`,
+      `LAYOUT: a 1248x832 picture, the same as IMAGE 1: twelve frames, one in the middle of each cell, all at one scale,${lineOf(c)} no two frames touching, a clear gap between them. ${stop(lines.most)}`,
+      `BACKGROUND: the same flat ${BACK[colour]} ${colour} everywhere outside ${lines.outside ?? "the figures"}. No grid lines, labels, numbers, text, shadows, motion trails, impact marks, ${lines.no ?? "sparks"} or dust.`,
     ].join("\n");
+  };
 
   // ---- the map card's lines, in the order of the hero's walk card (walk.js)
   // IMAGE 1 is the design drawn large and in no layout, as the hero's is: on
@@ -538,12 +485,14 @@
 
   // ---- the new sheets' files: beside the present one, which the game goes
   // on using (`have`), and not over it. A map's is named as every walk sheet
-  // is; the SLIME's 4x4 in the game is slime-map.png.
+  // is; the SLIME's 4x4 in the game is slime-map.png. The drawings between come
+  // in rows of their own, so they are not the "-motion.png" of twelve new ones
+  // that pack-sheets.py MOTIONS reads: that name stays free.
   const REFS = "refs/";
   const FILE = {
     battle: "battle",
     map: "walk",
-    motion: "motion",
+    motion: "motion-1",
     between: "between",
   };
   const newSheet = (c, which) =>
@@ -605,9 +554,10 @@
     return own ? `${SHEETS}${own}` : c.have;
   };
 
-  // ---- a foe's cards: its battle (`id`), the drawings between that one's
-  // (`id`-motion, of one with `between`), its walks (`id`-map) and those one
-  // way a sheet (`id`-way-front, -back and -side, of one in ways.js)
+  // ---- a foe's cards: its battle (`id`), the drawings between its battle
+  // poses (`id`-motion, of one in betweens/*.js, a variant's its own), its walks
+  // (`id`-map) and those one way a sheet (`id`-way-front, -back and -side, of
+  // one in ways.js)
   // `body`: its gait (gaits/<body>.js); `fine`: the art pixels it is tall;
   // `size`: its height at rest on each sheet; `same`: the parts of its design to
   // keep; `seen`: `what` it has beside a plain body, and where that is from the
@@ -628,11 +578,8 @@
   // `blow`, `hurt`, `reel`, `gather`, `rage` and `largest` (the pose that sets
   // the sheet's scale; a map's is its gait's `widest`): the GOBLIN's only, the
   // lines of its battle card (battleSheet);
-  // `kin`, a variant's: the id of its kind, whose lines between it takes
-  // (betweens/<body>.js, one's own by its own id first; none, no such card.
-  // Its IMAGE 1 is the battle sheet that came of the card before it);
-  // `stiff`: its wings have no joint to fold at; `done`: its sheets of these
-  // layouts already in the game, `inGame`: one of another layout there;
+  // `done`: its sheets of these layouts already in the game, `inGame`: one of
+  // another layout there;
   // `came`: a sheet's name as it came, if not the plain one (cameAs), a way's
   // by `front`, `back` or `side`.
   function foeCards(c) {
@@ -657,24 +604,21 @@
         ...own.smeta,
       },
     });
-    const lines = P.BETWEENS[c.id] ?? P.BETWEENS[c.kin];
-    const first = c.done?.battle ?? fileName(newSheet(c, "battle"));
+    const lines = P.BETWEENS[c.id];
+    const motionFile = lines && fileName(newSheet(c, "motion"));
     const motion = lines && {
       id: `${c.id}-motion`,
       group: c.group,
       ko: `${c.ko} · ${SHEET_KO.motion}`,
       en: c.en,
-      note: `전투를 더 부드럽게 잇는 둘째 전투 시트입니다. 첫 전투 시트의 열두 자세 사이에 끼울 그림 열두 칸으로, 일격 한 번이 네 장에서 열 장이 됩니다. ${c.done?.battle ? `그림 1 은 게임에 들어간 그 전투 시트(${first})로,` : `앞의 전투 카드로 받은 새 전투 시트(${first})가 그림 1 이니 그 카드를 먼저 뽑습니다. 그림 1 은`} 디자인뿐 아니라 앞뒤 자세의 기준이고, 그림 2 는 사이 자세의 안내입니다. ${keepAs(`${c.id}-motion`, fileName(newSheet(c, "motion")))} 이 시트가 없거나 몇 칸이 빠지면 게임은 지금 그림을 휘어 만든 사이 컷으로 돕니다.${c.id === "goblin" ? " 인형 안내 없이 빈칸 여섯만 채우는 배치로 시험한 한 장(art-src/sheets/goblin-motion-1.png)이 맞게 왔으니, 이 카드는 그 방식으로 다시 쓰기 전에는 보내지 않습니다." : ""} 받으면 볼 것: ${reshapes(c) ? "얼굴" : "머리"} 크기와 색이 그림 1 과 같은지, 칸마다 자세가 그림 2 와 같은지, 그림 1 의 자세를 그대로 되풀이한 칸이 없는지, blink 가 그림 1 의 1행 1열에서 눈만 감은 그림인지 봅니다.`,
-      file: fileName(newSheet(c, "motion")),
-      ref: `${SHEETS}${first}`,
-      refLabel: "새 전투 시트(디자인과 앞뒤 자세)",
-      style: `${REFS}motion-${c.id}.png`,
-      styleLabel: "사이 자세 안내",
-      frames: MOTION_FRAMES,
+      note: `전투 자세 사이에 끼울 그림을 빈칸 채우기로 받는 카드입니다. 그림 1 은 이 종이 이미 가진 자세 여섯을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸 여섯만 채웁니다. 어느 움직임을 받는지는 종마다 다릅니다(아래 프레임 이름). ${keepAs(`${c.id}-motion`, motionFile, " 패커가 읽는 -motion.png 와 배치가 달라 -1 을 붙입니다.")} 받은 그림이 게임에 들어가기 전까지는 부위를 잘라 조립한 컷으로 돕니다. 받으면 볼 것: 있던 여섯 칸이 그대로인지, 빈칸 여섯의 얼굴·외곽선·몸집이 양옆 칸과 같은지, 2열과 3열이 서로 다르고 양옆 칸을 되풀이하지 않았는지, 3행의 눈이 문구대로 감기고 떠졌는지 봅니다.`,
+      file: motionFile,
+      ref: `${REFS}motion-${c.id}.png`,
+      refLabel: "가운데 두 열을 비운 시트",
+      frames: lines.rows.map(([frames]) => frames),
       smeta: {
-        canvas: CANVAS,
+        canvas: "1248x832",
         grid: "4x3",
-        height: `${c.size.battle}px`,
         bg: c.bg,
         game: `전투 ${onScreen(c.h, k)}`,
       },
@@ -822,7 +766,6 @@
     done: undefined,
     inGame: undefined,
     came: undefined,
-    kin: kind.id,
     ...c,
   });
 

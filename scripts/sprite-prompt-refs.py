@@ -24,12 +24,15 @@ foe-<id>.png  a foe's `idle` (it stands seen from the side) and its `back`. Its
     `side` is one frozen step and would be a model for every step, so it is
     left out.
 
-A foe's battle sheet to be filled in:
+A foe's battle sheets to be filled in:
 
 fill-<id>.png  the six poses the game has, each in its cell of the 4x3, and six
     empty cells (prompt_guides/fill.py). The GOBLIN has none: its sheet is in
     the game. Twelve battle sheets asked with a dummy came like the dummy, plain
     in the face and thin in the outline.
+motion-<id>.png  three movements between poses it has by then, those that came
+    on that sheet among them, the two frames between each pair empty
+    (prompt_guides/motion.py)
 
 The pose guides, drawn by scripts/prompt_guides/ (base.py: how), a grey dummy on
 the sheets' own layout, its left limbs blue and its right limbs orange, as tall
@@ -43,8 +46,6 @@ gait-<id>.png  a foe's movement on its map sheet, a dummy of the foe's own build
     (biped.py, quadruped.py, spider.py, jelly.py, wings.py, flame.py: by body)
 battle-goblin.png  the twelve frames of the GOBLIN's battle sheet, the same dummy
     (battle.py: how; battle_biped.py). The other foes' cards attach fill-<id>.png.
-motion-<id>.png  a foe's second battle sheet, the frames between those twelve
-    (battle.py MOTION; battle_<body>.py)
 stand-guide-<id>.png  a standing NPC's sheet (stand.py)
 hero-battle-guide.png  the hero's battle sheet (hero_battle.py)
 
@@ -61,11 +62,12 @@ and the place of every row from the guide.
 
 Run it again when a walk, foe or NPC sheet is received again (the designs are cut
 from it), a card's background (FOES, NPCS, WALKERS) or height (prompt_guides/base.py
-and battle.py TALLS) changes, or a pose does. The guides' poses and the cards'
+TALLS) changes, or a pose does. The guides' poses and the cards'
 words for them go together: walk.js WALK_ROWS, cards/gaits/<body>.js, the
 GOBLIN's battle columns in monsters.js. A battle sheet that is received again
 changes its fill-<id>.png, and the words for it (`fill` in monsters.js, bosses.js
-and variants.js) and its MENDS (prompt_guides/fill.py) are read off that picture.
+and variants.js) and its MENDS (prompt_guides/fill.py) are read off that picture,
+and its motion-<id>.png, with the words of cards/betweens/.
 
 Needs numpy and opencv-python.
 """
@@ -460,8 +462,9 @@ def alone(
 ASIDE = {"wasp": {"hurt": 5}}
 
 
-def filled(key: str) -> np.ndarray:
-    """`key`'s present poses in their cells (prompt_guides/fill.py)."""
+def filled(key: str, rows: list[list[str]] | None = None) -> np.ndarray:
+    """`key`'s present poses in their cells (prompt_guides/fill.py), or in those
+    of `rows`."""
     cuts, fill = script("battle-cuts"), importlib.import_module("prompt_guides.fill")
     poses, _ = cuts.poses_of(key, vars(packer()))
     return picture(
@@ -471,32 +474,37 @@ def filled(key: str) -> np.ndarray:
             plain(FOES[key])[0, 0],
             lambda pic: unmarked(pic, pic[..., 3] >= 0.5, STUCK.get(key))[1],
             ASIDE.get(key, {}),
+            rows or fill.ROWS,
         )
     )
+
+
+def moved(key: str) -> np.ndarray:
+    """`key`'s movements between two poses (prompt_guides/motion.py)."""
+    pack, motion = packer(), importlib.import_module("prompt_guides.motion")
+    if key in pack.BATTLES:
+        # its sheet is in the game, and all of its twelve with the rest
+        return filled(key, motion.rows(key))
+    path = pack.SRC / pack.SHEETS[key]["file"].replace(".png", "-battle.png")
+    came = cv2.imread(str(path))
+    if came is None:
+        sys.exit(f"cannot read {path}")
+    return motion.sheet(key, filled(key), came)
 
 
 # ---- what there is to make
 
 # the kinds of bodies, a module each, whose GUIDES are by the foes' ids
 BODIES = ["biped", "quadruped", "spider", "jelly", "wings", "flame"]
-# and those of the guides of the second battle sheets
-BATTLES = [
-    "battle_biped",
-    "battle_brute",
-    "battle_quadruped",
-    "battle_wings",
-    "battle_soft",
-    "battle_spider",
-]
 
 Make = Callable[[], np.ndarray]
 
 
-def guides(module: str, table: str = "GUIDES") -> dict[str, Make]:
+def guides(module: str) -> dict[str, Make]:
     """A module's GUIDES. One that is missing or does not load is told of and
     left out, so that it stops nobody who makes another's pictures."""
     try:
-        return getattr(importlib.import_module(f"prompt_guides.{module}"), table)
+        return importlib.import_module(f"prompt_guides.{module}").GUIDES
     except (ImportError, SyntaxError, AttributeError, NameError, TypeError) as error:
         print(f"prompt_guides/{module}.py left out: {error}")
         return {}
@@ -524,8 +532,6 @@ def makers() -> dict[str, Make]:
     for body in BODIES:
         make |= {f"gait-{who}": draw for who, draw in guides(body).items()}
     make |= {f"battle-{who}": draw for who, draw in guides("battle_biped").items()}
-    for body in BATTLES:
-        make |= {f"motion-{who}": draw for who, draw in guides(body, "MOTIONS").items()}
     make |= {f"stand-guide-{who}": draw for who, draw in guides("stand").items()}
     make |= guides("hero_battle")
     for key in FOES:
@@ -533,6 +539,7 @@ def makers() -> dict[str, Make]:
         # the GOBLIN's battle sheet of that layout is in the game
         if key != "goblin":
             make[f"fill-{key}"] = lambda key=key: filled(key)
+        make[f"motion-{key}"] = lambda key=key: moved(key)
     for key in ONE_WAY:
         for way in WAYS:
             make[f"way-{key}-{way}"] = lambda key=key, way=way: way_guide(

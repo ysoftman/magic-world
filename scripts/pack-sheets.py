@@ -1543,8 +1543,9 @@ BATTLE = [
     "rage",
 ]
 # The second battle sheet's (4x3 too), the drawings between those: into the
-# blow, through it and out, and between the rest (foePoses.ts BETWEEN_POSES,
-# docs/sprite-prompts/cards/foe.js MOTION_FRAMES).
+# blow, through it and out, and between the rest (foePoses.ts BETWEEN_POSES).
+# The <name>-motion-1.png kept in art-src/sheets/ are of another layout
+# (prompt_guides/motion.py).
 MOTION = [
     "ready",
     "ready2",

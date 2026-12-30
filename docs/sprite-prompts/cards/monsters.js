@@ -34,10 +34,9 @@
   // The WASP's is a bite and the SILVER WASP's has its mouth shut: neither
   // strikes with the sting, which points back.
   // `seen`: no sheet has a front view, so `front` is worked out from the 3/4
-  // `idle` and the back. The card of the drawings between its battle poses
-  // reads its `side` as the body at rest, so what goes for the walk alone (the
-  // WOLF's level tail) is in `manner`. It
-  // names no place that the gait's columns move (a jelly's tip, a wing).
+  // `idle` and the back. Its `side` is the body at rest: what goes for the walk
+  // alone (the WOLF's level tail) is in `manner`. It names no place that the
+  // gait's columns move (a jelly's tip, a wing).
   // `rest` is written only where the gait's own lines (gaits/*.js) do not fit
   // (a club that keeps its place, a visor for eyes, four wings, a hooked tail)
   // or miss what this kind shows its alarm with. Its poses are the gait's, as
@@ -294,7 +293,6 @@
       battle: WASP_BATTLE,
       bg: "#00FF00",
       body: "wings",
-      stiff: true,
       fine: 47,
       size: { battle: 270, map: 150 },
       look: "a chubby wasp: yellow and black striped body, big black visor eyes with a shine, short antennae, a stinger, pale blue veined wings drawn fully opaque",
@@ -529,7 +527,6 @@
       battle: FROST_MOTH_BATTLE,
       bg: "#00FF00",
       body: "wings",
-      stiff: true,
       fine: 42,
       size: { battle: 260, map: 145 },
       look: "an icy moth: pale blue frosted wings with dark-blue eyespots, a grey segmented body with a white fur collar, red eyes, feathery antennae",

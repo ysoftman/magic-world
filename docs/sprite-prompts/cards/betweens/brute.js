@@ -1,108 +1,142 @@
-// Load order: after common.js, before foe.js. A foe's second battle sheet, the
-// drawings between the twelve poses of its first (foe.js motionSheet): a line
-// for each of MOTION_FRAMES, by the foe's id. Yeti, fireImp, mossGolem, iceGolem.
-// A variant takes its kind's.
-//
-// Which two poses a frame goes between is foe.js BETWEEN's to say, in the
-// card: a line here says only the pose and the face. Its pictures are
-// refs/motion-<id>.png (MOTIONS in scripts/prompt_guides/battle_brute.py): change
-// a pose in both.
+// Load order: after common.js, before foe.js, whose motionSheet puts these
+// together and says what each field is. The cards for the drawings between a
+// foe's battle poses, by its id, a variant's its own. The foes on two legs
+// with bare fists.
+// Written with refs/motion-<id>.png open (scripts/prompt_guides/motion.py),
+// and they name what is seen there: change the two together.
 (() => {
   const P = window.SPRITE_PACK;
   P.BETWEENS ??= {};
   Object.assign(P.BETWEENS, {
     yeti: {
-      ready:
-        "leaning forward a little, the weight on the front foot, the rear heel off the ground, both fists lifted off the hips with the elbows out, the eyes narrowed on the hero, the mouth shut",
-      ready2:
-        "the knees bent deeper, the rear heel higher, the round body and both fists a little lower, the bangs and the fringe of the fur still on their way down; nothing else is changed",
-      draw: "just starting to lean back, the front toes coming off the ground, both fists on their way up at the sides, as high as the shoulders, the elbows wide, the mouth shut",
-      coil: "bent back to the RIGHT over the rear foot, only the front heel still down, the belly pushed out the furthest, both fists heaved up as high as the spikes of the crown, the NEAR one far back to the RIGHT, the teeth clenched",
-      push: "the rear heel leaving the ground, the front foot reaching out low to the LEFT, the round body coming forward, both fists still up beside the head, the bangs and the fringe of the fur starting to stream back to the RIGHT, the mouth shut",
-      swing:
-        "the body thrown forward over the front foot, the rear foot on its toes far behind, both arms stretched out, the two fists coming down side by side to the LEFT of the chin and not on the ground yet, the mouth opening, the fur blown back to the RIGHT",
-      follow:
-        "both feet flat, both fists still on the ground to the LEFT, the body sinking after the blow, low over them, the elbows bending, the chin close above the fists, the mouth half shut, the fur of the back falling",
-      settle:
-        "crouched low, the weight coming back between the feet, the two fists dragged in before the knees, just off the ground, the mouth shut, the eyes on the hero from under the bangs",
-      flung:
-        "the round body bent back to the RIGHT, the weight on the rear foot, the front toes high off the ground, both hands open, the FAR one flung up beside the crown, the NEAR one far out to the RIGHT, both eyes still squeezed shut, the mouth twisted, the bangs flung to the LEFT",
-      steady:
-        "the round body almost straight, both feet flat, the FAR hand still open and coming down to the side, the NEAR arm hanging, both eyes open, the mouth shut, the bangs settling",
-      uncurl:
-        "the knees still bent, the round body rising, the two fists parted and on their way back to the hips, the face coming up out of the fur, the eyes on the hero",
-      blink:
-        "the eyes shut, each one short dark line, and not one other pixel changed",
+      who: "round white furry yeti: shaggy layered fur with pale lilac shading, spikes of fur over the crown and down the back, the bare sky-blue face with angry white eyes under heavy black brows and small fangs, thick furry arms with big dark blue hands, stubby legs with dark blue feet",
+      exact:
+        "Two arms, two hands, two legs, no weapon; the round bulk of fur never slims.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO STRIKE. Columns 1 and 4 are at rest, both feet flat, column 4 a breath lower.",
+          "plainly NOT column 1 again. The feet stay where they are, but the head and the chest are pushed forward to the LEFT, over the toes of the bent front leg; the rear leg is stretched and its heel is UP, only the toes on the ground, with green background showing under the heel. Both fists clenched and lifted: the one at the LEFT out in front of the body, the one at the RIGHT drawn back behind the hip, the elbow bent; the mouth shut.",
+          "the same lean as column 2, one bounce lower: both knees bent deeper, the rear heel still up with green under it, both fists lower with it.",
+        ],
+        [
+          "idle draw push lunge",
+          "THE FISTS GO UP AND IT SETS OFF. Column 1 is at rest. Column 4 is already running, the mouth open: the near leg, the white one, in a long stride to the LEFT, the far leg, in shadow, behind at the RIGHT, the fist at the LEFT beside the cheek, the other arm swung down behind.",
+          "still standing, both feet flat, leaning back a little to the RIGHT: both arms lifted half way, the elbows bent and out to the sides, both fists at the height of the chin, clear of the face; the fur of the chest whole down to the legs; the mouth shut.",
+          "the first push, NOT a copy of column 4, but on the same legs. The far leg, in shadow, is at the RIGHT, its foot still ON the ground, on its toes; the near leg, the white one, is just coming forward, the knee lifted and bent, its foot only just off the ground, under the belly, not yet stretched out. Both fists are still UP, one on each side of the head, neither coming down yet. The round body only starts to tip to the LEFT; the mouth still shut.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN UPRIGHT AGAIN. Column 1 is struck, the eyes squeezed shut, the mouth open, one fist flung up at the RIGHT. Column 4 is at rest.",
+          "thrown back the furthest, the eyes still squeezed shut and the mouth open as in column 1: the whole round body bent back to the RIGHT, the front foot higher off the ground with its sole showing, the rear foot flat, the hand at the LEFT flung out in front, the raised arm swung away from the head to the RIGHT.",
+          "almost upright, both feet flat. It does NOT have the face of column 1: it has the face of column 4, both white eyes open, the mouth shut. Both arms are coming down to the sides, the hands a little higher and further from the body than in column 4.",
+        ],
+      ],
+      most: "No new frame, a raised fist included, is taller than column 4 of row 2.",
     },
     fireImp: {
-      ready:
-        "crouching a little, up on the rear toes, the weight on the front foot, both hands held out low and open, the claws spread, the wings lifted a little, the eyes narrowed on the hero, the mouth shut",
-      ready2:
-        "the knees bent deeper, the rear heel higher, the head and both hands a little lower, the tips of the wings and the tail still on their way down; nothing else is changed",
-      draw: "sinking back on two flat feet, both arms coming up at the sides, the hands as high as the chin, the wings on their way up, the tail starting to curl, the mouth shut",
-      coil: "crouched as low as it goes and leaning back to the RIGHT, only the front heel still down, both arms thrown up beside the horns, the claws spread, the wings swept up and back, the tail curled in tight, the teeth clenched",
-      push: "springing off the rear toes, the front foot already up under the body, the body tipped forward, the FAR hand reaching out before the face, the NEAR one up behind, the wings raised, the tail starting to stream back, the teeth bared",
-      swing:
-        "the front heel touching the ground, the rear leg still in the air behind, the body stretched forward, the FAR arm straight out to the LEFT as high as the snout, the claws spread, the NEAR arm bent back, the wings raised, the tail streaming, the mouth opening",
-      follow:
-        "the FAR hand raked on down before the front shin, the body sinking after it over the front knee, the rear foot on its toes, the NEAR fist held back, the wings and the tail on their way down, the mouth half shut",
-      settle:
-        "crouched low on two flat feet, the weight coming back between them, the FAR hand drawn in before the belly, the NEAR one low beside the hip, the head starting to dip, the wings folding, the tail coming in closer, the mouth shut",
-      flung:
-        "the head and the body bent back to the RIGHT, the front foot kicked up off the ground, the FAR fist flung out to the LEFT, the NEAR one still up beside the chin, the FAR wing half shut, the tail trailing low, the fangs gritted, both eyes still squeezed shut",
-      steady:
-        "the body almost straight, both feet flat, both arms coming down, the claws still open, both wings half open again, the tail low, both eyes open, the mouth shut",
-      uncurl:
-        "the knees still bent, the head coming up, the horns tipping back up, the claws parted and on their way to the hips, the wings opening again behind the back, the tail uncurling, the eyes on the hero",
-      blink:
-        "the eyes shut, each one short dark line, and not one other pixel changed",
+      who: "chubby red imp: the big round head with two ringed ivory horns curling up, pointed ears, slanted yellow eyes, the scowling mouth with its white fangs, the paler round belly, clawed hands and feet, two dark red bat wings, the thin tail with its arrowhead",
+      exact:
+        "Two horns, two arms, two legs, two wings, one tail, always at the RIGHT; no fire; an arm never covers the face; the wings are seen beside the head, never between the horns.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO STRIKE. Columns 1 and 4 are at rest, both feet flat, column 4 a breath lower.",
+          "plainly NOT column 1 again. The feet stay where they are, but the head and the chest are pushed forward to the LEFT, over the toes of the bent front leg; the rear leg is stretched and its heel is UP, only the toes on the ground, with green background showing under the heel. Both hands open with the claws out: the one at the LEFT held out in front at the height of the belly, the one at the RIGHT drawn back beside the hip; the wings half lifted, the tail raised, the mouth shut.",
+          "the same lean as column 2, one bounce lower: both knees bent deeper, the rear heel still up with green under it, both hands lower with it, the tail swung out lower to the RIGHT.",
+        ],
+        [
+          "idle draw push lunge",
+          "THE CLAWS GO UP AND IT SETS OFF. Column 1 is at rest. Column 4 is already in the air, the body tipped forward head first, both legs trailing at the RIGHT, the clawed hand at the LEFT reaching ahead and down, the other arm swung back.",
+          "still standing, both feet flat, leaning back a little to the RIGHT: both forearms lifted, the hands open at the height of the chest, one on each side of the body, both arms whole up to the shoulders; the wings starting to rise; the mouth only just opening.",
+          "the first push, NOT a copy of column 4. The rear foot is still ON the ground, on its toes far out to the RIGHT, that leg straight; the front knee is lifted and bent, its foot only just off the ground, under the belly. The body only starts to lean to the LEFT, the head still over it; both clawed hands are still UP, one on each side of the head, neither reaching ahead yet; the wings spread up behind, the mouth open.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN UPRIGHT AGAIN. Column 1 is struck, the eyes squeezed shut, the mouth open, both fists up. Column 4 is at rest.",
+          "thrown back the furthest, the eyes still squeezed shut and the mouth open as in column 1: the head and the body bent back to the RIGHT, both horns the size of column 1, the front foot off the ground with its toes up, the rear foot flat, the fist at the LEFT flung out in front, the other arm flung away from the body to the RIGHT, the wings knocked half shut.",
+          "almost upright, both feet flat. It does NOT have the face of column 1: it has the face of column 4, both yellow eyes open, the mouth shut over the fangs. Both fists are coming down to the hips, a little higher and further from the body than in column 4; the wings open again.",
+        ],
+      ],
+      most: "No new frame, horns and wings included, is taller than column 1 of row 1.",
     },
-    // no lids to shut, as in its map's blink (bosses.js `rest`)
+    gildedImp: {
+      who: "chubby imp cast in shining gold with amber shading: the big round head with two ringed ivory horns and a small spike of gold between them, pointed ears, slanted bright turquoise eyes, the toothy mouth, clawed hands and feet, two amber bat wings on gold ribs, the thin gold tail with its arrowhead",
+      exact:
+        "Two horns, two arms, two legs, two wings, one tail, always at the RIGHT; an arm never covers the face; the wings are seen beside the head, never between the horns; no coins, no sparkles.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO STRIKE. Columns 1 and 4 are at rest, both feet flat, column 4 a breath lower.",
+          "plainly NOT column 1 again. The feet stay where they are, but the head and the chest are pushed forward to the LEFT, over the toes of the bent front leg; the rear leg is stretched and its heel is UP, only the toes on the ground, with blue background showing under the heel. Both hands lifted with the claws curled: the one at the LEFT held out in front at the height of the belly, the one at the RIGHT drawn back beside the ribs; the wings half lifted, the tail raised, the toothy grin of column 1.",
+          "the same lean as column 2, one bounce lower: both knees bent deeper, the rear heel still up with blue under it, both hands lower with it, the tail swung out lower to the RIGHT.",
+        ],
+        [
+          "idle draw push lunge",
+          "THE FISTS GO UP AND IT SETS OFF. Column 1 is at rest. Column 4 is already in the air, the body stretched out to the LEFT, both legs trailing at the RIGHT, both hands reaching ahead.",
+          "still standing, both feet flat, leaning back a little to the RIGHT: both forearms lifted, the fists at the height of the chest, one on each side of the body, both arms whole up to the shoulders; the wings starting to rise; the grin of column 1.",
+          "the first push, NOT a copy of column 4. The rear foot is still ON the ground, on its toes far out to the RIGHT, that leg straight; the front knee is lifted and bent, its foot only just off the ground, under the belly. The body only starts to lean to the LEFT, the head still over it; both fists are still UP, one on each side of the head, neither reaching ahead yet; the wings spread up behind, the mouth half open.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN UPRIGHT AGAIN. Column 1 is struck, the eyes squeezed shut, both fists up. Column 4 is at rest.",
+          "thrown back the furthest, the eyes still squeezed shut and the mouth crooked as in column 1: the head and the body bent back to the RIGHT, both horns the size of column 1, the front foot off the ground with its toes up, the rear foot flat, the fist at the LEFT flung out in front, the other arm flung away from the body to the RIGHT, the wings knocked half shut.",
+          "almost upright, both feet flat. It does NOT have the face of column 1: it has the face of column 4, both turquoise eyes open, the toothy grin. Both fists are coming down to the hips, a little higher and further from the body than in column 4; the wings open again.",
+        ],
+      ],
+      most: "No new frame, horns and wings included, is taller than column 1 of row 1.",
+    },
     mossGolem: {
-      ready:
-        "leaning forward a little, the weight on the front foot, the rear heel off the ground, both fists lifted off the sides with the elbows out, the brow low, the glints in the eye hollows fixed on the hero",
-      ready2:
-        "the knees bent deeper, the rear heel higher, the head and both fists a little lower; nothing else is changed",
-      draw: "just starting to lean back, the front toes coming off the ground, the FAR fist swung up to the LEFT of the brow, its elbow out, the NEAR fist coming in at the waist, the chin starting to tuck in",
-      coil: "leaning back to the RIGHT over the bent rear leg, only the front heel still down, the FAR fist far back behind the shoulders, the NEAR fist under the chin, the jaw set, the eye hollows narrowed on the hero",
-      push: "the rear heel leaving the ground, the front foot reaching out low to the LEFT, the body coming upright, the FAR fist still up behind the head, the NEAR one dropping back to the hip, the jaw set",
-      swing:
-        "the front foot down, the rear foot on its toes far behind, the shoulders thrown forward, the FAR fist come past the head, now to the LEFT of the brow with its elbow still bent, the NEAR arm swung back to the RIGHT, the jaw set",
-      follow:
-        "the FAR arm still out to the LEFT and sinking, its fist level with the eye hollows, the body leaning after it over the bent front knee, the rear heel coming up, the NEAR fist at the hip, the brow low",
-      settle:
-        "crouched on two flat feet, the weight coming back between them, both fists on their way down in front, the NEAR one just off the ground, the head sunk between the shoulders",
-      flung:
-        "the head and the shoulders knocked back to the RIGHT, the front toes high off the ground, the FAR fist up beside the brow, the NEAR one swung far out to the RIGHT, the eye hollows still two dark creases, the mouth a crooked crack, every boulder in its place",
-      steady:
-        "the body almost straight, both feet flat, the head still tipped a little to the RIGHT, the glints back in both eye hollows, the crack of the mouth closed, both fists hanging, still swung out from the sides",
-      uncurl:
-        "the knees still bent, the back still round, both fists off the ground and parting toward the sides, the head coming up out of the shoulders",
-      blink:
-        "the pale glints gone out in the two dark eye hollows, and not one other pixel changed",
+      who: "golem of rounded tan and grey boulders: bright green moss on the head, the shoulders, the forearm and the knees, the jutting stone brow over dark slanting eye hollows with a pale glint in each, huge round boulder fists, short thick legs with blunt stone toes",
+      exact:
+        "Two arms, two fists, two legs, no weapon; each fist joined to its shoulder by a whole arm, never a loose stone; the moss in the same places; the fists are boulders, never smooth balls.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO STRIKE. Columns 1 and 4 are at rest, both feet flat, column 4 a breath lower.",
+          "plainly NOT column 1 again. The feet stay where they are, but the head and the chest are pushed forward to the LEFT, over the toes of the bent front leg; the rear leg is stretched and its heel is UP, only the toes on the ground, with blue background showing under the heel. Both fists clenched and lifted: the one at the LEFT out in front of the knee, the one at the RIGHT drawn back behind the hip, the elbow bent.",
+          "the same lean as column 2, one bounce lower: both knees bent deeper, the rear heel still up with blue under it, both fists lower with it.",
+        ],
+        [
+          "idle draw push lunge",
+          "THE FIST GOES BACK AND IT SETS OFF. Column 1 is at rest. Column 4 is lunging, bent low over the front leg: the arm at the LEFT comes over the top of the head with its fist already out in front of the brow, the other fist is swung low before the front knee.",
+          "still standing, both feet flat, the back straightening: the arm at the LEFT lifted, its elbow bent and seen, its fist at the height of the jaw, just clear of the face; the other arm bent, its fist coming up before the hip at the RIGHT; the head up, looking to the LEFT.",
+          "the first push, NOT a copy of column 4. The body is still upright, only starting to lean to the LEFT; the rear foot is on its toes far out to the RIGHT, that leg straight; the front foot is only just off the ground, the knee bent. The arm at the LEFT is folded up over the head, the elbow pointing UP, its fist still BEHIND the crown of the head, not yet out in front; the other fist is held at the chest, not yet swung low.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN UPRIGHT AGAIN. Column 1 is struck, the eyes squeezed shut. Column 4 is at rest.",
+          "thrown back the furthest, the eyes still squeezed shut as in column 1: the head and the chest bent back to the RIGHT in one piece, the front foot off the ground with its toes up, the rear foot flat, the fist at the LEFT flung up before the jaw, the other arm flung away from the body to the RIGHT.",
+          "almost upright, both feet flat. It does NOT have the face of column 1: it has the face of column 4, both eye hollows dark and slanting with their pale glint. Both arms are coming down to the sides, the fists a little higher and further from the body than in column 4.",
+        ],
+      ],
+      most: "No new frame, a raised arm included, is taller than column 4 of row 2.",
     },
     iceGolem: {
-      ready:
-        "leaning forward a little, the weight on the front foot, the rear heel off the ground, both fists lifted off the sides with the elbows out, the eyes narrowed on the hero in the mask, every crystal rigid",
-      ready2:
-        "the knees bent deeper, the rear heel higher, the head and both fists a little lower; nothing else is changed",
-      draw: "the rear foot set back, both feet flat, the FAR fist swung up to the LEFT of the crystals on the head, its elbow out, the NEAR fist coming in at the hip, the masked face starting to dip",
-      coil: "sunk as low as it goes over the bent front knee, the rear leg stretched back with its foot flat, the FAR fist far back behind the shoulders, the NEAR fist low before the belly, the masked face down, the eyes narrowed on the hero",
-      push: "the rear heel leaving the ground, the front foot reaching out low to the LEFT, the body coming up and forward, the FAR fist still up behind the head, the NEAR one swinging back to the hip, the masked face coming up",
-      swing:
-        "the front foot down, the rear foot on its toes far behind, the shoulders thrown forward, the FAR fist come past the head, now to the LEFT of the crystals over the brow with its elbow still bent, the NEAR arm swung back stiffly to the RIGHT, the eyes widening",
-      follow:
-        "the FAR arm still out to the LEFT and sinking, its fist level with the mask, the body leaning after it over the bent front knee, the rear heel coming up, the NEAR fist at the hip, the eyes on the hero",
-      settle:
-        "crouched on two flat feet, the weight coming back between them, both fists on their way down in front, the NEAR one just off the ground, the masked face sunk between the shoulders",
-      flung:
-        "the head and the shoulders knocked back to the RIGHT, the front toes high off the ground, the FAR fist up beside the brow, the NEAR one swung far out to the RIGHT, the two eyes still thin slits in the black mask, every crystal whole and in its place",
-      steady:
-        "the body almost straight, both feet flat, the head still tipped a little to the RIGHT, both cyan eyes open, both fists hanging, still swung out from the sides",
-      uncurl:
-        "the knees still bent, both fists off the ground and parting toward the sides, the masked face coming up out of the shoulders, the crystals of the back tipping upright with it",
-      blink:
-        "the two cyan eyes gone out, the mask left all black, and not one other pixel changed",
+      who: "ice golem: the body and limbs of pale blue boulders, the crown and the back of sharp bright cyan crystals at the same size, the dark slanted eye mask with glowing cyan eyes, crystals on the forearms, broad boulder fists, short thick legs with blunt toes",
+      exact:
+        "Two arms, two fists, two legs, no weapon; the same crystals on the crown, the back and the forearms in every frame; the fists are boulders, never smooth balls; no frost, no breath.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO STRIKE. Columns 1 and 4 are at rest, both feet flat, column 4 a breath lower.",
+          "plainly NOT column 1 again. The feet stay where they are, but the head and the chest are pushed forward to the LEFT, over the toes of the bent front leg; the rear leg is stretched and its heel is UP, only the toes on the ground, with magenta background showing under the heel. Both fists clenched and lifted: the one at the LEFT out in front of the knee, the one at the RIGHT drawn back behind the hip, the elbow bent.",
+          "the same lean as column 2, one bounce lower: both knees bent deeper, the rear heel still up with magenta under it, both fists lower with it.",
+        ],
+        [
+          "idle draw push lunge",
+          "THE FIST GOES BACK AND IT SETS OFF. Column 1 is at rest. Column 4 is lunging in a wide stride: the arm at the RIGHT is bent up behind the head with its fist above the crystals, the other fist is out low at the LEFT.",
+          "still standing, both feet flat, the back straightening, the head turning to the LEFT: the arm at the RIGHT lifted behind the head, the elbow bent and as thick as in column 1, its fist at the height of the eyes, the crystals still on its forearm; the other fist still low before the thigh at the LEFT.",
+          "the first push, NOT a copy of column 4. The body is still upright, only starting to lean to the LEFT; the rear foot is on its toes far out to the RIGHT, that leg straight; the front foot is only just off the ground, the knee bent. The arm at the RIGHT is drawn further back to the RIGHT than in column 4, its fist behind the head and not over it; the other fist is close before the belly, not yet out at the LEFT.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN UPRIGHT AGAIN. Column 1 is struck, the eyes narrowed to dark slits, the mouth open. Column 4 is at rest.",
+          "thrown back the furthest, the eyes and the open mouth as in column 1: the head and the chest bent back to the RIGHT in one piece, the front foot off the ground with its toes up, the rear foot flat, the fist at the LEFT flung up before the jaw, the other arm flung away from the body to the RIGHT.",
+          "almost upright, both feet flat. It does NOT have the face of column 1: it has the face of column 4, the crystals down over the brow, the dark mask with both cyan eyes glowing, the mouth shut. Both arms are coming down to the sides, the fists a little higher and further from the body than in column 4.",
+        ],
+      ],
+      most: "No new frame, a raised fist included, is taller than column 1 of row 1.",
     },
   });
 })();

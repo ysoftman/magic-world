@@ -1,87 +1,128 @@
-// Load order: after common.js, before foe.js. A foe's second battle sheet, the
-// drawings between the twelve poses of its first (foe.js motionSheet): a line
-// for each of MOTION_FRAMES, by the foe's id. Wolf, salamander, flameDrake.
-// A variant takes its kind's.
-//
-// Which two poses a frame goes between is foe.js BETWEEN's to say, in the
-// card: a line here says only the pose and the face. Its pictures are
-// refs/motion-<id>.png (MOTIONS in scripts/prompt_guides/battle_quadruped.py): change
-// a pose in both.
-//
-// Four legs come with the wrong one ahead, so a line names the feet that are
-// not flat on the ground, NEAR or FAR, and where they go.
+// Load order: after common.js, before foe.js, whose motionSheet puts these
+// together and says what each field is. The cards for the drawings between a
+// foe's battle poses, by its id, a variant's its own. The foes on four legs
+// and more.
+// Written with refs/motion-<id>.png open (scripts/prompt_guides/motion.py),
+// and they name what is seen there: change the two together.
 (() => {
   const P = window.SPRITE_PACK;
   P.BETWEENS ??= {};
   Object.assign(P.BETWEENS, {
     wolf: {
-      ready:
-        "stalking, the weight over the bent forelegs, the head low and level with the back, the NEAR hind heel off the ground, the other three feet flat, the ears pricked, the tail half raised behind, the eyes narrowed on the hero, the mouth shut",
-      ready2:
-        "the elbows bent deeper, the chest nearer the ground, the NEAR hind heel higher, the mane and the tip of the tail still on their way down; nothing else is changed",
-      draw: "all four feet flat, the haunches sinking first, the chest still up, both forelegs braced out ahead, the head drawing back, the ears half laid back, the tail rising, the mouth shut",
-      coil: "the body sunk back over the haunches, the belly just off the ground, the back round, the forefeet flat far out ahead with the chin over them, the NEAR hind heel up, the FAR hind foot flat ahead of it, the hackles on end down to the rump, the ears flat, the tail straight up, the teeth clenched",
-      push: "both hind feet on their toes, the hind legs straightening, both forefeet just off the ground, the FAR one reaching further to the LEFT, the chest higher than the rump, the ears flat, the tail streaming up behind, the teeth clenched",
-      swing:
-        "coming down out of the leap, the rump higher than the chest; the FAR forefoot reaches the ground first, on its toes, the NEAR forefoot is still in the air behind it, both hind feet are in the air far behind, the jaws half open, the tail swinging up",
-      follow:
-        "both forefeet flat, their legs bent, the head driven on down to the LEFT, the jaws closing, the rump coming down, the FAR hind foot flat, the NEAR one on its toes, the mane swung forward, the tail still up",
-      settle:
-        "crouched halfway down, the NEAR forefoot lifted and stepping back in under the chest, the other three feet flat, the head drawing in, the ears half laid back, the tail bending over and sinking, the mouth shut, the eyes on the hero",
-      flung:
-        "sat back on its haunches, both hind feet flat, the NEAR forefoot on its heel, the FAR one in the air before the chest, the head up but tipping forward again, both eyes still squeezed shut, the teeth gritted, the tail out along the ground",
-      steady:
-        "the legs almost straight, the head coming up and still a little low, the NEAR forefoot setting down toes first under the chest, the other three feet flat, both eyes open, the mouth shut, the ears nearly up, the tail lifting",
-      uncurl:
-        "all four feet flat, the legs still bent, the back still round, the head coming up out of the shoulders, the ears half up, the tail lifting off the ground, its tip curling up, the mouth shut",
-      blink:
-        "the eyes shut, each one short dark line, and not one other pixel changed",
+      who: "slate-violet wolf: the big head low before heavy shoulders, two pointed ears pink inside, a slanted yellow eye, the pale muzzle with its fangs, the jagged dark mane down to the middle of the back, the pale ruff on the chest, pale paws, the bushy tail with its pale tip",
+      exact:
+        "One head, two ears, one tail, FOUR legs and never a fifth: two forelegs under the shoulders, two hind legs under the rump. Standing, three feet are seen, as in columns 1 and 4 of row 1, because the FAR hind leg is hidden.",
+      view: "the wolf faces LEFT, seen from the side, in every frame",
+      also: "The NEAR legs are the light ones on our side; the FAR legs are the darker ones behind them. Standing, from LEFT to RIGHT: the FAR forefoot, the NEAR forefoot, the NEAR hind foot.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "STALKING, ABOUT TO SPRING. Columns 1 and 4 are at rest, the head high.",
+          "the weight gone forward over the bent forelegs: the head lowered and pushed out to the LEFT, its brow level with the back; both forefeet flat, the NEAR hind foot up on its toes, its heel off the ground, so that the rump is as high as the shoulders; the ears pricked up, the tail still up, the mouth as in column 1.",
+          "the same stance as column 2, the feet on the same spots, one bounce lower: the elbows bent deeper, the chest close to the ground, the head lower than the back, the tail sinking out behind to the RIGHT.",
+        ],
+        [
+          "idle draw push lunge",
+          "IT DRAWS BACK AND SPRINGS. Column 1 is at rest. Column 4 is in the air, the jaws open.",
+          "the weight gone BACK to the RIGHT: the rump sunk low over the folded hind leg, the forelegs stretched out straight and slanting to the LEFT, all three feet flat, the head drawn back over the forelegs, the chin down, the ears half laid back, the tail straight up, the mouth shut. Lower than column 1.",
+          "shoving off, all four legs seen: both hind legs stretched out behind to the RIGHT, their toes still ON the ground; the chest thrown up, higher than the rump; both forelegs just off the ground and still FOLDED under the chest, the paws hanging down. It is not column 4 yet: the mouth is SHUT, no foreleg reaches out, the ears are laid back, the tail streams out behind.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN STEADY AGAIN. Column 1 is struck, the eye squeezed shut, the FAR forefoot lifted. Column 4 is at rest.",
+          "thrown back the furthest: sat back to the RIGHT on its haunches, the rump almost on the ground, the hind foot flat, the head thrown up and back over the shoulders, the muzzle pointing up to the LEFT, the eye still squeezed shut and the teeth gritted as in column 1; the FAR forefoot in the air before the chest, the NEAR one just touching the ground, the ears flat, the tail knocked down, low along the ground at the RIGHT.",
+          "almost at rest, the three feet flat as in column 4. It does NOT have the face of column 1: it has the face of column 4, the yellow eye open, the teeth as there. The head is a little lower than in column 4 and tipped down, the legs still a little bent, the ears half up, the tail on its way up, out behind to the RIGHT.",
+        ],
+      ],
+      most: "No new frame is taller or wider than column 4 of row 2.",
+      no: "sparks, drops",
     },
     salamander: {
-      ready:
-        "low over its bent forelegs, the head stretched out level with the back, the NEAR hind heel off the ground, the other three feet flat, the crest standing up, the hook of the tail raised, the eyes narrowed on the hero, the mouth shut",
-      ready2:
-        "the elbows bent deeper, the belly nearer the ground, the NEAR hind heel higher, the points of the crest and the tip of the tail still on their way down; nothing else is changed",
-      draw: "starting to rear, both hind feet flat, the FAR forefoot already off the ground, the NEAR one still on the tips of its claws, the head and the crest rising, the tail pressing down behind, the mouth shut",
-      coil: "the body nearly upright, sat on the root of its tail, both hind feet flat, both forefeet pulled in tight to the chest, the head back over the shoulders with the chin tucked, the crest at its tallest, the mouth shut",
-      push: "both hind feet on their toes, the hind legs straightening, the chest still higher than the rump, both forefeet in the air and reaching to the LEFT, the FAR one further, the crest starting to lie back, the tail drawn out behind, the mouth shut",
-      swing:
-        "coming down out of the leap, the rump higher than the chest; the FAR forefoot reaches the ground first, on its claws, the NEAR forefoot is still in the air behind it, both hind feet are in the air behind, the jaws half open, the mouth empty, the tail swinging up",
-      follow:
-        "both forefeet flat, the elbows bent, the head driven on down to the LEFT, the jaws closing, the FAR hind foot flat, the NEAR one on its toes, the crest swung upright, the tail curled over the rump",
-      settle:
-        "the belly low, the NEAR forefoot lifted and stepping back in under the chest, the other three feet flat, the neck drawing back, the crest lying down, the tail winding into its curl, the mouth shut, the eyes on the hero",
-      flung:
-        "sat back over both flat hind feet, the FAR forefoot in the air, the NEAR one down again on the tips of its claws, the head up but tipping forward again, both eyes still squeezed shut, the teeth gritted, the crest laid back, the tail uncurling",
-      steady:
-        "the legs almost straight, the head coming up and still a little low, the NEAR forefoot setting down toes first under the chest, the other three feet flat, both eyes open, the mouth shut, the tail swinging back into its hook",
-      uncurl:
-        "all four feet flat, the legs still bent, the belly lifting off the ground, the neck reaching out again, the crest half up, the tail loosening, the mouth shut",
-      blink:
-        "the eyes shut, each one short dark line, and not one other pixel changed",
+      who: "red-orange fire lizard: the blunt head with a pointed frill behind the jaw, a slanted yellow eye, the long pale-edged mouth, the jagged crest of orange and yellow points from the crown to the tail, the smooth yellow-orange throat and belly, short legs with pale claws, the thick tail curling up at the RIGHT",
+      exact:
+        "One head, one eye seen, one tail, FOUR legs and never a fifth. The crest is part of the body, not fire; no flames, nothing in the mouth.",
+      view: "the lizard faces LEFT, seen from the side, in every frame",
+      also: "The NEAR legs are the light ones on our side; the FAR legs are the darker ones behind them. At rest three feet are seen, from LEFT to RIGHT: the FAR forefoot, lifted a little off the ground, the NEAR forefoot and the NEAR hind foot, both flat; the FAR hind leg is hidden.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "STALKING, ABOUT TO SPRING. Columns 1 and 4 are at rest.",
+          "the weight gone forward over the bent NEAR foreleg: the head lowered and pushed out to the LEFT, level with the back; the FAR forefoot still lifted, reaching to the LEFT; the NEAR hind foot up on its toes; the crest on end, the tail raised in its curl, the mouth shut.",
+          "the same stance as column 2, the feet on the same spots, one bounce lower: the elbow bent out deeper, the belly almost on the ground, the head lower than the back, the points of the crest and the tail sunk a little.",
+        ],
+        [
+          "charge coil push lunge",
+          "REARED UP, THEN SPRINGING. Column 1 is reared up on its hind legs, the front claws drawn up. Column 4 is in the air, the jaws open.",
+          "reared BACK a notch further than column 1: the hips sunk low to the RIGHT over the bent hind legs, both hind feet flat, the FAR one at the LEFT of the NEAR one; the root of the tail pressed on the ground; the body nearly upright, the belly turned to the LEFT; both front claws pulled in tight against the chest; the head drawn back over the shoulders, the chin tucked, the mouth shut. No taller than column 1.",
+          "shoving off: the body tipped forward, half way between column 2 and level, the chest higher than the rump; both hind feet still ON the ground, on their toes, the NEAR hind leg stretched out to the RIGHT; the FAR forearm swinging out to the LEFT, only half way, the NEAR forearm still bent under the chest. It is not column 4 yet: the mouth is SHUT, the hind feet touch the ground, the crest still stands.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN STEADY AGAIN. Column 1 is struck, the eye squeezed shut, the front claws drawn in. Column 4 is at rest.",
+          "thrown back the furthest: tipped back to the RIGHT over both flat hind feet, the rump low, the head thrown up and back, the snout pointing up to the LEFT, the eye still squeezed shut and the teeth gritted as in column 1; both forefeet in the air, the FAR one flung out to the LEFT, the NEAR one before the belly; the tail knocked down, its curl opened out low at the RIGHT.",
+          "almost at rest: the NEAR forefoot and the NEAR hind foot flat, the FAR forefoot a little off the ground, as in column 4. It does NOT have the face of column 1: it has the face of column 4, the yellow eye open, the mouth shut. The head is a little lower than in column 4 and tipped down, the legs still a little bent, the tail half way back into its curl.",
+        ],
+      ],
+      most: "No new frame is taller than column 1 of row 2 or wider than column 1 of row 1.",
+      no: "sparks, drops",
     },
     flameDrake: {
-      ready:
-        "leaning over its forefeet, the elbows bent, the neck reaching out low to the LEFT, the NEAR hind heel off the ground, the other three feet flat, the wings lifted and half open, the eyes narrowed on the hero, the jaws shut",
-      ready2:
-        "the elbows bent deeper, the chest nearer the ground, the NEAR hind heel higher, the wings' points and the tail a little lower; nothing else is changed",
-      draw: "all four feet flat, the weight going back, the neck starting to curve up and back, the chest filling, the wings opening, their points nearly level with the top joints, the jaws shut",
-      coil: "sat back on its haunches, both hind feet flat, the FAR forefoot lifted before the chest, the NEAR one on its claws, the head pulled back over the shoulders with the chin tucked, the chest puffed out, the wings at their highest with the points up, the jaws shut",
-      push: "both hind feet on their toes, both forefeet just off the ground, the FAR one reaching further to the LEFT, the neck uncurving forward, the wings beating down and back, the tail lifting off behind, the jaws shut",
-      swing:
-        "coming down, the neck stretched out low to the LEFT; the FAR forefoot reaches the ground first, on its claws, the NEAR forefoot is still in the air behind it, both hind feet on their toes, the jaws half open and empty, the wings starting up again, the tail rising",
-      follow:
-        "all four feet flat, the forelegs bent, the head driven on down to the LEFT, lower than the back, the jaws closing and empty, the wings still up with the points starting to droop, the tail up behind",
-      settle:
-        "crouched halfway down, the NEAR forefoot lifted and stepping back in under the chest, the other three feet flat, the neck drawing in, the wings folding, the tail sinking out behind, the jaws shut, the eyes on the hero",
-      flung:
-        "sat back on its haunches, both hind feet flat, the NEAR forefoot on its heel, the FAR one in the air before the chest, the head up but tipping forward again, both eyes still squeezed shut, the jaws clenched, the wings coming open, the tail out along the ground to the RIGHT",
-      steady:
-        "all four feet flat, the body almost straight, the head coming up and still a little low, both eyes open, the jaws shut, the wings folding back to their place, the arrowhead of the tail lifting",
-      uncurl:
-        "all four feet flat, the legs still bent, the head coming up out of the shoulders, the wings half unfolded, the arrowhead of the tail lifting off the ground, the jaws shut",
-      blink:
-        "the eyes shut, each one short dark line, and not one other pixel changed",
+      who: "red-orange dragon: two long brown horns swept back, the spiky crest and jaw frill, an angry white eye, the banded pale yellow throat and belly, one bat wing with dark red skin on the back, thick legs with pale claws, the long tail with small dark spikes, ending in its red arrowhead at the RIGHT",
+      exact:
+        "One head, two long horns, ONE wing, one tail always with its arrowhead (only column 4 of row 2 leaves it out), FOUR legs and never a fifth. The mouth is empty: no fire, no smoke.",
+      view: "the dragon faces LEFT, seen from the side, in every frame",
+      also: "The NEAR legs are the light ones on our side; the FAR legs are the darker ones behind them. At rest three feet are seen, all flat, from LEFT to RIGHT: the FAR forefoot, the NEAR forefoot, the NEAR hind foot; the FAR hind leg is hidden.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "STALKING, ABOUT TO STRIKE. Columns 1 and 4 are at rest.",
+          "the weight gone forward over the bent forelegs, the three feet flat on the same spots: the neck stretched out to the LEFT, the head lower than in column 1, its brow level with the root of the wing; the wing lifted higher and spread wider, the arrowhead of the tail raised, the jaws shut.",
+          "the same stance as column 2, one bounce lower: the elbows bent deeper, the chest close to the ground, the head lower still, the wing sunk half folded, the tail lower.",
+        ],
+        [
+          "idle draw push lunge",
+          "IT DRAWS BACK AND LUNGES. Column 1 is at rest. Column 4 lunges on its two hind feet, both forefeet in the air, the jaws parting.",
+          "drawing BACK: the neck bent up and back to the RIGHT in an S, the head held over the chest, the chin tucked in, the chest puffed out so that more of the pale belly bands show, the rump sunk, the three feet flat on the same spots; the wing opening upward; the jaws SHUT, the eye fixed to the LEFT. The horns come only a little higher than in column 1.",
+          "setting off: the body tipping forward to the LEFT, the neck half way down and reaching out; the FAR forefoot lifted and bent, the NEAR forefoot just leaving the ground, the tips of its claws still ON it; the NEAR hind foot flat at the RIGHT, the darker FAR hind foot now seen between them; the tail lifting out behind. It is not column 4 yet: the jaws are SHUT, the head is higher, the NEAR forefoot still touches the ground.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN STEADY AGAIN. Column 1 is struck, the eye shut, the FAR forefoot jerked up. Column 4 is at rest.",
+          "thrown back the furthest: sat back to the RIGHT on its bent hind legs, both hind feet flat, the darker FAR one at the LEFT of the NEAR one; both forefeet in the air, the FAR one out to the LEFT, the NEAR one before the belly; the neck bent back over the shoulders, the snout tipped up, the eye and the jaws still shut as in column 1; the wing knocked open, the tail down along the ground. No taller than column 1.",
+          "almost at rest: come down on its front feet, the three feet flat as in column 4, the legs still bent. It does NOT have the face of column 1: it has the face of column 4, the white eye open, the jaws shut. The head is lower than in column 4 and coming up, the wing half folded, the arrowhead of the tail on its way up.",
+        ],
+      ],
+      most: "No new frame is more than a tenth taller than column 1 of row 2 or wider than column 4 of row 2.",
+      no: "sparks, drops",
+    },
+    spider: {
+      who: "dark purple spider: the big round abdomen with its pale violet hourglass mark, the small head with spiky tufts, two big round red eyes and a small red one at the side, two white fangs, long jointed legs with a violet sheen",
+      exact:
+        "One head, one abdomen, EIGHT legs and never a ninth, each one whole, bent at its knee and joined to the body. In every new frame seven are seen, as in column 1 of row 1: three at the LEFT of the head, four at the RIGHT; the eighth is hidden. (Column 4 of row 2 hides one more at the RIGHT; do not copy that.) No web.",
+      view: "the spider faces LEFT, seen from the side and slightly turned, in every frame: the head at the LEFT, the abdomen behind it at the RIGHT",
+      also: "The CHEEK leg is the first of the four at the RIGHT, the one right beside the head.",
+      rows: [
+        [
+          "idle ready ready2 idle2",
+          "GETTING SET TO POUNCE. Columns 1 and 4 are at rest, column 4 a little lower.",
+          "leaning at its prey: the body pushed forward to the LEFT between the knees, the head low and out in front, the abdomen tilted up behind; the outermost leg at the LEFT lifted off the ground, its tip reaching out to the LEFT; every other tip planted on the same spot as in column 1; the mouth shut. No higher than column 1.",
+          "the same lean as column 2, one bounce lower: the body sunk between the knees, which stand out higher and wider; the fangs almost on the ground, the tip of the lifted leg just above it; no other tip has moved.",
+        ],
+        [
+          "idle draw push lunge",
+          "IT RISES AND SPRINGS. Column 1 is at rest. Column 4 strikes to the LEFT: the body high on its legs, the jaws wide open, the CHEEK leg thrust out along the ground under the chin.",
+          "drawing back: the whole body risen on its straightening legs, half way up from column 1 to column 4, the head and the front of the body tilted UP and back to the RIGHT; the outermost leg at the LEFT raised, its knee over the brow, its tip hanging as high as the eyes; the CHEEK leg just lifted and bent, its tip hanging beside the fangs; the other tips on the ground, on the same spots as in column 1; the mouth shut, the two fangs as in column 1.",
+          "shoving off: the body as high as in column 4 and tipped forward, the head coming down to the LEFT; the outermost leg at the LEFT stretched out over the brow to the LEFT, its tip pointing at the prey; the CHEEK leg swinging forward in the air, half way to where it lands in column 4; the other three legs at the RIGHT drawn out long behind, their tips still ON the ground. It is not column 4 yet: the mouth is still SHUT, and the CHEEK leg does not touch the ground.",
+        ],
+        [
+          "hurt flung steady idle",
+          "STRUCK, THEN STEADY AGAIN. Column 1 is struck, the eyes squeezed shut into > and <. Column 4 is at rest.",
+          "thrown back the furthest: the head and the front of the body knocked up and back to the RIGHT, the abdomen sunk low behind, no higher than in column 1; two legs at the LEFT flung off the ground, stretched out to the LEFT; the legs at the RIGHT bent deep, their knees high; the eyes still > and < as in column 1, the mouth shut.",
+          "almost at rest: every tip planted as in column 4 but the outermost at the LEFT, which is just coming down, a little off the ground; the body a little lower than in column 4 and still tilted back to the RIGHT. It does NOT have the face of column 1: it has the face of column 4, the red eyes open.",
+        ],
+      ],
+      most: "No new frame is taller or wider than column 4 of row 2.",
+      no: "sparks, drops",
     },
   });
 })();

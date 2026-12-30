@@ -157,11 +157,13 @@ def sheet(
     colour: np.ndarray,
     figure: Callable[[np.ndarray], np.ndarray],
     aside: dict[str, int],
+    rows: list[list[str]] = ROWS,
 ) -> np.ndarray:
     """`poses` (RGBA 0..1 on one square canvas, the ground on row `feet`) in
-    their cells on `colour`, RGB 0..1. `figure` takes the marks beside a pose
-    off it, `aside` moves one so many px to the right of its cell's middle."""
-    drawn = {n: figure(poses[n]) for row in ROWS for n in row if n}
+    their cells (`rows`) on `colour`, RGB 0..1. `figure` takes the marks beside
+    a pose off it, `aside` moves one so many px to the right of its cell's
+    middle."""
+    drawn = {n: figure(poses[n]) for row in rows for n in row if n}
     spans = {}
     for name, pic in drawn.items():
         ys, xs = np.nonzero(pic[..., 3] > 0.5)
@@ -172,7 +174,7 @@ def sheet(
     )
     out = np.empty((HIGH, WIDE, 3), np.float32)
     out[:] = colour
-    for r, row in enumerate(ROWS):
+    for r, row in enumerate(rows):
         for c, name in enumerate(row):
             if not name:
                 continue
