@@ -19,13 +19,13 @@ from battle_cuts.pins import joints, mixed, pinned
 from battle_cuts.pins import turned as swung
 from battle_cuts.rig import Pic, cut, empty, moved, over, painted, tidied, without
 
-# its third frame of the way home is the blow itself again; the second of the
-# dash goes after the received lunge, whose fist is further back
+# its third frame of the way home is the blow itself again. Of its dash only
+# the second is used, after the received lunge, whose fist is further back: in
+# the first the head is 15px lower than in the frames either side of it
 BETWEEN = Between(
     "glacier-golem-between.png",
     0.66,
     {
-        "pushA": (0, 1, 50, 0.96),
         "lungeA": (0, 2, 58, 0.97),
         "attackB": (1, 2, 27, 1),
     },
@@ -43,6 +43,13 @@ SHEETS = [
         0.908,
         "- ready - -  - draw - -  - flung steady -",
         at={"ready": 474, "flung": 421},
+    ),
+    Sheet(
+        "glacier-golem-motion-2.png",
+        0.908,
+        "- - ready2 -  - - push -  - - - -",
+        # its feet where ready's are, and its head between coil's and lunge's
+        by={"ready2": (-7, 0), "push": (-12, 0)},
     ),
 ]
 
@@ -202,7 +209,6 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         "idle1": golem("idle", (0, 6), (0, 13), head=(1, 0, -2), far=(4, 0, 0), near=(-4, 0, 0)),
         "idle3": backed(golem("idle", (0, 5), (-3, 11), head=(-4, 0, 5), back=-2, far=(-4, 0, 2), near=(5, 0, 1)), INK, (411, 373), (421, 374), (212, 402), (209, 521), half=6),
         "coil": golem("charge", (8, 8), (10, 10), 4, (5, 0, 2), 3, near=(18, 0, 0)),
-        "push": golem("charge", (-12, 2), (-16, 2), -6, (-3, 0, 0), 3, near=(-8, 0, 0), feet={3: (-4, -10), 2: (-4, 0)}),
         "swing": golem("attack", (2, 0), (3, 0), 3, (0, 0, 0), 2, far=(38, 0, 0), near=(12, 0, 0)),
         "follow": golem("attack", (-8, 6), (-10, 12), -7, (-6, 0, 2), 4, far=(-16, 0, 0), near=(-26, 0, 0), feet={3: (-4, -8)}),
         "settle": golem("idle", (-2, 8), (-4, 16), 0, (-3, 0, 2), far=(12, 0, 0), near=(-8, 0, 0)),
@@ -257,8 +263,11 @@ DOTS = {"lunge": [256,456, 265,456, 265,465, 256,465], "flung": [307,335, 317,33
 
 def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
     """The received ones with the first sheet's face, and what goes between them made of them."""
-    upper = "crown brow jaw back shoulder chest far fist elbow near tip waist"
-    low = swung(swung(AT_R, upper, by=(-3, 18)), "knee knee2", by=(-3, 6))
+    # the ready2's joints: lower, and the near arm let down
+    low = swung(AT_R, "far fist jaw back shoulder chest waist", by=(0, 21))
+    low = swung(low, "crown brow", by=(3, 16))
+    low = swung(low, "knee knee2", by=(0, 10))
+    low |= {"elbow": (428, 401), "near": (421, 473), "tip": (442, 356)}
     gather = over(new["gather"], moved(cut(poses["idle2"], VISOR), by=(-52, 41)))
     risen = swung(AT_G, "crown brow jaw", by=(1, -8))
     risen = swung(risen, "back shoulder chest", by=(0, -6))
@@ -268,8 +277,7 @@ def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
     for poly, colour in BROWS:
         reel = painted(reel, poly, colour)
     return {
-        "ready2": pinned(new["ready"], AT_R, low, grip=2),
-        "ready3": pinned(new["ready"], AT_R, mixed(AT_R, low, 0.45), grip=2),
+        "ready3": pinned(new["ready"], AT_R, mixed(AT_R, low, 0.5), grip=2),
         "lunge": painted(new["lunge"], DOTS["lunge"], INK),
         "gather": gather,
         "gather2": pinned(gather, AT_G, risen),

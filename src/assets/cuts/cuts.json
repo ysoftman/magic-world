@@ -9,7 +9,7 @@
   "goblin": "ready ready2 draw coil push swing follow settle uncurl flung steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 lungeA lungeB followA followB",
   "goldSlime": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 coilA coilB attackA attackB",
   "hero": "breath breath2 dip coil swing follow follow2 settle flung steady breath01 breath12 dip2 coil2 swing2 reach recoil steady2",
-  "iceGolem": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 pushA lungeA attackB",
+  "iceGolem": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 lungeA attackB",
   "king": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 dashA attackA attackB",
   "magmaSlime": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 coilA coilB attackA attackB",
   "mossGolem": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 drawA drawB pushA lungeA",
