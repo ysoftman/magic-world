@@ -655,3 +655,15 @@ def drops(
     out["steady2"] = stood(idle, p, 9, tall - 2, 0, tall)
     out["blink"] = shut(poses["idle"], idle, lids)
     return out
+
+
+def rested(k: dict[str, Skin], low: float, tip: float = -8) -> dict[str, Pic]:
+    """The half ways of a drop's received frames (`k`: ready, ready2 and
+    gather): between the two it is set on the hero in, and its panting, `low`
+    times as high as the gather with its tip `tip` degrees on."""
+    up, down, squat = (k[n] for n in ("ready", "ready2", "gather"))
+    p = pressed(squat.points, low, 1.03)
+    return {
+        "ready3": drawn(down, mixed((up, 0.5), (down, 0.5))),
+        "gather2": drawn(squat, tipped(p, tip), size=(1.02, low)),
+    }

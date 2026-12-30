@@ -16,7 +16,7 @@
   "orc": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 lungeA lungeB followA followB",
   "salamander": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 coilA coilB followA followB",
   "silverWasp": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle flung reel steady blink idle01 idle30 ready3 draw2 coil2 swing2 steady2 coilA coilB followA followB",
-  "slime": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 coilA coilB followA followB",
+  "slime": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 coil2 swing2 gather2 uncurl2 steady2 coilA coilB followA followB",
   "spider": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 pushA pushB recoverA recoverB",
   "troll": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink idle01 idle12 idle23 idle30 ready3 draw2 coil2 swing2 gather2 uncurl2 steady2 drawA drawB swingA swingB",
   "wasp": "idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle flung reel steady blink idle01 idle30 ready3 draw2 coil2 swing2 steady2 coilA coilB followA followB",
