@@ -216,7 +216,6 @@ export class NpcStrolls {
       }
     } else this.place(s, { x: sprite.x + (dx / left) * move, y: sprite.y + (dy / left) * move });
     const way = walk.ways[s.way];
-    if (!way) return;
     s.standing = false;
     this.life.walk(sprite, { texture: way.steps[s.frame % way.steps.length], originY: walk.originY });
     sprite.setFlipX(way.flip);

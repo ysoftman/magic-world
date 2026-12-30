@@ -28,16 +28,16 @@ const at = (tx: number, ty: number): { x: number; y: number } => ({ x: tx * TILE
 const ends = (routes: Route[]): string[] => routes.map((r) => `${r[r.length - 1].dx},${r[r.length - 1].dy}`).sort();
 
 describe("where a keeper may stroll", () => {
-  test("each place once, by its shortest way, and along the row alone when it has no other", () => {
-    const all = strollRoutes(() => true, 2, false);
+  test("each place once, by its shortest way", () => {
+    const all = strollRoutes(() => true, 2);
     expect(all.length).toBe(12);
     expect(new Set(ends(all)).size).toBe(12);
     for (const r of all) expect(r.length).toBe(Math.abs(r[r.length - 1].dx) + Math.abs(r[r.length - 1].dy));
-    expect(ends(strollRoutes(() => true, 2, true))).toEqual(["-1,0", "-2,0", "1,0", "2,0"]);
   });
 
   test("never through what is shut", () => {
-    expect(ends(strollRoutes(({ dx }) => dx !== 1, 2, true))).toEqual(["-1,0", "-2,0"]);
+    // a wall on its right, and one a tile up and down
+    expect(ends(strollRoutes(({ dx, dy }) => dx !== 1 && dy === 0, 2))).toEqual(["-1,0", "-2,0"]);
   });
 
   // a 9x7 lawn, the keeper in the middle of it
@@ -82,7 +82,6 @@ describe("where a keeper may stroll", () => {
         ({ dx, dy }: Offset) =>
           keeperStands(spot.x + dx * TILE, spot.y + dy * TILE, spot, { level, avoid, zones: MONSTER_ZONES, labels: [] }),
         2,
-        false,
       );
       expect(routes.length).toBeGreaterThan(0);
     }
@@ -90,12 +89,10 @@ describe("where a keeper may stroll", () => {
 
   test("the PEDDLER paces a tile in every field", () => {
     // not east in the cave: his tag went under the touch menu on the way in
-    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1"]);
-    expect(ends(pacing("forest", FOREST_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1", "1,0"]);
-    expect(ends(pacing("snow", SNOW_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1"]);
-    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS, false))).toEqual(["0,1"]);
-    // half of one where no whole one is open: along his row alone there
-    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS, true))).toEqual(["-0.5,0"]);
+    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1"]);
+    expect(ends(pacing("forest", FOREST_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1", "1,0"]);
+    expect(ends(pacing("snow", SNOW_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1"]);
+    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS))).toEqual(["0,1"]);
   });
 
   test("a solid keeper never shuts a way", () => {

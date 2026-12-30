@@ -81,19 +81,14 @@ export type Route = readonly Offset[];
 
 /**
  * Every place a keeper can stroll to within `reach` steps of its own, each
- * with its shortest way there over tiles `open` to it: along its row alone
- * where its walk has no way up and down (`sideways`).
+ * with its shortest way there over tiles `open` to it.
  */
-export function strollRoutes(open: (at: Offset) => boolean, reach: number, sideways: boolean): Route[] {
+export function strollRoutes(open: (at: Offset) => boolean, reach: number): Route[] {
   const steps = [
     { dx: 1, dy: 0 },
     { dx: -1, dy: 0 },
-    ...(sideways
-      ? []
-      : [
-          { dx: 0, dy: 1 },
-          { dx: 0, dy: -1 },
-        ]),
+    { dx: 0, dy: 1 },
+    { dx: 0, dy: -1 },
   ];
   const seen = new Set(["0,0"]);
   const found: Route[] = [];
@@ -189,10 +184,8 @@ export function leavesWay(level: readonly (readonly number[])[], cells: Readonly
 // Each field's ground, for the steps he takes from his spot (pacing): a tile
 // at most, as his spot was picked for what is round it (levels.ts), and in
 // the cave and between the lava pools the ways past him are three or four
-// tiles wide. Half a tile where no whole one is open: in the volcano lava
-// lies east of him and the slimes' ring a tile west, and half way there his
-// picture still ends where a slime's at its box's edge begins.
-const PACES = [1, 0.5];
+// tiles wide. In the volcano that is down alone: lava lies east of him and
+// the slimes' ring a tile west.
 // `west`: never east of his spot. In the cave's view on the way in, on touch,
 // his tag there ends 1px short of the menu column's discs (TouchControls), and
 // a step east put it under them and off the screen's edge.
@@ -204,28 +197,23 @@ const GROUNDS: Readonly<Record<PeddlerRegion, { build: () => number[][]; zones: 
 };
 
 /**
- * The ways he may pace from `home` in `region` (npcWalk.ts): a tile, or half
- * of one (PACES), along his row alone where his walk has no other, on the
+ * The ways he may pace from `home` in `region` (npcWalk.ts): a tile on the
  * ground he stands on and off the monsters', and only where the hero can
  * still get by everywhere with him stopped half way.
  */
-export function pacing(region: PeddlerRegion, home: { x: number; y: number }, sideways: boolean): Route[] {
+export function pacing(region: PeddlerRegion, home: { x: number; y: number }): Route[] {
   const { build, zones, west } = GROUNDS[region];
   const level = build();
   const [tx, ty] = [Math.floor(home.x / TILE), Math.floor(home.y / TILE)];
   const open = (x: number, y: number): boolean =>
     !(west && x > home.x) && keeperStands(x, y, home, { level, avoid: [], zones, labels: [] });
-  const ways = PACES.map((pace) =>
-    strollRoutes(
-      ({ dx, dy }) =>
-        open(home.x + dx * pace * TILE, home.y + dy * pace * TILE) &&
-        leavesWay(level, [
-          [tx, ty],
-          [tx + dx, ty + dy],
-        ]),
-      1,
-      sideways,
-    ).map((route) => route.map(({ dx, dy }) => ({ dx: dx * pace, dy: dy * pace }))),
+  return strollRoutes(
+    ({ dx, dy }) =>
+      open(home.x + dx * TILE, home.y + dy * TILE) &&
+      leavesWay(level, [
+        [tx, ty],
+        [tx + dx, ty + dy],
+      ]),
+    1,
   );
-  return ways.find((routes) => routes.length > 0) ?? [];
 }

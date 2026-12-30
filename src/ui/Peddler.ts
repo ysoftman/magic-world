@@ -112,7 +112,7 @@ export class Peddler {
           walk,
           talk: TALK_RADIUS,
           carried: [shadow, tag],
-          routes: (home) => pacing(region, home, !(walk.ways.up && walk.ways.down)),
+          routes: (home) => pacing(region, home),
           moved: () => standBody().reset(npc.x, npc.y),
         });
       }

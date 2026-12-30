@@ -33,7 +33,7 @@ import {
   talkOn,
 } from "./npcMotion";
 import { frameOf, put, sourceKey } from "./sheets";
-import { bakeWalkSheet, framesMs, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
+import { bakeWalkSheet, framesMs, STROLL_SPEED, type VillagerWalk } from "./villagerSheets";
 
 // The town's fixed keepers (TownScene addNpc), and the PEDDLER who stands in
 // a field (ui/Peddler.ts), from the sheets put together for them: "<id>Npc",
@@ -128,13 +128,10 @@ export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly n
   };
 }
 
-/** How a keeper walks: its pictures each way it can go, how long each shows, how fast it goes, and the sprite's origin down them. */
-export interface NpcWalk {
-  ways: Readonly<Partial<Record<VillagerWay, WayFrames>>>;
-  frameMs: number;
+/** How a keeper walks: as a villager, and how fast it goes. */
+export interface NpcWalk extends VillagerWalk {
   /** px a second */
   speed: number;
-  originY: number;
 }
 
 /** The packed walk sheet of a keeper. */

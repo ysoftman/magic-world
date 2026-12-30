@@ -1131,13 +1131,12 @@ export class TownScene extends Phaser.Scene {
     if (over) this.npcTags.push({ tag: tag.setAlpha(0), sprite });
     this.keepers.set(label, { sprite, onSheet: !!look, tagBox: over ? box : undefined });
     if (!walk) return;
-    const sideways = !(walk.ways.up && walk.ways.down);
     const carriedTag = over ? { ...box, x: box.x - pos.x, y: box.y - pos.y } : undefined;
     this.strolls.add(sprite, {
       walk,
       talk: TALK_RADIUS,
       carried: over ? [shadow, tag] : [shadow],
-      routes: (home) => this.keeperRoutes(label, home, sideways, box, carriedTag),
+      routes: (home) => this.keeperRoutes(label, home, box, carriedTag),
     });
   }
 
@@ -1146,7 +1145,7 @@ export class TownScene extends Phaser.Scene {
   // signposts, and clear of the workplaces, the props and the fixed tags
   // (its own, `box`, aside). East of the GUARD the FOREST sign's tag is a
   // word's space from his, so he goes west alone.
-  private keeperRoutes(label: string, home: { x: number; y: number }, sideways: boolean, box: Rect, tag?: Rect): Route[] {
+  private keeperRoutes(label: string, home: { x: number; y: number }, box: Rect, tag?: Rect): Route[] {
     const bounds = {
       level: this.level,
       avoid: [...this.talkSpots().filter((s) => s.who !== label), CAVE_POS, FOREST_POS, SNOW_POS, VOLCANO_POS, ...this.signSpots],
@@ -1155,7 +1154,7 @@ export class TownScene extends Phaser.Scene {
       solid: this.blockers,
       tag,
     };
-    return strollRoutes(({ dx, dy }) => keeperStands(home.x + dx * TILE, home.y + dy * TILE, home, bounds), KEEPER_REACH, sideways);
+    return strollRoutes(({ dx, dy }) => keeperStands(home.x + dx * TILE, home.y + dy * TILE, home, bounds), KEEPER_REACH);
   }
 
   // Where a person's tag goes: over their head; for a keeper with a workplace
