@@ -10,7 +10,8 @@ from collections.abc import Callable
 import numpy as np
 
 from ._limbs import braced, limb, sealed
-from .drawn import Between
+from .drawn import Between, Sheet
+from .pins import joints, mixed, pinned, turned
 from .rig import (
     CANVAS,
     Pic,
@@ -30,12 +31,36 @@ BETWEEN = Between(
     "spider-between.png",
     0.72,
     {
-        "pushA": (0, 1, 84, 1.06),
-        "pushB": (0, 2, 108, 0.96),
+        "pushB": (0, 2, 112, 0.96),
         "recoverA": (1, 1, 100, 1.03),
         "recoverB": (1, 2, 84, 1.04),
     },
 )
+# The first battle sheet's idle3 stands as high as its charge and its recover
+# is its idle1 again, which has more black in it than the breath's others:
+# those three are the second's, which came larger. Not used is the gap sheet's
+# first frame, its legs under it: they are stretched out before it and after.
+SHEETS = [
+    Sheet(
+        "spider-battle.png",
+        0.5,
+        "- - - -  - lunge - -  - reel gather -",
+        flat="lunge reel gather",
+    ),
+    Sheet(
+        "spider-battle-2.png",
+        20 / 49,
+        "- idle1 - idle3  - - - recover  - - - -",
+        flat="idle1 idle3",
+        at={"recover": (1356, 649)},
+    ),
+    Sheet(
+        "spider-motion-1.png",
+        0.5,
+        "- ready ready2 -  - draw push -  - flung steady -",
+        flat="ready ready2 draw push flung steady",
+    ),
+]
 
 # fmt: off
 # --- idle
@@ -66,25 +91,12 @@ F2_A_J = [(228, 474), (192, 463), (165, 478), (158, 511)]
 S_A = [212,545, 211,518, 226,500, 240,493, 262,496, 284,494, 290,484, 312,480, 322,482, 330,490, 326,504, 310,508, 290,522, 262,522, 246,522, 232,532, 224,546]
 S_A_J = [(330, 491), (288, 506), (243, 504), (219, 541)]
 PINS_A = [(430, 556), (483, 508), (485, 470)]
-# --- hurt
-HEAD_H = [230,424, 238,420, 240,384, 251,384, 256,402, 268,402, 290,401, 300,398, 316,390, 326,389, 325,412, 332,426, 336,446, 330,462, 318,474, 300,484, 286,486, 284,500, 288,504, 280,519, 270,519, 268,504, 262,510, 236,506, 228,494, 231,472, 229,458]
-F1_H = [154,478, 168,455, 170,440, 184,424, 210,413, 226,416, 233,426, 231,446, 224,447, 210,440, 200,446, 184,464, 172,480, 166,500, 154,500]
-F1_H_J = [(234, 434), (210, 424), (180, 436), (161, 494)]
-F2_H = [178,500, 188,478, 200,458, 212,452, 226,455, 234,462, 232,480, 222,482, 214,482, 206,500, 196,518, 193,537, 183,537, 178,520]
-F2_H_J = [(234, 470), (212, 464), (192, 500), (188, 532)]
-N1_H = [277,560, 277,542, 300,500, 308,488, 336,471, 346,474, 348,486, 338,500, 320,514, 308,532, 292,560]
-N1_H_J = [(340, 482), (309, 505), (284, 555)]
-# the slivers between its near legs, and under the jaw
-SLIVERS_H = [258,500, 298,488, 312,506, 320,513, 306,536, 304,562, 268,562, 258,540]
-MARKS_H = [150,300, 262,300, 238,383, 222,383, 150,372]
-PINS_H = [(313, 550), (413, 556), (470, 536), (460, 448)]
 # --- idle2
 HEAD_2 = [226,470, 230,452, 240,438, 240,416, 245,413, 252,420, 256,428, 268,424, 288,424, 297,412, 306,408, 312,408, 311,430, 320,442, 324,462, 320,484, 308,500, 292,506, 282,531, 266,531, 264,514, 251,513, 250,532, 240,531, 230,518, 228,496, 232,490, 227,484]
 F1_2 = [153,492, 162,474, 186,448, 188,430, 200,416, 216,416, 226,428, 234,440, 232,462, 226,462, 212,452, 205,452, 198,480, 180,500, 174,538, 163,538, 155,518]
 F1_2_J = [(234, 452), (207, 428), (194, 446), (167, 486), (166, 534)]
 N1_2 = [272,560, 273,545, 300,518, 312,513, 318,478, 323,467, 335,467, 341,478, 337,518, 322,540, 286,560]
 N1_2_J = [(330, 473), (324, 519), (278, 556)]
-PINS_2 = [(402, 556), (468, 542), (484, 490), (214, 538)]
 
 # the slivers of the mouth and the striking leg between HEAD_A and S_A
 SLIVERS_A = [200,480, 278,480, 286,468, 304,480, 320,494, 330,512, 330,560, 200,560]
@@ -92,7 +104,6 @@ SLIVERS_A = [200,480, 278,480, 286,468, 304,480, 320,494, 330,512, 330,560, 200,
 UNDER_I = [246,430, 262,418, 312,412, 326,436, 330,455, 352,455, 352,510, 312,508, 290,500, 262,500, 246,486, 240,470, 240,448]
 UNDER_C = [264,384, 300,372, 345,376, 345,498, 318,492, 304,484, 290,460, 262,456, 252,440, 250,410]
 UNDER_A = [240,404, 262,398, 326,386, 345,440, 345,498, 322,496, 306,476, 280,460, 250,458, 232,452]
-UNDER_H = [246,414, 262,402, 326,398, 342,440, 350,470, 350,508, 318,500, 292,494, 246,498, 236,480, 236,440]
 UNDER_2 = [246,440, 262,426, 312,418, 330,466, 342,478, 342,518, 300,512, 250,506, 238,490, 238,460]
 # --- the ball where the head and its ears were on it, from how far away it is filled; the attack's far leg, cut off behind the head, too
 BALL_I = [[282,398, 314,396, 328,426, 300,426, 284,416]], (0, -28)
@@ -100,8 +111,6 @@ STUB_I = [[250,408, 274,408, 280,434, 256,434]], (-7, -20)
 BALL_C = [[318,362, 352,362, 352,392, 340,404, 322,396]], (-4, -30)
 BALL_A = [[298,380, 328,378, 332,420, 322,442, 308,412, 298,398]], (8, -26)
 STUB_A = [[260,384, 292,384, 292,414, 260,414]], (0, -16)
-BALL_H = [[296,392, 328,384, 340,426, 330,442, 312,414, 296,408]], (10, -28)
-STUB_H = [[266,398, 284,398, 284,418, 266,418]], (0, -16)
 BALL_2 = [[288,404, 316,402, 328,434, 300,434, 290,424]], (0, -30)
 STUB_2 = [[254,412, 278,412, 284,440, 258,440]], (-6, -18)
 # the near leg's rim, under the belly
@@ -123,7 +132,44 @@ SHUT = [
     [257,465, 275,474, 295,463, 295,470, 276,481, 257,472],
     [290,447, 299,452, 309,446, 309,451, 299,457, 290,452],
 ]
+# --- the later sheets
+# the idle's upper far leg behind the ball, which the motion sheet's cells came
+# without, and how far off it goes in each
+FAR_LEG = [392,446, 394,404, 411,375, 424,366, 444,366, 458,382, 488,420, 490,470, 474,468, 468,451, 456,437, 445,424, 437,408, 428,420, 418,432, 404,444]
+FAR_LEG_BY = {"ready": (11, -7), "ready2": (14, 11), "draw": (17, 2), "steady": (5, 5)}
+# the ready's two left legs: the upper comes down and the lower steps out under it
+READY_UP = [138,474, 138,448, 160,414, 186,398, 226,386, 246,390, 258,418, 262,432, 242,452, 236,440, 226,420, 195,434, 178,440, 166,468, 152,476]
+READY_UP_J = [(250, 440), (235, 397), (185, 418), (152, 458)]
+READY_LOW = [178,548, 176,520, 188,490, 204,460, 218,446, 238,449, 239,486, 228,482, 216,500, 206,520, 200,548]
+READY_LOW_J = [(243, 468), (222, 458), (198, 498), (190, 540)]
+# the reel's eyes came round and with no brow: idle1's over them, from so far off
+EYES_R = [
+    ([240,428, 246,420, 262,424, 270,436, 268,452, 256,460, 244,456], (-12, 34)),
+    ([274,432, 284,424, 304,426, 309,436, 309,456, 302,468, 286,470, 276,460], (-16, 25)),
+]
+# the background left in the loop of the lunge's far leg
+BLOT_L = [256,384, 266,378, 274,386, 274,398, 262,402, 256,398]
 # fmt: on
+READY = joints("""
+ eyeL 252 463  eyeR 285 469  eyeS 311 452  fangL 248 500  fangR 282 505  ear 318 417  crown 278 425  cheek 325 480
+ kneeC 276 392  top 380 340  mark 378 380  left 312 380  right 440 385  low 335 505
+ kneeN 354 465  shinN 355 515  clawN 340 553  kneeM 387 445  shinM 427 505  clawM 423 553
+ kneeE 433 430  shinE 473 465  clawE 489 518
+""")
+READY2 = joints("""
+ eyeL 249 484  eyeR 283 487  eyeS 309 470  fangL 249 515  fangR 282 525  ear 315 433  crown 275 443  cheek 325 497
+ kneeC 270 397  top 368 353  mark 363 396  left 300 395  right 430 400  low 335 518
+ kneeN 350 465  shinN 345 510  clawN 315 555  kneeM 387 447  shinM 427 495  clawM 436 545
+ kneeE 432 430  shinE 473 465  clawE 488 515
+""")
+GATHER = joints("""
+ clawA 162 525  clawB 222 545  clawC 272 556  clawD 405 558  clawE 463 538  clawF 477 502
+ kneeA 205 428  shinA 185 490  kneeB 232 405  shinB 195 485  kneeC 262 395
+ kneeN 330 475  shinN 312 520  kneeM 365 440  shinM 403 510
+ kneeE 437 455  shinE 455 498  kneeF 440 418  shinF 470 465
+ eyeL 237 488  eyeR 280 488  fangL 245 530  fangR 272 532  ear 303 432  crown 270 445  cheek 305 500
+ top 360 357  mark 360 400  left 285 400  right 428 410  low 345 525
+""")
 DARK = (13, 9, 28)
 CHEST = (45, 29, 79)
 LID = (110, 54, 156)
@@ -131,9 +177,7 @@ BLACK = (3, 3, 8)
 
 
 def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
-    idle, idle2, charge, attack, hurt = (
-        p[k] for k in ("idle", "idle2", "charge", "attack", "hurt")
-    )
+    idle, idle2, charge, attack = (p[k] for k in ("idle", "idle2", "charge", "attack"))
 
     def bare(pic: Pic, under: list[int], patches: list, *gone: list[int]) -> Pic:
         out = over(painted(empty(), under, DARK), without(pic, *gone))
@@ -146,11 +190,8 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
     body_c = bare(charge, UNDER_C, [BALL_C], HEAD_C, F1_C, F2_C, F3_C, A_C)
     body_c = painted(body_c, CHEST_C, CHEST)
     body_a = bare(attack, UNDER_A, [BALL_A, STUB_A], HEAD_A, F1_A, F2_A, S_A, SLIVERS_A)
-    body_h = bare(
-        hurt, UNDER_H, [BALL_H, STUB_H], HEAD_H, F1_H, F2_H, N1_H, MARKS_H, SLIVERS_H
-    )
     head_i, head_2, head_c = cut(idle, HEAD_I), cut(idle2, HEAD_2), cut(charge, HEAD_C)
-    head_a, head_h = cut(attack, HEAD_A), cut(hurt, HEAD_H)
+    head_a = cut(attack, HEAD_A)
 
     # a leg of a pose, to be put at other joints
     def leg(pic: Pic, poly: list[int], was: list[Point]) -> Callable[..., Pic]:
@@ -177,49 +218,8 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         leg(attack, F2_A, F2_A_J),
         leg(attack, S_A, S_A_J),
     )
-    f1h, f2h, n1h = (
-        leg(hurt, F1_H, F1_H_J),
-        leg(hurt, F2_H, F2_H_J),
-        leg(hurt, N1_H, N1_H_J),
-    )
 
     out = {}
-    out["idle1"] = over(
-        f1i((239, 446), (215, 408), (203, 430), (166, 474), (164, 529)),
-        f2i((235, 484), (215, 471), (202, 508), (206, 548)),
-        braced(body_i, (-1, 5), 0, pins=PINS_I),
-        moved(head_i, -2, (320, 460), (-1, 8)),
-        n1i((338, 468), (334, 510), (312, 553)),
-    )
-    out["idle3"] = over(
-        f1i((239, 440), (214, 402), (202, 426), (164, 468), (160, 520)),
-        f2i((235, 480), (213, 470), (199, 506), (201, 540)),
-        braced(body_i, (0, 5), 0, pins=PINS_I),
-        moved(head_i, 3, (320, 460), (0, 1)),
-        n1i((338, 466), (328, 506), (300, 546)),
-    )
-    out["ready"] = over(
-        f1i((228, 446), (200, 398), (187, 418), (152, 454), (143, 506)),
-        f2i((224, 486), (202, 470), (184, 504), (182, 546)),
-        braced(body_i, (-12, 6), -2, pins=PINS_I),
-        moved(head_i, 2, (320, 460), (-16, 6)),
-        n1i((328, 468), (314, 506), (288, 548)),
-    )
-    out["ready2"] = over(
-        f1i((226, 454), (194, 412), (179, 430), (148, 452), (143, 494)),
-        f2i((222, 494), (200, 480), (182, 512), (180, 548)),
-        braced(body_i, (-14, 14), -3, pins=PINS_I),
-        moved(head_i, 0, (320, 460), (-20, 18)),
-        n1i((326, 474), (318, 512), (296, 554)),
-    )
-    out["draw"] = over(
-        f1c((246, 424), (216, 384), (182, 416), (168, 470)),
-        f3c((254, 424), (234, 384), (242, 354), (266, 342)),
-        f2c((246, 470), (214, 456), (204, 496), (214, 540)),
-        braced(body_c, (-8, 14), 0, pins=PINS_C),
-        moved(head_i, 2, (300, 450), (4, -22)),
-        ac((322, 446), (306, 492), (308, 534)),
-    )
     out["coil"] = over(
         f1c((250, 404), (218, 356), (184, 366), (160, 398)),
         f3c((258, 404), (232, 360), (226, 332), (242, 320)),
@@ -228,27 +228,12 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         moved(head_c, 7, (310, 420), (8, 2)),
         strike((338, 452), (332, 396), (300, 352), (262, 356)),
     )
-    out["push"] = over(
-        f1c((244, 410), (208, 372), (174, 392), (156, 432)),
-        f1c((252, 398), (218, 346), (190, 338), (166, 352)),
-        f2c((250, 460), (226, 456), (222, 488), (236, 516)),
-        braced(body_c, (-10, 4), -3, pins=PINS_C),
-        moved(head_c, 2, (310, 420), (-14, 4)),
-        strike((330, 456), (320, 402), (284, 362), (246, 350)),
-    )
-    out["lunge"] = over(
-        f2a((226, 458), (190, 432), (162, 436), (144, 466)),
-        f1a((244, 392), (216, 344), (176, 366), (156, 398)),
-        braced(body_a, (-2, -4), -2, pins=PINS_A),
-        moved(_half_shut(head_a, 0.72), 5, (300, 430), (-4, -6)),
-        strike((338, 474), (318, 428), (282, 392), (240, 372)),
-    )
     out["swing"] = over(
-        f2a((226, 466), (190, 446), (162, 456), (150, 490)),
-        f1a((240, 390), (216, 342), (176, 376), (160, 412)),
-        braced(body_a, (-5, -4), -3, pins=PINS_A),
-        moved(head_a, 5, (300, 430), (-8, -16)),
-        strike((334, 488), (290, 490), (244, 476), (206, 498)),
+        f2a((228, 472), (195, 460), (169, 479), (163, 515)),
+        f1a((240, 391), (215, 357), (175, 394), (160, 435)),
+        braced(body_a, (-3, -2), -1.5, pins=PINS_A),
+        moved(head_a, 3, (300, 430), (0, 6)),
+        strike((331, 491), (301, 516), (259, 523), (231, 553)),
     )
     out["follow"] = over(
         f2a((224, 484), (192, 474), (166, 486), (156, 518)),
@@ -257,25 +242,12 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         moved(_half_shut(head_a, 0.72), -8, (310, 440), (-6, 14)),
         strike((330, 500), (286, 510), (240, 514), (210, 547)),
     )
-    out["recover"] = over(
-        f2a((232, 484), (204, 470), (184, 496), (184, 536)),
-        f1a((244, 412), (212, 382), (178, 430), (164, 486)),
-        braced(body_a, (-2, 8), 0, pins=PINS_A),
-        moved(head_i, -2, (320, 460), (-4, -10)),
-        strike((338, 488), (308, 486), (280, 508), (266, 550)),
-    )
     out["settle"] = over(
         f1i((238, 446), (212, 404), (200, 428), (160, 470), (156, 524)),
         f2i((235, 486), (212, 474), (198, 512), (200, 548)),
         braced(body_i, (-3, 9), -1, pins=PINS_I),
         moved(head_i, -4, (320, 460), (-4, 10)),
         n1i((336, 470), (322, 508), (298, 552)),
-    )
-    out["gather"] = over(
-        f12((238, 466), (208, 432), (197, 452), (178, 496), (180, 538)),
-        braced(body_2, (4, 14), 0, pins=PINS_2),
-        moved(head_2, -6, (320, 470), (3, 14)),
-        n12((334, 486), (322, 520), (292, 555)),
     )
     out["uncurl"] = over(
         f1i((238, 454), (212, 412), (201, 432), (170, 480), (172, 532)),
@@ -284,27 +256,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         moved(head_i, -4, (320, 460), (1, 18)),
         n1i((340, 474), (336, 514), (308, 554)),
     )
-    out["flung"] = over(
-        f1h((254, 420), (226, 390), (190, 380), (158, 402)),
-        f2h((254, 460), (226, 440), (192, 454), (168, 480)),
-        braced(body_h, (15, -8), 5, pins=PINS_H),
-        moved(head_h, 13, (320, 440), (17, -9)),
-        n1h((356, 474), (320, 478), (288, 514)),
-    )
-    out["reel"] = over(
-        f1h((240, 446), (214, 426), (186, 446), (172, 506)),
-        f2h((240, 482), (214, 474), (196, 510), (196, 544)),
-        braced(body_h, (4, 6), -1, pins=PINS_H),
-        moved(head_h, -9, (320, 440), (2, 10)),
-        n1h((344, 488), (314, 508), (294, 554)),
-    )
-    out["steady"] = over(
-        f1i((244, 442), (222, 400), (211, 424), (174, 462), (174, 514)),
-        f2i((240, 482), (218, 468), (206, 506), (212, 546)),
-        braced(body_i, (8, 4), 1, pins=PINS_I),
-        moved(head_i, 5, (320, 460), (7, 2)),
-        n1i((344, 466), (336, 506), (312, 553)),
-    )
     # the breath's other half steps: the belly goes first, the head after it.
     # The second drawing stands with its hind claws lower, so they step half way
     low = without(body_2, SLIVER_2)
@@ -312,35 +263,28 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
     out["idle01"] = over(
         f1i((239, 443), (217, 402), (205, 425), (167, 469), (163, 527)),
         f2i((235, 481), (214, 469), (201, 506), (205, 548)),
-        braced(body_i, (0, 3), 0, pins=PINS_I),
-        moved(head_i, -1, (320, 460), (0, 3)),
+        braced(body_i, (0, 5), 0, pins=PINS_I),
+        moved(head_i, -1, (320, 460), (0, 2)),
         n1i((339, 465), (338, 508), (318, 555)),
     )
     out["idle12"] = over(
         f12((235, 449), (210, 421), (197, 441), (167, 481), (165, 532)),
-        braced(low, (2, -3), 0, pins=steps),
-        moved(head_2, -1, (320, 470), (1, 0.4)),
+        braced(low, (1, 0), 0, pins=steps),
+        moved(head_2, -1, (320, 470), (1, -3)),
         n12((334, 471), (328, 515), (294, 552)),
     )
     out["idle23"] = over(
         f12((235, 447), (209, 419), (196, 439), (166, 479), (163, 530)),
-        braced(low, (1, -4), 0, pins=steps),
-        moved(head_2, 1, (320, 470), (0, -3)),
+        braced(low, (0, 0), 0, pins=steps),
+        moved(head_2, 1, (320, 470), (0, -1.5)),
         n12((333, 470), (326, 514), (287, 551)),
     )
     out["idle30"] = over(
         f1i((239, 440), (216, 400), (204, 423), (166, 467), (161, 523)),
         f2i((235, 479), (214, 468), (200, 505), (203, 545)),
-        braced(body_i, (0, 2), 0, pins=PINS_I),
-        moved(head_i, 1.5, (320, 460), (0, 1)),
+        braced(body_i, (0, 6), 0, pins=PINS_I),
+        moved(head_i, 1, (320, 460), (0, 3)),
         n1i((339, 464), (334, 507), (312, 552)),
-    )
-    out["ready3"] = over(
-        f1i((227, 450), (197, 405), (183, 424), (150, 453), (143, 500)),
-        f2i((223, 490), (201, 475), (183, 508), (181, 547)),
-        braced(body_i, (-13, 10), -2.5, pins=PINS_I),
-        moved(head_i, 1, (320, 460), (-18, 12)),
-        n1i((327, 471), (316, 509), (292, 551)),
     )
     out["draw2"] = over(
         f1c((241, 409), (219, 378), (185, 405), (172, 448)),
@@ -360,18 +304,11 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         strike((336, 446), (340, 394), (318, 360), (288, 382)),
     )
     out["swing2"] = over(
-        f2a((227, 472), (191, 459), (164, 472), (156, 506)),
-        f1a((240, 390), (218, 351), (180, 388), (167, 424)),
-        braced(body_a, (-1, -1), -0.7, pins=PINS_A),
-        moved(head_a, 1.3, (300, 430), (-2, -4)),
-        strike((331, 490), (288, 502), (243, 497), (215, 530)),
-    )
-    # a gasp: the back swells and the head comes up on it
-    out["gather2"] = over(
-        f12((237, 461), (207, 429), (196, 449), (177, 494), (180, 538)),
-        braced(low, (4, 8), 0, pins=PINS_2),
-        moved(head_2, -3.5, (320, 470), (2, 8)),
-        n12((333, 481), (322, 518), (292, 555)),
+        f2a((228, 473), (193, 462), (167, 479), (160, 513)),
+        f1a((240, 390), (218, 355), (180, 392), (166, 430)),
+        braced(body_a, (-1, -1), -0.5, pins=PINS_A),
+        moved(head_a, 1, (300, 430), (0, 1)),
+        strike((330, 491), (293, 510), (248, 511), (223, 545)),
     )
     out["uncurl2"] = over(
         f1i((239, 445), (216, 403), (204, 425), (169, 471), (166, 527)),
@@ -398,6 +335,42 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
         k: v if k == "blink" else tidied(sealed(v, gaps.get(k, 9), NECK), 200)
         for k, v in out.items()
     }
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The cells that came a leg short with the idle's, the reel with idle1's eyes, and the gather's breath in."""
+    new = {n: ungreened(p) for n, p in new.items()}
+    out = dict(new)
+    leg = cut(poses["idle"], FAR_LEG)
+    for name, by in FAR_LEG_BY.items():
+        out[name] = over(moved(leg, by=by), new[name])
+    legs = [
+        limb(cut(new["ready"], poly), was, now)
+        for poly, was, now in (
+            (READY_UP, READY_UP_J, [(250, 446), (234, 404), (193, 438), (166, 482)]),
+            (READY_LOW, READY_LOW_J, [(244, 474), (217, 454), (186, 494), (168, 538)]),
+        )
+    ]
+    rest = without(new["ready"], READY_UP, READY_LOW)
+    rest = pinned(rest, READY, mixed(READY, READY2, 0.5))
+    out["ready3"] = tidied(over(moved(leg, by=(12, 2)), *legs, rest), 200)
+    for poly, by in EYES_R:
+        out["reel"] = stamped(out["reel"], poly, by, new["idle1"])
+    out["lunge"] = without(new["lunge"], BLOT_L)
+    at = turned(GATHER, "eyeL eyeR fangL fangR ear crown cheek", by=(-1, -7))
+    at = turned(at, "top mark", by=(0, -6))
+    at = turned(at, "left right kneeA kneeB kneeC kneeM kneeF", by=(0, -4))
+    at = turned(at, "kneeN kneeE shinB", by=(0, -2))
+    out["gather2"] = pinned(new["gather"], GATHER, at)
+    return out
+
+
+def ungreened(pic: Pic) -> Pic:
+    """`pic` with the green the key left in its lines made outline: it has none of its own."""
+    r, g, b = pic[..., 0], pic[..., 1], pic[..., 2]
+    out = pic.copy()
+    out[(g > r + 0.03) & (g > b - 0.02), :3] = [c / 255 for c in BLACK]
+    return out
 
 
 def _half_shut(head: Pic, open_: float) -> Pic:
