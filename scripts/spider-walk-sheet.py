@@ -3,7 +3,7 @@
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/spider-walk-sheet.py [folder]
 
 reads   art-src/sheets/spider.png       as battle-cuts.py does
-        scripts/battle_cuts/spider.py   where its legs are, and one of its cuts
+        scripts/battle_cuts/spider.py   where its legs are
 writes  art-src/sheets/spider-walk.png  8x3: a way a row, its stand, its six
         steps and one more (pack-sheets.py MAP_BY_WAY)
         with a folder, the sheet twice as large there too
@@ -41,8 +41,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
 from battle_cuts import spider as cuts
-from battle_cuts._limbs import limb, sealed
+from battle_cuts._limbs import braced, limb, sealed
 from battle_cuts.rig import (
+    FEET,
     Pic,
     area,
     cut,
@@ -211,6 +212,35 @@ def side_steps(idle: Pic) -> list[Pic]:
     return out
 
 
+def reared(idle: Pic, charge: Pic) -> Pic:
+    """`charge` on its way up, under the head of `idle`: how it starts at the
+    sight of the hero."""
+    legs = (cuts.F1_C, cuts.F2_C, cuts.F3_C, cuts.A_C)
+    bare = without(charge, cuts.HEAD_C, *legs)
+    body = over(painted(empty(), cuts.UNDER_C, cuts.DARK), bare)
+    (ball,), by = cuts.BALL_C
+    body = tidied(stamped(body, ball, by, charge), 300)
+    body = painted(body, cuts.CHEST_C, cuts.CHEST)
+    first = cut(charge, cuts.F1_C)
+    # the third far leg is the first the other way round, as in the battle: what
+    # is drawn of it has no root
+    third = moved(first, size=(-1, 1))
+    third_joints = [(2 * FEET[0] - x, y) for x, y in cuts.F1_C_J]
+    pic = over(
+        limb(first, cuts.F1_C_J, [(246, 424), (216, 384), (182, 416), (168, 470)]),
+        limb(third, third_joints, [(254, 424), (234, 384), (242, 354), (266, 342)]),
+        limb(
+            cut(charge, cuts.F2_C),
+            cuts.F2_C_J,
+            [(246, 470), (214, 456), (204, 496), (214, 540)],
+        ),
+        braced(body, (-8, 14), 0, pins=cuts.PINS_C),
+        moved(cut(idle, cuts.HEAD_I), 2, (300, 450), (4, -22)),
+        limb(cut(charge, cuts.A_C), cuts.A_C_J, [(322, 446), (306, 492), (308, 534)]),
+    )
+    return tidied(sealed(pic, SLIT, cuts.NECK), CRUMB)
+
+
 # ------------------------------------------------------------ behind and front
 
 
@@ -284,12 +314,10 @@ def main() -> None:
     poses, _ = script.poses_of("spider", script.packer())
     poses = {name: inked(pic) for name, pic in poses.items()}
     idle, back = poses["idle"], poses["back"]
-    # it rears up at the sight of the hero, as it does before a blow
-    alert = tidied(cuts.cuts(poses)["draw"], CRUMB)
     rows = [
         back_row(back, face_of(idle)),
         back_row(back, None),
-        [tidied(idle, CRUMB), *side_steps(idle), alert],
+        [tidied(idle, CRUMB), *side_steps(idle), reared(idle, poses["charge"])],
     ]
     write("spider-walk.png", rows, WIDE, HIGH, GROUND)
 

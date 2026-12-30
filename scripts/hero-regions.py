@@ -640,6 +640,11 @@ def cuts(frames: dict, kinds: dict, debug: Path | None) -> np.ndarray:
     meta = json.loads((SHEETS / "sheets.json").read_text())["hero"]
     sheet, at = cells(CUTS)
     made = make(poses)
+    none = [name for name, *_ in at if name not in made]
+    if none:
+        sys.exit(
+            f"battle_cuts/hero.py no longer makes {', '.join(none)}: run battle-cuts.py hero"
+        )
     for name, x, y, cw, ch in at:
         cell = maker.cell_of(made[name], ratio, meta, f"hero {name}")
         if not np.array_equal(cell[..., [2, 1, 0, 3]], sheet[y : y + ch, x : x + cw]):

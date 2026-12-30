@@ -384,10 +384,12 @@ def gaps(key: str, pack: dict, out: Path, rows: str, zoom: float, back: str) -> 
     """A sheet of `key`'s with cells left empty, for a generator to fill (battle_cuts/drawn.py)."""
     own, ratio = poses_of(key, pack)
     made, _ = cuts_of(key, pack, own, ratio)
-    sheet = drawn.gaps(
-        {**own, **made}, [r.split() for r in rows.split("/")], zoom, back
-    )
-    cv2.imwrite(str(out), sheet)
+    there = {**own, **made}
+    asked = [r.split() for r in rows.split("/")]
+    none = [n for row in asked for n in row if n != "-" and n not in there]
+    if none:
+        sys.exit(f"{key}: no pose or cut of it: {', '.join(none)}")
+    cv2.imwrite(str(out), drawn.gaps(there, asked, zoom, back))
 
 
 def main() -> None:
