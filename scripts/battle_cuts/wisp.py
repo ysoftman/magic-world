@@ -10,9 +10,10 @@ from dataclasses import dataclass
 import cv2
 import numpy as np
 
+from battle_cuts._jelly import spread
 from battle_cuts._moth import Step, between, crisp, placed, smoothed, stroked, turn
-from battle_cuts.drawn import Between
-from battle_cuts.rig import Pic, Point, Poly, area, over, painted
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.rig import CANVAS, Pic, Point, Poly, area, moved, over, painted
 
 BETWEEN = Between(
     "wisp-between.png",
@@ -24,6 +25,39 @@ BETWEEN = Between(
         "followB": (1, 2, 83, 1, 9),
     },
 )
+# where the middle of its near eye is in the first sheet's idle
+EYE = (287.5, 468)
+SHEETS = [
+    # its gather is not used: a flame flickers on and does not crouch
+    Sheet(
+        "wisp-battle.png",
+        0.443,
+        "- idle1 - idle3  - lunge - recover  - reel - -",
+        eye=EYE,
+        eyes={
+            "idle1": (450, 192, 0, 2),
+            "idle3": (1076, 194, 0, -1),
+            # as far on as the pushB before it and the swing after
+            "lunge": (419.5, 470.5, -23, 1),
+            "recover": (1066.5, 461.5, 0, 0),
+            "reel": (443, 734.5, 0, 0),
+        },
+    ),
+    Sheet(
+        "wisp-motion-1.png",
+        0.443,
+        "- ready ready2 -  - coil push -  - flung steady -",
+        eye=EYE,
+        eyes={
+            "ready": (434, 200, 1, 5),
+            "ready2": (774, 208, 0, 5),
+            "coil": (453, 484, 6, 8),
+            "push": (746, 473, 1, 5),
+            "flung": (506, 737, 4, -4),
+            "steady": (766, 745, 2, 0),
+        },
+    ),
+]
 
 
 @dataclass
@@ -114,26 +148,28 @@ def embers(pic: Pic) -> tuple[Pic, list[Pic]]:
     return parts[0], parts[1:]
 
 
-def flame(fires: dict[str, tuple[Pic, list[Pic]]], m: Blow) -> Pic:
-    body, loose = fires[m.of]
-    fire = FIRES[m.of]
-    layers = []
-    for ember, share in zip(loose, SHARES * 2, strict=False):
+def sparks(fires: dict[str, tuple[Pic, list[Pic]]], m: Blow) -> list[Pic]:
+    """The loose embers round that cut."""
+    out = []
+    for ember, share in zip(fires[m.of][1], SHARES * 2, strict=False):
         ys, xs = np.where(ember[..., 3] > 0.5)
         if not len(xs):
             continue
         middle = float(xs.mean()), float(ys.mean())
         by = m.drift[0] * share + m.by[0], m.drift[1] * share + m.by[1]
-        layers.append(placed(ember, turn(m.spin * share, middle, by)))
-    layers.append(
-        placed(
-            body,
-            blown(fire.core, fire.side, m.side, 0, m.long),
-            blown(fire.core, fire.top, m.sway, m.whip, m.tall),
-            turn(m.lean, fire.core, m.by, m.size),
-        )
+        out.append(placed(ember, turn(m.spin * share, middle, by)))
+    return out
+
+
+def flame(fires: dict[str, tuple[Pic, list[Pic]]], m: Blow) -> Pic:
+    fire = FIRES[m.of]
+    body = placed(
+        fires[m.of][0],
+        blown(fire.core, fire.side, m.side, 0, m.long),
+        blown(fire.core, fire.top, m.sway, m.whip, m.tall),
+        turn(m.lean, fire.core, m.by, m.size),
     )
-    return crisp(over(*layers), 0.7)
+    return crisp(over(*sparks(fires, m), body), 0.7)
 
 
 # fmt: off
@@ -157,7 +193,7 @@ CUTS: dict[str, Blow] = {
 # half way between two of those, or between one and the sheet's own drawing
 CUTS |= {
     "idle01": between(Blow("idle"), CUTS["idle1"], 0.5),
-    "idle30": between(Blow("idle"), CUTS["idle3"], 0.5),
+    "idle30": Blow("idle", -52, 16, 0.92, 8, 0.96, by=(0, -2), drift=(8, -3), spin=9),
     "ready3": between(CUTS["ready"], CUTS["ready2"], 0.5),
     "draw2": between(Blow("charge"), CUTS["draw"], 0.3),
     "coil2": between(Blow("charge"), CUTS["coil"], 0.5),
@@ -172,14 +208,88 @@ FACE = (214, 239, 253)
 INK = (8, 10, 96)
 
 
-def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
+def burning(poses: dict[str, Pic]) -> dict[str, tuple[Pic, list[Pic]]]:
     fires = {}
     for name in FIRES:
         pic = poses[name].copy()
         if name == "hurt":
             pic[..., 3] *= ~area(MARKS)
         fires[name] = embers(smoothed(pic, 5))
+    return fires
+
+
+def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
+    fires = burning(poses)
     asleep = poses["idle"]
     for eye, lids in zip(EYES, LIDS, strict=True):
         asleep = stroked(painted(asleep, eye, FACE), lids, 6, INK)
     return {**{name: flame(fires, m) for name, m in CUTS.items()}, "blink": asleep}
+
+
+# the eyes and the mouth of the received recover, rings and round
+# fmt: off
+RINGS = [[262, 436, 312, 436, 312, 500, 262, 500], [218, 440, 256, 440, 256, 496, 218, 496], [246, 486, 277, 486, 277, 523, 257, 523, 246, 512]]
+# fmt: on
+# the ones of the reel, which was laid by the same eye
+CALM: Poly = [216, 436, 312, 436, 312, 512, 216, 512]
+# the received ready2, its tongue to be laid over
+READY2 = Fire((272, 482), Tongue(-90, 44, 236), Tongue(-15, 70, 170))
+
+
+def strewn(pic: Pic, loose: list[Pic]) -> Pic:
+    """With those embers round it, each at the nearest place clear of its
+    flames: the first sheet's idle, charge, attack and hurt have some, and they
+    would be gone in the cells between and back."""
+    body = (pic[..., 3] > 0.3).astype(np.uint8)
+    near = cv2.dilate(body, np.ones((13, 13), np.uint8)) > 0
+    # the edge of its cell
+    near[:, :116] = near[:, 524:] = near[:206] = True
+    out = [pic]
+    for ember in loose:
+        for far, deg in [
+            (0, 0),
+            *((r, a) for r in range(3, 75, 3) for a in range(0, 360, 15)),
+        ]:
+            a = np.radians(deg)
+            there = moved(ember, by=(far * np.cos(a), far * np.sin(a)))
+            if not (near & (there[..., 3] > 0.5)).any():
+                out.insert(0, there)
+                break
+    return over(*out)
+
+
+def calmed(pic: Pic, reel: Pic) -> Pic:
+    """The received recover with the face of the reel."""
+    dark = ((pic[..., 0] < 0.6) & (pic[..., 3] > 0.5)).astype(np.uint8)
+    lines = cv2.dilate(dark, np.ones((7, 7), np.uint8)) > 0
+    bare = area(*RINGS)
+    skin = spread(pic, (pic[..., 3] > 0.5) & ~lines & ~bare)
+    flat = cv2.medianBlur((skin[..., :3] * 255).round().astype(np.uint8), 21)
+    out = pic.copy()
+    out[bare, :3] = flat[bare] / 255
+    face = reel.copy()
+    face[..., 3] *= (reel[..., 0] < 0.6) & area(CALM)
+    return over(out, face)
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    fires = burning(poses)
+    # what embers they came with: three of them had one or two
+    out = {name: embers(pic)[0] for name, pic in new.items()}
+    # thrown the way the hurt and the reel lie, about its near eye
+    turned = out["flung"][:, ::-1]
+    out["flung"] = moved(turned, by=(2 * (EYE[0] + 12) - (CANVAS - 1), 0))
+    # its face as white as the charge's before it and the push's after
+    light = np.clip((out["coil"][..., :1] - 0.62) / 0.15, 0, 1) * 0.7
+    out["coil"][..., :3] += (1 - out["coil"][..., :3]) * light
+    out["recover"] = calmed(out["recover"], out["reel"])
+    laid_over = placed(
+        smoothed(out["ready2"], 5),
+        blown(READY2.core, READY2.side, 14, 0, 1.05),
+        blown(READY2.core, READY2.top, 96, -14, 0.86),
+    )
+    out["ready3"] = crisp(laid_over, 0.7)
+    names = "idle1 idle3 ready ready2 ready3 coil push lunge recover flung reel steady"
+    return {
+        name: strewn(out[name], sparks(fires, CUTS[name])) for name in names.split()
+    }
