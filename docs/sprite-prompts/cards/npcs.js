@@ -9,7 +9,6 @@
     CANVAS,
     FIGURE_SPACING,
     HERO_PLAN,
-    IMAGE1_GAME,
     LIKE,
     NO_EFFECTS,
     SHEETS,
@@ -17,7 +16,6 @@
     background,
     bodyPlan,
     checkNote,
-    image1Sheet,
     personWays,
     sheetLine,
     walker,
@@ -25,8 +23,10 @@
 
   // An NPC stands in one place and lives there: it breathes, blinks, talks,
   // has one act of its own and turns to the hero. The eight came first as a
-  // row of four (idle, idle2, blink, talk; the head comment) and stand in the
-  // game on those sheets (`have`); this layout asks for them again (`redo`).
+  // row of four (idle, idle2, blink, talk; the head comment), `have`, and this
+  // layout asked for them again. What the game has is neither: a script puts a
+  // sheet of this layout together from the first and the cells that came to fill
+  // it out (came.js P.MADE), and one of the walk from its three ways.
   //
   // What the rows of four could not do, and the line here that is for it:
   // - "shoulders a little lower" hardly moved a body: of its 1500 to 1900
@@ -80,11 +80,8 @@
 
   // The first sheet gives the design alone; an attached sheet's poses are
   // copied too, so what of it is not to be is said.
-  const REDO =
+  const FIRST_SHEET =
     "IMAGE 1 (attached) is this character's sprite sheet in the game now, 4 frames in one row. It is the design: keep its face, hair, clothes, props, colours, proportions and shading, as in its FIRST frame. Take no pose from it, nor its layout, its size, its pixel size or its background; a mark beside a raised hand there is no part of the character.";
-  const AGAIN = image1Sheet(
-    "Draw it again in the same design, drawing style, pixel density, size and layout (7 columns x 4 rows).",
-  );
   // Of the dummy's own build and colours nothing is to come (walk.js
   // image2Dressed, BODY_IS_IMAGE1S).
   const poseGuide = (held) =>
@@ -123,11 +120,10 @@
   // clothes goes with the arm there, for KEEP not to forbid it (`follows`).
   function npc(c) {
     const { held, act } = c;
-    const design = c.redo ? REDO : c.have ? AGAIN : IMAGE1_GAME;
     const kept = held ? `, ${held.what}` : "";
     const sheet = [
       `Pixel-art sprite sheet of ONE game character: ${c.en} (an NPC who stands in one place), ${inHands(c, "the hand on the LEFT of the picture", "the hand on the RIGHT")}.`,
-      design,
+      FIRST_SHEET,
       poseGuide(held),
       // the HUNTER's first sheet draws an art pixel some 6 sheet px wide, which
       // at half its height would leave 32 of them
@@ -139,7 +135,7 @@
       `SIZE: one scale for every frame, never zoomed in or out. Standing, the character is as tall as the dummy in IMAGE 2: about ${WALK_H} px on a ${CANVAS} canvas, from the top of ${c.top} to the soles (scale it up with a larger canvas). Nothing is ever raised above ${c.top}, and an arm or a prop reaches out to a side by no more than a hand's length.`,
       `FEET: in every row both feet stand flat on one level line, the character centred over them. In rows 1 to 3 the feet stay in the very same place and are drawn the same in all 21 frames: no step, no lifted heel, no crouch.${held?.rest ? ` ${held.rest}` : ""}`,
       FIGURE_SPACING,
-      `${background(c.bg)}${c.redo && c.was !== c.bg ? ` IMAGE 1 stands on ${COLOUR[c.was]}; this sheet does not: its background is ${COLOUR[c.bg]}, ${c.bg}.` : ""}`,
+      `${background(c.bg)}${c.was !== c.bg ? ` IMAGE 1 stands on ${COLOUR[c.was]}; this sheet does not: its background is ${COLOUR[c.bg]}, ${c.bg}.` : ""}`,
       `${NO_EFFECTS} ${NO_MARKS}`,
       "",
       "ROWS, top to bottom. Draw row 1, column 1 first. Every other frame of rows 1 to 3 is that same drawing with only what its column names changed.",
@@ -198,7 +194,6 @@
       styleLabel: "이 사람의 자세 안내",
       have: c.have,
       file: fileName(newSheet(c)),
-      redo: c.redo,
       note: c.note ?? "",
       frames: FRAMES,
       smeta: {
@@ -215,18 +210,20 @@
 
   // what each of the eight's notes says before and after its own
   const NOTE_WHY =
-    "지금 게임의 시트(한 줄 네 칸)는 숨 쉬는 움직임이 작고 말할 때 입을 여닫지 못해, 주인공 걷기 시트와 같은 7열 x 4행으로 새로 뽑습니다. 1행 숨 네 칸과 눈 감기 세 칸, 2행 말하기, 3행 고유 동작, 4행 왼쪽 옆모습과 뒷모습입니다(오른쪽은 뒤집어 씁니다). 그림 1 은 지금 시트(디자인만)이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형이 같은 28칸을 하는 자세 안내(배치·자세·크기만)입니다. 4행은 받은 그림이 없는 모습이라 보이는 것을 문구로 적었습니다.";
+    "처음 시트(한 줄 네 칸)는 숨 쉬는 움직임이 작고 말할 때 입을 여닫지 못해, 주인공 걷기 시트와 같은 7열 x 4행으로 늘린 배치입니다. 게임은 1~3행을 씁니다. 1행 숨 네 칸과 눈 감기 세 칸, 2행 말하기, 3행 고유 동작, 4행 왼쪽 옆모습과 뒷모습입니다(오른쪽은 뒤집어 씁니다). 그림 1 은 처음 시트(디자인만)이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형이 같은 28칸을 하는 자세 안내(배치·자세·크기만)입니다. 4행은 받은 그림이 없는 모습이라 보이는 것을 문구로 적었습니다.";
   const NOTE_CHECK =
     "받으면 28칸이 서로 떨어져 있고 칸마다 자세가 그림 2 와 같은지, 인형의 회색·파랑·주황이 그대로 오지 않았는지, 1행 1~4칸에서 어깨와 머리가 실제로 오르내리는지, 1~3행의 발이 같은 자리인지, 2행 2~5칸이 입과 눈만 다른지, 칸 곁에 '!' 같은 표시가 없는지, 4행이 1행과 같은 키로 왼쪽을 보고 뒷모습에 얼굴이나 앞쪽 옷이 나오지 않는지 봅니다.";
-  // The new sheet's file: beside the present one, which the game goes on
-  // using (`have`), and not over it.
+  // The new sheet's file: beside the first one (`have`), which it is made
+  // from, and not over it.
   const newSheet = (c) => c.have.replace(/\.png$/, "-motion.png");
   const fileName = (path) => path.split("/").pop();
+  // which script made it, of a sheet in the game that no one is to draw
+  const madeNote = (id) =>
+    `뽑지 않습니다. ${P.MADE[id]} 가 받은 그림으로 ${P.madeSheet(id)} 를 만듭니다. 게임에 들어가 있습니다.`;
   const again = (c) =>
     npc({
       ...c,
-      redo: true,
-      note: `${NOTE_WHY} ${c.note} 받은 그림은 art-src/sheets/${fileName(newSheet(c))} 로 저장합니다. 지금 게임이 쓰는 ${fileName(c.have)} 는 덮어쓰지 않습니다. ${NOTE_CHECK}`,
+      note: `${madeNote(c.id)} ${NOTE_WHY} ${c.note} ${NOTE_CHECK}`,
     });
 
   // The walk, on the layout and in the steps of every walker's (walk.js). The
@@ -238,7 +235,8 @@
   // gone from the walking frames, so each has a dummy dressed as it is
   // (walk.js image2Dressed); columns 5 to 7 mirrored what it wears to the other
   // side (`worn` and `views`, by row); and the body took the dummy's build
-  // (BODY_IS_IMAGE1S). No NPC's walk has been drawn yet.
+  // (BODY_IS_IMAGE1S). None was drawn from this card: their walks came one way a
+  // sheet (people-ways.js).
   // All are asked as tall as the dummy: a row of the guide has room for 200 px
   // and the gap, and the game's size is the packer's.
   const walkFile = (c) => c.have.replace(/\.png$/, "-walk.png");
@@ -257,10 +255,12 @@
       art: c.art,
       ref: `refs/npc-${c.id}-design.png`,
       refLabel: "서 있는 한 칸을 크게 뽑은 그림(디자인만 따름)",
+      have: walkFile(c),
+      done: true,
       file: fileName(walkFile(c)),
       bg: c.bg,
       look: inHands(c, "one hand", "the other"),
-      note: `지금은 걷는 그림이 없어 새로 뽑는 시트입니다. 배치는 주인공·마을 사람의 걷기와 같습니다(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기 1칸 + 걷기 6칸). 그림 1 은 지금 시트의 서 있는 첫 칸만 크게 뽑은 것이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형의 걸음 자세 안내입니다(회색은 자리와 길이만 뜻합니다). 지금 시트에는 옆모습과 뒷모습이 없어 이 디자인을 돌려 그리게 했고, 통째로 첨부하면 손을 든 말하기 칸까지 따라 그릴 수 있어 첨부하지 않습니다. 받은 그림은 art-src/sheets/${fileName(walkFile(c))} 로 저장합니다. ${fileName(c.have)} 와 ${fileName(newSheet(c))} 는 덮어쓰지 않습니다. ${checkNote(c.walk.loose)} 더 볼 것: ${c.walk.note}, 걷는 칸이 1열보다 홀쭉하거나 다리가 길지 않은지, 안내 그림의 회색 옷이나 물건이 회색 그대로 오지 않았는지.`,
+      note: `${madeNote(`${c.id}-walk`)} 배치는 주인공·마을 사람의 걷기와 같습니다(위에서부터 아래·위·오른쪽·왼쪽, 행마다 서 있기 1칸 + 걷기 6칸). 그림 1 은 처음 시트의 서 있는 첫 칸만 크게 뽑은 것이고, 그림 2 는 이 사람의 옷과 든 물건을 회색으로 입힌 인형의 걸음 자세 안내입니다(회색은 자리와 길이만 뜻합니다). 처음 시트에는 옆모습과 뒷모습이 없어 이 디자인을 돌려 그리게 했고, 통째로 첨부하면 손을 든 말하기 칸까지 따라 그릴 수 있어 첨부하지 않습니다. ${checkNote(c.walk.loose)} 더 볼 것: ${c.walk.note}, 걷는 칸이 1열보다 홀쭉하거나 다리가 길지 않은지, 안내 그림의 회색 옷이나 물건이 회색 그대로 오지 않았는지.`,
     };
     return [walker(walk), ...personWays(walk)];
   };

@@ -53,6 +53,7 @@
       ko: "슬라임 (동굴)",
       en: "SLIME",
       have: LIKE.slime.src,
+      done: { battle: "slime-battle.png", motion: "slime-motion-1.png" },
       inGame: { map: "slime-map.png" },
       h: LIKE.slime.h,
       battle: SLIME_BATTLE,

@@ -265,11 +265,11 @@
       const came = P.CAME.has(id) || (c.done && !P.MADE[id]);
       // no one is to draw it: a script makes it (came.js, P.MADE)
       const made = P.MADE[id]
-        ? `뽑지 않습니다. ${P.MADE[id]} 가 지금 그림으로 ${P.madeSheet(id)} 를 만듭니다. ${c.done ? "게임에 들어가 있습니다. " : ""}${P.REFUSED[id] ? `${P.REFUSED[id]} ` : ""}`
+        ? `뽑지 않습니다. ${P.MADE[id]} 가 처음 시트의 그림으로 ${P.madeSheet(id)} 를 만듭니다. ${c.done ? "게임에 들어가 있습니다. " : ""}${P.REFUSED[id] ? `${P.REFUSED[id]} ` : ""}`
         : "";
       const design = c.sides
         ? `처음 시트에서 크게 뽑은 ${long}`
-        : `지금 시트의 서 있는 한 칸을 크게 뽑은 디자인${way === "front" ? "" : `(${long}이 없어 돌려 그리게 합니다)`}`;
+        : `처음 시트의 서 있는 한 칸을 크게 뽑은 디자인${way === "front" ? "" : `(${long}이 없어 돌려 그리게 합니다)`}`;
       return {
         id,
         group: c.group ?? "마을 사람",
