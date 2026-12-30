@@ -187,6 +187,53 @@ def held(poses: dict[str, Pic], shapes: dict[str, Shape], move: Move) -> Pic:
     return out
 
 
+@dataclass
+class Beat:
+    """Wings of a frame of the later sheets, on another body (`on`): how far
+    the near ones and the far one are turned, how large they are, and moved."""
+
+    of: str
+    on: str = "idle"
+    near: float = 0
+    far: float = 0
+    size: float = 1
+    by: Point = (0, 0)
+
+
+# by frame where the wings hang from, the far one's outline and the near ones'
+type Wings = dict[str, tuple[Point, list[Poly]]]
+
+
+def beaten(
+    b: Beat,
+    new: dict[str, Pic],
+    wings: Wings,
+    bodies: dict[str, tuple[Pic, Pic]],
+    foot: tuple[Poly, Sequence[float]] | None = None,
+) -> Pic:
+    """`b`, its near wings between the body and the head of `bodies`. `foot`:
+    what its far wing is to go on in, and its colour, where a head was before it."""
+    root, polys = wings[b.of]
+    far, *near = [
+        moved(cut(new[b.of], poly), deg, root, b.by, (b.size, b.size))
+        for poly, deg in zip(polys, [b.far, *[b.near] * 2], strict=False)
+    ]
+    if foot:
+        far = over(painted(far, *foot), far)
+    body, head = bodies[b.on]
+    return tidied(over(far, body, *near, head), 200)
+
+
+def ungreened(pic: Pic) -> Pic:
+    """`pic` without what the green ground left on its lines: a wasp has no green."""
+    out = pic.copy()
+    other = np.maximum(out[..., 0], out[..., 2])
+    at = out[..., 1] > other + 0.06
+    at &= other < 0.55
+    out[at, 1] = other[at]
+    return out
+
+
 def cuts_of(
     poses: dict[str, Pic], shapes: dict[str, Shape], moves: dict[str, Move], neck: Poly
 ) -> dict[str, Pic]:

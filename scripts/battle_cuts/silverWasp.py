@@ -5,9 +5,12 @@ than the WASP's and holds the head lower, so its angles are its own.
 
 from __future__ import annotations
 
-from ._wasp import Move, Part, Shape, cuts_of
-from .drawn import Between
-from .rig import Pic, painted
+import numpy as np
+
+from ._moth import stroked
+from ._wasp import Beat, Move, Part, Shape, Wings, beaten, cuts_of, held, ungreened
+from .drawn import Between, Sheet
+from .rig import Pic, cut, empty, moved, over, painted, tidied, without
 
 BETWEEN = Between(
     "silver-wasp-between.png",
@@ -16,9 +19,40 @@ BETWEEN = Between(
         "coilA": (0, 1, 145, 1, -14),
         "coilB": (0, 2, 140, 1, -24),
         "followA": (1, 1, 122, 1.02, 9),
-        "followB": (1, 2, 112, 1.02, -26),
+        # it comes home after the later sheet's cell of that name
+        "recover": (1, 2, 112, 1.02, -26),
     },
 )
+
+# where the middle of its near eye is in the first sheet's idle
+EYE = (252, 398)
+SHEETS = [
+    Sheet(
+        "silver-wasp-battle.png",
+        0.441,
+        "- idle1 - idle3  - push - -  - - - -",
+        key_hue=0.1,
+        eye=EYE,
+        eyes={
+            "idle1": (410, 132, 0, 0),
+            "idle3": (1027, 138, 0, 0),
+            "push": (407, 418, 1, 5),
+        },
+    ),
+    Sheet(
+        "silver-wasp-motion-1.png",
+        0.441,
+        "- ready ready2 -  - followB - -  - - reel -",
+        key_hue=0.1,
+        eye=EYE,
+        eyes={
+            "ready": (410, 128, -5, 5),
+            "ready2": (727, 144, -6, 6),
+            "followB": (400, 412, -6, 3),
+            "reel": (725, 690, 4, 8),
+        },
+    ),
+]
 
 # fmt: off
 IDLE = Shape(
@@ -128,8 +162,8 @@ MOVES = {
     "swing": Move("attack", (4, -4), 0, (4, 0, -2), 0, -12, -10, (10, 5, 4, 2), (12, 12), (-12, -12, -8)),
     "follow": Move("attack", (-2, 6), -7, (-6, -2, 4), 0, 24, 18, (-6, -6, -4, -2), (-14, -14), (18, 18, 8)),
     "recover": Move("idle", (-18, 12), -3, (4, -2, 4), 0, 36, 26, (-14, -12, -12, -12), (-14, -14), (-12, -12, -12, -10)),
-    "settle": Move("idle", (-6, 8), -5, (3, 0, 2), 0, -12, -14, (6, 4, 4, 4), (-6, -6), (8, 8, 8, 8)),
-    "flung": Move("hurt", (8, -6), 13, (8, 6, -2), 0, 16, 10, (6, 4, 4, 4), (14, 14), (22, 26, 20)),
+    "settle": Move("idle", (-6, 8), -5, (3, 0, 2), 0, -12, -14, (2, 1, 1, 1), (-6, -6), (8, 8, 8, 8)),
+    "flung": Move("hurt", (8, -6), 13, (8, 6, -2), 0, 16, 10, (-6, -4, -3, -2), (14, 14), (22, 26, 20)),
     "reel": Move("hurt", (6, 6), -6, (-8, -2, 5), 0, 30, 24, (-8, -8, -8, -6), (-14, -14), (-12, -12, -12)),
     "steady": Move("idle", (8, 3), 5, (-4, 0, 1), 0, 16, 12, (-4, -4, -4, -4), (8, 8), (-6, -6, -6, -6)),
     # the half steps
@@ -158,3 +192,88 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     for line in SHUT:
         blink = painted(blink, line, (3, 3, 8))
     return {**out, "blink": blink}
+
+
+# The later sheets' wings: the far one, which goes behind the body, and those
+# before it, and where they hang from
+# fmt: off
+WINGS: Wings = {
+    "ready2": ((302,402), [
+        [272,372, 272,340, 278,310, 290,276, 306,256, 324,251, 340,262, 346,285, 346,320, 332,340, 318,360, 306,380, 302,391, 290,391, 285,380, 277,368],
+        [312,400, 330,397, 360,384, 385,372, 405,360, 412,352, 426,356, 426,372, 412,390, 392,402, 360,410, 325,411, 312,407],
+        [298,406, 298,392, 304,376, 316,354, 330,334, 348,308, 370,288, 400,268, 425,260, 444,260, 450,272, 448,300, 440,322, 428,342, 414,356, 400,365, 385,374, 360,385, 330,397, 312,405],
+    ]),
+    "idle3": ((322,376), [
+        [318,354, 340,342, 370,329, 400,320, 430,317, 454,319, 462,330, 458,342, 444,350, 420,351, 390,353, 360,359, 345,366, 328,360],
+        [316,372, 322,368, 345,364, 370,355, 400,348, 430,344, 460,342, 487,348, 506,362, 508,374, 496,386, 470,396, 440,402, 410,402, 380,397, 350,389, 325,384, 316,380],
+    ]),
+    "idle1": ((322,374), [
+        [343,358, 365,358, 400,364, 430,376, 455,388, 476,400, 476,412, 465,416, 455,412, 430,402, 400,390, 370,376, 348,366],
+        [318,372, 324,367, 345,369, 370,377, 400,387, 430,399, 455,410, 477,428, 492,450, 492,462, 480,466, 455,464, 430,457, 405,442, 380,423, 355,403, 335,386, 320,380],
+    ]),
+    "ready": ((306,397), [
+        [302,392, 306,382, 340,380, 380,383, 410,393, 440,407, 460,420, 462,432, 452,436, 440,434, 420,422, 390,410, 360,402, 330,396, 306,394],
+        [302,396, 320,392, 360,399, 390,407, 420,419, 445,433, 467,449, 482,468, 482,482, 465,486, 440,484, 410,476, 380,457, 350,437, 325,419, 306,403],
+    ]),
+}
+# the root of the far wing, which the back was before in its sheet
+ROOTS = {
+    "idle1": [324,386, 334,379, 344,374, 356,382, 368,394, 345,392],
+    "idle01": [316,366, 330,372, 344,380, 328,384, 316,388, 310,382],
+    "ready3": [299,376, 313,382, 327,390, 311,394, 299,398, 293,392],
+}
+# the new ready2's back, where they leave it bare
+BACK = [292,394, 304,396, 316,402, 328,410]
+# the beak the new followB has in two, and the new ready's to go there
+SPLIT = [180,434, 237,434, 240,445, 232,452, 224,466, 180,466]
+BEAK = [180,421, 199,417, 240,429, 240,444, 229,449, 180,449]
+# fmt: on
+INK = np.array((9, 13, 24), np.float32) / 255
+BEATS = {
+    "idle3": Beat("ready2", near=-14, far=2, size=0.92, by=(18, -8)),
+    "idle30": Beat("ready2", near=-6, far=12, size=0.92, by=(18, -8)),
+    "idle01": Beat("idle3", by=(-2, 14)),
+    "idle1": Beat("idle1", by=(0, 16)),
+    "ready2": Beat("ready2", "set"),
+    "ready3": Beat("idle3", "set", by=(-19, 24)),
+    "ready": Beat("ready", "set", by=(-3, 4)),
+}
+
+
+def inked(pic: Pic) -> Pic:
+    """`pic` with its lines as black as the first sheet's: those of the wings
+    and of the far leg came in teal."""
+    red, green = pic[..., 0], pic[..., 1]
+    light = pic[..., :3] @ np.array((0.299, 0.587, 0.114), np.float32)
+    teal = np.clip((0.75 - red / np.maximum(green, 1e-3)) / 0.3, 0, 1)
+    k = (teal * np.clip((0.45 - light) / 0.14, 0, 1))[..., None]
+    out = pic.copy()
+    out[..., :3] += k * (INK - out[..., :3])
+    return out
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """A beat is over in 0.2s, so only the wings go in it, and the body under
+    them is the one it had: the idle's own, and the new ready2's."""
+    drawn = [name for sheet in SHEETS for name in sheet.cells.split() if name != "-"]
+    new = {**new, **{name: inked(new[name]) for name in drawn}}
+    idle = {"idle": without(poses["idle"], IDLE.big.poly, IDLE.hind.poly)}
+    head = cut(poses["idle"], IDLE.head.poly, *(f.poly for f in IDLE.feelers))
+    set_ = over(without(new["ready2"], *WINGS["ready2"][1]))
+    bodies = {
+        "idle": (held(idle, SHAPES, Move("idle")), head),
+        "set": (stroked(set_, BACK, 9, (3, 3, 8)), empty()),
+    }
+    home = over(
+        without(new["followB"], SPLIT), cut(moved(new["ready"], by=(-5.5, -5.4)), BEAK)
+    )
+    feet = {name: (poly, (9, 13, 24)) for name, poly in ROOTS.items()}
+    return {
+        **{name: new[name] for name in drawn},
+        **{
+            name: beaten(b, new, WINGS, bodies, feet.get(name))
+            for name, b in BEATS.items()
+        },
+        "followB": tidied(home, 200),
+        **{name: ungreened(new[name]) for name in BETWEEN.frames},
+    }
