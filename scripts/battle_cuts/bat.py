@@ -63,6 +63,16 @@ SHEETS = [
             "steady": (758.4, 719.6, 1, -3),
         },
     ),
+    Sheet(
+        "bat-motion-2.png",
+        0.429,
+        "- - - -  - draw - -  - - - -",
+        eye=EYE,
+        # between the idle's and the charge's
+        eyes={"draw": (435.3, 449.3, -3, -4)},
+        # the backdrop seen between the far ear and the wing
+        key_hue=0.1,
+    ),
 ]
 
 # Where each part is in each drawing it is taken from. A wing's polygon keeps
