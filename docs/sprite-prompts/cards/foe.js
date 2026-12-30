@@ -339,7 +339,8 @@
   // `most`, how large a new frame may be. And where the common words do not
   // fit: `view`, how it is seen; `also`, what is said after that (BESIDE has a
   // body's); `outside`, where the background is; `no`, which effects not to
-  // draw; `outline`, its colour.
+  // draw; `outline`, its colour; `same`, how like its neighbours a frame is, in
+  // fewer words where `exact` has much to say (the AURORA MOTH's body).
   const BESIDE = {
     biped:
       "The FRONT foot is the one at the LEFT, the REAR foot the one at the RIGHT.",
@@ -356,10 +357,13 @@
   const motionSheet = (c, lines) => {
     const colour = backOf(c);
     const also = lines.also ?? BESIDE[c.body];
+    const same =
+      lines.same ??
+      `The same face, colours, markings, shading, pixel size and THICK ${lines.outline ?? "near-black"} outline as the frames beside it, never simpler, smoother, finer or thinner, and the same ${hovers(c) ? "size of head and " : ""}bulk of body.`;
     return [
       `IMAGE 1 (attached) is a pixel-art sprite sheet of ONE game character, the ${c.en}, 4 columns x 3 rows, on a flat ${colour} background. Six frames are drawn and six cells are still empty: columns 2 and 3 of every row. Draw the six missing frames in them, so that each row plays from left to right as one smooth motion of the same body. Keep the six frames that are there exactly as they are, pixel for pixel, in place.`,
       "",
-      `The character in every new frame is the one already in the sheet: the same ${stop(lines.who)} The same face, colours, markings, shading, pixel size and THICK ${lines.outline ?? "near-black"} outline as the frames beside it, never simpler, smoother, finer or thinner, and the same ${hovers(c) ? "size of head and " : ""}bulk of body. ${stop(lines.exact)}`,
+      `The character in every new frame is the one already in the sheet: the same ${stop(lines.who)} ${stop(same)} ${stop(lines.exact)}`,
       "",
       `VIEW: ${stop(lines.view ?? "the character faces LEFT, seen from the side and slightly turned, in every frame")} LEFT and RIGHT are the sides of the picture.${also ? ` ${also}` : ""}`,
       "",

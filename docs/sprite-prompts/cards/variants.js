@@ -195,16 +195,16 @@
       h: 290,
       bg: "#00FF00",
       look: "the snow field's rare aurora moth: broad wings in northern-lights colours (mint green at the root, violet above, cream and pale pink below, a deep violet edge with small white spots), a lilac segmented body with a fluffy lilac collar, gold eyes, feathery antennae, a deep violet outline",
-      same: "four broad wings with their colour bands in the same order (mint green at the root, violet above, cream and pale pink below, a deep violet edge with small white spots), lilac head, gold eyes, two cream feathery antennae, fluffy pale lilac collar, small lilac legs and lilac segmented body with its pointed tip",
+      same: "four broad wings with their colour bands in the same order (mint green at the root, violet above, cream and pale pink below, a deep violet edge with small white spots), lilac head, gold eyes, two cream feathery antennae, fluffy pale lilac collar and lilac segmented body with its pointed tip, no legs",
       seen: {
         what: "the four wings, the antennae and the collar",
         front:
-          "both gold eyes are seen, the antennae stand up in a V, the fluffy collar lies under the chin. A large wing and a small one below it are joined to each side, the colour bands alike on both: mint green nearest the body, the violet edge outside; the abdomen hangs to its pointed tip, two small legs before it.",
+          "both gold eyes are seen, the antennae stand up in a V, the fluffy collar lies under the chin. A large wing and a small one below it are joined to each side, the colour bands alike on both: mint green nearest the body, the violet edge outside; the abdomen hangs to its pointed tip, ringed all the way down. It has NO legs: the small brown ones of IMAGE 2 are not its own.",
         back: "the smooth back of the head shows under the V of the antennae, no eyes and no collar, only bare shoulders. A large wing and a small one below it are joined to the back on each side, the bands as from the front; the abdomen hangs down the middle to its tip.",
-        side: "the face is on the LEFT, both gold eyes seen, the collar under it. The NEAR large wing is joined to the back with the small one below it, mint green at the root, the FAR pair beyond the body, never before the face; the abdomen hangs down, the small legs ahead of it, its tip toward the RIGHT.",
+        side: "the face is on the LEFT, both gold eyes seen, the collar under it. The NEAR large wing is joined to the back with the small one below it, mint green at the root, the FAR pair beyond the body, never before the face; the abdomen hangs down, its tip toward the RIGHT, no legs ahead of it.",
       },
       fill: {
-        who: "aurora moth: the smooth lilac head with two slanted golden yellow eyes, two cream feathery antennae in a V, the fluffy pale lilac collar, the lilac segmented body with its pointed tip and small legs, wings banded in mint green at the root, violet, cream and pink, with a deep violet edge and white spots",
+        who: "aurora moth: the smooth lilac head with two slanted golden yellow eyes, two cream feathery antennae in a V, the fluffy pale lilac collar, under it a short round dark violet belly with one large cone hanging from it at the RIGHT, ringed across by dark lines and ending in a point, and a second cone half as large at the LEFT, NO LEGS, wings banded in mint green at the root, violet, cream and pink, with a deep violet edge and white spots",
         exact:
           "Two antennae; at the RIGHT a large wing and a small one below it, both whole, the colour bands always in the same order; of the far wings only what shows past the head at the LEFT",
         beat: [
@@ -216,13 +216,13 @@
         charge:
           "is drawn back, the head low, the wings swept back to the RIGHT",
         lunge:
-          "setting off to the LEFT, head first: the body tipping level, the wings beaten down and back to the RIGHT, each still a whole wing, the antennae blown back, the small legs trailing",
+          "setting off to the LEFT, head first: the body tipping level, the wings beaten down and back to the RIGHT, each still a whole wing, the antennae blown back, the large cone trailing",
         attack:
           "the moment it strikes, the large wing raised high at the RIGHT, the far one upright behind the antennae",
         recover:
           "just after: the body swinging upright, its tip hanging down again, the wings thrown wide open to brake, the head drawn back into the collar, the antennae springing up",
         hurt: "the eyes squeezed shut",
-        reel: "tilted over to the RIGHT in the air, the large wing wide open, the small one half shut, one antenna up and one drooping, the small legs dangling",
+        reel: "tilted over to the RIGHT in the air, the large wing wide open, the small one half shut, one antenna up and one drooping, the two cones dangling",
         gather:
           "the wings folded up together close over the back, the head tucked down into the collar, the antennae laid back, the body curled under, the golden eyes fixed ahead",
         rage: "its rage, the eyes fierce, wings spread on both sides",

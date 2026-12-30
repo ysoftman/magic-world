@@ -120,32 +120,37 @@
       no: "snow, sparks",
     },
     auroraMoth: {
-      who: "furry moth: the lilac head, two yellow eyes under dark brows (a large one, and a narrow one at the LEFT edge of the face), two broad feathery antennae in cream and violet, the thick lavender fur collar, the short violet body ending in ringed points, a large one and a small one at its LEFT, the wings with a deep violet rim, cream spots, and long petals of turquoise, violet, pink and cream inside",
-      exact:
-        "Count them in every frame: two antennae, never a third; at the RIGHT one large upper wing and one smaller lower wing; of the far wing only one narrow dark violet piece, behind the head or the large wing. The wings are drawn solid and sharp, with their outline and pattern, never blurred or doubled, and every wing is joined to the body.",
+      who: "furry moth: the lilac head, two yellow eyes under dark brows (a large one, and a narrow one at the LEFT edge of the face), two broad feathery antennae in cream and violet, the thick lavender fur collar, the wings with a deep violet rim, cream spots, and long petals of turquoise, violet, pink and cream inside",
+      same: "The same face, colours, shading, pixel size and THICK near-black outline as the frames beside it, never simpler, finer or thinner, the same size of head and bulk of body",
+      // the first sheet came with a beast's thighs and feet for its cones
+      exact: [
+        "In every frame: two antennae; at the RIGHT one large upper wing and one smaller lower wing; of the far wing only one narrow dark violet piece, behind the head or the large wing. Every wing is solid, never blurred or doubled, and joined to the body.",
+        "",
+        "THE BODY BELOW THE COLLAR must match: a short round dark violet belly with ONE LARGE CONE hanging from it at the RIGHT, fat at the top, ringed across by dark lines, ending in a point; a second cone, half as large, hangs at the LEFT. That is all: it has NO LEGS.",
+        "WRONG in any frame: thighs, knees, feet, paws or thin little legs; a smooth cone without its rings; a third cone.",
+      ].join("\n"),
+      also: "It hovers: the wings make the big moves, the body small ones, the eyes stay as high as in the frames on either side.",
       rows: [
         [
           "idle ready ready2 idle2",
           "GETTING SET TO STRIKE. Columns 1 and 4 hover at rest, the large wing raised at a slant to the upper RIGHT, the lower wing slanting to the lower RIGHT.",
-          "leaning in: the head pushed forward to the LEFT, the body lifted out behind it to the RIGHT, the antennae pointing forward to the LEFT. The wings are at the BOTTOM of their beat: the large wing slants DOWN to the RIGHT, its tip lower than the eyes, over most of the lower wing.",
+          "leaning in: the head pushed forward to the LEFT, the large cone lifted out behind it to the RIGHT, the antennae pointing forward to the LEFT. The wings are at the BOTTOM of their beat: the large wing slants DOWN to the RIGHT, its tip below the eyes, over most of the lower wing.",
           "the same leaning body, head and antennae as column 2, but the wings at the TOP of their beat: the large wing almost upright, steeper than in column 1, its tip above the antennae, the lower wing spread level to the RIGHT.",
         ],
         [
           "idle draw push lunge",
-          "DRAWING BACK, THEN DARTING OFF. Column 1 is at rest. Column 4 darts to the LEFT, the body level, the wings folded long and narrow and swept back to the RIGHT.",
-          "rearing back: the head and the collar drawn back to the RIGHT, the chin lifted, the end of the body curled forward under it to the LEFT; the wings closing upward behind the back, narrower than in column 1: the large one slanting steeply up, the lower one drawn in close to the body.",
-          "the beat that sends it off: the body tipped forward to the LEFT, the head low and in front, the end of the body trailing to the lower RIGHT with the ringed points of column 1, not the thin legs of column 4, the antennae blown back to the RIGHT; the large wing driven hard DOWN, broad and bowed over the body, its tip pointing to the lower RIGHT, as low as the end of the body, only the edge of the lower wing showing under it.",
+          "DRAWING BACK, THEN DARTING OFF. Column 1 is at rest. Column 4 darts to the LEFT, the body level, the cone trailing behind it, both wings swept back to the RIGHT, long but whole.",
+          "rearing back: the head and the collar drawn back to the RIGHT, the chin lifted, the large cone swung forward under it to the LEFT; the wings closing upward behind, narrower than in column 1: the large one slanting steeply up, the lower one drawn in close to the body.",
+          "the beat that sends it off: the body tipped forward to the LEFT, the head low and in front, the large cone trailing, its point to the lower RIGHT, the small one hidden, the antennae blown back to the RIGHT; the large wing driven hard DOWN, broad and bowed over the body, its tip at the lower RIGHT, as low as the point of the cone, only the edge of the lower wing showing under it.",
         ],
         [
           "hurt flung steady idle",
           "STRUCK, THEN STEADY AGAIN. Column 1 is struck, the large eye squeezed shut to a black line. Column 4 is at rest.",
-          "thrown back the furthest, the large eye still squeezed shut, the same black line as in column 1: the body tipped back to the RIGHT, the face lifted, the end of the body swung forward to the LEFT, both antennae whipped forward to the LEFT; the wings limp and half folded, drooping to the RIGHT, the tip of the large one bent down.",
-          "catching itself. It does NOT have the face of column 1: it has the face of column 4, both yellow eyes open. The body is almost as in column 4, the antennae springing upright; the wings spread to hold it up, the large one lower than in column 4, nearly level to the RIGHT, its tip at the height of the eyes.",
+          "thrown furthest back, the large eye shut to the same black line as in column 1: the body tipped back to the RIGHT, the face lifted, the cones swung forward to the LEFT, both antennae whipped forward to the LEFT; the wings limp and half folded, drooping to the RIGHT, the tip of the large one bent down.",
+          "catching itself. It has the face of column 4, NOT of column 1: both yellow eyes open. The body and its two cones are almost as in column 4, the antennae upright; the wings spread to hold it up, the large one lower than in column 4, nearly level to the RIGHT, its tip at the height of the eyes.",
         ],
       ],
-      most: "No new frame is wider than column 4 of row 2, and none reaches out of its cell.",
-      outside: "the figures, between the wings and the body too",
-      no: "sparks, glitter",
+      most: "No new frame is wider than column 4 of row 2.",
     },
   });
 })();
