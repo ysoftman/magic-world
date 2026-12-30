@@ -34,6 +34,8 @@ SHEETS = [
         "- ready ready2 -  - draw - -  - flung steady -",
         at={"draw": 482, "flung": 468},
     ),
+    # its ready2 is not used: all but the idle2 again, its club out of the cell
+    Sheet("orc-motion-2.png", 0.595, "- - - -  - - push -  - - - -"),
 ]
 
 SHADE = (52, 84, 38)
