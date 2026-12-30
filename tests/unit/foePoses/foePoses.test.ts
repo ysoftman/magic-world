@@ -21,6 +21,7 @@ import {
   flashCell,
   flashTakes,
   gatherCell,
+  hasFine,
   MOVE_POSES,
   type PetCell,
   POSED_FOES,
@@ -458,6 +459,14 @@ describe("the cuts half way between two others", () => {
     expect(row).toEqual(["idle3", "idle30", "idle", "idle01", "idle1", "idle01", "idle", "idle30"]);
     expect(breathAt(beat, 1.01)).toBe("idle3");
     expect(beatOf(false, coarse)).toEqual(beatOf(false));
+  });
+
+  test("one without a ready3 bounces on its own two, and still goes on moving", () => {
+    const has = (p: FoePose): boolean => p !== "ready3" && every(p);
+    expect(played(500, (ms) => readyCell(ms, has)).row).toEqual(["ready", "ready2", "ready"]);
+    // BattleScene syncPose and restingPose: held in one picture while it waits only with none of them
+    expect(hasFine(has)).toBe(true);
+    expect(hasFine(coarse)).toBe(false);
   });
 
   test("one it stands in may wait for another, none it is on its way in", () => {

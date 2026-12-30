@@ -132,6 +132,7 @@ import {
   flashCell,
   flashTakes,
   gatherCell,
+  hasFine,
   inStep,
   isGathered,
   isReeling,
@@ -7537,10 +7538,10 @@ export class BattleScene extends Phaser.Scene {
     // (the turn's reason above: a cell a frame or two before its cue)
     // (but for its eyes, which open)
     // (nor one that beats by itself, whose wings do not stop for a blow)
-    // With the half ways between them drawn (foePoses FINE_POSES) it goes on
+    // With half ways between them drawn (foePoses hasFine) it goes on
     // moving while it waits for the stage and through its still beat: held,
     // it stood in one picture for up to 630ms (measured) as the hero struck.
-    const holds = has("ready3") ? f.incoming && !inStep(pose, worn) : f.incoming || (f.breath && acting);
+    const holds = hasFine(has) ? f.incoming && !inStep(pose, worn) : f.incoming || (f.breath && acting);
     if (holds && !f.beatMs && !out && atRest(pose) && atRest(worn)) pose = worn === "blink" ? "idle" : worn;
     this.wear(f, pose);
   }
@@ -7563,7 +7564,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const set = isSet(worn);
     // (set till its own blow's cue, one that beats or bounces through the still beat before it)
-    const goesOn = set && this.staged === f.sprite && (f.beatMs > 0 || has("ready3"));
+    const goesOn = set && this.staged === f.sprite && (f.beatMs > 0 || hasFine(has));
     if (has("ready") && (this.getsSet(f, worn) || goesOn)) {
       if (!set) f.setAt = this.time.now;
       return readyCell(this.time.now - f.setAt, has, f.beatMs > 0 ? 4 * f.beatMs : undefined);

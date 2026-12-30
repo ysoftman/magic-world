@@ -154,6 +154,9 @@ export const FINE_POSES: readonly FoePose[] = [
   "steady2",
 ];
 
+/** Whether a fighter has some of those, whichever of them its species does without (scripts/battle_cuts/ LEFT_OUT): it goes on moving where one with none is held in a picture. */
+export const hasFine = (has: (pose: FoePose) => boolean): boolean => FINE_POSES.some(has);
+
 /** Two drawn between one of the above and the next of a blow, by the first's name (dash: between draw and push): a gap or two a species. */
 export const DRAWN_POSES: readonly FoePose[] = [
   "drawA",
