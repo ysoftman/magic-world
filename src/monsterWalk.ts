@@ -1,8 +1,6 @@
 import type Phaser from "phaser";
 import packed from "./assets/sheets/sheets.json";
-import { bent, MONSTER_STEPS, STEPS, type Texels, WAYS, type Way } from "./monsterSteps";
-import { readableCanvas } from "./pixelart";
-import { frameOf, sourceKey } from "./sheets";
+import { sourceKey } from "./sheets";
 
 // How a monster is drawn as it goes about a map: the roamers (sceneCommon
 // wanderRoamers), the runner (ui/Runner.ts) and the companion behind the hero
@@ -12,18 +10,14 @@ import { frameOf, sourceKey } from "./sheets";
 // of that way's frames (stepOn). Those are, by what its map sheet has:
 //
 // - "sheet": the sheet's own walks (down1..6 up1..6 side1..6, or 1..4 as the
-//   SLIME's came, with a stand a way, idle back side, and `alert` for the
-//   moment it sees the hero). A round of six covers the ground of a round of
-//   four in its time. The front is drawn square to the camera and never
-//   mirrored; the side faces left and is mirrored to go right.
-// - "bent": a sheet with one picture a way, bent into four (monsterSteps.ts).
-//   Its front is three quarters turned, so it mirrors to the way it goes.
+//   slimes' and the fliers' came, with a stand a way, idle back side, and
+//   `alert` for the moment it sees the hero, where it ever does). A round of
+//   six covers the ground of a round of four in its time. The front is drawn
+//   square to the camera and never mirrored; the side faces left and is
+//   mirrored to go right.
 // - "none": no steps. Its one picture a way, hopping (sceneCommon
-//   hopUnlessWalking): the grids, where a sheet did not load, and a sheet
-//   packed to another cell than its bends were read off.
-//
-// The frame names in sheets.json alone tell the first from the second: a
-// monster given a sheet with walks is on them with nothing changed here.
+//   hopUnlessWalking): the grids, where a sheet did not load. Their front is
+//   three quarters turned, so it mirrors to the way it goes.
 //
 // Legs and hops go by the ground covered, so the feet keep to it at any
 // speed, from a stroll (56px a second) to a flight (320); wings and flames go
@@ -31,7 +25,12 @@ import { frameOf, sourceKey } from "./sheets";
 // OS's reduced-motion setting only legs step.
 
 /** What a monster's steps are drawn from. */
-export type WalkArt = "sheet" | "bent" | "none";
+export type WalkArt = "sheet" | "none";
+
+export type Way = "down" | "up" | "side";
+export const WAYS: readonly Way[] = ["down", "up", "side"];
+/** the quarters a round is counted in (nextPhase), however many frames it has */
+export const STEPS = 4;
 
 interface PackedSheet {
   cell: readonly number[];
@@ -61,9 +60,7 @@ export function walkArt(monster: string, sheets: Readonly<Record<string, PackedS
   if (!sheet) return "none";
   const has = (name: string): boolean => sheet.frames.includes(name);
   if (!WAYS.every((way) => has(STANDS[way]))) return "none";
-  if (stepsDrawn(sheet.frames) > 0) return "sheet";
-  const cell = MONSTER_STEPS[monster]?.cell;
-  return cell && cell[0] === sheet.cell[0] && cell[1] === sheet.cell[1] ? "bent" : "none";
+  return stepsDrawn(sheet.frames) > 0 ? "sheet" : "none";
 }
 
 /**
@@ -75,26 +72,27 @@ export type Pace = { px: number; bounces?: true } | { ms: number };
 const legs = (px: number): Pace => ({ px });
 const hops = (px: number): Pace => ({ px, bounces: true });
 const beats = (ms: number): Pace => ({ ms });
-// Legs: about 0.8 of the monster's height, a boss's 0.6 (its short legs'
-// step): a roamer's two steps take about half a second, a boss's a whole one.
+// Legs: what the side's feet cover on the ground in their sheet's two steps,
+// from where one is set down to where its toes leave (of four legs, the mean
+// of a fore and a hind one's). A roamer's two take about half a second, a
+// boss's a second or more.
 export const PACES: Readonly<Record<string, Pace>> = {
   slime: hops(40),
   goldSlime: hops(40),
   magmaSlime: hops(40),
   king: hops(56),
-  // the goblin's, the wolf's and the flame drake's: what the side's feet cover on the ground in their sheets' two steps
   goblin: legs(37),
   cursedGoblin: legs(42),
   orc: legs(46),
-  yeti: legs(48),
+  yeti: legs(42),
   fireImp: legs(44),
   gildedImp: legs(44),
   wolf: legs(42),
-  salamander: legs(44),
-  spider: legs(40),
-  troll: legs(62),
-  mossGolem: legs(58),
-  iceGolem: legs(58),
+  salamander: legs(32),
+  spider: legs(25),
+  troll: legs(88),
+  mossGolem: legs(64),
+  iceGolem: legs(74),
   flameDrake: legs(68),
   // its sheet's six at 50ms each, three frames of a 60Hz screen: at 85 they went by in 50 and 67 by turns
   bat: beats(75),
@@ -224,57 +222,11 @@ function sheetFrames(scene: Phaser.Scene, monster: string, names: readonly strin
   });
 }
 
-// a sheet's frame as texels
-function cellOf(scene: Phaser.Scene, sheet: string, name: string): Texels | null {
-  const canvas = frameOf(scene, sheet, name, null);
-  const data = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
-  return canvas && data ? { data, w: canvas.width, h: canvas.height } : null;
-}
-
-// A way's four bent out of `monster`'s pictures, a row on a texture of their
-// own "<monster>@walk-<way>" (1-4ms), or none where its picture is missing
-function bendFrames(scene: Phaser.Scene, monster: string, way: Way): Phaser.Textures.Frame[] {
-  const key = `${monster}@walk-${way}`;
-  const walk = MONSTER_STEPS[monster].walks[way];
-  const [w, h] = PACKED[fieldSheet(monster)].cell;
-  if (!scene.textures.exists(key)) {
-    const canvas = readableCanvas(w * STEPS, h);
-    const ctx = canvas.getContext("2d");
-    const plain = cellOf(scene, fieldSheet(monster), STANDS[way]);
-    for (let i = 0; i < STEPS; i++) {
-      const step = plain && bent(plain, walk, walk.steps[i]);
-      const image = step && ctx?.createImageData(w, h);
-      if (!step || !image) return [];
-      image.data.set(step.data);
-      ctx?.putImageData(image, i * w, 0);
-    }
-    scene.textures.addCanvas(key, canvas);
-  }
-  const texture = scene.textures.get(key);
-  return stepNames(way, STEPS).map((name, i) => {
-    if (!texture.has(name)) texture.add(name, 0, i * w, 0, w, h);
-    return texture.get(name);
-  });
-}
-
-// the game frame a row was last bent in: one a frame, so a pack setting out
-// at once does not hold it up (the rest stand a frame longer)
-let bentAt = -1;
-
 function stepsOf(scene: Phaser.Scene, of: Pictures, way: Way): readonly Phaser.Textures.Frame[] {
-  const known = of.steps[way];
-  if (known) return known;
   const { monster, art } = of;
-  if (art === "bent") {
-    const frame = scene.game.loop.frame;
-    if (frame === bentAt) return [];
-    bentAt = frame;
-  }
-  let steps: readonly Phaser.Textures.Frame[] = [];
-  if (art === "sheet") steps = sheetFrames(scene, monster, stepNames(way, stepsDrawn(PACKED[fieldSheet(monster)].frames)));
-  else if (art === "bent") steps = bendFrames(scene, monster, way);
-  of.steps[way] = steps;
-  return steps;
+  if (art === "none") return [];
+  of.steps[way] ??= sheetFrames(scene, monster, stepNames(way, stepsDrawn(PACKED[fieldSheet(monster)].frames)));
+  return of.steps[way];
 }
 
 // every one of a monster's frames is the size of "<monster>", so the display

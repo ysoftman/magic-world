@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import packed from "../../../src/assets/sheets/sheets.json";
-import { bent, MONSTER_STEPS, STEPS, type Texels, WAYS } from "../../../src/monsterSteps";
 import { ENEMIES } from "../../../src/monsters";
-import { MIN_STEP_MS, nextPhase, PACES, stepAt, stepsDrawn, walkArt, wayOf } from "../../../src/monsterWalk";
+import { MIN_STEP_MS, nextPhase, PACES, STEPS, stepAt, stepsDrawn, WAYS, walkArt, wayOf } from "../../../src/monsterWalk";
+import { TEMPERS } from "../../../src/temper";
 
 interface Sheet {
   cell: number[];
@@ -23,9 +23,8 @@ const SIX = [
 ].flatMap((row) => row.split(" "));
 
 describe("what a monster steps with", () => {
-  test("every kind with a map sheet has steps, and a pace", () => {
+  test("every kind's map sheet draws its walks, and it has a pace", () => {
     expect(KINDS.length).toBeGreaterThanOrEqual(23);
-    // "none" here: a sheet packed to another cell than monsterSteps.ts was read off
     expect(KINDS.filter((key) => walkArt(key) === "none")).toEqual([]);
     expect(KINDS.filter((key) => !(key in PACES))).toEqual([]);
   });
@@ -53,14 +52,16 @@ describe("what a monster steps with", () => {
     expect(walkArt("goblin", { goblinField: { ...sheet, frames: short } })).toBe("none");
   });
 
-  test("bent out of three pictures only at the cell the boxes were read off", () => {
-    const { cell } = MONSTER_STEPS.cursedGoblin;
-    const sheet = { cell: [...cell], foot: 10, cols: 3, frames: STANDS };
-    expect(walkArt("cursedGoblin", { cursedGoblinField: sheet })).toBe("bent");
-    expect(walkArt("cursedGoblin", { cursedGoblinField: { ...sheet, cell: [cell[0] + 2, cell[1]] } })).toBe("none");
-    expect(walkArt("cursedGoblin", { cursedGoblinField: { ...sheet, frames: ["idle", "back"] } })).toBe("none");
-    expect(walkArt("cursedGoblin", {})).toBe("none");
-    expect(walkArt("nobody", { nobodyField: sheet })).toBe("none");
+  test("none without its three stands, or without a sheet", () => {
+    const sheet = { cell: [99, 99], foot: 10, cols: 3, frames: STANDS };
+    expect(walkArt("goblin", { goblinField: sheet })).toBe("none");
+    expect(walkArt("goblin", { goblinField: { ...sheet, frames: ["idle", "back", ...WALKS] } })).toBe("none");
+    expect(walkArt("goblin", {})).toBe("none");
+  });
+
+  test("every kind that sees the hero has the look of it", () => {
+    const seeing = Object.keys(TEMPERS).map((kind) => ENEMIES[kind].texture);
+    expect(seeing.filter((key) => !PACKED[`${key}Field`].frames.includes("alert"))).toEqual([]);
   });
 });
 
@@ -142,47 +143,5 @@ describe("the way it is drawn", () => {
     expect(wayOf(...at(30), "down")).toBe("side");
     // over the top to the other way up at once
     expect(wayOf(0.7, -0.7, "down")).toBe("up");
-  });
-});
-
-// a picture filled to its feet line, every texel its own colour
-function filled(w: number, h: number, foot: number): Texels {
-  const data = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h - foot; y++) for (let x = 0; x < w; x++) data.set([x, y, (x * y) % 251, 255], (y * w + x) * 4);
-  return { data, w, h };
-}
-const same = (a: Texels, b: Texels): boolean => a.data.every((v, i) => v === b.data[i]);
-
-describe("the bent steps", () => {
-  const still = Object.keys(MONSTER_STEPS).filter((key) => walkArt(key) === "bent");
-
-  test("every frame moves from the last, on the cell it came on", () => {
-    for (const key of still) {
-      const { cell, walks } = MONSTER_STEPS[key];
-      const { foot } = PACKED[`${key}Field`];
-      const [w, h] = cell;
-      for (const way of WAYS) {
-        const walk = walks[way];
-        const from = filled(w, h, foot);
-        const frames = walk.steps.map((step) => bent(from, walk, step));
-        expect(frames).toHaveLength(STEPS);
-        frames.forEach((frame, i) => {
-          expect([key, way, i, frame.w, frame.h]).toEqual([key, way, i, w, h]);
-          expect([key, way, i, same(frame, frames[(i + 1) % STEPS])]).toEqual([key, way, i, false]);
-        });
-      }
-    }
-  });
-
-  test("a limb's box lies on its cell", () => {
-    for (const key of still) {
-      const { cell, walks } = MONSTER_STEPS[key];
-      for (const way of WAYS) {
-        for (const { box } of walks[way].limbs ?? []) {
-          const [x0, y0, x1, y1] = box;
-          expect([key, way, x0 >= 0 && y0 >= 0 && x0 < x1 && y0 < y1 && x1 <= cell[0] && y1 <= cell[1]]).toEqual([key, way, true]);
-        }
-      }
-    }
   });
 });

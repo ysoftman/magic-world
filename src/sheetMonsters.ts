@@ -50,8 +50,9 @@ import { ENEMIES } from "./monsters";
 import { frameOf, put, sourceKey } from "./sheets";
 
 // The monsters that have a sprite sheet, off the battle too: on a map and in
-// the bestiary. Their battle pictures are sheets.ts's; these are the same
-// sheets packed again (scripts/pack-sheets.py "<key>Field", "<key>Icon"):
+// the bestiary. Their battle pictures are sheets.ts's; "<key>Field" is
+// a sheet of its walks, "<key>Icon" the battle's idle packed again
+// (scripts/pack-sheets.py):
 //
 // - On a map a monster is drawn as its EnemyDef texture "<key>" (its front,
 //   the sheet's idle), "<key>-up" (its back) and "<key>-side" (the sheet's
@@ -62,11 +63,9 @@ import { frameOf, put, sourceKey } from "./sheets";
 //   where it is made: the roamers of the fields, the town's meadows and the
 //   ABYSS, the one an OVERRUN knocks out of the grass, the companion behind
 //   the hero and beside it in battle. A grid's "<key>-down" goes (the
-//   GOBLIN's): the sheet's front is "<key>", which mirrors to the way it
-//   walks, where a "-down" would not.
-// - A cell is not the grid's size. A boss's is bigger than its 96px (5/16,
-//   the map hero's scale); an ordinary monster's, at half its battle scale,
-//   comes out about its 64px but not on it. Its feet are where the
+//   GOBLIN's): the sheet's front is "<key>".
+// - A cell is not the grid's size: a boss's is bigger than its 96px, an
+//   ordinary monster's about its 64px but not on it. Its feet are where the
 //   grid's were about its middle, and what was sized by the texture (a
 //   roamer's hit box, a companion's shadow and its gap, an OVERRUN's puff)
 //   reads fieldStance: the grid it stands in for and its feet line, so the
@@ -80,9 +79,8 @@ import { frameOf, put, sourceKey } from "./sheets";
 // pictures stay, and the monster walks and shows as it always did. The
 // variants that share a grid with one (the golden and magma slimes, the
 // cursed goblin, the silver wasp, the aurora moth, the gilded imp) have
-// sheets of their own too, drawn at their kind's size and packed at its
-// ratio; the shared grid, in each one's palette, is what stays where theirs
-// did not load.
+// sheets of their own too; the shared grid, in each one's palette, is what
+// stays where theirs did not load.
 
 const FIELD_URLS: Readonly<Record<string, string>> = {
   king: kingFieldUrl,

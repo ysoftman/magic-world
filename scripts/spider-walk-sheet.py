@@ -22,10 +22,10 @@ front, and the game never mirrors a sheet's front (monsterWalk.ts), so that is
 over. The smallest two legs from there, behind the body, stay as they are.
 
 On the map a foot goes back 12.5px in half a round of the side (2 * STRIDE at
-5/24), so with 25px a round it keeps its place on the ground: PACES
-(monsterWalk.ts) has 40, for the steps bent from one picture. Strides of 34 are
-as good for the legs' length (1.17 times the drawn at most, 1.14 here), but the
-near two run into one at the map's size with a set of feet furthest ahead.
+5/24), so with 25px a round it keeps its place on the ground (PACES,
+monsterWalk.ts). Strides of 34 are as good for the legs' length (1.17 times the
+drawn at most, 1.14 here), but the near two run into one at the map's size with
+a set of feet furthest ahead.
 """
 
 from __future__ import annotations

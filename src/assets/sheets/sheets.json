@@ -351,10 +351,32 @@
     "frames": ["idle"]
   },
   "trollField": {
-    "cell": [150, 140],
+    "cell": [130, 140],
     "foot": 20,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6"
+    ]
   },
   "trollIcon": {
     "cell": [48, 48],
@@ -363,10 +385,32 @@
     "frames": ["idle"]
   },
   "mossGolemField": {
-    "cell": [130, 120],
+    "cell": [140, 120],
     "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6"
+    ]
   },
   "mossGolemIcon": {
     "cell": [48, 44],
@@ -390,7 +434,29 @@
     "cell": [120, 120],
     "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6"
+    ]
   },
   "iceGolemIcon": {
     "cell": [44, 46],
@@ -472,7 +538,30 @@
     "cell": [70, 80],
     "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "cursedGoblinIcon": {
     "cell": [28, 30],
@@ -611,10 +700,33 @@
     "frames": ["idle"]
   },
   "spiderField": {
-    "cell": [80, 70],
+    "cell": [90, 70],
     "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "spiderIcon": {
     "cell": [36, 26],
@@ -623,10 +735,33 @@
     "frames": ["idle"]
   },
   "orcField": {
-    "cell": [76, 80],
-    "foot": 14,
+    "cell": [78, 78],
+    "foot": 12,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "orcIcon": {
     "cell": [30, 34],
@@ -705,10 +840,33 @@
     "frames": ["idle"]
   },
   "fireImpField": {
-    "cell": [84, 88],
-    "foot": 14,
+    "cell": [110, 80],
+    "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "fireImpIcon": {
     "cell": [38, 34],
@@ -717,10 +875,32 @@
     "frames": ["idle"]
   },
   "gildedImpField": {
-    "cell": [76, 72],
+    "cell": [90, 72],
     "foot": 6,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6"
+    ]
   },
   "gildedImpIcon": {
     "cell": [38, 36],
@@ -756,7 +936,30 @@
     "cell": [70, 80],
     "foot": 10,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "yetiIcon": {
     "cell": [34, 34],
@@ -765,10 +968,33 @@
     "frames": ["idle"]
   },
   "salamanderField": {
-    "cell": [90, 80],
+    "cell": [80, 80],
     "foot": 20,
     "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "frames": [
+      "idle",
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "down5",
+      "down6",
+      "back",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "up5",
+      "up6",
+      "side",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "side5",
+      "side6",
+      "alert"
+    ]
   },
   "salamanderIcon": {
     "cell": [36, 26],

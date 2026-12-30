@@ -1559,6 +1559,35 @@ def middles(
 OF_FOUR = {**MAP_OF_FOUR, "at": middles(MAP_OF_FOUR["names"], 4, 400, 380, 360)}
 # what is packed of one that never sees the hero (temper.ts): all but `alert`
 UNSEEING = MAP_OF_FOUR["names"][:-1]
+
+
+def by_way(
+    cell: tuple[int, int, int],
+    front: tuple[int, int],
+    back: tuple[int, int],
+    side: tuple[int, int],
+    alert: tuple[int, int] | None = None,
+) -> dict:
+    """A line of MAPS for a sheet of MAP_BY_WAY put together by a script beside
+    this one: its cells (`middles`), and the ratio of each way and of `alert`,
+    which is left out without one. So are the two breaths: the game draws none."""
+    spare = {"idle2", "back2"} | (set() if alert else {"alert"})
+    return {
+        "cols": 8,
+        "across": 8,
+        "rows": 3,
+        "names": MAP_BY_WAY,
+        "only": [name for name in MAP_BY_WAY if name not in spare],
+        "scale": front,
+        "scales": {
+            **dict.fromkeys(MAP_BY_WAY[8:16], back),
+            **dict.fromkeys(MAP_BY_WAY[16:23], side),
+            **({"alert": alert} if alert else {}),
+        },
+        "at": middles(MAP_BY_WAY, 8, *cell),
+    }
+
+
 # Another monster's is a line: its key, and the `scale` its idle stands as
 # tall at as the eight poses' does. Left out, a run names the nearest ratios
 # (nearest_ratios) and stops. The file is the eight poses' name and "-battle"
@@ -1673,6 +1702,22 @@ MOTIONS: dict[str, dict] = {}
 # moths' two ratios are map-walk-sheets.py's `ratio` and `alert_ratio`, which
 # put the eyes of `alert` on the side's: change both or neither. The highest,
 # the AURORA MOTH's, ends 4px under the "!"'s ink.
+#
+# The ten of six steps a way (`by_way`), each put together by a script from a
+# sheet a way, so each way has a ratio of its own; px as above:
+#   spider        46  46  47 (47  46  46)    troll      110 112 109 (112 112 109)
+#   fireImp       65  68  64 (62  72  70)    mossGolem  104 104 102 (102 107 104)
+#   gildedImp     62  61  63 (63  62  64)    iceGolem   106 106  99 (104 106 105)
+#   salamander    50  53  48 (48  51  46)    orc         61  62  64 (59  63  63)
+#   yeti          63  62  62 (61  62  63)    cursedGoblin 52 52  52 (51  53  53)
+# The GLACIER GOLEM's side is lower but 1.13 times its texels: as tall as the
+# rest it would swell at a turn. `step` is what leaves whole sheet px at all of
+# a line's ratios, `feet` the eight poses' line or the px beside it (the ORC's
+# 27, 1 lower). The eyes of the FIRE IMP's, the YETI's and the CURSED GOBLIN's
+# `alert`, their battle's `charge`, are on the side's at these ratios alone:
+# change one and the script's own (ALERT_RATIO, `charge`) with it.
+# The SPIDER's front and back feet leave the line by up to 5px, as drawn: they
+# go nearer and farther along the ground.
 MAPS: dict[str, dict] = {
     "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
     "goblin": {
@@ -1750,6 +1795,52 @@ MAPS: dict[str, dict] = {
         "scale": (4, 9),
         "only": UNSEEING,
         "at": middles(MAP_OF_FOUR["names"], 4, 380, 380, 370),
+    },
+    "spider": by_way((440, 300, 285), (5, 24), (5, 24), (5, 24), (5, 24)),
+    "fireImp": {
+        **by_way((460, 340, 330), (1, 4), (1, 4), (5, 16), (2, 9)),
+        "step": 10,
+        "feet": 30,
+    },
+    "gildedImp": {
+        **by_way((300, 270, 260), (1, 4), (1, 4), (3, 10)),
+        "step": 6,
+        "feet": 30,
+    },
+    "salamander": {
+        **by_way((340, 320, 310), (1, 6), (2, 11), (5, 16), (5, 16)),
+        "step": 20,
+        "feet": 20,
+    },
+    "orc": {
+        **by_way((340, 320, 310), (3, 14), (3, 14), (3, 10), (3, 10)),
+        "step": 6,
+        "feet": 27,
+    },
+    "yeti": {
+        **by_way((340, 320, 310), (5, 24), (5, 24), (5, 18), (5, 23)),
+        "step": 10,
+        "feet": 30,
+    },
+    "troll": {
+        **by_way((340, 320, 310), (2, 5), (5, 13), (5, 9)),
+        "step": 10,
+        "feet": 50,
+    },
+    "mossGolem": {
+        **by_way((340, 320, 310), (5, 13), (2, 5), (5, 9)),
+        "step": 10,
+        "feet": 50,
+    },
+    "iceGolem": {
+        **by_way((320, 300, 290), (5, 13), (5, 13), (1, 2)),
+        "step": 10,
+        "feet": 50,
+    },
+    "cursedGoblin": {
+        **by_way((340, 340, 330), (5, 28), (5, 28), (5, 21), (1, 5)),
+        "step": 10,
+        "feet": 30,
     },
 }
 # A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the
