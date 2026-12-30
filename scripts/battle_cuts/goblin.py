@@ -1,4 +1,4 @@
-"""GOBLIN: the twelve cuts its 4x3 battle sheet has not drawn.
+"""GOBLIN: the cuts its 4x3 battle sheet has not drawn.
 
 The club is on the far arm, on the screen's left. A pose comes apart into the
 head, that arm with the fist and the club, the two legs and the rest (`body`,
@@ -13,13 +13,15 @@ from collections.abc import Mapping
 import cv2
 import numpy as np
 
-from battle_cuts.drawn import Between
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.pins import joints, mixed, pinned
+from battle_cuts.pins import turned as swung
+from battle_cuts.puppet import lifted, part
 from battle_cuts.rig import (
     Pic,
     Point,
     Poly,
     area,
-    below,
     curled,
     cut,
     empty,
@@ -41,6 +43,13 @@ BETWEEN = Between(
         "followB": (1, 2, 85, 0.98),
     },
 )
+SHEETS = [
+    Sheet(
+        "goblin-motion-1.png",
+        0.510,
+        "- ready ready2 -  - draw push -  - flung steady -",
+    ),
+]
 
 # Each pose's parts, read off --grid. An outline two parts share goes to the
 # one in front: the head over the arm, the arm over the body, the body over
@@ -81,8 +90,6 @@ HURT = {
 # the near arm of `idle` and `idle2`, which breathes on its own
 IDLE_BACK = [354,480, 354,462, 360,452, 376,448, 390,456, 402,468, 412,480, 412,514, 398,520, 374,518, 364,506, 364,490]
 IDLE2_BACK = [358,484, 360,468, 372,460, 388,464, 402,476, 420,490, 420,520, 400,526, 374,524, 362,512]
-# the club nearly upright in the fist
-RAGE_ARM = [180,345, 225,345, 241,375, 241,435, 246,443, 254,446, 262,450, 268,455, 274,460, 278,470, 276,480, 262,484, 254,490, 255,502, 230,504, 210,480, 205,440, 178,400]
 # the club low in front, held out
 GATHER_ARM = [165,425, 215,425, 235,455, 246,478, 255,474, 264,472, 272,466, 280,468, 283,480, 288,490, 284,503, 276,508, 276,520, 262,525, 230,520, 225,505, 165,490]
 # `gather` leans on its legs as one: only the head and the club's arm are off it
@@ -90,14 +97,6 @@ GATHER = {
     "head": [228,440, 262,450, 278,446, 290,436, 300,428, 312,420, 322,412, 338,402, 384,366, 384,348, 330,352, 310,334, 270,334, 208,350, 208,366, 222,392, 222,424],
     "arm": GATHER_ARM,
 }
-# `rage`'s club with the fist alone
-RAGE_HAND = [180,345, 225,345, 241,375, 240,436, 242,450, 243,470, 243,484, 256,488, 256,502, 230,504, 208,484, 205,440, 178,400]
-# the forearm of the club's arm, thrown up
-CHARGE_FORE = [222,426, 236,420, 237,434, 245,447, 256,452, 264,454, 267,462, 270,476, 250,478, 225,465, 214,445]
-# the club all but over the head, its whole shaft seen, and the fist on it
-LUNGE_HAND = [178,395, 215,384, 225,375, 262,300, 300,290, 345,300, 345,345, 310,364, 292,360, 275,368, 260,377, 245,390, 237,398, 235,415, 234,421, 224,424, 214,430, 212,452, 178,452]
-# a leg with its toes up, the heel on the ground
-REEL_FRONT = [280,500, 288,497, 300,498, 308,504, 314,512, 308,522, 303,535, 300,553, 285,558, 240,540, 240,512, 275,516]
 # `idle`'s eyes shut: the lid over each, and the line it closes on
 LIDS = (
     ([284,419, 292,417, 299,411, 304,407, 318,404, 318,419, 313,424, 308,428, 292,428, 284,425], [284,419, 293,422.5, 305,422, 317,415, 318,419, 306,427, 292,427, 284,423]),
@@ -179,6 +178,71 @@ def finished(made: Mapping[str, Pic]) -> dict[str, Pic]:
     return {n: plugged(pic) if n in FINE else pic for n, pic in out.items()}
 
 
+# The motion sheet's joints
+AT_READY = joints("""
+    tuft 308 343  tip 388 362  lobe 342 418  horn 222 368  root 252 385
+    skull 280 370  brow 250 400  eye 295 412  jaw 315 435  chin 268 445
+    neck 335 430  chest 310 460  belt 312 490  skirt 325 520
+    shoulder 365 445  elbow 390 455  fist 397 485
+    far 265 465  wrist 240 475  grip 222 485  club 195 430  top 185 385  butt 238 507
+    side1 168 410  side2 215 395
+    knee 275 515  shin 285 535  knee2 358 520  shin2 378 535
+    s1 245 550  s2 270 550  s3 300 550  s4 355 555  s5 375 555  s6 395 555
+""")
+AT_READY2 = joints("""
+    tuft 298 368  tip 378 386  lobe 332 440  horn 216 392  root 244 408
+    skull 270 393  brow 241 422  eye 289 434  jaw 308 457  chin 262 467
+    neck 325 450  chest 300 475  belt 309 502  skirt 322 530
+    shoulder 358 455  elbow 385 467  fist 392 495
+    far 258 485  wrist 233 495  grip 218 505  club 188 465  top 178 422  butt 243 523
+    side1 162 450  side2 208 435
+    knee 272 520  shin 282 538  knee2 357 525  shin2 376 537
+    s1 245 552  s2 270 552  s3 298 552  s4 352 555  s5 372 555  s6 392 555
+""")
+AT_STEADY = joints("""
+    tuft 315 345  tip 396 365  lobe 350 420  horn 228 370  root 262 388
+    skull 290 370  brow 260 402  eye 303 414  jaw 322 437  chin 276 447
+    neck 345 432  chest 318 462  belt 315 492  skirt 322 520
+    shoulder 370 455  elbow 390 470  fist 392 500
+    far 275 468  wrist 250 478  grip 236 490  club 210 445  top 195 408
+    knee 278 520  shin 288 538  knee2 355 525  shin2 375 537
+    s1 248 552  s2 272 552  s3 302 552  s4 348 555  s5 370 555  s6 392 555
+""")
+AT_IDLE = joints("""
+    tuft 315 347  tip 395 367  lobe 350 422  horn 228 372  root 262 390
+    skull 290 372  brow 259 406  eye 302 417  jaw 320 440  chin 275 450
+    neck 345 436  chest 315 465  belt 313 494  skirt 325 522
+    shoulder 370 462  elbow 384 477  fist 385 505
+    far 275 475  wrist 252 485  grip 240 495  club 218 448  top 208 405
+    knee 275 522  shin 285 538  knee2 360 527  shin2 380 538
+    s1 247 550  s2 270 550  s3 298 550  s4 352 555  s5 375 555  s6 396 555
+""")
+AT_DRAW = joints("""
+    tuft 305 348  top 350 345  tip 430 362  lobe 390 420  horn 280 365
+    brow 288 400  eye 335 405  jaw 352 430  chin 305 432
+    neck 385 435  chest 330 460  belt 323 482  skirt 335 515
+    shoulder 380 450  back 415 465  fist 415 495
+    far 302 445  elbow 272 445  wrist 252 425
+    knee 285 502  heel 272 538  toe 240 512
+    knee2 355 520  s4 345 555  s5 365 555  s6 385 555
+""")
+HEAD = "tuft top tip lobe horn brow eye jaw chin"
+TRUNK = "neck chest belt shoulder back fist far"
+# fmt: off
+DRAW_CLUB = [222,290, 300,290, 300,335, 291,344, 285,353, 277,360, 271,380, 266,398, 264,410, 262,424, 252,430, 241,434, 238,464, 205,464, 205,390, 225,385, 222,315]
+# fmt: on
+AT_PUSH = joints("""
+    tuft 298 368  tip 370 378  lobe 330 425  root 250 390  skull 275 385
+    brow 247 420  eye 290 425  jaw 310 445  chin 255 455
+    neck 340 430  chest 315 465  belt 310 495  skirt 325 520
+    shoulder 360 440  elbow 385 450  fist 405 465
+    far 250 465  bend 220 435  wrist 230 405  grip 215 395  butt 195 420
+    club 285 345  top 320 312  side1 285 320  side2 335 350
+    knee 278 510  shin 272 535  toe 235 530  heel 270 552
+    thigh 370 515  knee2 385 510  ankle 393 530  ball 380 542  toe2 405 542
+""")
+
+
 type Turn = tuple[float, Point]
 
 
@@ -208,6 +272,30 @@ def posed(
     )
 
 
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The half ways of the new ready and steady, and the push taken back off the lunge it was drawn all but as."""
+    out = dict(new)
+    out["ready3"] = pinned(new["ready"], AT_READY, mixed(AT_READY, AT_READY2, 0.5))
+    out["steady2"] = pinned(new["steady"], AT_STEADY, mixed(AT_STEADY, AT_IDLE, 0.5))
+    # the lifted foot's heel put down, the weight coming over it, the club
+    # half way back
+    at = swung(AT_DRAW, f"{HEAD} {TRUNK}", -5, (365, 555), (-12, 0))
+    at = swung(at, "skirt knee", by=(-8, 2))
+    at = swung(at, "heel toe", by=(-6, 11))
+    at = swung(at, "knee2", by=(-4, 0))
+    at = swung(at, "elbow wrist", by=(-14, -3))
+    club, rest = part(new["draw"], DRAW_CLUB), lifted(new["draw"], DRAW_CLUB)[1]
+    club = moved(club, 18, (245, 415), (-14, -3))
+    out["draw2"] = over(pinned(rest, AT_DRAW, at), club)
+    # off the hind foot, which is on the ground yet, the near arm on its way back
+    at = swung(AT_PUSH, "ankle ball toe2", by=(4, 11))
+    at = swung(at, "knee2 thigh", by=(1, 5))
+    at = swung(at, "elbow fist", 24, "shoulder")
+    out["push"] = pinned(new["push"], AT_PUSH, at)
+    made = {n: out[n] for n in ("ready3", "steady2", "draw2", "push")}
+    return {**out, **finished(made)}
+
+
 def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     idle, idle2, charge, attack, hurt, gather = (
         apart(poses[name], polys)
@@ -220,14 +308,7 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
             ("gather", GATHER),
         )
     )
-    rage_arm = cut(poses["rage"], RAGE_ARM)
     gather_arm = cut(poses["gather"], GATHER_ARM)
-    hand = outlined(
-        cut(poses["rage"], RAGE_HAND), [238, 436, 256, 436, 256, 490, 238, 490]
-    )
-    fore = cut(poses["charge"], CHARGE_FORE)
-    lifted = cut(poses["lunge"], LUNGE_HAND)
-    toes_up = cut(poses["reel"], REEL_FRONT)
 
     # bodies with what the head, the arm and the legs hid of them
     # fmt: off
@@ -287,50 +368,6 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     )
     trailing = {**idle, "head": curled(idle["head"], 5, (338, 400), 60, 10)}
     out["idle30"] = posed(trailing, *legs(idle), head=(0, (0, 4)), arm=(-2, (0, 1)))
-    aiming = {**idle, "arm": rage_arm}
-    out["ready"] = posed(
-        aiming,
-        *legs(idle),
-        lean=-5,
-        by=(-6, 3),
-        head=(-3, (-4, 3)),
-        arm=(-5, (-2, 9)),
-        shoulder=(272, 466),
-    )
-    out["ready2"] = posed(
-        {**idle2, "arm": rage_arm},
-        *legs(idle2),
-        lean=-8,
-        by=(-10, 6),
-        head=(-4, (-6, 4)),
-        arm=(-4, (-3, 26)),
-        shoulder=(272, 466),
-    )
-    out["ready3"] = posed(
-        {**idle2, "arm": rage_arm},
-        *legs(idle2),
-        lean=-6.5,
-        by=(-8, 0),
-        head=(-3.5, (-5, 0)),
-        arm=(-4, (-3, 21)),
-        shoulder=(272, 466),
-    )
-    # `rage`'s fist and club, past upright, on `charge`'s forearm: before the
-    # face, or the far ear leaves only a thread of the club to be seen
-    raising = {**idle, "arm": moved(fore, -16, (262, 466), (10, 6))}
-    draw = posed(raising, *legs(idle), lean=2, by=(-2, 0), head=(4, (2, 0)))
-    out["draw"] = over(draw, moved(hand, 17, (228, 465), (-12, -32)))
-    # three quarters of the way to `charge`: its body not yet so low, and
-    # `lunge`'s club, whole, still before the head as in `draw`
-    draw2 = posed(
-        {**charge, "arm": fore},
-        *legs(charge),
-        lean=2,
-        by=(3, -2),
-        head=(1, (1, -1)),
-        neck=(295, 445),
-    )
-    out["draw2"] = over(draw2, moved(lifted, -4, (216, 414), (-4, 8)))
     # the club is behind the head, so it is laid under all the rest
     grip, over_head = (216, 414), {"neck": (295, 445), "shoulder": (268, 466)}
     wound = moved(moved(charge["club"], 18, grip, (4, -2)), 4, HIP, (4, 8))
@@ -355,20 +392,6 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         **over_head,
     )
     out["coil2"] = over(halfway, coil2)
-    # down and forward off the hind foot, the club dragging behind
-    dragged = moved(moved(charge["club"], 14, grip), -5, HIP, (-2, 8))
-    step = moved(below(charge["front"], 512), 10, (285, 552), (-6, 0))
-    push = posed(
-        charge,
-        charge["hind"],
-        step,
-        lean=-5,
-        by=(-2, 8),
-        head=(1, (0, 0)),
-        arm=(4, (0, 0)),
-        **over_head,
-    )
-    out["push"] = over(dragged, push)
     raised = {
         **attack,
         "body": over(attack["body"], curled(attack["back"], -14, (338, 434), 60)),
@@ -423,24 +446,6 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         head=(-3, (-2, 2)),
         arm=(6, (-6, 6)),
         shoulder=(280, 485),
-    )
-    out["flung"] = posed(
-        hurt,
-        hurt["hind"],
-        moved(toes_up, 6, (295, 552)),
-        lean=10,
-        by=(4, 2),
-        head=(8, (4, 0)),
-        arm=(-34, (-8, -2)),
-        neck=(305, 438),
-        shoulder=(282, 466),
-    )
-    out["steady"] = posed(
-        idle, *legs(idle), lean=5, by=(2, 6), head=(3, (4, 0)), arm=(-14, (0, 4))
-    )
-    # the club and the head are the last to come back
-    out["steady2"] = posed(
-        idle, *legs(idle), lean=1.5, by=(1, 2), head=(2, (2, 0)), arm=(-7, (0, 2))
     )
     # a deep breath: the back and the shoulders up off the same feet
     heaving = {**gather, "body": moved(gather["body"], size=(1.02, 1.035))}
