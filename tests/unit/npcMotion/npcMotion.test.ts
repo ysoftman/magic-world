@@ -23,6 +23,7 @@ import {
 } from "../../../src/npcMotion";
 import {
   BLINK_CLEAR_MS,
+  BLINK_GAP_MIN_MS,
   BLINK_MS,
   blinkAt,
   blinkLength,
@@ -234,6 +235,8 @@ describe("what a keeper on a full sheet shows", () => {
 
 describe("a keeper's life", () => {
   let now: number;
+  // the scene's own clock, which moves only while the scene runs: not yet in its create()
+  let clock: number;
   let shown: string[];
   let events: EventEmitter;
   let speaking: { name: string; typing: boolean };
@@ -246,10 +249,15 @@ describe("a keeper's life", () => {
   const start = (frames: readonly string[]): { life: NpcLife; sprite: Sprite } => {
     const time = {
       get now() {
+        return clock;
+      },
+    };
+    const loop = {
+      get time() {
         return now;
       },
     };
-    const life = new NpcLife({ events, time } as unknown as Phaser.Scene, () => speaking);
+    const life = new NpcLife({ events, time, game: { loop } } as unknown as Phaser.Scene, () => speaking);
     const texture = { key: "" };
     const sprite = {
       texture,
@@ -267,6 +275,7 @@ describe("a keeper's life", () => {
   const run = (ms: number): void => {
     for (const end = now + ms; now < end; ) {
       now += 16;
+      clock = now;
       events.emit("update", now, 16);
     }
   };
@@ -274,7 +283,7 @@ describe("a keeper's life", () => {
   beforeEach(() => {
     dice = spyOn(Math, "random").mockReturnValue(0.5);
     events = new EventEmitter();
-    [now, shown, speaking, still] = [1000, [], { name: "", typing: false }, false];
+    [now, clock, shown, speaking, still] = [1000, 1000, [], { name: "", typing: false }, false];
     Object.defineProperty(globalThis, "window", { configurable: true, value: { matchMedia: () => ({ matches: still }) } });
   });
   afterEach(() => {
@@ -308,6 +317,17 @@ describe("a keeper's life", () => {
     shown.forEach((f, i) => {
       if (next[f] && shown[i + 1]) expect(next[f]).toContain(shown[i + 1]);
     });
+  });
+
+  test("in a scene made long after the last look at its clock, no act or blink is due at once", () => {
+    now += 60000;
+    start(FULL);
+    run(BLINK_GAP_MIN_MS - 100);
+    const blinks = (): boolean => shown.some((f) => f.startsWith("blink"));
+    expect(blinks()).toBe(false);
+    run(ACT_GAP_MIN_MS - BLINK_GAP_MIN_MS);
+    expect(blinks()).toBe(true);
+    expect(shown).not.toContain("act0");
   });
 
   test("a talk cuts its act, and ends in the breath in", () => {

@@ -344,7 +344,8 @@ export class NpcLife {
 
   /** `sprite`, a keeper with a sheet, alive from now: `label` the name its talks have on their plate, `index` its place among the keepers. */
   add(sprite: Phaser.GameObjects.Sprite, label: string, look: NpcLook, index: number): void {
-    const now = this.scene.time.now;
+    // the game's clock: in a scene's create() its own still shows when it last ran
+    const now = this.scene.game.loop.time;
     const { periodMs, phaseMs } = breathOf(index);
     const keeper: Keeper = {
       sprite,
