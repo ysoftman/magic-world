@@ -25,7 +25,7 @@ import {
 } from "./npcMotion";
 import { paintSteps, STAND_IN_FRAME_MS, STAND_IN_SPEED, STAND_INS } from "./npcSteps";
 import { frameOf, put, sourceKey } from "./sheets";
-import { bakeWalkSheet, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
+import { bakeWalkSheet, framesMs, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
 
 // The town's fixed keepers (TownScene addNpc), and the PEDDLER who stands in
 // a field (ui/Peddler.ts), from the sheets they were handed over on:
@@ -192,10 +192,13 @@ export function preloadNpcSheets(scene: Phaser.Scene): void {
   for (const [id, url] of Object.entries(WALK_URLS)) scene.load.image(sourceKey(npcWalkSheet(id as NpcId)), url);
 }
 
+// a picture of a keeper's walk sheet, 8 frames of a 60Hz screen
+const WALK_FRAME_MS = framesMs(8);
+
 // The keeper's walk: its walk sheet's where that baked whole, at the
 // villagers' stroll, else the pictures cut from its stand.
 function bakeWalk(scene: Phaser.Scene, id: NpcId, look: NpcLook): NpcWalk | null {
-  const sheet = bakeWalkSheet(scene, npcWalkSheet(id));
+  const sheet = bakeWalkSheet(scene, npcWalkSheet(id), WALK_FRAME_MS);
   if (sheet) return { ...sheet, speed: STROLL_SPEED };
   const stand = frameOf(scene, npcSheet(id), "idle", null);
   const steps = stand && paintSteps(stand, STAND_INS[id]);

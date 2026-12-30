@@ -464,120 +464,67 @@ SHEETS: dict[str, dict] = {
         "despill": True,
         "key_hue": 0.1,
     },
-    # The FARMER's walks (ui/Villagers.ts, villagerSheets.ts), laid out as
-    # the hero's walk sheet (WALK). Its stand toward the camera is 204 sheet
-    # px tall (the back's 196, the left's 205), so at 2/7 it stands 58px on a
-    # map, the 29 art px its card asked for and its grid's height, 0.82 of the
-    # hero's 71 (at the hero's 5/14 it would be as tall as the hero); 7/25,
-    # the next within a px, 57. Its cells 42x68 at a step of 2 (any even side
-    # is whole sheet px at 2/7), its feet 28px under the middle, where the
-    # grid villagers' are: at a step of 10 the cell was 90 tall, which left
-    # 17px under that line, half a sheet px off.
-    # Its right row is not packed (`only`; the game mirrors the left): drawn
-    # squat, it stands 193 sheet px where the front, back and left stand 196-
-    # 205, its neck 81-83 sheet px over the feet where theirs is 92-99, so on
-    # a map it went 3px shorter than the front (55px) at every turn to a side
-    # and its head sank. The left sways less (its feet within 1.7px of the
-    # middle on its body's box, the right's 3.9) and strides as far (its
-    # planted sole swept 14.6 and 12.4px back a step, the right's 13.3, 9.6).
-    # What a frame is centred on, from how far the head (the middle of its top
-    # 40%), the skin over the shoulders (up's, its ears) and the chest go from
-    # side to side over a row's seven frames on a map (px), and the feet's
-    # middle off the cell's middle column at the most:
-    #            body's box (`flat`)  the feet       the head (`head`)
-    #   down     0.0 0.4 0.7 0.7      1.1 0.8 0.5    0.2 0.5 0.9 1.0
-    #   up       0.0 0.4 0.5 1.0      1.6 0.2 1.4    0.2 0.4 0.4 1.5
-    #   left     0.0 0.7 0.7 1.7      2.6 2.9 2.9    0.3 0.7 0.8 1.7
-    # All on its body's box: no cape swings it (the hero's down and up did).
-    # `despill`: of the 49614 opaque texels of the sheet within two of the
-    # empty, 14234 kept its magenta by over 0.1; none with it. 27981 move by
-    # over 4 levels of 255, every one in that rim, (61, 7, 57) to (13, 7, 10)
-    # on average: none of the 42162 with green over red and blue (its tunic,
-    # its trousers), as the key brings down red and blue alone. The 99 further
-    # in that stay wine-red, (115, 20, 53) and darker, are the sheet's own.
+    # The FARMER's walks (ui/Villagers.ts, villagerSheets.ts), put together by
+    # farmer-walk-sheet.py: a row a way as the hero's (WALK), its side to the
+    # right (the game mirrors it), on the grid villagers' feet line, 28px under
+    # the cell's middle. The back is drawn at 0.68 of the other two's size, so
+    # it has a ratio of its own (`scales`): 59px tall from the front and 58 from
+    # the side at 7/36, 57 from behind at 7/24, where its hair is as wide as the
+    # front's (at 2/7, 56 and 2px narrower; 7/23, the next that leaves a cell
+    # whole sheet px, stands it 60).
+    # All on the body's box: a row's seven frames have one head, whose hair is
+    # that box in every one, so it keeps its column through a row and a turn,
+    # and sinks 1px on each foot, as drawn.
+    # `step` 14: at 7/36 and 7/24 any smaller leaves half a sheet px.
+    # `despill`: of the 48542 opaque texels of the sheet within two of the
+    # empty, 4185 kept its green by over 0.1; none with it, (25, 107, 25) to
+    # (25, 27, 25) on average. The tunic is an olive nowhere that green, and
+    # packed no texel is by over 10 levels.
     "farmerWalk": {
-        "file": "farmer-walk.png",
+        "file": "farmer-walk-ways.png",
         "cols": 7,
-        "rows": 4,
-        "names": WALK,
+        "rows": 3,
+        "names": WALK[:21],
         "ground": "row",
-        "flat": WALK_HEAD + [f"left{i}" for i in range(7)],
-        "only": WALK_HEAD + [f"left{i}" for i in range(7)],
-        "scale": (2, 7),
-        "step": 2,
+        "flat": WALK[:21],
+        "scale": (7, 36),
+        "scales": dict.fromkeys(WALK[7:14], (7, 24)),
+        "step": 14,
         "feet": 28,
         "despill": True,
     },
-    # The FISHER's walks (ui/Villagers.ts), laid out as the hero's walk sheet
-    # (WALK). Its stand toward the camera is 196 sheet px tall (the back's 200,
-    # the right's 194), so at 2/7 it stands 56px on a map, as tall as the
-    # townsfolk's grid, 0.79 of the hero's 71 (at the hero's 5/14 it would be
-    # as tall as the hero). Its cells 50x80, the feet 28px under the middle,
-    # where the grid villagers' are.
-    # Its left row is not packed (`only`; the game mirrors the right): turned
-    # as the right is (the face 0.03-0.05 of the height toward the way it
-    # walks in both, the mirrored stand's outline 0.92 alike, as much as two
-    # of the right's steps), it stands 4.5% taller (201.3 sheet px on average
-    # for 192.7, 1.03-1.06 a step), 2px on a map, its feet line over 7 sheet
-    # px for 3.
-    # What a frame is centred on, from how far the head, the face, the red
-    # neckerchief and the feet go from side to side over a row's seven frames
-    # on a map (px; up's face is not drawn):
-    #            body's box (`flat`)  the feet          the head (`head`)
-    #   down     0.3 0.7 2.2 0.9      0.8 0.8 2.0 0.0   0.0 0.6 2.1 0.8
-    #   up       0.1  -  0.7 0.9      0.7  -  1.1 0.0   0.0  -  0.7 0.7
-    #   right    0.4 0.6 1.4 3.3      3.3 3.2 3.3 0.0   0.0 0.5 1.7 3.3
-    # A sheet px is 0.29px here, so down's three are alike: down and up on the
-    # head as the hero's, the right on its body's box (its feet then 0.4-3.7px
-    # behind the middle, mid-stride). The hat's yellow sways 2px whatever a
-    # frame is centred on, as drawn, and leaves the head's middle where it is
-    # (the face within 0.6px of it). The despill takes the green out of the
-    # dark outline alone (packed, 1510 rim texels over 25 levels green to none,
-    # (6, 31, 3) to (6, 5, 3) on average): the hat's yellow and the jacket's
-    # white keep their colour, the 29 and 3 texels of them on the rim too.
+    # The FISHER's walks (ui/Villagers.ts), put together by
+    # fisher-walk-sheet.py and laid out as the FARMER's. The side is the one
+    # drawn larger here (`scales`): 57px tall from every way, the front and the
+    # back at 2/7, the side at 7/37. Down and up on the head as the hero's, the
+    # right on its body's box: the head keeps its column within 0.2px in a row
+    # and sinks 1px on each foot.
+    # `despill`: of the 38049 opaque texels within two of the empty, 3539 kept
+    # the green by over 0.1; none with it, (35, 113, 31) to (35, 35, 31) on
+    # average, none further in.
     "fisherWalk": {
-        "file": "fisher-walk.png",
+        "file": "fisher-walk-ways.png",
         "cols": 7,
-        "rows": 4,
-        "names": WALK,
+        "rows": 3,
+        "names": WALK[:21],
         "ground": "row",
         "head": WALK_HEAD,
         "flat": WALK_SIDE,
-        "only": WALK_HEAD + WALK_SIDE,
         "scale": (2, 7),
-        "step": 10,
+        "scales": dict.fromkeys(WALK_SIDE, (7, 37)),
+        "step": 14,
         "feet": 28,
         "despill": True,
     },
-    # The TRAVELER's walks (ui/Villagers.ts), laid out as the hero's walk sheet
-    # (WALK). Its stand toward the camera is 204 sheet px tall (the back's 207,
-    # the right's 204), so at 2/7 it stands 58px on a map, as tall as its grid
-    # (29 cells), 0.82 of the hero's 71. Its cells 48x72, the feet 28px under
-    # the middle, where the grid villagers' are: at a step of 10 the cell is
-    # 90 tall and 28 under its middle is half a sheet px off (17px over the
-    # bottom); a step of 4 keeps both and the middle column on a whole sheet
-    # px (168 wide).
-    # Its left row is not packed (`only`; the game mirrors the right): turned
-    # and lit as the right is (the veil's light on its back in both), it
-    # stands 2% taller in every frame (205-209 sheet px for 200-204, 206.9 on
-    # average for 202.7), 1.4px on a map, on the same feet line.
-    # What a frame is centred on, from how far the head, the face, the body
-    # (45-80% of its height down) and the feet go from side to side over a
-    # row's seven frames on a map (px; up's face is not drawn):
-    #            body's box (`flat`)  the feet          the head (`head`)
-    #   down     0.8 0.6 0.5 1.4      1.5 1.7 1.8 0.3   0.2 0.5 0.6 1.4
-    #   up       0.4  -  0.8 3.3      3.1  -  2.7 0.3   0.3  -  0.7 2.7
-    #   right    0.6 1.1 1.4 2.7      3.4 2.7 2.2 0.3   0.2 1.3 1.7 3.3
-    # Down and up on the head as the hero's, the right on its body's box (its
-    # feet then 1-3px ahead of the middle). On the feet the habit's swinging
-    # hem carried the head 1.5-3.4px a row. The sheet draws nothing beside a
-    # figure, so no `bare`.
-    # `despill`: of the 43369 opaque px within two of the empty, 8225 kept the
-    # sheet's green by over 0.1, none with it; packed, 1348 texels with green
-    # over 25 levels (348 of them outer) to none. Only the near-black outline
-    # moves, (3, 29, 2) to (3, 3, 2) on average: none of the gold cross and
-    # trim, the white band and front, the skin, the hair or the charcoal veil
-    # and habit. That outline packs (2, 3, 2) by the median.
+    # The TRAVELER's walks (ui/Villagers.ts), put together by
+    # traveler-walk-sheet.py and laid out as the FARMER's: its three ways are
+    # drawn at one size, 59px tall at 7/36. `step` 14 as the FARMER's (at 7 the
+    # cell is 49 wide, its middle between two px). Down and up on the head, the
+    # right on its body's box: the head keeps its column within 0.1px down and
+    # up and 0.3 to the right, and sinks 1px on each foot.
+    # `despill`: of the 46296 opaque texels within two of the empty, 6548 kept
+    # the green by over 0.1; none with it, (45, 117, 45) to (45, 46, 45) on
+    # average, none further in: the gold, the white and the skin stay.
     # The outline ring here and in the town's entries below is AGENTS.md's
     # (an outer texel, alpha 128 and over beside one under, blended over the
     # floor behind it and within RGB 40 of it; 2px, the texel one step in as
@@ -585,22 +532,20 @@ SHEETS: dict[str, dict] = {
     # town's tiles draw in each season's skin (the soil only as a strip past
     # the farm's field), at night both under NightOverlay's cast (the winter
     # town's dimmed to 219/255); the lamps and the figure's own shadow left
-    # out. PATH_PALETTE's darkest speck, 0x40331f, is on no tile. On the cells
-    # it strolls it loses none by day, 0.1% at night (an upper bound: it walks
-    # home at dusk), autumn's 0.1 and 0.4, none under snow; the worst town
-    # floor 0.3% by day (the road's ruts, 0x5e4c33) and 2.8% at night (the
-    # scrub, 0x185137; 2px 0.1).
+    # out. PATH_PALETTE's darkest speck, 0x40331f, is on no tile. The road's
+    # ruts, 0x5e4c33, the worst floor the three walk on, take 0.2% of hers by
+    # day, 1.6 of the FARMER's and 1.2 of the FISHER's (0.2, 2.2 and 1.7 on
+    # their first sheets); at night 3-4%, but they walk home at dusk.
     "travelerWalk": {
-        "file": "traveler-walk.png",
+        "file": "traveler-walk-ways.png",
         "cols": 7,
-        "rows": 4,
-        "names": WALK,
+        "rows": 3,
+        "names": WALK[:21],
         "ground": "row",
         "head": WALK_HEAD,
         "flat": WALK_SIDE,
-        "only": WALK_HEAD + WALK_SIDE,
-        "scale": (2, 7),
-        "step": 4,
+        "scale": (7, 36),
+        "step": 14,
         "feet": 28,
         "despill": True,
     },

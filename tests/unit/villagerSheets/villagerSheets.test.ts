@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import packed from "../../../src/assets/sheets/sheets.json";
 import {
+  FIRST_STEP,
+  framesMs,
   gridWalk,
   sheetWalk,
   VILLAGER_FEET,
@@ -17,6 +19,7 @@ const ALL = ROWS.flatMap(row);
 const NO_LEFT = ALL.filter((name) => !name.startsWith("left"));
 const NO_RIGHT = ALL.filter((name) => !name.startsWith("right"));
 const CELL = [42, 68];
+const MS = framesMs(8);
 const PACKED = packed as Record<string, { cell: number[]; foot: number; frames: string[] }>;
 
 // where the feet line of a walk's texture lands under the sprite's y
@@ -24,7 +27,7 @@ const feetUnder = (walk: VillagerWalk, cell: readonly number[], foot: number): n
 
 describe("a sheet's walks", () => {
   test("a stand and six steps each way, a texture a frame", () => {
-    const walk = sheetWalk("farmerWalk", NO_LEFT, CELL, 6);
+    const walk = sheetWalk("farmerWalk", NO_LEFT, CELL, 6, MS);
     expect(walk?.ways.down.stand).toBe("farmerWalk-down0");
     expect(walk?.ways.down.steps).toEqual(
       row("down")
@@ -36,12 +39,12 @@ describe("a sheet's walks", () => {
   });
 
   test("the left is the right flipped where its row is not packed", () => {
-    const walk = sheetWalk("farmerWalk", NO_LEFT, CELL, 6);
+    const walk = sheetWalk("farmerWalk", NO_LEFT, CELL, 6, MS);
     expect(walk?.ways.left).toEqual({ ...(walk?.ways.right as object), flip: true } as VillagerWalk["ways"]["left"]);
   });
 
   test("the right is the left flipped where its row is not packed", () => {
-    const walk = sheetWalk("farmerWalk", NO_RIGHT, CELL, 6);
+    const walk = sheetWalk("farmerWalk", NO_RIGHT, CELL, 6, MS);
     expect(walk?.ways.left).toEqual({
       stand: "farmerWalk-left0",
       steps: row("left")
@@ -53,7 +56,7 @@ describe("a sheet's walks", () => {
   });
 
   test("the left its own row where all of it is packed", () => {
-    const walk = sheetWalk("fisherWalk", ALL, CELL, 6);
+    const walk = sheetWalk("fisherWalk", ALL, CELL, 6, MS);
     expect(walk?.ways.left.stand).toBe("fisherWalk-left0");
     expect(walk?.ways.left.steps.at(-1)).toBe("fisherWalk-left6");
     expect(walk?.ways.left.flip).toBe(false);
@@ -63,6 +66,7 @@ describe("a sheet's walks", () => {
       ALL.filter((name) => name !== "left4"),
       CELL,
       6,
+      MS,
     );
     expect(short?.ways.left.flip).toBe(true);
   });
@@ -74,6 +78,7 @@ describe("a sheet's walks", () => {
         NO_LEFT.filter((name) => name !== "up3"),
         CELL,
         6,
+        MS,
       ),
     ).toBeNull();
     expect(
@@ -82,10 +87,11 @@ describe("a sheet's walks", () => {
         NO_LEFT.filter((name) => name !== "right0"),
         CELL,
         6,
+        MS,
       ),
     ).toBeNull();
-    expect(sheetWalk("farmerWalk", [...row("down"), ...row("up")], CELL, 6)).toBeNull();
-    expect(sheetWalk("farmerWalk", ["idle", "side", "back"], CELL, 6)).toBeNull();
+    expect(sheetWalk("farmerWalk", [...row("down"), ...row("up")], CELL, 6, MS)).toBeNull();
+    expect(sheetWalk("farmerWalk", ["idle", "side", "back"], CELL, 6, MS)).toBeNull();
   });
 
   test("its feet on the grids' line whatever its cell", () => {
@@ -95,14 +101,21 @@ describe("a sheet's walks", () => {
       [[40, 70], 10],
       [[60, 100], 20],
     ] as const) {
-      const walk = sheetWalk("w", NO_LEFT, cell, foot);
+      const walk = sheetWalk("w", NO_LEFT, cell, foot, MS);
       expect(walk && feetUnder(walk, cell, foot)).toBeCloseTo(VILLAGER_FEET, 9);
     }
   });
 
-  test("its steps quicker than the grids' two", () => {
-    const sheet = sheetWalk("farmerWalk", NO_LEFT, CELL, 6);
-    expect(sheet?.frameMs).toBeLessThan(gridWalk("farmer").frameMs);
+  test("a picture of it as long as it is told, a whole number of 60Hz frames", () => {
+    expect(sheetWalk("farmerWalk", NO_LEFT, CELL, 6, MS)?.frameMs).toBe(MS);
+    expect(MS).toBeCloseTo(133.3, 1);
+  });
+
+  test("set out in the picture where a foot goes past the other, on a sheet and on the grids' two", () => {
+    const walk = sheetWalk("farmerWalk", NO_LEFT, CELL, 6, MS);
+    expect(walk?.ways.down.steps[FIRST_STEP]).toBe("farmerWalk-down3");
+    const grid = gridWalk("farmer").ways.down.steps;
+    expect(grid[FIRST_STEP % grid.length]).toBe("villager-farmer-down-0");
   });
 });
 
@@ -134,7 +147,7 @@ describe("the packed sheets", () => {
   test("every packed one walks, its frames all there and its feet on the line", () => {
     for (const sheet of sheets) {
       const { cell, foot, frames } = PACKED[sheet];
-      const walk = sheetWalk(sheet, frames, cell, foot);
+      const walk = sheetWalk(sheet, frames, cell, foot, MS);
       expect(walk).not.toBeNull();
       if (!walk) continue;
       const shown = Object.values(walk.ways).flatMap((w) => [w.stand, ...w.steps]);

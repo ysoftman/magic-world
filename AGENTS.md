@@ -944,7 +944,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 새 시트는 패커의 `SHEETS` 한 줄(파일·가로세로 칸 수·프레임 이름, 단색 배경이면 `despill`)과 `sheets.ts` 의 `URLS` 한 줄이다.
   적의 프레임 이름은 `idle idle2 charge attack hurt rage side back` 이고 자세로 쓰려면 `foePoses.ts` 의 `POSED_FOES` 에 한 줄을
   넣는다. 잘린 결과는 `--debug` 의 `<키>-over.png`·`<키>-onion.png` 로 본다. 받은 프레임 중 일부만 쓰면 `only` 에 쓸 프레임을
-  적는다(주인공·FISHER·TRAVELER 걷기의 왼쪽 행, FARMER 걷기의 오른쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를,
+  적는다(주인공 걷기의 왼쪽 행, 보스의 필드·아이콘. 명령줄 `--only` 는 시트 키를,
   이것은 프레임을 고른다).
 - 새 배치의 시트는 패커의 `BATTLES`(전투 4x3, `<지금 이름>-battle.png`)·`MAPS`(맵 7x4, `<지금 이름>-walk.png`)·`WALKS`(서 있는 NPC
   의 걷기 7x4, `npc-<id>-walk.png` → `<id>Walk`)에 한 줄씩 넣는다. 첫 배치(4x4, 네 걸음)로 받은 SLIME 맵 `slime-map.png` 만 그 줄에
@@ -1009,15 +1009,14 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `elderNpc`·`shopNpc`·`guardNpc`·`hunterNpc`·`gamblerNpc`·`arenaNpc`·`blacksmithNpc`·`peddlerNpc` 다(주인공·KING SLIME 은 제
   알파가 있어 키잉을 안 거친다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은
   테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9),
-  GILDED IMP 은 (1, 1, 39) → (1, 1, 1), FARMER 걷기는 (61, 7, 57) → (13, 7, 10), FISHER 걷기는 (6, 31, 3) → (6, 5, 3), TRAVELER
-  걷기는 (3, 29, 2) → (3, 3, 2), 서 있는 NPC 는 ELDER (4, 53, 4) → (4, 5, 4), SHOP (2, 36, 1) → (2, 2, 1), GUARD (4, 54, 3) → (4,
+  GILDED IMP 은 (1, 1, 39) → (1, 1, 1), 서 있는 NPC 는 ELDER (4, 53, 4) → (4, 5, 4), SHOP (2, 36, 1) → (2, 2, 1), GUARD (4, 54, 3) → (4,
   5, 3), HUNTER (68, 7, 67) → (11, 7, 10), GAMBLER (63, 3, 62) → (8, 3, 7), ARENA (72, 5, 70) → (11, 5, 9), BLACKSMITH (73, 6, 74)
-  → (8, 6, 8), PEDDLER (72, 5, 69) → (12, 5, 9) 이다. 초록 배경의 주인공 걷기 시트는 테두리 7227 텍셀 중 763 → 0, FISHER 걷기는
-  9095 → 0(묶인 시트 1510 → 0), TRAVELER 걷기는 43369 중 8225 → 0, ELDER 는 17233 중 5682 → 0, SHOP 은 14183 중 4853 → 0, GUARD 는
+  → (8, 6, 8), PEDDLER (72, 5, 69) → (12, 5, 9) 이다. 초록 배경의 주인공 걷기 시트는 테두리 7227 텍셀 중 763 → 0, 마을 사람 셋의 걷기는
+  0 이 남고(수치는 패커의 각 항목 위 주석), ELDER 는 17233 중 5682 → 0, SHOP 은 14183 중 4853 → 0, GUARD 는
   23718 중 9052 → 0, BAT 은 8873 중 506 → 2, WASP 은 12443 중 662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2,
   SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중 4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0,
   YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0,
-  자홍 배경의 GLACIER GOLEM 은 34879 중 11000 → 0, FARMER 걷기는 49614 중 14234 → 0, HUNTER 는 7662 → 0, GAMBLER 는 22564 중 9933
+  자홍 배경의 GLACIER GOLEM 은 34879 중 11000 → 0, HUNTER 는 7662 → 0, GAMBLER 는 22564 중 9933
   → 0, ARENA 는 17264 중 7814 → 0, BLACKSMITH 는 18559 중 11943 → 0, PEDDLER 는 15107 중 6529 → 0, 파랑 배경의 GOLDEN SLIME 은
   16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP 은 36077 중 11248 → 0 이고
   송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색과 마을 사람·서 있는 NPC 의 옷·머리·장신구 색은 그대로다. 가장 많이 바뀐 것은
@@ -1025,7 +1024,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   가장자리의 22 는 회색)·두건 59031 중 7 이다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트
   10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge` 의 턱 밑·앞다리 사이
   14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점. 서 있는 NPC 는 ELDER 133·SHOP 12·HUNTER
-  44 sheet px: 머리칼 틈·손·활 곁의 1~22px 점. FARMER 걷기 안쪽의 와인색 99 sheet px, ARENA 안쪽의 망토 안감 보라 58텍셀,
+  44 sheet px: 머리칼 틈·손·활 곁의 1~22px 점. ARENA 안쪽의 망토 안감 보라 58텍셀,
   BLACKSMITH 의 머리칼 자두색 69 sheet px, PEDDLER 왼뺨 곁 머리칼의 진홍 40 sheet px 는 배경이 아니라 시트 색이다). 주인공 걷기
   시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
 - despill 이 닿지 않는 곳은 시트마다 켜는 옵션 둘로 고친다. 둘 다 그 시트에서 잰 임계로, 고칠 것이 있는 시트에만 켠다(근거는
@@ -1096,28 +1095,22 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   분류해 패커의 줄이기대로 내리고(10/31 이면 31 sheet px 를 10텍셀로), 조금 밝게 온 머리 색(`MATCHED`, `regions.json` 의
   `heroWalk.colours`: 전투와 OKLab 0.014 차이)을 전투 시트 색으로 옮긴다(BLUE 에서도).
   타이틀 카드·외형 고르기는 `sheetLookPicture`(지도가 없으면 격자)다.
-- 마을 사람(`src/villagerSheets.ts`, `ui/Villagers.ts`): FARMER·FISHER·TRAVELER 는 걷기 시트(`farmer-walk.png` 자홍 배경,
-  `fisher-walk.png`·`traveler-walk.png` 초록)를 주인공 걷기 시트와 같은 배치(7x4, 행은 아래·위·오른쪽·왼쪽, 열은 서 있기와
-  6걸음, 패커 `WALK`)로 받아 프레임마다 텍스처 `<who>Walk-<프레임>` 으로 굽는다(`bakeVillagerSheets`). 방향마다 서 있기와
-  6걸음을 초당 12장(`SHEET_FRAME_MS`)으로 돌린다: 48px/s 에서 한 걸음(세 장)이 12px 이고, 옆걸음의 디딤발이 한 걸음에 FISHER
-  11.6·12.9px, FARMER 14.6·12.4px 뒤로 쓸린다. 10장이면 FISHER 의 발이 2px 앞으로, 8장이면 6px 미끄러지고, 16장이면 3px 뒤로
-  가며 한 장 62.5ms 가 60Hz 프레임 수로 안 나뉜다.
-- 셋 다 2/7 로 묶는다: 주인공 걷기 시트만 하게 와서(서 있는 키 FARMER 204·FISHER 196·TRAVELER 204 sheet px) 주인공의 배율이면
-  주인공만큼 커지니, 격자 그림의 키(카드의 `art` x 2)가 되는 배율이다. 맵에서 FARMER 앞 58·뒤 56·옆 59px, FISHER 56·57·55px,
-  TRAVELER 58·59·58px 로 주인공 71px 의 0.79~0.82배다. 칸은 FARMER 42x68·FISHER 50x80·TRAVELER 48x72(`step` 2·10·4)이고 발 줄은
-  셋 다 칸 가운데에서 28px 아래(`feet` 28, 격자 마을 사람의 발 줄·그림자 자리 `VILLAGER_FEET`)다. `step` 10 이면 칸 높이가
-  90 이라 그 줄이 반 sheet px 어긋나 패커가 멈춰서 FARMER·TRAVELER 는 `step` 을 줄였다. 게임은 sprite 의 originY 를 칸 높이와
-  `foot` 으로 정해(`sheetWalk`) 칸이 달라도 발이 그 줄에 선다.
-- 세우는 기준은 FISHER·TRAVELER 가 주인공처럼 아래·위 `head`·오른쪽 `flat` 이고(TRAVELER 를 발로 세우면 수도복 자락에 머리가 한
-  행에서 1.5~3.4px 흔들렸다), FARMER 는 세 행 모두 `flat` 이다(망토가 없어 몸 상자가 가장 덜 흔들린다). 두 옆 행이 서로 다르게
-  오면 앞·뒤와 같은 키로 선 행만 묶고(`only`) 게임이 그것을 뒤집어 다른 쪽에 쓴다(`sheetWalk`: 묶인 옆 행은 제 쪽에, 없는 쪽은
-  뒤집어서). FISHER·TRAVELER 는 왼쪽이 4.5%·2% 크게 와서(돌 때 키가 튄다) 오른쪽을 쓴다. FARMER 는 거꾸로 오른쪽만 땅딸막하게
-  와서(193 sheet px, 나머지 196~205, 목이 발 위 81~83 대 92~99) 그대로면 옆으로 돌 때마다 3px 줄고 머리가 내려앉아 왼쪽을
-  쓴다(덜 흔들리고 보폭도 모자라지 않는다). 표는 패커의 각 항목 위 주석이다.
+- 마을 사람(`src/villagerSheets.ts`, `ui/Villagers.ts`): FARMER·FISHER·TRAVELER 는 `<who>-walk-ways.png`(7x3, 행은 아래·위·오른쪽,
+  열은 서 있기와 6걸음)를 프레임마다 텍스처 `<who>Walk-<프레임>` 으로 굽는다(`bakeVillagerSheets`). 왼쪽은 오른쪽을 뒤집는다
+  (`sheetWalk`: 묶인 옆 행은 제 쪽에, 없는 쪽은 뒤집어서). 시트는 `scripts/<who>-walk-sheet.py` 가 받은 그림에서 조립한다: 고치면
+  이 스크립트 → 패커 `--only <who>Walk` 순으로 돌린다.
+- 걷는 속도는 사람마다 다르다(`WALK_FRAMES`, 60Hz 프레임 수): 보폭이 큰 FARMER·TRAVELER 는 그림 한 장에 8프레임, FISHER 는 7프레임이다.
+  48px/s 에서 옆걸음의 디딘 발이 한 걸음에 몸이 간 만큼 뒤로 가는 값이다(표는 그 상수 위 주석). 걷기는 발이 엇갈리는
+  그림(`FIRST_STEP`)에서 시작하고, 서기 직전 `LAST_STEP_MS` 안에는 그림을 바꾸지 않는다(한두 프레임짜리 그림이 서기 앞에 끼었다).
+- 맵 키는 FARMER 앞 59·뒤 57·옆 58px, FISHER 57px, TRAVELER 59px 다(주인공 71px). 방향마다 다른 크기로 그려져 와서 배율을 따로
+  준다(`scales`): FARMER 7/36·뒤 7/24, FISHER 2/7·옆 7/37, TRAVELER 7/36. 칸은 42x84·56x84·56x84(`step` 14)이고 발 줄은 셋 다 칸
+  가운데에서 28px 아래(`feet` 28, 격자 마을 사람의 발 줄·그림자 자리 `VILLAGER_FEET`)다. 게임은 sprite 의 originY 를 칸 높이와
+  `foot` 으로 정해 칸이 달라도 발이 그 줄에 선다. 한 행의 일곱 칸은 머리가 한 그림이라 걸을 때 좌우로 0.3px 안이고 발을 디딜 때
+  1px 내려앉는다.
 - 시트가 안 불리거나 걷는 프레임이 하나라도 모자란 사람은 격자 그림(`art/npcs.ts` 의 `villager-<who>-<down|up|side>-<idle|0|1>`,
   두 걸음 200ms) 전부로 돈다(`villagerWalk`: 시트 프레임과 격자를 섞으면 돌 때마다 크기·그림체가 바뀐다). 확인은 아래 주인공과
   같은 하네스 방법으로 그 시트의 `.png` 를 막는다. 겹침을 재는 몸 상자(`Villagers.ts` 의 `BODY_H`)는 시트의 흐린
-  가장자리(y −32..+30)까지 넣어 58 → 64 다(TRAVELER 구역에서 이름표 곁 두 칸이 빠져 갈 수 있는 칸이 64 → 62). 이름표 `LABEL_DY`
+  가장자리(y −31..+29)까지 넣어 58 → 64 다(TRAVELER 구역에서 이름표 곁 두 칸이 빠져 갈 수 있는 칸이 64 → 62). 이름표 `LABEL_DY`
   48 은 그대로다(이름표 아래 끝 −35, 그림 꼭대기 −32). 새 마을 사람의 걷기 시트는 패커 `SHEETS` 한 줄과 `villagerSheets.ts` 의
   `URLS` 한 줄(키는 `VillagerKey`)이다.
 - 서 있는 NPC(`src/npcSheets.ts`, TownScene `addNpc`, 필드의 `ui/Peddler.ts`): 마을의 ELDER·SHOP·GUARD·HUNTER·GAMBLER·ARENA·
@@ -1197,9 +1190,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     FARMER 19·FISHER 32·TRAVELER 50)을 본다. 필드 러너는 PEDDLER 의 제자리만 벽으로 본다(걸어 나온 동안 겹칠 수 있다).
 - 마을 사람·서 있는 NPC 시트의 외곽 링 소실("외곽 링 소실" 절의 정의, 그려지는 마을 타일 색 위, 밤은 그림·바닥 모두
   `NightOverlay` 의 곱, 램프·발밑 그림자 제외): 서는 자리는 낮 3% 이하, 밤은 가을 ARENA 21%(2px 1.5%)·봄 GUARD 11% 말고 8% 이하,
-  겨울 0.1% 이하이고, 마을 사람 셋은 걷는 칸에서 3.5% 이하다. 마을의 가장 나쁜 바닥은 낮 18%(길 바퀴자국 `0x5e4c33`)·밤 33%(가을
-  덤불 `0x42542a`, 둘 다 ARENA)·겨울 3% 이하다. 길 무늬 `0x40331f` 는 어느 타일에도 없다. FISHER 의 외곽선은 검정이 아니라 짙은
-  황토·갈색으로 왔다. 수치는 패커의 각 항목 위 주석, 재는 법은 `travelerWalk` 위 주석이다.
+  겨울 0.1% 이하이고, 마을 사람 셋은 가장 나쁜 바닥인 길 바퀴자국에서 낮 1.6%·밤 4% 이하다. 마을의 가장 나쁜 바닥은 낮 18%(길 바퀴자국 `0x5e4c33`)·밤 33%(가을
+  덤불 `0x42542a`, 둘 다 ARENA)·겨울 3% 이하다. 길 무늬 `0x40331f` 는 어느 타일에도 없다. 수치는 패커의 각 항목 위 주석, 재는 법은 `travelerWalk` 위 주석이다.
 - 필드 상인 자리(`levels.ts` 의 `*_PEDDLER_POS`, 네 필드가 그리는 바닥, 12시·23시의 `NightOverlay` 곱, 램프 제외)에서 PEDDLER
   의 링 소실은 동굴 낮 54%·밤 84%(2px 28·51), 화산 15·56%(2px 4.7·29), 숲 3.8·37%, 설원 0 이다. NPC 시트는 외곽선이 맵
   크기에서 1텍셀(PEDDLER 시트 7 px, GUARD·ELDER 도)이라 줄이기가 안쪽 색과 섞는데, 동굴 몬스터는 2~4텍셀로 그려 거의 검게

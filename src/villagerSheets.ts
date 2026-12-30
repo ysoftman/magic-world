@@ -13,9 +13,8 @@ import { frameOf, put, sourceKey } from "./sheets";
 // the packer cut it: nothing is redrawn on a grid or cut to a palette.
 //
 // - A side is its own row where the packing has it, or else the other side
-//   mirrored (the sprite flipped, as the grids' side was): a sheet whose two
-//   side rows came drawn unlike each other (at another height, in profile)
-//   packs the one that stands as its front and back do (pack-sheets.py).
+//   mirrored (the sprite flipped, as the grids' side was). Each sheet has one
+//   side: a villager's its right, a keeper's its left (npcSheets.ts).
 // - Its feet stand where the grids' did, VILLAGER_FEET under the sprite's
 //   middle (its shadow there, Villagers.ts): the sprite's origin is set off
 //   the packed cell's feet line (sheets.json `foot`), so a sheet that could
@@ -65,15 +64,26 @@ export const walkTexture = (sheet: string, frame: string): string => `${sheet}-$
 
 // the frames of a way on a sheet: its stand and its six steps
 const STEPS = [1, 2, 3, 4, 5, 6];
-// The sheets' walks at 12 pictures a second, two steps in half a second. A
-// villager strolls at 48px/s (a fifth of the hero's 240), so a step (three
-// pictures) carries it 12px. A side's stride sweeps the planted foot back
-// about as far on a map: its sole from the front in a stride to the back
-// three pictures on, the FISHER's 11.6 and 12.9px, the FARMER's 14.6 and
-// 12.4. At 10 a second a step is 14.4px and the FISHER's foot slides 2px
-// forward under it; at 8, 18px and 6. At 16, 9px, it slides 3px back, and a
-// picture's 62.5ms is no whole number of a 60Hz screen's frames (83ms is 5).
-const SHEET_FRAME_MS = 1000 / 12;
+/** The picture a walk is set out in, of `steps`: a foot lifted past the other, the nearest a walk comes to a stand (a stride's feet jumped apart from it). */
+export const FIRST_STEP = 2;
+/** A walk nearer its end than this (three 60Hz frames) keeps its picture: a new one flashed by before the stand. */
+export const LAST_STEP_MS = 50;
+// How long a picture of each one's walk shows, in 60Hz frames. A step is three
+// pictures, in which the ground goes back under the body by STROLL_SPEED and
+// the planted foot by its sheet's stride, so the longer the stride the slower
+// the feet. How far a side's planted foot goes back on a map, down on its heel
+// to off its toe, for the two steps, and what of it the body leaves at 7, 8
+// and 9 frames (16.8, 19.2 and 21.6px a step):
+//              back        7           8            9
+//   FARMER     24.0 22.5   7.2  5.7    4.8  3.3     2.4  0.9
+//   FISHER     18.0 16.5   1.2 -0.3   -1.2 -2.7    -3.6 -5.1
+//   TRAVELER   21.5 20.5   4.7  3.7    2.3  1.3    -0.1 -1.1
+// The 9 that leave the least of the FARMER's and the TRAVELER's slide a picture
+// as far as 8 do (4.2 for 4.6px at the most, and 6.2 for 5.6), as a stride's
+// three pictures never go back alike, and show 6.7 pictures a second for 7.5.
+const WALK_FRAMES: Readonly<Record<VillagerKey, number>> = { farmer: 8, fisher: 7, traveler: 8 };
+/** The ms of `frames` of a 60Hz screen. */
+export const framesMs = (frames: number): number => (frames * 1000) / 60;
 // the grids' two steps, a picture each 200ms (one step a picture)
 const GRID_FRAME_MS = 200;
 
@@ -81,9 +91,16 @@ const GRID_FRAME_MS = 200;
  * A sheet's walks from the names of its packed frames, or null where a way
  * it walks (down, up and a side: a stand and six steps each) lacks one. A
  * side its own row where all seven of it are packed, or else the other side
- * flipped. Its origin from its cell's height and the rows under its feet line.
+ * flipped. Its origin from its cell's height and the rows under its feet line;
+ * a picture of it shows for `frameMs`.
  */
-export function sheetWalk(sheet: string, frames: readonly string[], cell: readonly number[], foot: number): VillagerWalk | null {
+export function sheetWalk(
+  sheet: string,
+  frames: readonly string[],
+  cell: readonly number[],
+  foot: number,
+  frameMs: number,
+): VillagerWalk | null {
   const has = (way: string): boolean => [0, ...STEPS].every((i) => frames.includes(`${way}${i}`));
   if (!(has("down") && has("up") && (has("right") || has("left")))) return null;
   const way = (row: string, flip = false): WayFrames => ({
@@ -95,7 +112,7 @@ export function sheetWalk(sheet: string, frames: readonly string[], cell: readon
   const right = has("right") ? way("right") : way("left", true);
   return {
     ways: { down: way("down"), up: way("up"), right, left: has("left") ? way("left") : { ...right, flip: true } },
-    frameMs: SHEET_FRAME_MS,
+    frameMs,
     // the feet line (`foot` rows over the cell's bottom) VILLAGER_FEET under the sprite's y
     originY: (height - foot - VILLAGER_FEET) / height,
   };
@@ -119,10 +136,10 @@ export function preloadVillagerSheets(scene: Phaser.Scene): void {
   for (const [who, url] of Object.entries(URLS)) scene.load.image(sourceKey(walkSheet(who as VillagerKey)), url);
 }
 
-/** A walk sheet's walks, a texture of every frame they show put for them; null, and none put, where it did not load or lacks one. */
-export function bakeWalkSheet(scene: Phaser.Scene, sheet: string): VillagerWalk | null {
+/** A walk sheet's walks, a picture `frameMs` long, a texture of every frame they show put for them; null, and none put, where it did not load or lacks one. */
+export function bakeWalkSheet(scene: Phaser.Scene, sheet: string, frameMs: number): VillagerWalk | null {
   const meta = PACKED[sheet];
-  const walk = meta && sheetWalk(sheet, meta.frames, meta.cell, meta.foot);
+  const walk = meta && sheetWalk(sheet, meta.frames, meta.cell, meta.foot, frameMs);
   if (!walk) return null;
   // the frames its walks show, its own left row's too where packed; and
   // not one put unless every one is there
@@ -137,7 +154,7 @@ export function bakeWalkSheet(scene: Phaser.Scene, sheet: string): VillagerWalk 
 /** The walks of each villager whose sheet loaded with all their frames (BootScene, after the grids). */
 export function bakeVillagerSheets(scene: Phaser.Scene): void {
   for (const who of Object.keys(URLS) as VillagerKey[]) {
-    const walk = bakeWalkSheet(scene, walkSheet(who));
+    const walk = bakeWalkSheet(scene, walkSheet(who), framesMs(WALK_FRAMES[who]));
     if (walk) baked.set(who, walk);
   }
 }

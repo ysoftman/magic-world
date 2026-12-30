@@ -87,6 +87,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import cv2
 import numpy as np
@@ -149,10 +150,24 @@ def packer() -> ModuleType:
     return script("pack-sheets")
 
 
+def sheet_of(pack: ModuleType, key: str) -> dict[str, Any]:
+    """A sheet's entry in the packer's table; a villager's or an NPC's with the
+    sheet it was first handed over on, which its design is of: the game packs one
+    put together from the walks and stands drawn after it."""
+    spec: dict[str, Any] = pack.SHEETS[key]
+    who = key.removesuffix("Walk").removesuffix("Npc")
+    if who in WALKERS:
+        return {**spec, "file": f"{who}-walk.png", "names": pack.WALK}
+    if who in NPCS:
+        names = ["idle", "idle2", "blink", "talk"]
+        return {**spec, "file": f"npc-{who}.png", "cols": 4, "names": names}
+    return spec
+
+
 def opened(pack: ModuleType, key: str) -> np.ndarray:
     """A sheet as the packer reads it, RGBA 0..1 with its background (and what
     is left of it: BLOB) clear."""
-    spec = pack.SHEETS[key]
+    spec = sheet_of(pack, key)
     rgba = pack.load(
         pack.SRC / spec["file"],
         spec.get("despill", 0),
@@ -169,7 +184,7 @@ def figures(
     pack: ModuleType, key: str, frames: list[str], stuck: tuple[int, int] | None
 ) -> list[np.ndarray]:
     """Those frames of a sheet, each cut to its figure (`alone`)."""
-    spec = pack.SHEETS[key]
+    spec = sheet_of(pack, key)
     names: list[str] = spec["names"]
     rgba = opened(pack, key)
     masks = pack.frames_of(rgba, len(names), spec["cols"])
@@ -195,11 +210,9 @@ def shown(cuts: list[np.ndarray], colour: str) -> np.ndarray:
 
 def villager_design(pack: ModuleType, who: str) -> np.ndarray:
     """A villager standing, from the front, from behind and from its right side:
-    the row the game packs, mirrored where that is the left one, as the game
-    does."""
+    the FARMER's from the left one mirrored, as its right one came squat."""
     key = f"{who}Walk"
-    packed: list[str] = pack.SHEETS[key]["only"]
-    side = "right0" if "right0" in packed else "left0"
+    side = "left0" if who == "farmer" else "right0"
     front, back, aside = figures(pack, key, ["down0", "up0", side], None)
     if side == "left0":
         aside = aside[:, ::-1]
@@ -234,7 +247,7 @@ def npc_design(pack: ModuleType, who: str) -> np.ndarray:
     card's background. The canvas is the walk sheet's: a generator takes an
     attached picture's proportions for its own."""
     key = f"{who}Npc"
-    spec = pack.SHEETS[key]
+    spec = sheet_of(pack, key)
     names: list[str] = spec["names"]
     rgba = opened(pack, key)
     for x, y, wide, high in SLIVERS.get(who, []):

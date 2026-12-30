@@ -4,7 +4,16 @@ import { type MonsterZone, TILE } from "../levels";
 import { addGroundShadow, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { LABEL_MARGIN, overTag, type Rect, standsClear } from "../strollGround";
-import { STROLL_SPEED, VILLAGER_FEET, type VillagerKey, type VillagerWalk, type VillagerWay, villagerWalk } from "../villagerSheets";
+import {
+  FIRST_STEP,
+  LAST_STEP_MS,
+  STROLL_SPEED,
+  VILLAGER_FEET,
+  type VillagerKey,
+  type VillagerWalk,
+  type VillagerWay,
+  villagerWalk,
+} from "../villagerSheets";
 
 // A villager's pictures, how fast they step and the stroll's speed
 // (STROLL_SPEED) are its walk's (villagerSheets.ts): a sheet's six steps
@@ -276,7 +285,7 @@ export class Villagers {
         path: [],
         wait: WAIT_MIN + Math.random() * (WAIT_MAX - WAIT_MIN),
         frameTime: 0,
-        frame: 0,
+        frame: FIRST_STEP,
         dir: "down",
         left: false,
         talking: false,
@@ -312,7 +321,7 @@ export class Villagers {
     w.talking = true;
     const face = facing(heroX - w.sprite.x, (this.hero?.y ?? w.sprite.y) - w.sprite.y);
     if (face) Object.assign(w, face);
-    this.show(w, "idle");
+    this.stand(w);
     const open = w.def.hints.map((h, i) => ({ h, i })).filter(({ h }) => !h.when || h.when(GameState.quest));
     // never the same hint twice in a row while there's another to give
     const pool = open.length > 1 ? open.filter(({ i }) => i !== w.lastHint) : open;
@@ -360,7 +369,7 @@ export class Villagers {
         this.goIn(w);
         return;
       }
-      this.show(w, "idle");
+      this.stand(w);
       w.wait -= delta;
       if (w.wait > 0) return;
       w.wait = WAIT_MIN + Math.random() * (WAIT_MAX - WAIT_MIN);
@@ -384,8 +393,17 @@ export class Villagers {
     if (face) Object.assign(w, face);
     w.frameTime += delta;
     const steps = w.walk.ways[wayOf(w)].steps.length;
-    for (; w.frameTime >= w.walk.frameMs; w.frameTime -= w.walk.frameMs) w.frame = (w.frame + 1) % steps;
+    // about to stand: the picture it is in to the end
+    const ending = w.path.length === 0 || (w.path.length === 1 && dist - move < (STROLL_SPEED * LAST_STEP_MS) / 1000);
+    for (; !ending && w.frameTime >= w.walk.frameMs; w.frameTime -= w.walk.frameMs) w.frame = (w.frame + 1) % steps;
     this.show(w, w.frame);
+  }
+
+  // standing, its next walk to set out from the first picture anew
+  private stand(w: Walker): void {
+    w.frame = FIRST_STEP;
+    w.frameTime = 0;
+    this.show(w, "idle");
   }
 
   // the picture for the way it faces: a step of its walk, or standing
@@ -408,7 +426,7 @@ export class Villagers {
 
   private goIn(w: Walker): void {
     w.fading = true;
-    this.show(w, "idle");
+    this.stand(w);
     this.scene.tweens.add({
       targets: [w.sprite, w.shadow],
       alpha: 0,
@@ -428,7 +446,7 @@ export class Villagers {
     w.path = [];
     w.wait = 0;
     w.dir = "down";
-    this.show(w, "idle");
+    this.stand(w);
     w.sprite
       .setPosition(w.def.home.tx * TILE + TILE / 2, w.def.home.ty * TILE + TILE / 2)
       .setAlpha(0)
