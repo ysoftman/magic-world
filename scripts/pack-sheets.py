@@ -1615,6 +1615,27 @@ BATTLES: dict[str, dict] = {
 # stand with its eyes shut, is as tall at as the first's idle. A frame that came
 # wrong is left out by `only`, and the game goes on without it (cellsOf).
 MOTIONS: dict[str, dict] = {}
+# The poses of a monster's battle sheet that a later one has better, packed in
+# their places in it: by its key and the later sheet ("<name>" and this), that
+# sheet's `cells` in reading order, "-" one that is not taken. The rest of a
+# line is as BATTLES' are; its `scale` is the CELL_STEP/n nearest to what the
+# cuts read that sheet at (battle_cuts/<key>.py SHEETS). The cuts are made of
+# these poses (battle-cuts.py poses_of): run it after. A monster's icon stays
+# its first `idle`.
+#
+# The CURSED GOBLIN's `charge`: its first had two fists on the club over the
+# head and a third by the hip. 102px tall at rest at this ratio as there, and
+# 122 with the club up (125). `key_hue`: the sheet's green was left between
+# the fist and the brow, 2 texels of it.
+REDRAWN: dict[str, dict[str, dict]] = {
+    "cursedGoblin": {
+        "-motion-1": {
+            "cells": "- - - - - - charge - - - - -",
+            "scale": (20, 39),
+            "key_hue": 0.1,
+        }
+    },
+}
 # A row's frames share a ground line, so a hop's height is the sheet's, and
 # are centred on their body's box; one whose arms, club or cape swing that box
 # is steadier on its head coming and going (WALK): those frames in `head`.
@@ -1930,6 +1951,24 @@ def new_sheets(monster: str) -> dict[str, dict]:
     return out
 
 
+def redrawn(battle: dict, stem: str, later: dict[str, dict]) -> dict:
+    """`battle` with the poses of a line of REDRAWN in place of its own."""
+    more = [
+        {
+            "file": f"{stem}{tail}.png",
+            "cols": 4,
+            "names": line["cells"].split(),
+            "only": [name for name in line["cells"].split() if name != "-"],
+            "despill": True,
+            **line,
+        }
+        for tail, line in later.items()
+    ]
+    taken = {name for sheet in more for name in sheet["only"]}
+    kept = [n for n in battle.get("only", battle["names"]) if n not in taken]
+    return {**battle, "only": kept, "more": [*battle.get("more", []), *more]}
+
+
 def on_feet(spec: dict, feet: int) -> dict:
     """`spec` with its feet line about `feet` px under the cell's middle, that and half a cell whole sheet px at its ratio."""
     num = spec.get("scale", (1, 1))[0]
@@ -1991,6 +2030,9 @@ def keeper_walk(who: str) -> dict:
 PACKED = dict(SHEETS)
 for _monster in {**BATTLES, **MAPS}:
     PACKED.update(new_sheets(_monster))
+for _monster, _later in REDRAWN.items():
+    _stem = SHEETS[_monster]["file"].removesuffix(".png")
+    PACKED[_monster] = redrawn(PACKED[_monster], _stem, _later)
 for _who in WALKS:
     PACKED[f"{_who}Npc"] = keeper_stand(_who)
     PACKED[f"{_who}Walk"] = keeper_walk(_who)
@@ -2335,6 +2377,9 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         if "scale" not in more:
             sys.exit(nearest_ratios(f"{key}, {more['file']}", more, spec))
         placed += cut_out(more, (num, den), max(p["row"] for p in placed) + 1)
+    # a pose drawn again in its old place, the frames of a second sheet last
+    order = {name: i for i, name in enumerate(spec["names"])}
+    placed.sort(key=lambda p: order.get(p["name"], len(order)))
 
     step = spec.get("step", CELL_STEP)
     half = (

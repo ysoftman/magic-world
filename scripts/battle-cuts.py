@@ -169,8 +169,20 @@ def poses_of(key: str, pack: dict) -> tuple[dict[str, Pic], tuple[int, int]]:
     """The sheet's poses on the canvas (rig.py), and its ratio."""
     spec = pack["PACKED"][key]
     ratio = spec["scale"] if "scale" in spec else (pack["NUM"], pack["DEN"])
+    frames = pack["cut_out"](spec, ratio)
+    for more in spec.get("more", []):
+        frames += pack["cut_out"](more, ratio)
     out = {}
-    for p in pack["cut_out"](spec, ratio):
+    for p in frames:
+        if p["k"] != 1:
+            # of a later sheet, at another ratio: brought to the first's size
+            pic, k = p["rgba"].copy(), p["k"]
+            pic[..., 3] *= p["mask"]
+            x = FEET[0] - (p["ax"] - 0.5) * k - 0.5
+            y = FEET[1] - (p["ground"] - 0.5) * k - 0.5
+            at = np.array([[k, 0, x], [0, k, y]], np.float32)
+            out[p["name"]] = drawn.laid(pic, at)
+            continue
         ys, xs = np.where(p["mask"])
         x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
         part = p["rgba"][y0:y1, x0:x1].copy()
