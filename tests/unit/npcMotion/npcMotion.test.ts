@@ -19,6 +19,7 @@ import {
   TALK_ROW,
   TALK_TAIL_MS,
   talkFrame,
+  talkOn,
 } from "../../../src/npcMotion";
 import {
   BLINK_CLEAR_MS,
@@ -59,9 +60,6 @@ describe("the rows of a sheet", () => {
     const full = sheetLook("elder", FULL, [56, 64], 4);
     expect(Object.keys(full?.frames ?? {}).sort()).toEqual([...rowFrames(ALL)].sort());
     expect(full?.frames.talkShut).toBe("elderNpc-talkShut");
-    // a blink drawn on both ends of the breath: either half, for the BLACKSMITH too
-    expect(sheetLook("blacksmith", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBe("idle2");
-    expect(sheetLook("blacksmith", FULL, [56, 64], 4)?.blinkOn).toBeNull();
   });
 });
 
@@ -113,7 +111,7 @@ describe("a blink through its lids", () => {
     for (let i = 0; i < 8; i++) {
       const { periodMs, phaseMs } = breathOf(i);
       for (let due = 0; due < 12000; due += 41) {
-        const at = blinkAt(due, periodMs, phaseMs, null, 0.7, ALL);
+        const at = blinkAt(due, periodMs, phaseMs, 0.7, ALL);
         expect(at).toBeGreaterThanOrEqual(due);
         const pose = breathFrame(at, periodMs, phaseMs, ALL);
         expect(["idle", "idle2"]).toContain(pose);
@@ -126,10 +124,10 @@ describe("a blink through its lids", () => {
 
 describe("a talk", () => {
   // the pictures of a page that types for `ms`, a 60Hz frame at a time
-  const page = (ms: number, blinking = false): string[] => {
+  const page = (ms: number, blink: [number, number] | null = null): string[] => {
     const seen: string[] = [];
     const end = ms + TALK_TAIL_MS;
-    for (let t = 0; t < end; t += 16) seen.push(talkFrame(t, t < ms ? TALK_TAIL_MS : end - t, blinking));
+    for (let t = 0; t < end; t += 16) seen.push(talkFrame(t, t < ms ? TALK_TAIL_MS : end - t, blink));
     return seen;
   };
   const changes = (seen: string[]): string[] => seen.filter((f, i) => f !== seen[i - 1]);
@@ -159,13 +157,36 @@ describe("a talk", () => {
     for (let i = 1; i < seen.length; i++) if (hand(seen[i]) !== hand(seen[i - 1])) expect(seen[i - 1]).toMatch(/Shut$/);
     // typed out at every point of the words, no change of hand in the tail
     for (let ms = 150; ms < 3000; ms += 50) {
-      const tail = Array.from({ length: 12 }, (_, i) => talkFrame(ms + i * 20, TALK_TAIL_MS - i * 20 - 1, false));
-      expect(new Set(tail).size).toBe(1);
+      const tail = Array.from({ length: 12 }, (_, i) => talkFrame(ms + i * 20, TALK_TAIL_MS - i * 20 - 1, null));
+      expect(new Set(tail.map(hand)).size).toBe(1);
+      expect(tail[11]).toMatch(/Shut$/);
     }
   });
 
   test("a blink under the first gesture alone", () => {
-    expect(new Set(page(5000, true))).toEqual(new Set(["talkUp", "talkBlink", "talk2", "talk2Shut"]));
+    expect(new Set(page(5000, [0, 6000]))).toEqual(new Set(["talkUp", "talkBlink", "talkShut", "talk2", "talk2Shut"]));
+  });
+
+  test("no picture of the mouth cut short, wherever a page ends, its next begins or a blink falls", () => {
+    // every picture `seen` has, but the first and the last, for how many 16ms frames
+    const least = (seen: string[]): number => {
+      const runs: number[] = [];
+      seen.forEach((f, i) => {
+        if (f === seen[i - 1]) runs[runs.length - 1]++;
+        else runs.push(1);
+      });
+      return Math.min(...runs.slice(1, -1));
+    };
+    for (let ms = 130; ms < 2600; ms += 30) {
+      for (const from of [ms - 90, ms - 40, ms + 60]) expect(least(page(ms, [from, from + BLINK_MS]))).toBeGreaterThanOrEqual(6);
+      // the next page `gap` after the last letter, on the same hand
+      for (const gap of [16, 64, 112, 200, 240, 300, 360]) {
+        const seen = page(ms).slice(0, Math.ceil((ms + gap) / 16));
+        const on = talkOn(ms + gap, TALK_TAIL_MS - gap);
+        for (let t = 0; t < 600; t += 16) seen.push(talkFrame(on + t, TALK_TAIL_MS, null));
+        expect(least(seen)).toBeGreaterThanOrEqual(6);
+      }
+    }
   });
 });
 
@@ -193,7 +214,7 @@ describe("an act", () => {
 
 describe("what a keeper on a full sheet shows", () => {
   const at = (o: Partial<Parameters<typeof npcFrameAt>[0]>) =>
-    npcFrameAt({ time: 1000, periodMs: 4000, phaseMs: 0, blinkOn: null, blinkUntil: 0, talkUntil: 0, still: false, rows: ALL, ...o });
+    npcFrameAt({ time: 1000, periodMs: 4000, phaseMs: 0, blinkUntil: 0, talkUntil: 0, still: false, rows: ALL, ...o });
 
   test("its talk over its act, that over its blink and its breath", () => {
     expect(at({ time: 1900 })).toBe("fall");
@@ -305,6 +326,16 @@ describe("a keeper's life", () => {
     // the act cut is not taken up again: its next is as far off as any
     run(ACT_GAP_MIN_MS - 3000);
     expect(shown.slice(cut)).not.toContain("act0");
+  });
+
+  test("rested on the breath in alone, out of its blinks and its act", () => {
+    const { life, sprite } = start(FULL);
+    const pictures = new Set<string>();
+    for (let t = 0; t < 60000; t += 16) {
+      run(16);
+      if (life.rested(sprite) && !life.acting(sprite)) pictures.add(shown[shown.length - 1]);
+    }
+    expect([...pictures]).toEqual(["idle"]);
   });
 
   test("walked, it has no act, and stands again in the breath in", () => {

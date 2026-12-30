@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import packed from "../../../src/assets/sheets/sheets.json";
+import { rowFrames } from "../../../src/npcMotion";
 import {
   BLINK_CLEAR_MS,
   BLINK_GAP_MAX_MS,
   BLINK_GAP_MIN_MS,
   BLINK_MS,
-  BLINK_ON,
   BREATH_MAX_MS,
   BREATH_MIN_MS,
   blinkAt,
@@ -20,9 +20,11 @@ import {
   npcIdOf,
   npcLook,
   npcSheet,
+  npcWalkSheet,
   PEDDLER_BREATH,
   sheetLook,
 } from "../../../src/npcSheets";
+import { sheetWalk } from "../../../src/villagerSheets";
 
 // the town's seven, in the town's order (their breaths' places), then the field's PEDDLER
 const TOWN: NpcId[] = ["elder", "shop", "guard", "hunter", "gambler", "arena", "blacksmith"];
@@ -130,7 +132,7 @@ describe("its breath", () => {
 
 describe("what a keeper shows", () => {
   const at = (o: Partial<Parameters<typeof npcFrameAt>[0]>) =>
-    npcFrameAt({ time: 1000, periodMs: 4000, phaseMs: 0, blinkOn: "idle2", blinkUntil: 0, talkUntil: 0, still: false, ...o });
+    npcFrameAt({ time: 1000, periodMs: 4000, phaseMs: 0, blinkUntil: 0, talkUntil: 0, still: false, ...o });
 
   test("its breath, a blink over it, its talk over both", () => {
     expect(at({ time: 1000 })).toBe("idle");
@@ -140,16 +142,10 @@ describe("what a keeper shows", () => {
     expect(at({ time: 3200, talkUntil: 3200 })).toBe("idle2");
   });
 
-  test("a blink only in the breath it was drawn on", () => {
-    expect(at({ time: 1000, blinkUntil: 1000 + BLINK_MS })).toBe("idle");
-    expect(at({ time: 1000, blinkOn: "idle", blinkUntil: 1000 + BLINK_MS })).toBe("blink");
-    expect(at({ time: 3000, blinkOn: "idle", blinkUntil: 3000 + BLINK_MS })).toBe("idle2");
-    // a blink run past its half's end is cut there
+  test("a blink in either half of its breath, cut at the half's end", () => {
+    expect(at({ time: 1000, blinkUntil: 1000 + BLINK_MS })).toBe("blink");
     expect(at({ time: 3990, blinkUntil: 4050 })).toBe("blink");
-    expect(at({ time: 4010, blinkUntil: 4050 })).toBe("idle");
-    // either breath
-    expect(at({ time: 1000, blinkOn: null, blinkUntil: 1000 + BLINK_MS })).toBe("blink");
-    expect(at({ time: 3000, blinkOn: null, blinkUntil: 3000 + BLINK_MS })).toBe("blink");
+    expect(at({ time: 4050, blinkUntil: 4050 })).toBe("idle");
   });
 
   test("still under reduced motion but for its talk", () => {
@@ -173,81 +169,56 @@ describe("where a blink falls", () => {
   const last = 2000 - BLINK_CLEAR_MS - BLINK_MS;
 
   test("when due, if it falls clear of its breath's turns", () => {
-    expect(blinkAt(500, 4000, 0, "idle", 0.5)).toBe(500);
-    expect(blinkAt(BLINK_CLEAR_MS, 4000, 0, "idle", 0.5)).toBe(BLINK_CLEAR_MS);
-    expect(blinkAt(last, 4000, 0, "idle", 0.5)).toBe(last);
-    expect(blinkAt(2500, 4000, 0, "idle2", 0.5)).toBe(2500);
+    for (const due of [500, BLINK_CLEAR_MS, last, 2500]) expect(blinkAt(due, 4000, 0, 0.5)).toBe(due);
   });
 
-  test("else that far along where it may in the next half of its own", () => {
-    expect(blinkAt(2500, 4000, 0, "idle", 0)).toBe(4000 + BLINK_CLEAR_MS);
-    expect(blinkAt(2500, 4000, 0, "idle", 1)).toBe(4000 + last);
-    expect(blinkAt(500, 4000, 0, "idle2", 0)).toBe(2000 + BLINK_CLEAR_MS);
-    // too near its own half's end: the next one; too near its start: on in it
-    expect(blinkAt(last + 1, 4000, 0, "idle", 0)).toBe(4000 + BLINK_CLEAR_MS);
-    expect(blinkAt(2050, 4000, 0, "idle2", 0)).toBe(2000 + BLINK_CLEAR_MS);
-    expect(blinkAt(2050, 4000, 0, "idle2", 1)).toBe(2000 + last);
-  });
-
-  test("in either half, clear of its turns, where its breath is either", () => {
-    expect(blinkAt(500, 4000, 0, null, 0.5)).toBe(500);
-    expect(blinkAt(2500, 4000, 0, null, 0.5)).toBe(2500);
-    expect(blinkAt(last + 1, 4000, 0, null, 0)).toBe(2000 + BLINK_CLEAR_MS);
-    expect(blinkAt(2050, 4000, 0, null, 0)).toBe(2000 + BLINK_CLEAR_MS);
-    expect(blinkAt(3990, 4000, 0, null, 1)).toBe(4000 + last);
+  test("else that far along where it may in the next half, or on in its own", () => {
+    expect(blinkAt(last + 1, 4000, 0, 0)).toBe(2000 + BLINK_CLEAR_MS);
+    expect(blinkAt(2050, 4000, 0, 0)).toBe(2000 + BLINK_CLEAR_MS);
+    expect(blinkAt(2050, 4000, 0, 1)).toBe(2000 + last);
+    expect(blinkAt(3990, 4000, 0, 1)).toBe(4000 + last);
   });
 
   test("never sooner than due, never near a turn of the breath", () => {
     for (const i of [...TOWN.keys(), PEDDLER_BREATH]) {
       const { periodMs, phaseMs } = breathOf(i);
-      for (const on of ["idle", "idle2", null] as const) {
-        for (let due = 0; due < 20000; due += 37) {
-          for (const roll of [0, 0.3, 0.999]) {
-            const at = blinkAt(due, periodMs, phaseMs, on, roll);
-            expect(at).toBeGreaterThanOrEqual(due);
-            expect(at - due).toBeLessThan(on ? periodMs : periodMs / 2);
-            // one breath from a beat before it to a beat after, its own where it has one
-            const breath = breathFrame(at, periodMs, phaseMs);
-            if (on) expect(breath).toBe(on);
-            expect(breathFrame(at - BLINK_CLEAR_MS, periodMs, phaseMs)).toBe(breath);
-            expect(breathFrame(at + BLINK_MS + BLINK_CLEAR_MS - 1, periodMs, phaseMs)).toBe(breath);
-          }
+      for (let due = 0; due < 20000; due += 37) {
+        for (const roll of [0, 0.3, 0.999]) {
+          const at = blinkAt(due, periodMs, phaseMs, roll);
+          expect(at).toBeGreaterThanOrEqual(due);
+          expect(at - due).toBeLessThan(periodMs / 2);
+          // one breath from a beat before it to a beat after
+          const breath = breathFrame(at, periodMs, phaseMs);
+          expect(breathFrame(at - BLINK_CLEAR_MS, periodMs, phaseMs)).toBe(breath);
+          expect(breathFrame(at + BLINK_MS + BLINK_CLEAR_MS - 1, periodMs, phaseMs)).toBe(breath);
         }
       }
     }
   });
 });
 
-describe("the breath a keeper blinks in", () => {
-  test("the BLACKSMITH's and the PEDDLER's breath out alone, the rest either", () => {
-    expect(BLINK_ON).toEqual({
-      elder: null,
-      shop: null,
-      guard: null,
-      hunter: null,
-      gambler: null,
-      arena: null,
-      blacksmith: "idle2",
-      peddler: "idle2",
-    });
-    expect(sheetLook("blacksmith", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBe("idle2");
-    expect(sheetLook("peddler", NPC_FRAMES, [48, 72], 8)?.blinkOn).toBe("idle2");
-    expect(sheetLook("elder", NPC_FRAMES, [56, 64], 4)?.blinkOn).toBeNull();
-  });
-});
-
 describe("the packed sheets", () => {
-  const sheets = IDS.map(npcSheet).filter((sheet) => sheet in PACKED);
-
-  test("every packed one has its four frames, its feet on the grids' line", () => {
-    expect(sheets).toContain("elderNpc");
-    expect(sheets).toContain("peddlerNpc");
-    for (const sheet of sheets) {
-      const { cell, foot, frames } = PACKED[sheet];
-      const id = IDS[IDS.map(npcSheet).indexOf(sheet)];
+  test("every keeper's stands whole, its feet on the grids' line", () => {
+    for (const id of IDS) {
+      const { cell, foot, frames } = PACKED[npcSheet(id)];
       const look = sheetLook(id, frames, cell, foot);
-      expect(look).not.toBeNull();
-      if (look) expect(feetUnder(look, cell, foot)).toBeCloseTo(NPC_FEET, 9);
+      if (!look) throw new Error(`${id} has no look`);
+      expect({ id, rows: look.rows }).toEqual({ id, rows: { breath: true, talk: true, act: true } });
+      // nothing packed that is never shown
+      expect([...frames].sort()).toEqual([...rowFrames(look.rows)].sort());
+      expect(feetUnder(look, cell, foot)).toBeCloseTo(NPC_FEET, 9);
+    }
+  });
+
+  test("and walks all four ways on that line, its left as drawn and its right mirrored", () => {
+    for (const id of IDS) {
+      const sheet = npcWalkSheet(id);
+      const { cell, foot, frames } = PACKED[sheet];
+      const walk = sheetWalk(sheet, frames, cell, foot, 133);
+      if (!walk) throw new Error(`${id} has no walk`);
+      expect([walk.ways.left.flip, walk.ways.right.flip]).toEqual([false, true]);
+      expect(walk.ways.right.steps).toEqual(walk.ways.left.steps);
+      expect(cell[1] - foot - walk.originY * cell[1]).toBeCloseTo(NPC_FEET, 9);
     }
   });
 });

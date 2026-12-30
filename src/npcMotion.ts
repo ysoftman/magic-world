@@ -1,12 +1,11 @@
 import type { NpcId } from "./npcSheets";
 
-// How a keeper moves in the frames of a full sheet (docs/sprite-prompts
-// cards/npcs.js, 7x4), row by row: its breath in four pictures with a blink on
-// either end of it, its mouth opened and shut under a hand held up, and an act
-// of its own now and then. Rules alone, no Phaser: npcSheets.ts NpcLife plays
-// them. A sheet that lacks a row's frames does without that row, so the first
-// sheets' four (idle, idle2, blink, talk) stand, blink and talk as they did.
-// The sheet's fourth row, its side and its back, nothing shows yet.
+// How a keeper moves in the frames of its sheet (scripts/npc-stand-sheets.py,
+// 7x4), row by row: its breath in four pictures with a blink on either end of
+// it, its mouth opened and shut under a hand held up, and an act of its own now
+// and then. Rules alone, no Phaser: npcSheets.ts NpcLife plays them. A sheet
+// that lacks a row's frames does without that row. The sheet's fourth row, its
+// side and its back, nothing shows yet.
 
 /** The first row, by its columns: a breath in, going out, out and coming in, then its blink: the lids half down and shut on the breath in, and shut on the breath out. */
 export const BREATH_ROW = ["idle", "fall", "idle2", "rise", "blinkHalf", "blink", "blink2"] as const;
@@ -86,21 +85,36 @@ const FIRST: readonly MotionFrame[] = [
 const SECOND: readonly MotionFrame[] = ["talk2", "talk2Shut", "talk2", "talk2", "talk2Shut", "talk2", "talk2Shut", "talk2", "talk2Shut"];
 const WORDS = [...FIRST, ...SECOND];
 
+// the picture of the mouth `into` ms into a talk, counted from the first word
+const wordAt = (into: number): number => Math.floor(Math.max(0, into - HAND_MS) / MOUTH_MS);
+// and at its last letter: `left` is TALK_TAIL_MS while a page types
+const lastWord = (into: number, left: number): number => wordAt(into - Math.max(0, TALK_TAIL_MS - left));
+
 /**
  * The picture of a talk `into` ms in that ends in `left` (TALK_TAIL_MS at the
  * least while its page types): the hand up, the mouth going, then shut under
- * the hand it stopped at, and the hand down. `blinking` shuts the eyes where
- * the mouth is shut, under the first gesture alone, the one drawn so.
+ * the hand it stopped at, and the hand down. `blink` is when its eyes shut and
+ * open, in the same ms: they do where the mouth is shut, under the first
+ * gesture alone, the one drawn so. The mouth keeps each picture its whole time,
+ * the last letter's and a blink's too: cut anywhere, one flashed by.
  */
-export function talkFrame(into: number, left: number, blinking: boolean): MotionFrame {
+export function talkFrame(into: number, left: number, blink: readonly [from: number, until: number] | null): MotionFrame {
   if (into < HAND_MS || left <= HAND_MS) return "talkUp";
-  // by the last letter's time once it has typed, so the gesture stays
-  const typed = Math.max(0, into - HAND_MS - Math.max(0, TALK_TAIL_MS - left));
-  const word = WORDS[Math.floor(typed / MOUTH_MS) % WORDS.length];
-  const shut = left < TALK_TAIL_MS;
-  if (SECOND.includes(word)) return shut ? "talk2Shut" : word;
-  if (blinking) return "talkBlink";
-  return shut ? "talkShut" : word;
+  const last = lastWord(into, left);
+  const word = WORDS[last % WORDS.length];
+  const second = SECOND.includes(word);
+  if (wordAt(into) > last) return second ? "talk2Shut" : "talkShut";
+  const start = HAND_MS + last * MOUTH_MS;
+  return !second && blink && blink[0] <= start && start < blink[1] ? "talkBlink" : word;
+}
+
+/** How far into a talk its next page takes it up, `into` ms in and `left` of its tail: on from the next word the mouth is shut in, as it is now, or with the hand up anew where it was on its way down. */
+export function talkOn(into: number, left: number): number {
+  if (left <= HAND_MS) return 0;
+  let word = lastWord(into, left);
+  if (wordAt(into) === word) return into;
+  while (!WORDS[word % WORDS.length].endsWith("Shut")) word++;
+  return HAND_MS + word * MOUTH_MS + ((into - HAND_MS) % MOUTH_MS);
 }
 
 // Each one's act (the cards' `act`): its columns in the order they play, and
@@ -138,13 +152,13 @@ const ACTS: Readonly<Record<NpcId, ReadonlyArray<readonly [column: number, ms: n
     [5, 140],
     [6, 130],
   ],
-  // draws his bowstring, lets it go at once, looks up
+  // tips his bow over, looks along it, and sets it upright again
   hunter: [
     [0, 160],
-    [1, 350],
-    [2, 700],
-    [3, 220],
-    [4, 450],
+    [1, 160],
+    [2, 180],
+    [3, 800],
+    [4, 500],
     [5, 160],
     [6, 150],
   ],

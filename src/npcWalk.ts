@@ -2,7 +2,7 @@ import type Phaser from "phaser";
 import { TILE } from "./levels";
 import { type NpcLife, type NpcWalk, reducedMotion, turnTo } from "./npcSheets";
 import type { Offset, Route } from "./strollGround";
-import type { VillagerWay } from "./villagerSheets";
+import { FIRST_STEP, LAST_STEP_MS, type VillagerWay } from "./villagerSheets";
 
 // The keepers' few steps (the town's seven, TownScene addNpc, and the
 // field's PEDDLER, ui/Peddler.ts): each stands at its place a while, walks a
@@ -49,6 +49,8 @@ interface Stroller {
   route: Offset[];
   at: number;
   going: -1 | 0 | 1;
+  /** whether it stands, on its way or not, in its life's pictures */
+  standing: boolean;
   wait: number;
   heeding: boolean;
   way: VillagerWay;
@@ -101,10 +103,11 @@ export class NpcStrolls {
       route: [{ dx: 0, dy: 0 }],
       at: 0,
       going: 0,
+      standing: true,
       wait: between(FIRST_MS),
       heeding: false,
       way: "left",
-      frame: 0,
+      frame: FIRST_STEP,
       frameMs: 0,
     });
   }
@@ -137,13 +140,13 @@ export class NpcStrolls {
         continue;
       }
       if (busy) {
-        this.life.walk(s.sprite, null);
+        this.stand(s);
         continue;
       }
       const reach = (p: { x: number; y: number }): number => Math.hypot(hero.x - p.x, hero.y - p.y);
       s.heeding = reach(s.sprite) <= s.heed + (s.heeding ? HEED_SLACK : 0);
       if (s.heeding) {
-        this.life.walk(s.sprite, null);
+        this.stand(s);
         turnTo(s.sprite, hero.x, true);
         s.wait = Math.max(s.wait, RESUME_MS);
         continue;
@@ -159,16 +162,18 @@ export class NpcStrolls {
       if ((s.at > 0 || s.going > 0) && reach(s.home) <= s.heed) this.turnBack(s);
       if (s.going === 0) {
         s.wait -= delta;
-        if (s.wait <= 0) this.setOut(s);
-      } else this.step(s, delta);
+        if (s.wait > 0) continue;
+      }
+      // off from its breath in alone, whose head the walk's is level with
+      if (s.standing && !this.life.rested(s.sprite)) continue;
+      if (s.going === 0) this.setOut(s);
+      if (s.going !== 0) this.step(s, delta);
     }
   }
 
   // off on a stroll from its place, or back to it from the far end
   private setOut(s: Stroller): void {
     s.wait = 0;
-    s.frame = 0;
-    s.frameMs = 0;
     if (s.at > 0) {
       s.going = -1;
       return;
@@ -196,23 +201,35 @@ export class NpcStrolls {
     const [dx, dy] = [to.x - sprite.x, to.y - sprite.y];
     const left = Math.hypot(dx, dy);
     const move = (walk.speed * delta) / 1000;
+    const end = s.going < 0 ? 0 : s.route.length - 1;
+    // about to stand: the picture it is in to the end
+    const ending = s.at + s.going === end && left - move < (walk.speed * LAST_STEP_MS) / 1000;
     if (left > 0) s.way = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
     if (left <= move) {
       this.place(s, to);
       s.at += s.going;
-      const end = s.going < 0 ? 0 : s.route.length - 1;
       if (s.at === end) {
         s.going = 0;
         s.wait = between(end === 0 ? HOME_MS : AWAY_MS);
-        this.life.walk(sprite, null);
+        this.stand(s);
         return;
       }
     } else this.place(s, { x: sprite.x + (dx / left) * move, y: sprite.y + (dy / left) * move });
     const way = walk.ways[s.way];
     if (!way) return;
+    s.standing = false;
     this.life.walk(sprite, { texture: way.steps[s.frame % way.steps.length], originY: walk.originY });
     sprite.setFlipX(way.flip);
-    for (s.frameMs += delta; s.frameMs >= walk.frameMs; s.frameMs -= walk.frameMs) s.frame = (s.frame + 1) % way.steps.length;
+    s.frameMs += delta;
+    for (; !ending && s.frameMs >= walk.frameMs; s.frameMs -= walk.frameMs) s.frame = (s.frame + 1) % way.steps.length;
+  }
+
+  // standing, its next steps to set out from the first picture anew
+  private stand(s: Stroller): void {
+    s.standing = true;
+    s.frame = FIRST_STEP;
+    s.frameMs = 0;
+    this.life.walk(s.sprite, null);
   }
 
   private point(s: Stroller, at: Offset): { x: number; y: number } {
@@ -232,7 +249,7 @@ export class NpcStrolls {
     s.at = 0;
     s.going = 0;
     s.wait = between(HOME_MS);
-    this.life.walk(s.sprite, null);
+    this.stand(s);
     this.place(s, s.home);
   }
 }

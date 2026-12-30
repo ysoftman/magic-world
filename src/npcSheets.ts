@@ -1,13 +1,21 @@
 import type Phaser from "phaser";
 import arenaNpcUrl from "./assets/sheets/arenaNpc.png";
+import arenaWalkUrl from "./assets/sheets/arenaWalk.png";
 import blacksmithNpcUrl from "./assets/sheets/blacksmithNpc.png";
+import blacksmithWalkUrl from "./assets/sheets/blacksmithWalk.png";
 import elderNpcUrl from "./assets/sheets/elderNpc.png";
+import elderWalkUrl from "./assets/sheets/elderWalk.png";
 import gamblerNpcUrl from "./assets/sheets/gamblerNpc.png";
+import gamblerWalkUrl from "./assets/sheets/gamblerWalk.png";
 import guardNpcUrl from "./assets/sheets/guardNpc.png";
+import guardWalkUrl from "./assets/sheets/guardWalk.png";
 import hunterNpcUrl from "./assets/sheets/hunterNpc.png";
+import hunterWalkUrl from "./assets/sheets/hunterWalk.png";
 import peddlerNpcUrl from "./assets/sheets/peddlerNpc.png";
+import peddlerWalkUrl from "./assets/sheets/peddlerWalk.png";
 import packed from "./assets/sheets/sheets.json";
 import shopNpcUrl from "./assets/sheets/shopNpc.png";
+import shopWalkUrl from "./assets/sheets/shopWalk.png";
 import {
   actFrame,
   actMs,
@@ -22,37 +30,32 @@ import {
   rowFrames,
   TALK_TAIL_MS,
   talkFrame,
+  talkOn,
 } from "./npcMotion";
-import { paintSteps, STAND_IN_FRAME_MS, STAND_IN_SPEED, STAND_INS } from "./npcSteps";
 import { frameOf, put, sourceKey } from "./sheets";
 import { bakeWalkSheet, framesMs, STROLL_SPEED, type VillagerWay, type WayFrames } from "./villagerSheets";
 
 // The town's fixed keepers (TownScene addNpc), and the PEDDLER who stands in
-// a field (ui/Peddler.ts), from the sheets they were handed over on:
-// "<id>Npc", a row of four, `idle` (a stand), `idle2` (its breath out),
-// `blink` and `talk` (the mouth open, the free hand raised). A frame a
-// texture, "<id>Npc-<frame>", as the packer cut it (scripts/pack-sheets.py):
-// nothing is redrawn on a grid or cut to a palette. A keeper with no sheet,
-// or one whose sheet did not load or lacks a frame, keeps its grid
-// (art/npcs.ts npc-<id>), still: all of its sheet or none.
+// a field (ui/Peddler.ts), from the sheets put together for them: "<id>Npc",
+// a stand that breathes and blinks, a talk and an act of its own (npcMotion.ts),
+// and "<id>Walk", its walks. A frame a texture, "<id>Npc-<frame>", as the
+// packer cut it (scripts/pack-sheets.py): nothing is redrawn on a grid or cut
+// to a palette. A keeper whose sheet did not load, or lacks one of NPC_FRAMES,
+// keeps its grid (art/npcs.ts npc-<id>), still: all of its sheet or none.
 //
 // - Its feet stand where the grids' did, NPC_FEET under the sprite's middle
 //   (its shadow there, addGroundShadow's yOffset): the sprite's origin is set
-//   off the packed cell's feet line (sheets.json `foot`), and a keeper's four
-//   frames share one cell, so one origin.
-// - It lives as it stands (NpcLife): it breathes, idle and idle2 by turns,
-//   blinks now and then, in the half of its breath its blink's face stands
-//   at (BLINK_ON), and wears `talk` while the talk that names it on its
-//   plate types a page. The OS's reduced-motion setting keeps it still
-//   but for that talk, as the battle's fighters keep still (BattleScene
+//   off the packed cell's feet line (sheets.json `foot`), one for a stand's
+//   frames and one for a walk's, as each sheet has one cell.
+// - It lives as it stands (NpcLife): it breathes, blinks now and then, moves
+//   its mouth under a raised hand while the talk that names it on its plate
+//   types a page, and has its act now and then, each by the row of the sheet it
+//   has whole. The OS's reduced-motion setting keeps it still but for one
+//   picture of that talk, as the battle's fighters keep still (BattleScene
 //   idleBob).
-// - A sheet of 28 frames packed in place of its four (npcMotion.ts) breathes
-//   in four pictures, blinks through half-shut lids, moves its mouth as it
-//   talks and has an act of its own now and then, each by the row it has.
 // - Now and then it takes a few steps from its place and back (npcWalk.ts),
-//   in the pictures of its walk (npcWalk): its walk sheet's ("<id>Walk",
-//   WALK_URLS) where that has come, else a walk cut from its stand
-//   (npcSteps.ts). A keeper on its grid has none and stays where it is.
+//   in the pictures of its walk sheet (npcWalk). One whose walk sheet did not
+//   load, or that is on its grid, stays where it is.
 
 /** A keeper of the town with a place of its own, or the field's PEDDLER (its tag's label, lower case). */
 export type NpcId = "elder" | "shop" | "guard" | "hunter" | "gambler" | "arena" | "blacksmith" | "peddler";
@@ -77,12 +80,18 @@ const URLS: Readonly<Record<NpcId, string>> = {
   blacksmith: blacksmithNpcUrl,
   peddler: peddlerNpcUrl,
 };
-// Their walk sheets, "<id>Walk", as they come: the villagers' layout
-// (villagerSheets.ts sheetWalk: down, up and a side or both, a stand and six
-// steps each). A line here is all one needs once it is packed; a keeper
-// without one walks to a side alone, in pictures cut from its stand
-// (npcSteps.ts).
-const WALK_URLS: Readonly<Partial<Record<NpcId, string>>> = {};
+// and its walks, the villagers' layout (villagerSheets.ts sheetWalk): down, up
+// and to the left, a stand and six steps each
+const WALK_URLS: Readonly<Record<NpcId, string>> = {
+  elder: elderWalkUrl,
+  shop: shopWalkUrl,
+  guard: guardWalkUrl,
+  hunter: hunterWalkUrl,
+  gambler: gamblerWalkUrl,
+  arena: arenaWalkUrl,
+  blacksmith: blacksmithWalkUrl,
+  peddler: peddlerWalkUrl,
+};
 const PACKED = packed as Readonly<Record<string, { cell: number[]; foot: number; frames: string[] }>>;
 const IDS = Object.keys(URLS) as NpcId[];
 
@@ -93,50 +102,12 @@ export const npcSheet = (id: NpcId): string => `${id}Npc`;
 /** The texture of a keeper's frame. */
 export const npcTexture = (id: NpcId, frame: NpcFrame | MotionFrame): string => `${npcSheet(id)}-${frame}`;
 
-// The half of its breath a keeper's blink shows in, null for either. A
-// blink is drawn on a breath's pose; where the two poses' faces stand apart
-// and the blink's with one alone, a blink in the other half drops (or lifts)
-// the head and puts it back in 150ms. Its face's height in each packed frame
-// (map px, the sprite drawn 1:1): how far down the blink's top half (the head
-// and face, the rows over the idle figure's middle) best lies on each pose's,
-// the least squares over whole-row shifts, a parabola through the best three.
-// Either pose within 0.5px is one it fits. Blink under idle / under idle2,
-// then idle2 under idle:
-//   ELDER       0.02 /  0.03   (idle2 -0.02)  either
-//   SHOP       -0.03 / -0.03   (-0.02)        either
-//   GUARD      -0.02 / -0.06   (0.03)         either
-//   HUNTER      0.42 /  0.00   (0.41)         either (0.08 inside)
-//   GAMBLER     0.04 /  0.00   (0.04)         either
-//   ARENA       0.03 /  0.00   (0.03)         either
-//   BLACKSMITH  1.03 / -0.25   (1.36)         idle2
-//   PEDDLER     0.51 / -0.10   (0.61)         idle2 (0.01 outside)
-// The BLACKSMITH's sheet draws the breath out and the blink crouched, the top
-// row 1px under idle's in both (4 to 5), so a blink in the idle half sank the
-// head 1px for 150ms. The PEDDLER's top row stays (8 in all four), but his
-// breath out sinks his head half a px and his blink is drawn on it (0.10
-// from it, 0.51 from idle's: 0.01 past the line, so his is the first to
-// measure again if his sheet is packed again). The face's skin centroid
-// reads blinks low (a shut lid is skin: the GAMBLER's 1.27 / 1.08 under,
-// with the top row and head as idle's), so not that. Measured off the packed
-// pngs; a keeper's sheet packed again is measured again.
-export const BLINK_ON: Readonly<Record<NpcId, BreathPose | null>> = {
-  elder: null,
-  shop: null,
-  guard: null,
-  hunter: null,
-  gambler: null,
-  arena: null,
-  blacksmith: "idle2",
-  peddler: "idle2",
-};
-
-/** How a keeper is drawn from its sheet: a texture a frame, the rows of a full sheet it has whole (npcMotion.ts), the sprite's origin down its texture, and the half of its breath it blinks in (BLINK_ON; either where the sheet drew a blink on both). */
+/** How a keeper is drawn from its sheet: a texture a frame, the rows it has whole (npcMotion.ts), and the sprite's origin down its texture. */
 export interface NpcLook {
   id: NpcId;
   frames: Readonly<Record<NpcFrame, string> & Partial<Record<MotionFrame, string>>>;
   rows: MotionRows;
   originY: number;
-  blinkOn: BreathPose | null;
 }
 
 /**
@@ -154,11 +125,10 @@ export function sheetLook(id: NpcId, frames: readonly string[], cell: readonly n
     rows,
     // the feet line (`foot` rows over the cell's bottom) NPC_FEET under the sprite's y
     originY: (height - foot - NPC_FEET) / height,
-    blinkOn: rows.breath ? null : BLINK_ON[id],
   };
 }
 
-/** How a keeper walks: its pictures each way it can go (a stand-in's no way up or down), how long each shows, how fast it goes, and the sprite's origin down them. */
+/** How a keeper walks: its pictures each way it can go, how long each shows, how fast it goes, and the sprite's origin down them. */
 export interface NpcWalk {
   ways: Readonly<Partial<Record<VillagerWay, WayFrames>>>;
   frameMs: number;
@@ -169,19 +139,6 @@ export interface NpcWalk {
 
 /** The packed walk sheet of a keeper. */
 export const npcWalkSheet = (id: NpcId): string => `${id}Walk`;
-/** The texture of a keeper's stand-in step (npcSteps.ts). */
-export const stepTexture = (id: NpcId, step: number): string => `${npcSheet(id)}-step${step}`;
-
-/** The walk cut from a keeper's stand, `steps` pictures of it: to the left as its stand is turned, to the right mirrored, on its look's origin (the same cell). */
-export function standInWalk(id: NpcId, look: NpcLook, steps: number): NpcWalk {
-  const way = (flip: boolean): WayFrames => ({
-    stand: look.frames.idle,
-    steps: Array.from({ length: steps }, (_, i) => stepTexture(id, i)),
-    flip,
-  });
-  return { ways: { left: way(false), right: way(true) }, frameMs: STAND_IN_FRAME_MS, speed: STAND_IN_SPEED, originY: look.originY };
-}
-
 // the keepers whose sheet baked (bakeNpcSheets), and the walks they have
 const baked = new Map<NpcId, NpcLook>();
 const walks = new Map<NpcId, NpcWalk>();
@@ -192,22 +149,18 @@ export function preloadNpcSheets(scene: Phaser.Scene): void {
   for (const [id, url] of Object.entries(WALK_URLS)) scene.load.image(sourceKey(npcWalkSheet(id as NpcId)), url);
 }
 
-// a picture of a keeper's walk sheet, 8 frames of a 60Hz screen
+// How long a picture of a walk shows, in 60Hz frames: 8 for each of them. Three
+// pictures are a step, in which the body goes on 19.2px at STROLL_SPEED and a
+// side's planted foot goes back under it, down on its heel to off its toe, in
+// the two steps on a map:
+//   ELDER      20.5 20.0     GAMBLER    20.0 20.0
+//   SHOP       20.0 19.5     ARENA      19.5 17.5
+//   GUARD      19   22       BLACKSMITH 19.0 21.0
+//   HUNTER     17   19       PEDDLER    20.5 20.0
+// (the GUARD's and the HUNTER's read by eye, his spear and his bow standing on
+// the feet's row). At 7 frames the body goes 16.8 and at 9 21.6, further from
+// all but the HUNTER's first and the GUARD's second.
 const WALK_FRAME_MS = framesMs(8);
-
-// The keeper's walk: its walk sheet's where that baked whole, at the
-// villagers' stroll, else the pictures cut from its stand.
-function bakeWalk(scene: Phaser.Scene, id: NpcId, look: NpcLook): NpcWalk | null {
-  const sheet = bakeWalkSheet(scene, npcWalkSheet(id), WALK_FRAME_MS);
-  if (sheet) return { ...sheet, speed: STROLL_SPEED };
-  const stand = frameOf(scene, npcSheet(id), "idle", null);
-  const steps = stand && paintSteps(stand, STAND_INS[id]);
-  if (!steps) return null;
-  steps.forEach((canvas, i) => {
-    put(scene, stepTexture(id, i), canvas);
-  });
-  return standInWalk(id, look, steps.length);
-}
 
 /** A texture of each of a keeper's frames, and of its walk's, for each keeper whose sheet loaded with them all (BootScene, after the grids). */
 export function bakeNpcSheets(scene: Phaser.Scene): void {
@@ -221,14 +174,14 @@ export function bakeNpcSheets(scene: Phaser.Scene): void {
     if (frames.some(([, canvas]) => !canvas)) continue;
     for (const [key, canvas] of frames) if (canvas) put(scene, key, canvas);
     baked.set(id, look);
-    const walk = bakeWalk(scene, id, look);
-    if (walk) walks.set(id, walk);
+    const walk = bakeWalkSheet(scene, npcWalkSheet(id), WALK_FRAME_MS);
+    if (walk) walks.set(id, { ...walk, speed: STROLL_SPEED });
   }
 }
 
 /** How `id` is drawn from its sheet, or null where it keeps its grid. */
 export const npcLook = (id: NpcId): NpcLook | null => baked.get(id) ?? null;
-/** How `id` walks, or null where it keeps its grid and stays where it is. */
+/** How `id` walks, or null where it stays where it is: on its grid, or its walk sheet not there. */
 export const npcWalk = (id: NpcId): NpcWalk | null => walks.get(id) ?? null;
 
 // a hero this near a keeper's own line is over or under it: the way it is
@@ -296,37 +249,32 @@ export const blinkLength = (rows: MotionRows): number => (rows.breath ? BLINK_MS
 export const nextBlinkGap = (roll: number): number => BLINK_GAP_MIN_MS + (BLINK_GAP_MAX_MS - BLINK_GAP_MIN_MS) * roll;
 
 /**
- * When a blink due at `due` starts: then, if it falls in a half of the
- * breath `on` (its own, BLINK_ON; null for either) BLINK_CLEAR_MS clear of
- * both its turns, else `roll` (0..1) along where it would in the next such
- * half (not at its first point each time: the blinks put off would all come
- * with the turn). Where the sheet draws the breath's ways between, a half is
- * the part its body is still for.
+ * When a blink due at `due` starts: then, if it falls in a half of the breath
+ * BLINK_CLEAR_MS clear of both its turns, else `roll` (0..1) along where it
+ * would in the next half (not at its first point each time: the blinks put off
+ * would all come with the turn). Where the sheet draws the breath's ways
+ * between, a half is the part its body is still for.
  */
-export function blinkAt(due: number, periodMs: number, phaseMs: number, on: BreathPose | null, roll: number, rows = NO_ROWS): number {
+export function blinkAt(due: number, periodMs: number, phaseMs: number, roll: number, rows = NO_ROWS): number {
   const half = periodMs / 2;
-  // a half of `on` comes once a breath, a half of either each half
-  const cycle = on ? periodMs : half;
-  // how far into such a half the breath is at `due`, and where in a half a blink may start
-  const into = (((due + phaseMs - (on === "idle2" ? half : 0)) % cycle) + cycle) % cycle;
+  // how far into its half the breath is at `due`, and where in a half a blink may start
+  const into = (((due + phaseMs) % half) + half) % half;
   const [first, last] = [BLINK_CLEAR_MS, breathHold(half, rows) - BLINK_CLEAR_MS - blinkLength(rows)];
   if (into >= first && into <= last) return due;
-  const start = due - into + (into < first ? 0 : cycle);
+  const start = due - into + (into < first ? 0 : half);
   return start + first + roll * (last - first);
 }
 
 /**
  * What a keeper's state shows at `time`: `talk` while it speaks, else its act,
- * else a blink in its own breath (`blinkOn`, null for either), else its
- * breath; still (no breath, no blink, no act, the mouth as `talk` has it)
- * under reduced motion. With the rows of a full sheet, each in its pictures:
+ * else a blink, else its breath; still (no breath, no blink, no act, the mouth
+ * as `talk` has it) under reduced motion. With the rows of a full sheet, each in its pictures:
  * the talk from `talkFrom`, the act of `act.id` from `act.from`.
  */
 export function npcFrameAt(o: {
   time: number;
   periodMs: number;
   phaseMs: number;
-  blinkOn: BreathPose | null;
   blinkUntil: number;
   talkUntil: number;
   still: boolean;
@@ -337,14 +285,16 @@ export function npcFrameAt(o: {
   const { time, rows = NO_ROWS } = o;
   const blinking = time < o.blinkUntil;
   if (time < o.talkUntil) {
-    return rows.talk && !o.still ? talkFrame(time - (o.talkFrom ?? time), o.talkUntil - time, blinking) : "talk";
+    if (!rows.talk || o.still) return "talk";
+    const from = o.talkFrom ?? time;
+    return talkFrame(time - from, o.talkUntil - time, [o.blinkUntil - BLINK_MS - from, o.blinkUntil - from]);
   }
   if (o.still) return "idle";
   const act = rows.act && o.act ? actFrame(o.act.id, time - o.act.from) : null;
   if (act) return act;
   const breath = breathFrame(time, o.periodMs, o.phaseMs, rows);
   // a frame late past its half's end, it is cut short rather than shown on the other breath
-  if (!blinking || (o.blinkOn !== null && breath !== o.blinkOn) || breath === "fall" || breath === "rise") return breath;
+  if (!blinking || breath === "fall" || breath === "rise") return breath;
   return rows.breath ? blinkFrame(time - (o.blinkUntil - blinkLength(rows)), BLINK_MS, breath) : "blink";
 }
 
@@ -361,6 +311,8 @@ interface Keeper {
   blinkUntil: number;
   talkFrom: number;
   talkUntil: number;
+  // whether its page was typing a frame ago
+  typing: boolean;
   // when its own act is next due, and when the one it is in began (null in none)
   nextAct: number;
   actFrom: number | null;
@@ -403,10 +355,11 @@ export class NpcLife {
       look,
       periodMs,
       phaseMs,
-      nextBlink: blinkAt(now + nextBlinkGap(Math.random()), periodMs, phaseMs, look.blinkOn, Math.random(), look.rows),
+      nextBlink: blinkAt(now + nextBlinkGap(Math.random()), periodMs, phaseMs, Math.random(), look.rows),
       blinkUntil: 0,
       talkFrom: 0,
       talkUntil: 0,
+      typing: false,
       nextAct: now + nextActGap(Math.random()),
       actFrom: null,
       step: null,
@@ -431,13 +384,25 @@ export class NpcLife {
     return this.keepers.some((k) => k.sprite === sprite && k.actFrom !== null);
   }
 
+  /** Whether `sprite` stands breathed in, its eyes open: what its steps are set out from (npcWalk.ts). */
+  rested(sprite: Phaser.GameObjects.Sprite): boolean {
+    return this.keepers.some((k) => k.sprite === sprite && this.rests(k, this.scene.time.now));
+  }
+
+  // A beat into its breath in and in no blink: the picture its walk's and its
+  // act's first go on from. Off the breath out the head rose 1.5px in one.
+  private rests(k: Keeper, time: number): boolean {
+    if (time < k.blinkUntil) return false;
+    return [time - BLINK_CLEAR_MS, time].every((t) => breathFrame(t, k.periodMs, k.phaseMs, k.look.rows) === "idle");
+  }
+
   // Its breath started over from in, as its walk, its talk and its act leave
   // it: each ends by the stand's first picture, and on the breath out the
   // body dropped there in one.
   private breatheIn(k: Keeper, time: number): void {
     k.phaseMs = breathFrom(time, k.periodMs);
     k.blinkUntil = 0;
-    k.nextBlink = blinkAt(Math.max(k.nextBlink, time), k.periodMs, k.phaseMs, k.look.blinkOn, Math.random(), k.look.rows);
+    k.nextBlink = blinkAt(Math.max(k.nextBlink, time), k.periodMs, k.phaseMs, Math.random(), k.look.rows);
   }
 
   private update(time: number): void {
@@ -445,11 +410,14 @@ export class NpcLife {
     const still = reducedMotion();
     const { name, typing } = this.speaking();
     for (const k of this.keepers) {
-      const { rows, blinkOn, id } = k.look;
-      if (typing && name === k.label) {
+      const { rows, id } = k.look;
+      const types = typing && name === k.label;
+      if (types) {
         if (time >= k.talkUntil) k.talkFrom = time;
+        else if (!k.typing) k.talkFrom = time - talkOn(time - k.talkFrom, k.talkUntil - time);
         k.talkUntil = time + (rows.talk ? TALK_TAIL_MS : TALK_HOLD_MS);
       }
+      k.typing = types;
       const talks = time < k.talkUntil;
       if (!talks && k.talkFrom > 0) {
         k.talkFrom = 0;
@@ -461,16 +429,15 @@ export class NpcLife {
         // hand is down and its mouth shut. To its end as placed, a frame late
         // or not, so it stays clear of the turn
         if (!talks || rows.talk) k.blinkUntil = k.nextBlink + blinkLength(rows);
-        k.nextBlink = blinkAt(time + nextBlinkGap(Math.random()), k.periodMs, k.phaseMs, blinkOn, Math.random(), rows);
+        k.nextBlink = blinkAt(time + nextBlinkGap(Math.random()), k.periodMs, k.phaseMs, Math.random(), rows);
       }
       this.show(k, this.frameOf(k, time, still));
     }
   }
 
-  // Its act begun where one is due, a beat into the breath in, which its first
-  // picture leaves; never in a talk or on its feet (`held`, `step`), where the
-  // act due waits for it to stand again. Over, or cut by a talk, the next
-  // one's time is drawn.
+  // Its act begun where one is due and it rests; never in a talk or on its feet
+  // (`held`, `step`), where the act due waits for it to stand again. Over, or
+  // cut by a talk, the next one's time is drawn.
   private act(k: Keeper, time: number, held: boolean, ms: number): void {
     if (!k.look.rows.act) return;
     if (k.actFrom !== null) {
@@ -480,16 +447,14 @@ export class NpcLife {
       if (!held) this.breatheIn(k, time);
       return;
     }
-    if (held || k.step || time < k.nextAct || time < k.blinkUntil) return;
-    const stands = [time - BLINK_CLEAR_MS, time].every((t) => breathFrame(t, k.periodMs, k.phaseMs, k.look.rows) === "idle");
-    if (stands) k.actFrom = time;
+    if (!held && !k.step && time >= k.nextAct && this.rests(k, time)) k.actFrom = time;
   }
 
   private frameOf(k: Keeper, time: number, still: boolean): NpcFrame | MotionFrame {
     const { periodMs, phaseMs, blinkUntil, talkFrom, talkUntil } = k;
-    const { id, rows, blinkOn } = k.look;
+    const { id, rows } = k.look;
     const act = k.actFrom === null ? null : { id, from: k.actFrom };
-    return npcFrameAt({ time, periodMs, phaseMs, blinkOn, blinkUntil, talkFrom, talkUntil, still, rows, act });
+    return npcFrameAt({ time, periodMs, phaseMs, blinkUntil, talkFrom, talkUntil, still, rows, act });
   }
 
   private show(k: Keeper, frame: NpcFrame | MotionFrame): void {

@@ -549,6 +549,10 @@ SHEETS: dict[str, dict] = {
         "feet": 28,
         "despill": True,
     },
+    # The keepers' first sheets, a row of four each. None is packed as it is:
+    # npc-stand-sheets.py draws the sheets that are (keeper_stand) on them, so
+    # what is said here of their size, their outline and their ring holds
+    # there.
     # The BLACKSMITH (TownScene), a row of four: a stand, its breath out, a
     # blink and a word (the gloved hand up). The stand is 408 sheet px tall,
     # the hammer's head in it, so at 4/29 it stands 56px on a map (57 with its
@@ -1843,11 +1847,32 @@ MAPS: dict[str, dict] = {
         "feet": 30,
     },
 }
-# A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the
-# townsfolk's (WALK) in npc-<id>-walk.png, its right row packed (`only`) and
-# its feet 28px under the cell's middle, as theirs and its stand's. A line as
-# the monsters' are: the `scale` its down0 stands as tall at as its "<id>Npc".
-WALKS: dict[str, dict] = {}
+# The keepers of the town and the PEDDLER (npcSheets.ts), by the id of their
+# "<id>Npc": the ratio of their walks' front, back and left side, each a sheet
+# handed over at a size of its own. They stand on a map as tall as they do still,
+# within a px (front, back, side, and still):
+#   GUARD      60 60 60  60      ELDER      58 58 57  58
+#   PEDDLER    57 56 56  56      SHOP       57 56 57  57
+#   BLACKSMITH 55 55 56  56      GAMBLER    60 60 61  60
+#   ARENA      58 57 57  58      HUNTER     58 58 58  58
+WALKS: dict[str, tuple[tuple[int, int], tuple[int, int], tuple[int, int]]] = {
+    "guard": ((8, 45), (1, 5), (2, 11)),
+    "peddler": ((1, 6), (8, 43), (8, 47)),
+    "blacksmith": ((8, 49), (2, 11), (8, 47)),
+    "arena": ((8, 47), (4, 21), (8, 47)),
+    "elder": ((8, 47), (4, 21), (4, 23)),
+    "shop": ((1, 6), (8, 43), (8, 47)),
+    "gambler": ((8, 45), (1, 5), (1, 6)),
+    "hunter": ((2, 13), (4, 21), (2, 13)),
+}
+# A keeper's full sheet, by its rows (npcMotion.ts): its breath and its blink,
+# its talk, its own act, and its side and back, which nothing shows yet
+STAND = [
+    *("idle", "fall", "idle2", "rise", "blinkHalf", "blink", "blink2"),
+    *("talkUp", "talk", "talkShut", "talkSmall", "talkBlink", "talk2", "talk2Shut"),
+    *(f"act{i}" for i in range(7)),
+    *("side", "side2", "sideBlink", "sideTalk", "sideShut", "back", "back2"),
+]
 
 
 def new_sheets(monster: str) -> dict[str, dict]:
@@ -1912,30 +1937,61 @@ def on_feet(spec: dict, feet: int) -> dict:
     return {"step": 2 * num, "feet": round(feet / num) * num, **spec}
 
 
+def keeper_stand(who: str) -> dict:
+    """What a keeper's full sheet (npc-stand-sheets.py) packs, at the ratio of
+    its first one. It is drawn over the middle of its cells, so it stands by them
+    (`at`): on its feet, its box or its head, a tool raised or tipped in the act
+    pulled the body up to 3px aside."""
+    first = SHEETS[f"{who}Npc"]
+    return {
+        "file": f"npc-{who}-motion.png",
+        "cols": 7,
+        "across": 7,
+        "rows": 4,
+        "names": STAND,
+        "only": STAND[:21],
+        "ground": "row",
+        "at": middles(STAND, 7, 460, 480, 470),
+        "scale": first["scale"],
+        "step": first["step"],
+        "feet": first["feet"],
+        "despill": True,
+    }
+
+
 def keeper_walk(who: str) -> dict:
-    """What a keeper's walk sheet packs."""
-    walk = {
+    """What a keeper's walks (npc-walk-sheets.py) pack: down, up and to the left,
+    which the game mirrors for the right, a stand and six steps each, laid out as
+    the townsfolk's (WALK). By the middles of their cells as the full sheet, so a
+    keeper sets out and stops in its place: the head keeps its column within
+    0.3px in a row (on its box the ARENA's cape pulled it 1.8 aside and the
+    ELDER's robe 1.0) and sinks 1px on each foot. `step` 8, the least with whole
+    sheet px at every ratio here."""
+    front, back, side = WALKS[who]
+    names = WALK[:14] + WALK[21:]
+    return {
         "file": f"npc-{who}-walk.png",
         "cols": 7,
-        "rows": 4,
-        "names": WALK,
+        "rows": 3,
+        "names": names,
         "ground": "row",
-        "head": WALK_HEAD,
-        "flat": WALK_SIDE,
-        "only": WALK_HEAD + WALK_SIDE,
+        "at": middles(names, 7, 340, 404, 390),
+        "scale": front,
+        "scales": dict.fromkeys(WALK[7:14], back) | dict.fromkeys(WALK[21:], side),
+        "step": 8,
+        "feet": SHEETS[f"{who}Npc"]["feet"],
         "despill": True,
-        **WALKS[who],
     }
-    return on_feet(walk, SHEETS[f"{who}Npc"]["feet"])
 
 
 # What is packed, by key: SHEETS, which keeps every monster's eight poses
-# (sprite-prompt-refs.py and nearest_ratios read them), and the new sheets, in
-# place of theirs.
+# (sprite-prompt-refs.py and nearest_ratios read them) and every keeper's first
+# four (npc-stand-sheets.py), and the new sheets, in place of theirs.
 PACKED = dict(SHEETS)
 for _monster in {**BATTLES, **MAPS}:
     PACKED.update(new_sheets(_monster))
 for _who in WALKS:
+    PACKED[f"{_who}Npc"] = keeper_stand(_who)
     PACKED[f"{_who}Walk"] = keeper_walk(_who)
 
 

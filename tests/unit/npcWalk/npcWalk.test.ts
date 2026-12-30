@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { EventEmitter } from "node:events";
-import packed from "../../../src/assets/sheets/sheets.json";
 import {
   ARENA_POS,
   BLACKSMITH_POS,
@@ -20,55 +19,13 @@ import {
   TILE,
   VOLCANO_PEDDLER_POS,
 } from "../../../src/levels";
-import { type NpcId, type NpcLife, npcSheet, npcWalkSheet, sheetLook, standInWalk } from "../../../src/npcSheets";
-import { STAND_IN_SPEED, STAND_INS, STRIDE, standInSteps } from "../../../src/npcSteps";
+import type { NpcLife } from "../../../src/npcSheets";
 import { HEED_REACH, NpcStrolls } from "../../../src/npcWalk";
 import { keeperStands, leavesWay, type Offset, pacing, type Route, strollRoutes } from "../../../src/strollGround";
+import { framesMs, STROLL_SPEED, sheetWalk } from "../../../src/villagerSheets";
 
-const PACKED = packed as Record<string, { cell: number[]; foot: number; frames: string[] }>;
-const IDS = Object.keys(STAND_INS) as NpcId[];
 const at = (tx: number, ty: number): { x: number; y: number } => ({ x: tx * TILE + TILE / 2, y: ty * TILE + TILE / 2 });
 const ends = (routes: Route[]): string[] => routes.map((r) => `${r[r.length - 1].dx},${r[r.length - 1].dy}`).sort();
-
-describe("the walk cut from a keeper's stand", () => {
-  test("every keeper's was read off the cell its sheet is packed in, till a walk sheet takes its place", () => {
-    for (const id of IDS.filter((id) => !(npcWalkSheet(id) in PACKED)))
-      expect({ id, cell: [...STAND_INS[id].cell] }).toEqual({ id, cell: PACKED[npcSheet(id)].cell });
-  });
-
-  test("its feet are two boxes apart, over the feet line", () => {
-    for (const id of IDS) {
-      const { cell, feet, lift } = STAND_INS[id];
-      const line = cell[1] - PACKED[npcSheet(id)].foot;
-      expect(feet[0].x1).toBeLessThan(feet[1].x0);
-      for (const f of feet) {
-        expect(f.x0 - STRIDE).toBeGreaterThanOrEqual(0);
-        expect(f.x1 + STRIDE).toBeLessThan(cell[0]);
-        expect(line - f.top).toBeGreaterThan(lift);
-      }
-    }
-  });
-
-  test("steps on one foot and then the other, neither twice on end", () => {
-    const steps = standInSteps(3);
-    // the second half is the first with the feet changed over
-    expect(steps.slice(2).map((s) => ({ body: s.body, feet: [s.feet[1], s.feet[0]] }))).toEqual(
-      steps.slice(0, 2).map((s) => ({ body: s.body, feet: [...s.feet] })),
-    );
-    // a foot is lifted only while the other stands under the body
-    for (const s of steps) expect(s.feet.filter((f) => f.dy < -1).length).toBeLessThanOrEqual(1);
-  });
-
-  test("goes left as drawn, right mirrored, and no way up or down", () => {
-    const look = sheetLook("elder", ["idle", "idle2", "blink", "talk"], [56, 64], 4);
-    if (!look) throw new Error("no look");
-    const walk = standInWalk("elder", look, 4);
-    expect(Object.keys(walk.ways).sort()).toEqual(["left", "right"]);
-    expect(walk.ways.left).toEqual({ stand: "elderNpc-idle", steps: [0, 1, 2, 3].map((i) => `elderNpc-step${i}`), flip: false });
-    expect(walk.ways.right?.flip).toBe(true);
-    expect(walk.originY).toBe(look.originY);
-  });
-});
 
 describe("where a keeper may stroll", () => {
   test("each place once, by its shortest way, and along the row alone when it has no other", () => {
@@ -125,18 +82,19 @@ describe("where a keeper may stroll", () => {
         ({ dx, dy }: Offset) =>
           keeperStands(spot.x + dx * TILE, spot.y + dy * TILE, spot, { level, avoid, zones: MONSTER_ZONES, labels: [] }),
         2,
-        true,
+        false,
       );
       expect(routes.length).toBeGreaterThan(0);
     }
   });
 
-  test("the PEDDLER paces in every field, half a tile in the volcano", () => {
+  test("the PEDDLER paces a tile in every field", () => {
     // not east in the cave: his tag went under the touch menu on the way in
-    expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, true))).toEqual(["-1,0"]);
     expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1"]);
-    expect(ends(pacing("forest", FOREST_PEDDLER_POS, true))).toEqual(["-1,0", "1,0"]);
-    expect(ends(pacing("snow", SNOW_PEDDLER_POS, true))).toEqual(["-1,0"]);
+    expect(ends(pacing("forest", FOREST_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1", "1,0"]);
+    expect(ends(pacing("snow", SNOW_PEDDLER_POS, false))).toEqual(["-1,0", "0,-1", "0,1"]);
+    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS, false))).toEqual(["0,1"]);
+    // half of one where no whole one is open: along his row alone there
     expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS, true))).toEqual(["-0.5,0"]);
   });
 
@@ -165,6 +123,7 @@ describe("a stroll", () => {
   let hero: { x: number; y: number };
   let busy: boolean;
   let acting: boolean;
+  let rested: boolean;
   let shown: string | null;
   let sprite: { x: number; y: number; flipX: boolean };
   let shadow: { x: number; y: number };
@@ -188,6 +147,7 @@ describe("a stroll", () => {
     hero = { ...FAR };
     busy = false;
     acting = false;
+    rested = true;
     shown = null;
     sprite = { x: 500, y: 300, flipX: false };
     shadow = { x: 500, y: 328 };
@@ -200,6 +160,7 @@ describe("a stroll", () => {
         shown = step?.texture ?? null;
       },
       acting: () => acting,
+      rested: () => rested,
     };
     strolls = new NpcStrolls(
       { events } as unknown as Phaser.Scene,
@@ -207,10 +168,11 @@ describe("a stroll", () => {
       () => hero,
       () => busy,
     );
-    const look = sheetLook("elder", ["idle", "idle2", "blink", "talk"], [56, 64], 4);
-    if (!look) throw new Error("no look");
+    const names = ["down", "up", "left"].flatMap((way) => [0, 1, 2, 3, 4, 5, 6].map((i) => `${way}${i}`));
+    const walk = sheetWalk("elderWalk", names, [48, 72], 8, framesMs(8));
+    if (!walk) throw new Error("no walk");
     strolls.add(moving as unknown as Phaser.GameObjects.Sprite, {
-      walk: standInWalk("elder", look, 4),
+      walk: { ...walk, speed: STROLL_SPEED },
       talk: TALK,
       carried: [shadow],
       routes: () => [
@@ -237,7 +199,7 @@ describe("a stroll", () => {
     run(2000);
     expect(sprite.x).toBe(500);
     outTo(540);
-    expect(shown).toMatch(/^elderNpc-step[0-3]$/);
+    expect(shown).toMatch(/^elderWalk-left[1-6]$/);
     expect(sprite.flipX).toBe(true);
     // the rest of the way out, 2.1s there and the way back, short of the next stroll
     let far = 0;
@@ -251,11 +213,40 @@ describe("a stroll", () => {
     expect(shown).toBeNull();
   });
 
-  test("goes at the stand-in's pace", () => {
+  test("goes at the villagers' stroll", () => {
     outTo(510);
     const x = sprite.x;
     run(1000);
-    expect(sprite.x - x).toBeCloseTo(STAND_IN_SPEED * 1.008, 0);
+    expect(sprite.x - x).toBeCloseTo(STROLL_SPEED * 1.008, 0);
+  });
+
+  test("sets out with a foot lifted, its steps in order, and no picture flashes by before it stands", () => {
+    const runs: Array<{ key: string | null; frames: number }> = [];
+    run(20000, () => {
+      const last = runs[runs.length - 1];
+      if (last?.key === shown) last.frames++;
+      else runs.push({ key: shown, frames: 1 });
+    });
+    const stands = runs.flatMap((r, i) => (r.key === null ? [i] : []));
+    expect(stands.length).toBeGreaterThan(2);
+    stands.slice(0, -1).forEach((from, n) => {
+      const walked = runs.slice(from + 1, stands[n + 1]);
+      expect(walked[0].key).toBe("elderWalk-left3");
+      walked.forEach(({ key, frames }, i) => {
+        expect(key).toBe(`elderWalk-left${((i + 2) % 6) + 1}`);
+        // 8 frames a picture; the last at the least what LAST_STEP_MS spares it
+        expect(frames).toBeGreaterThanOrEqual(3);
+      });
+    });
+  });
+
+  test("stopped by a hero, it sets out again from the first picture", () => {
+    outTo(540);
+    hero = { x: sprite.x - 100, y: 300 };
+    run(100);
+    hero = { ...FAR };
+    for (let i = 0; i < 200 && !shown; i++) run(16);
+    expect(shown).toBe("elderWalk-left3");
   });
 
   test("stops for a hero by it, turned to them, and goes on once they are gone", () => {
@@ -316,6 +307,28 @@ describe("a stroll", () => {
     acting = false;
     run(5000);
     expect(sprite.x).toBeGreaterThan(500);
+  });
+
+  test("sets out, and goes on from a stop, once breathed in", () => {
+    rested = false;
+    run(20000);
+    expect(sprite.x).toBe(500);
+    rested = true;
+    outTo(540);
+    const x = sprite.x;
+    // on its feet its life has no breath to wait for
+    rested = false;
+    run(200);
+    expect(sprite.x).toBeGreaterThan(x);
+    busy = true;
+    run(100);
+    busy = false;
+    const stopped = sprite.x;
+    run(1000);
+    expect(sprite.x).toBe(stopped);
+    rested = true;
+    run(200);
+    expect(sprite.x).toBeGreaterThan(stopped);
   });
 
   test("is put back at its place for the map editor, and lives where that sets it down", () => {
