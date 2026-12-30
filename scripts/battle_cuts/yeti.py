@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .drawn import Between
+from .drawn import Between, Sheet
 from .rig import (
     Pic,
     Point,
@@ -21,12 +21,30 @@ BETWEEN = Between(
     "yeti-between.png",
     0.70,
     {
-        "drawA": (0, 1, 86, 1),
         "drawB": (0, 2, 77, 1),
         "pushA": (1, 1, 42, 1),
         "pushB": (1, 2, 46, 0.97),
     },
 )
+SHEETS = [
+    Sheet(
+        "yeti-battle.png",
+        0.552,
+        # its idle1 is drawn with a third more black than the idle and idle2 it
+        # goes between, and blinks as it breathes
+        "- - - -  - lunge - recover  - reel gather -",
+        key_hue=0.1,
+    ),
+    Sheet(
+        "yeti-motion-1.png",
+        0.552,
+        "- ready - -  - drawA push -  - flung steady -",
+        at={"ready": 467, "drawA": 475, "push": 785, "flung": 467, "steady": 774},
+        key_hue=0.1,
+    ),
+]
+# the near arm is up in both, and in the drawn lunge it is already behind
+LEFT_OUT = "pushA pushB"
 
 # fmt: off
 # standing (idle): the head is the whole mane with its beard, the arms hang
@@ -62,6 +80,16 @@ FAR_LEG_H = [254,466, 272,466, 284,474, 292,490, 302,502, 298,526, 290,538, 240,
 HEAD_H = [238,385, 228,384, 228,352, 236,338, 246,330, 246,306, 262,306, 270,294, 276,282, 292,282, 304,282, 308,276, 338,276, 338,288, 374,288, 374,300, 394,300, 402,306, 400,318, 392,326, 382,334, 378,345, 371,360, 372,378, 382,390, 396,398, 412,402, 400,420, 385,440, 372,455, 350,466, 330,478, 318,472, 306,462, 296,462, 290,458, 278,452, 270,440, 266,428, 258,416, 254,402, 246,398, 246,388]
 # what of the mane stands behind the raised arm of `hurt`, off `idle`
 MANE_BACK = [370,300, 440,320, 440,420, 370,420]
+# of the received frames, what stays on the ground when the body sinks: both
+# legs of `gather`, and of `ready` the front leg and the foot behind
+# (with some of its thigh, for under the one that sinks)
+GATHER_LEGS = (
+    [255,499, 290,516, 296,524, 303,535, 303,562, 214,562, 214,530, 234,529, 244,514, 252,500],
+    [350,532, 372,531, 392,524, 410,516, 422,520, 426,540, 436,548, 436,562, 360,562, 360,548],
+)
+READY_LEG = [226,562, 226,534, 242,528, 236,505, 248,490, 262,487, 268,493, 284,501, 300,509, 312,515, 304,524, 304,532, 316,540, 316,562]
+READY_FOOT = [410,474, 424,474, 442,490, 450,530, 448,558, 390,558, 390,540, 411,533, 421,512, 421,498, 412,488]
+READY_HEEL = [380,474, 424,474, 442,490, 450,530, 448,558, 400,558, 380,535]
 # each eye's lid and its lashes
 EYES = (
     ([244,375, 256,374, 263,380, 263,392, 244,392], [246,385, 254,388, 262,387, 262,391, 254,392, 246,389]),
@@ -97,6 +125,27 @@ def placed(pic: Pic, *turns: Turn) -> Pic:
     for deg, about, by in turns:
         pic = moved(pic, deg, about, by)
     return pic
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The received `ready` and `gather` let down over their own feet."""
+    ready, gather = new["ready"], new["gather"]
+
+    def crouched(by: float) -> Pic:
+        return over(
+            cut(ready, READY_LEG),
+            cut(ready, READY_HEEL),
+            moved(without(ready, READY_LEG, READY_FOOT), by=(0, by)),
+        )
+
+    return {
+        "ready3": crouched(11),
+        "ready2": crouched(22),
+        "gather2": over(
+            cut(gather, *GATHER_LEGS),
+            moved(without(gather, *GATHER_LEGS), by=(0, 9)),
+        ),
+    }
 
 
 def parts(p: dict[str, Pic]) -> dict[str, Pic]:
