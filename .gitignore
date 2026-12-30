@@ -6,3 +6,6 @@ dist
 .omo/
 .playwright-mcp/
 .serena
+__pycache__/
+# made again by scripts/sprite-prompt-refs.py; the tracked fill-*.png stay until used
+docs/sprite-prompts/refs/
