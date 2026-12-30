@@ -3,9 +3,24 @@
 
 from __future__ import annotations
 
-from battle_cuts._moth import Joints, Moth, Wing, between, fitted, moth, moths, stroked
-from battle_cuts.drawn import Between
-from battle_cuts.rig import Pic, Point, Poly, cut, painted
+from dataclasses import replace
+
+from battle_cuts._moth import (
+    Dolls,
+    Joints,
+    Moth,
+    Wing,
+    between,
+    curl,
+    fitted,
+    moth,
+    moths,
+    placed,
+    stroked,
+    turn,
+)
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.rig import Pic, Point, Poly, cut, over, painted, tidied
 
 BETWEEN = Between(
     "frost-moth-between.png",
@@ -17,6 +32,36 @@ BETWEEN = Between(
         "attackB": (1, 2, 115, 1, 17),
     },
 )
+
+# where the middle of its near eye is in the first sheet's idle
+EYE = (276.5, 429.5)
+SHEETS = [
+    Sheet(
+        "frost-moth-battle.png",
+        0.452,
+        "- idle1 - idle3  - lunge - recover  - reel - -",
+        eye=EYE,
+        eyes={
+            "idle1": (434.5, 138.5, 0, 0),
+            "idle3": (1042, 164.5, 0, 0),
+            "lunge": (409.5, 413.5, -12, 7),
+            "recover": (1060.5, 421.5, -7, 6),
+            "reel": (438.5, 702.5, 4, -1),
+        },
+    ),
+    Sheet(
+        "frost-moth-motion-1.png",
+        0.452,
+        "- ready ready2 -  - - push -  - - steady -",
+        eye=EYE,
+        eyes={
+            "ready": (435.5, 128.5, -8, 6),
+            "ready2": (737, 177.5, -8, 6),
+            "push": (741.5, 439.5, -7, 7),
+            "steady": (753, 699, 2, 0),
+        },
+    ),
+]
 
 # fmt: off
 PARTS: dict[str, dict[str, Poly | list[Poly]]] = {
@@ -83,12 +128,14 @@ BACK: dict[str, tuple[Poly, list[Point], list[Point]]] = {
 # fmt: on
 
 
-def dolls(poses: dict[str, Pic]) -> dict[str, dict[str, Pic]]:
+def dolls(
+    poses: dict[str, Pic], parts: dict[str, dict[str, Poly | list[Poly]]]
+) -> Dolls:
     whole = {
         ("idle", name): fitted(cut(poses["back"], poly), points, to)
         for name, (poly, points, to) in BACK.items()
     }
-    return moths(poses, PARTS, JOINTS, whole)
+    return moths(poses, parts, JOINTS, whole)
 
 
 def still(of: str) -> Moth:
@@ -173,9 +220,129 @@ EDGE = 0.35
 
 
 def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
-    doll = dolls(poses)
+    doll = dolls(poses, PARTS)
     asleep = poses["idle"]
     for eye, lids in zip(EYES, LIDS, strict=True):
         asleep = stroked(painted(asleep, eye, LID), lids, 6)
     made = {name: moth(doll, JOINTS, m, EDGE) for name, m in CUTS.items()}
     return {**made, "blink": asleep}
+
+
+# The later sheets' wings, and the new ready2 in its parts
+# fmt: off
+NEW: dict[str, dict[str, Poly | list[Poly]]] = {
+    # wings beaten down
+    "idle1": {
+        "fore": [338,426, 345,428, 360,438, 380,453, 400,472, 415,488, 424,502, 430,520, 428,532, 433,545, 431,558, 425,572, 425,600, 418,618, 395,618, 380,592, 365,572, 352,550, 346,530, 342,510, 338,490, 334,470, 330,455, 335,448, 334,440, 340,432],
+        "hind": [334,406, 345,411, 370,421, 400,435, 425,453, 445,475, 462,503, 470,528, 455,538, 445,533, 428,523, 424,504, 415,490, 400,474, 380,455, 360,440, 345,430, 337,424],
+        "fore2": [230,440, 212,460, 197,485, 188,508, 184,540, 183,570, 185,588, 196,598, 208,597, 222,585, 234,565, 247,557, 258,547, 265,532, 270,524, 264,520, 258,512, 257,500, 260,487, 254,488, 248,482, 240,474, 237,462, 240,452, 234,444],
+    },
+    # and gathered over the back
+    "idle3": {
+        "horn": [262,405, 268,385, 270,365, 276,345, 290,328, 305,317, 318,306, 331,308, 327,330, 320,342, 311,352, 301,365, 289,378, 278,390, 272,405],
+        "fore": [312,416, 314,400, 322,378, 329,360, 342,335, 367,307, 397,282, 428,264, 455,258, 470,260, 470,290, 465,305, 469,320, 466,335, 457,350, 466,362, 464,380, 456,398, 448,412, 432,424, 420,428, 400,431, 370,431, 345,430, 338,426, 334,418, 326,412],
+        "hind": [338,428, 345,431, 370,432, 400,432, 420,429, 428,424, 447,433, 463,452, 476,475, 476,490, 466,505, 464,522, 452,532, 438,532, 423,520, 398,512, 378,501, 363,491, 350,476, 364,472, 364,462, 352,455, 345,447, 336,443, 341,436],
+        "fore2": [253,386, 247,362, 244,335, 248,305, 258,278, 272,260, 286,259, 297,278, 301,292, 310,302, 316,315, 326,342, 332,358, 330,362, 321,382, 313,402, 312,380, 305,372, 295,376, 280,382, 268,385],
+    },
+    # all four out to the sides
+    "push": {
+        "fore": [308,416, 324,399, 354,380, 384,365, 414,354, 446,348, 481,347, 502,355, 504,370, 495,382, 486,392, 484,408, 474,422, 464,426, 464,442, 449,455, 433,464, 411,463, 386,461, 356,458, 331,452, 314,448, 318,440, 309,432, 308,424],
+        "hind": [314,450, 331,453, 356,459, 386,462, 411,464, 430,474, 442,490, 448,502, 446,512, 435,524, 425,535, 422,548, 411,551, 399,547, 384,538, 369,528, 354,514, 341,492, 328,475, 316,465],
+        "fore2": [114,368, 120,354, 141,353, 166,360, 186,372, 206,388, 214,396, 222,418, 216,430, 210,445, 210,458, 206,464, 191,464, 174,456, 160,443, 152,428, 148,415, 137,404, 130,394, 120,382],
+        "hind2": [212,460, 220,470, 222,478, 224,490, 236,503, 246,506, 246,520, 244,530, 238,541, 228,545, 217,538, 211,527, 198,517, 186,505, 184,490, 188,473, 199,463],
+    },
+    "ready": {
+        "fore": [304,430, 312,430, 327,438, 347,456, 367,476, 387,496, 402,512, 414,528, 417,548, 416,560, 419,575, 416,592, 412,605, 412,639, 380,639, 356,624, 341,607, 328,582, 318,557, 314,535, 311,510, 309,490, 307,470, 306,450, 305,440],
+        "hind": [342,450, 360,458, 380,468, 400,474, 422,489, 438,510, 450,535, 452,550, 440,557, 425,552, 413,544, 411,530, 400,513, 385,497, 365,477, 345,458],
+        "fore2": [209,455, 197,464, 181,483, 168,503, 156,528, 148,555, 146,580, 151,600, 168,604, 183,598, 198,583, 208,573, 220,568, 233,553, 243,543, 246,532, 240,520, 240,505, 232,504, 225,494, 217,490, 218,476, 218,470, 212,462],
+    },
+    "ready2": {
+        "horn": [240,428, 243,404, 234,400, 219,388, 208,375, 199,362, 189,347, 189,329, 212,333, 228,337, 246,343, 260,360, 266,383, 264,400, 256,412, 248,428],
+        "horn2": [148,351, 160,355, 180,366, 196,373, 210,386, 220,402, 226,418, 220,424, 212,418, 195,413, 178,407, 163,391, 152,374],
+        "fore": [301,414, 301,395, 304,375, 309,352, 322,325, 342,296, 367,269, 393,249, 420,240, 437,240, 437,262, 435,280, 440,292, 440,310, 436,322, 443,338, 442,355, 434,370, 432,382, 417,396, 402,404, 385,411, 360,416, 335,421, 314,425, 310,420],
+        "hind": [312,426, 335,422, 360,417, 385,412, 402,405, 414,394, 432,398, 453,412, 466,430, 464,442, 461,457, 449,470, 446,487, 437,495, 420,494, 400,488, 375,480, 355,470, 335,458, 320,446, 316,436],
+        "fore2": [228,407, 218,392, 208,370, 202,345, 198,320, 198,295, 202,268, 211,247, 222,239, 234,241, 246,256, 250,267, 260,270, 271,285, 277,300, 289,304, 300,323, 305,340, 304,360, 303,385, 300,400, 296,412, 289,416, 288,400, 287,387, 280,390, 268,397, 255,400, 240,403],
+        "arm": [198,430, 222,405, 240,398, 262,395, 290,384, 292,410, 302,413, 314,424, 319,437, 318,452, 316,464, 309,468, 309,478, 299,480, 297,491, 286,494, 280,503, 272,510, 262,507, 252,497, 244,504, 232,500, 222,493, 215,470, 200,460],
+    },
+}
+# the new ready's feelers, with nothing behind them
+HORNS: list[Poly] = [
+    [240,428, 246,405, 238,398, 225,385, 205,365, 195,350, 190,333, 198,333, 215,345, 235,350, 252,366, 259,385, 258,400, 250,428],
+    [130,386, 160,386, 185,381, 205,386, 220,400, 228,415, 226,422, 218,422, 210,414, 180,416, 150,411, 133,395],
+]
+# its far wing's whole outline, a feeler before it
+FAR2: Poly = [228,407, 221,392, 211,370, 206,345, 202,320, 202,295, 205,270, 212,253, 222,245, 232,247, 241,258, 247,271, 257,275, 267,287, 274,304, 286,308, 296,325, 301,345, 304,365, 303,385, 299,400, 293,412]
+# the new ready2's back, where its wings leave it bare
+BACK2 = [317,444, 335,457, 355,469, 375,479]
+# fmt: on
+# The first two are laid with their eye on the idle's: what holds there holds
+# for them. The push and the readies were moved with it.
+HELD = JOINTS["idle"].at
+
+
+def off(by: Point) -> Joints:
+    at = {name: (x + by[0], y + by[1]) for name, (x, y) in HELD.items()}
+    return replace(JOINTS["idle"], at=at)
+
+
+JOINTS |= {
+    "idle1": off((0, 0)),
+    "idle3": off((0, 0)),
+    "push": off((-20, 20)),
+    "ready": off((-23, 17)),
+    "ready2": off((-23, 17)),
+}
+# under the idle's collar, which is a little narrower than theirs
+IN = (-11, 2)
+CUTS2: dict[str, Moth] = {
+    "idle1": replace(CUTS["idle1"], fore=Wing("idle1", by=IN), hind=Wing("idle1", by=IN), fore2=Wing("idle1", by=(5, -2)), hind2=None),
+    "idle01": replace(CUTS["idle01"], fore=Wing("push", by=IN), hind=Wing("push", by=IN), fore2=Wing("push"), hind2=Wing("push")),
+    "idle30": replace(CUTS["idle30"], fore=Wing("idle3", by=IN), hind=Wing("idle3", by=IN), fore2=Wing("idle3", -16), hind2=Wing("idle", 8)),
+    "idle3": replace(CUTS["idle3"], fore=Wing("idle3", -9, by=IN), hind=Wing("idle3", -8, by=IN), fore2=Wing("idle3"), hind2=Wing("idle", 16)),
+}  # fmt: skip
+
+
+def wingless(part: Pic, more: float = 0.05) -> Pic:
+    """A part of the body without the bits of wing its outline left on it: only
+    a wing is of a light blue with more green (`more`) than red in it."""
+    red, green, blue = part[..., 0], part[..., 1], part[..., 2]
+    out = part.copy()
+    out[(green > red + more) & (blue > 0.3) & (blue > green)] = 0
+    return tidied(out, 60)
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The later sheets' wings on one body, the idle's or the new ready2's, for
+    a beat goes round twice a second and another body in it flickers."""
+    doll = dolls(
+        {"idle": poses["idle"], "back": poses["back"]}, {"idle": PARTS["idle"]}
+    )
+    # its near feeler, before nothing, has some blue of its own
+    for name in ("rest", "arm", "leg", "horn2", "horn"):
+        doll["idle"][name] = wingless(
+            doll["idle"][name], 0.1 if name == "horn" else 0.05
+        )
+    doll |= moths(new, NEW, JOINTS, shapes={("ready2", "fore2"): FAR2}, ring=0)
+    beats = {name: moth(doll, JOINTS, m, EDGE) for name, m in CUTS2.items()}
+    back = stroked(tidied(doll["ready2"]["rest"]), BACK2, 9)
+    head = over(wingless(doll["ready2"]["arm"]), cut(new["ready"], *HORNS))
+
+    def ready(of: str, by: Point = (0, 0), near: float = 0, far: float = 0) -> Pic:
+        wings = {"fore2": far, "hind": near, "fore": near}
+        fore2, hind, fore = (
+            placed(
+                # the far one goes on behind the feelers, the near ones end at the collar
+                doll[of][name] if name == "fore2" else cut(new[of], NEW[of][name]),
+                curl(deg, JOINTS[of].at[name], 170, whole=0.7),
+                turn(by=by),
+            )
+            for name, deg in wings.items()
+        )
+        return tidied(over(fore2, back, hind, fore, head))
+
+    return {
+        **beats,
+        "ready": ready("ready", near=-12),
+        "ready2": ready("ready2"),
+        "ready3": ready("push", (1, -3)),
+    }
