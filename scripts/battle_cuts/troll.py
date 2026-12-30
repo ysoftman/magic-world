@@ -50,9 +50,10 @@ SHEETS = [
     Sheet(
         "troll-king-motion-1.png",
         0.951,
-        "- ready ready2 -  - draw push -  - flung steady -",
+        "- ready ready2 -  - - push -  - flung steady -",
         at={"ready": 487, "flung": 447},
     ),
+    Sheet("troll-king-motion-2.png", 0.951, "- - - -  - draw - -  - - - -"),
 ]
 
 INK = (1, 1, 20)
@@ -106,6 +107,8 @@ CLUB_R = [20, 260, 160, 260, 172, 395, 172, 403, 160, 415, 150, 420, 138, 422, 1
 KNOB_R = [181, 466, 190, 461, 200, 460, 211, 463, 222, 470, 222, 505, 180, 505, 178, 478]
 CLUB_R2 = [20, 320, 140, 320, 160, 400, 167, 432, 166, 446, 158, 455, 150, 460, 138, 463, 128, 466, 20, 466]
 KNOB_R2 = [184, 492, 195, 483, 205, 484, 214, 490, 224, 500, 224, 525, 186, 525, 183, 505]
+CLUB_D = [20, 280, 175, 280, 187, 409, 180, 413, 178, 419, 174, 424, 162, 426, 160, 431, 148, 434, 141, 437, 20, 437]
+KNOB_D = [197, 478, 203, 472, 212, 478, 224, 478, 224, 512, 184, 512, 188, 497, 192, 488]
 CLUB_G = [20, 380, 130, 390, 172, 448, 179, 460, 179, 486, 172, 492, 166, 498, 158, 502, 20, 512]
 CLUB_W = [20, 420, 140, 426, 150, 429, 172, 429, 174, 445, 172, 458, 165, 461, 158, 468, 150, 480, 150, 560, 20, 560]
 KNOB_W = [203, 419, 228, 418, 231, 424, 231, 441, 214, 444, 203, 441]
@@ -154,7 +157,7 @@ AT_A = joints("""
     grip 250 505  club 205 440  tip 180 395  butt 235 540
     knee 430 475  calf 435 515  s1 395 556  s2 420 556  s3 445 556  s4 470 556
 """)
-# the received ones': ready, ready2, gather, draw and flung
+# the received ones': ready, ready2, gather and flung
 AT_R = joints("""
     crown 255 235  brow 235 270  jaw 245 360  ear 315 290  tusk 202 335
     hump 320 260  shoulder 370 295  chest 320 370  belly 330 410  waist 300 430  cloth 322 495
@@ -175,12 +178,6 @@ AT_G = joints("""
     elbow 370 420  fist 345 520
     bend 210 430  wrist 190 490  club 120 440  tip 80 430
     knee 250 470  s1 230 540  s2 280 540  knee2 420 490  s3 415 542  s4 460 542
-""")
-AT_D = joints("""
-    crown 315 215  brow 300 260  jaw 305 330  ear 385 265  tusk 260 310
-    chest 320 370  belly 320 410  shoulder 415 325  elbow 470 390  fist 400 440
-    bend 225 390  wrist 155 355  club 170 260  tip 175 180  knob 155 410
-    cloth 320 500  knee 265 470  s1 215 535  s2 285 535  knee2 375 485  s3 370 545  s4 420 545
 """)
 AT_F = joints("""
     crown 445 220  brow 420 255  jaw 385 300  chin 430 320  ear 490 285
@@ -480,15 +477,12 @@ def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
     risen = swung(crouched, "crown brow jaw ear tusk", by=(1, -9))
     risen = swung(risen, "hump shoulder chest back", by=(0, -5))
     risen = swung(risen, "elbow bend wrist club tip", by=(0, -3))
-    # it had straightened up, further back than the next that leans in again
-    legs = ["cloth", "knee", "s1", "s2", "knee2", "s3", "s4"]
-    upper = " ".join(n for n in AT_D if n not in legs)
     flung = swung(AT_F, "elbow", 18, "shoulder")
     return {
         "ready": ready,
         "ready2": ready2,
         "ready3": pinned(ready, at, mixed(at, swung(low, club, 25, "wrist"), 0.5)),
-        "draw": pinned(new["draw"], AT_D, swung(AT_D, upper, -8, (316, 442))),
+        "draw": wielded(new["draw"], (14, (172, 452), (0, 0)), CLUB_D, KNOB_D),
         "follow": wielded(new["follow"], (0, (225, 505), (12, 0)), CLUB_F),
         "gather": gather,
         "gather2": pinned(gather, crouched, risen),
