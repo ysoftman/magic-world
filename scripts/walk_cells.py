@@ -35,6 +35,8 @@ BLUE = (255, 0, 0)
 INK = (0.02, 0.02, 0.05)
 # where pack-sheets.py has a px out and in, by its RGB distance from the background
 OUT, IN = 0.24, 0.5
+# a gap of fewer px than this is a speck, not a gap
+SPECK = 40
 
 
 def cuts_script() -> ModuleType:
@@ -65,12 +67,22 @@ def inked(pic: Pic, least: int = 0, green: float = 0.1) -> Pic:
     return out
 
 
+def slits(solid: np.ndarray, under: float = np.inf) -> np.ndarray:
+    """The gaps in what is `solid` that are nowhere 5 px wide, those of `under`
+    so many px."""
+    clear = (solid == 0).astype(np.uint8)
+    _, labels, stats, _ = cv2.connectedComponentsWithStats(clear, connectivity=4)
+    wide = labels[cv2.erode(clear, np.ones((5, 5), np.uint8)) > 0]
+    slit = (clear > 0) & ~np.isin(labels, np.unique(wide))
+    return slit & (stats[labels, cv2.CC_STAT_AREA] < under)
+
+
 def filled(pic: Pic, gaps: bool = False) -> Pic:
     """`pic` with no px inside it part see-through, but on its rim: on the
     sheet's green one there is mixed with the green, and keyed back out it
     keeps some, where `despill` clears the two px next to the empty alone.
     A gap in it is bridged where it is under 5 px wide, unless `gaps` are kept:
-    then only one that is as narrow all over goes."""
+    then only a SPECK that is as narrow all over goes."""
     solid = (pic[..., 3] > 0.5).astype(np.uint8)
     disc = np.ones((5, 5), np.uint8)
     deep = cv2.erode(cv2.morphologyEx(solid, cv2.MORPH_CLOSE, disc), disc) > 0
@@ -79,10 +91,7 @@ def filled(pic: Pic, gaps: bool = False) -> Pic:
     out[deep, :3] = out[deep, :3] * a + np.array(INK, np.float32) * (1 - a)
     out[deep, 3] = 1
     if gaps:
-        clear = 1 - solid
-        _, labels = cv2.connectedComponents(clear, connectivity=4)
-        wide = labels[cv2.erode(clear, disc) > 0]
-        kept = (clear > 0) & np.isin(labels, np.unique(wide))
+        kept = (solid == 0) & ~slits(solid, SPECK)
         out[kept] = pic[kept]
     return out
 
@@ -97,12 +106,14 @@ def rimmed(
     """`pic` with `wide` px more of outline round it in `ink`: over its old edge
     too, whose soft px have the sheet's background in them. With a `band` the
     outline it came with is in `ink` as well: what is as `dark` (its highest
-    channel) no further than that from the edge."""
+    channel) no further than that from the edge. The edge of a gap that is
+    nowhere 5 px wide stays as it came: between two legs it was one black blot."""
 
     def disc(by: int) -> np.ndarray:
         return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * by + 1,) * 2)
 
     solid = (pic[..., 3] > 0.5).astype(np.uint8)
+    solid[slits(solid)] = 1
     out = pic.copy()
     if band:
         near = (cv2.erode(solid, disc(band)) == 0) & (pic[..., 3] > 0)
@@ -179,6 +190,7 @@ __all__ = [
     "FEET",
     "GREEN",
     "INK",
+    "SPECK",
     "SRC",
     "Pic",
     "cuts_script",

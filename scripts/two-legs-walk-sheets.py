@@ -43,7 +43,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 
-from walk_cells import BLUE, GREEN, cuts_script, enlarged, rimmed, saved
+from walk_cells import BLUE, GREEN, SPECK, cuts_script, enlarged, rimmed, saved
 from walk_side import (
     FEET,
     Pic,
@@ -68,8 +68,6 @@ WAYS = {
     "back": (4, 4, (1, 2, 3, 5, 6, 7)),
     "side": (5, 4, (1, 2, 3, 6, 7, 8)),
 }
-# a gap of fewer px than this is a speck, not a gap
-SPECK = 40
 # as dark as the outlines of the map's now, and how wide one is in a sheet
 OUTLINE, BAND = (0.01, 0.01, 0.015), 7
 
