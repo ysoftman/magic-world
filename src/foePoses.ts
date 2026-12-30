@@ -65,6 +65,8 @@
 // coming down. A species has the few it was drawn, two a gap, each named for
 // the one before it (dashA dashB: from draw straight off, a "dash" blow's).
 
+import type { Texels } from "./sheets";
+
 export type FoePose =
   | "idle"
   | "idle1"
@@ -529,14 +531,11 @@ export function petCells(kind: string, has: (pose: FoePose) => boolean): BlowCel
 }
 
 /**
- * The map picture's scale over the battle texture's. The map's sheet is the
- * battle's packed again at half the size (sheetMonsters.ts), so for most of
- * the 23 species the plain battle picture at half size is the map picture:
- * as many texels, within a texel in height and in where its middle is,
- * measured. A species with a map sheet of its own (scripts/pack-sheets.py MAPS)
- * is packed near the height of that half. The TROLL KING's battle sheet alone
- * is packed smaller (TROLL_BATTLE there, 20/37 where its map's is 5/16), so its
- * poses are halved by less.
+ * A companion's poses' scale over the battle texture's. Every map sheet
+ * (scripts/pack-sheets.py MAPS) is packed to stand near half as tall as its
+ * battle's: its side, which a companion rests in, within 8% of that for all
+ * that stand on legs or a foot. The TROLL KING's battle sheet alone is packed
+ * smaller than the rest (TROLL_BATTLE there), so its poses are halved by less.
  */
 const PET_HALF = 1 / 2;
 const PET_SCALE: Readonly<Record<string, number>> = { troll: 5 / 16 / (20 / 37) };
@@ -557,12 +556,33 @@ export interface PetCell {
   readonly drawnH: number;
 }
 
-/** The cell of `kind`'s poses as a companion, off its battle sheet's and its map sheet's. */
-export function petCell(kind: string, battle: SheetCell, map: SheetCell): PetCell {
+/** How far under its cell's middle a picture's own is, between the top and the bottom of what is drawn. */
+export function middleOf({ data, w, h }: Texels): number {
+  const drawn = (y: number): boolean => {
+    for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] >= 128) return true;
+    return false;
+  };
+  let [top, bottom] = [0, h];
+  while (top < h && !drawn(top)) top++;
+  while (bottom > top && !drawn(bottom - 1)) bottom--;
+  return (top + bottom - h) / 2;
+}
+
+/**
+ * The cell of `kind`'s poses as a companion, off its battle sheet's and its
+ * map sheet's: on the map picture's foot line, but for a flier's. The lowest
+ * of that is a wing or a leg, not where it stands, and its side hangs higher
+ * over it than its battle's pictures do: on the line its eyes fell as its blow
+ * began, the AURORA MOTH's 13px, the wasps', the FROST MOTH's and the NIGHT
+ * WISP's 4-7. It has `hung` instead, the `middleOf` its map picture and its
+ * `charge` (the one picture of a blow that is always there), and those two
+ * are drawn one over the other: 2.5px at most, for all six.
+ */
+export function petCell(kind: string, battle: SheetCell, map: SheetCell, hung?: readonly [map: number, charge: number]): PetCell {
   const k = PET_SCALE[kind] ?? PET_HALF;
   const [drawnW, drawnH] = [battle.cell[0] * k, battle.cell[1] * k];
-  // from the middle down to the line it stands on, as drawn and as it is to be
-  const drop = map.cell[1] / 2 - map.foot - (battle.cell[1] / 2 - battle.foot) * k;
+  // from where the map picture's middle is down to where the pose's is to be
+  const drop = hung ? Math.round(hung[0] - hung[1] * k) : map.cell[1] / 2 - map.foot - (battle.cell[1] / 2 - battle.foot) * k;
   // a whole and even side, so its middle is the sprite's origin between two texels
   const w = 2 * Math.ceil(drawnW / 2);
   const h = 2 * Math.ceil(drawnH / 2 + Math.abs(drop));

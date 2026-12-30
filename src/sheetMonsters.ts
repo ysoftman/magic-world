@@ -179,8 +179,8 @@ export function bakeMonsterSheets(scene: Phaser.Scene): void {
   }
 }
 
-// whether the monster drawn under `texture` flies (monsters.ts `flying`)
-const flies = (texture: string): boolean => Object.values(ENEMIES).some((e) => e.texture === texture && e.flying);
+/** Whether the monster drawn under `texture` flies (monsters.ts `flying`). */
+export const flies = (texture: string): boolean => Object.values(ENEMIES).some((e) => e.texture === texture && e.flying);
 
 const gridSize = (scene: Phaser.Scene, texture: string): number =>
   scene.textures.exists(texture) ? scene.textures.getFrame(texture).realHeight : GRID_PX;

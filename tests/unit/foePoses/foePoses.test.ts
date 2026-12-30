@@ -23,6 +23,7 @@ import {
   gatherCell,
   hasFine,
   MOVE_POSES,
+  middleOf,
   type PetCell,
   POSED_FOES,
   type PoseState,
@@ -610,6 +611,33 @@ describe("petCell", () => {
       const line = cell.y + ((battle[1] - foot) * cell.drawnH) / battle[1] - cell.h / 2;
       expect(line).toBeCloseTo(map[1] / 2 - under, 6);
     }
+  });
+
+  test("a flier's hung with its wound-up picture's middle on the map picture's, on whole texels", () => {
+    for (const [side, charge] of [
+      [-14.5, 3],
+      [4, -6.5],
+      [0, 0],
+    ] as const) {
+      const cell = petCell("bat", SHEETS.bat, SHEETS.batField, [side, charge]);
+      const middle = cell.y + cell.drawnH / 2 + charge / 2 - cell.h / 2;
+      expect(Math.abs(middle - side)).toBeLessThanOrEqual(0.5);
+      expect(Number.isInteger(cell.y)).toBe(true);
+      expect(cell.y).toBeGreaterThanOrEqual(0);
+      expect(cell.y + cell.drawnH).toBeLessThanOrEqual(cell.h);
+    }
+  });
+
+  test("a picture's middle, between the top and the bottom of what is solid in it", () => {
+    const picture = (...rows: number[]): Parameters<typeof middleOf>[0] => {
+      const data = new Uint8ClampedArray(3 * 10 * 4);
+      for (const y of rows) data[(y * 3 + 1) * 4 + 3] = 255;
+      data[3] = 40;
+      return { data, w: 3, h: 10 };
+    };
+    expect(middleOf(picture(0, 9))).toBe(0);
+    expect(middleOf(picture(2, 5))).toBe(-1);
+    expect(middleOf(picture(9))).toBe(4.5);
   });
 
   test("two texels to one, on whole texels, for all but the TROLL KING", () => {

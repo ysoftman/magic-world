@@ -1,8 +1,9 @@
 import Phaser from "phaser";
 import { BATTLE_BODIES } from "./art/monsters";
 import packed from "./assets/sheets/sheets.json";
-import { type Cells, type FoePose, petCell, petCells, poseSourceOf, poseTexture, type SheetCell } from "./foePoses";
+import { type Cells, type FoePose, middleOf, petCell, petCells, poseSourceOf, poseTexture, type SheetCell } from "./foePoses";
 import { ART_PX, readableCanvas, scale2x, texelsOf } from "./pixelart";
+import { flies } from "./sheetMonsters";
 import { sheetBody } from "./sheets";
 
 // The battle draws its fighters at 2x, so a cell of their 32-cell art (48 for
@@ -181,7 +182,7 @@ export type PetPictures = Readonly<{ stands: string; back: PetCells; dash: PetCe
  * The pictures a companion of `kind` strikes in (BattleScene companionLunge
  * and companionCast), the texture of each beat of its blow (foePoses.ts
  * petCells): its species' battle poses at the size of the map picture
- * `stands` it stands in, on that picture's foot line (petCell), under
+ * `stands` it stands in, on its foot line or hung as it is (petCell), under
  * "<key>@pet-<pose>", baked the first time (two to ten small cells). It
  * breathes and walks home in its map picture. Null, and it dashes in that
  * one picture as it did, where either is no sheet's: a grid beside a sheet
@@ -193,7 +194,12 @@ export function petPoses(scene: Phaser.Scene, kind: string, stands: string): Pet
   if (!battle || !map || !sheetBody(kind) || !textures.exists(stands)) return null;
   const { realWidth, realHeight } = textures.getFrame(stands);
   if (realWidth !== map.cell[0] || realHeight !== map.cell[1]) return null;
-  const cell = petCell(kind, battle, map);
+  const middle = (texture: string): number => {
+    const art = textures.get(texture).getSourceImage() as HTMLCanvasElement;
+    const data = texelsOf(art, 0, 0, art.width, art.height);
+    return data ? middleOf({ data, w: art.width, h: art.height }) : 0;
+  };
+  const cell = petCell(kind, battle, map, flies(kind) ? [middle(stands), middle(poseTexture(kind, "charge"))] : undefined);
   // its species' cuts, bent anew for a battle (sheets.ts bakeCuts), are in as
   // a companion's once and for good
   const blow = petCells(kind, (pose) => textures.exists(poseTexture(kind, pose)) || textures.exists(`${kind}@pet-${pose}`));
