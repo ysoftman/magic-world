@@ -12,7 +12,7 @@ BETWEEN = Between(
     "fire-imp-between.png",
     0.76,
     {
-        "drawA": (0, 1, 120, 0.97),
+        "draw": (0, 1, 120, 0.97),
         "drawB": (0, 2, 125, 0.93, 7),
         "attackA": (1, 1, 140, 0.93, 28),
         "attackB": (1, 2, 91, 0.95),
@@ -37,6 +37,15 @@ SHEETS = [
         flat="push",
         at={"flung": 443},
         by={"flung": (-3.2, 0)},
+        key_hue=0.1,
+    ),
+    # its mouth opens and its wings rise after the between sheet's first frame
+    Sheet(
+        "fire-imp-motion-2.png",
+        0.594,
+        "- - - -  - drawA - -  - - - -",
+        # its feet where the draw's are
+        by={"drawA": (-3.5, 0)},
         key_hue=0.1,
     ),
 ]
@@ -339,16 +348,6 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         nwing=Part(idle, -16),
         fwing=Part(idle, 12),
         tail=Part(rage, curl=16),
-    )
-    out["draw"] = idle.cut(
-        Lean(-6, 1.02),
-        "fwing tail nwing far body head near",
-        head=Part(idle, 2, (-6, -4)),
-        near=Part(charge, 45),
-        far=Part(charge, -46, (16, 4)),
-        nwing=Part(idle, curl=-14, reach=150),
-        fwing=Part(idle, 4, (6, 0)),
-        tail=Part(idle, curl=-12),
     )
     raised = "fwing tail nwing far fleg body nleg head near"
     out["coil"] = charge.cut(
