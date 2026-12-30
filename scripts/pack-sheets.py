@@ -1597,6 +1597,23 @@ MAP_BY_WAY = [
     )
     for name in (stand, *(f"{way}{i}" for i in range(1, 7)), last)
 ]
+
+
+def middles(
+    names: list[str], cols: int, wide: int, high: int, ground: int
+) -> dict[str, tuple[int, int]]:
+    """`at` for a map sheet put together by a script beside this one: every body
+    over the middle of its cell, `ground` px under the cell's top."""
+    return {
+        name: (wide * (i % cols) + wide // 2, high * (i // cols) + ground)
+        for i, name in enumerate(names)
+    }
+
+
+# the cells of map-walk-sheets.py
+OF_FOUR = {**MAP_OF_FOUR, "at": middles(MAP_OF_FOUR["names"], 4, 400, 380, 360)}
+# what is packed of one that never sees the hero (temper.ts): all but `alert`
+UNSEEING = MAP_OF_FOUR["names"][:-1]
 # Another monster's is a line: its key, and the `scale` its idle stands as
 # tall at as the eight poses' does. Left out, a run names the nearest ratios
 # (nearest_ratios) and stops. The file is the eight poses' name and "-battle"
@@ -1697,6 +1714,20 @@ MOTIONS: dict[str, dict] = {}
 # `despill`: of the 38937 opaque texels within two of the empty, 27111 kept
 # the sheet's blue by over 0.1; none with it, (4, 4, 75) to (4, 4, 5) on
 # average. Its blue-violet fur lies further in, under its outline.
+#
+# The nine of four steps a way, put together by map-walk-sheets.py and the
+# FLAME DRAKE's own script (`middles`), are packed about as tall at rest as
+# their eight poses (in brackets), px from the front, behind and the side:
+#   goldSlime   53 53 53 (55 55 50)    frostMoth    48  48 44 (49 48 45)
+#   magmaSlime  55 55 50 (53 58 46)    auroraMoth   47  47 40 (50 47 40)
+#   king        90 90 92 (88 87 89)    wisp         53  53 47 (54 51 45)
+#   wasp        49 49 50 (50 48 41)    flameDrake   98 105 97 (97 105 103)
+#   silverWasp  51 52 47 (53 51 47)
+# What flies keeps its eyes at one height through a turn, so from the side the
+# moths hang higher over their feet line than they did. The wasps' and the
+# moths' two ratios are map-walk-sheets.py's `ratio` and `alert_ratio`, which
+# put the eyes of `alert` on the side's: change both or neither. The highest,
+# the AURORA MOTH's, ends 4px under the "!"'s ink.
 MAPS: dict[str, dict] = {
     "slime": {**MAP_OF_FOUR, "file": "slime-map.png", "scale": (3, 8)},
     "goblin": {
@@ -1760,6 +1791,20 @@ MAPS: dict[str, dict] = {
             name: (320 * (i % 8) + 160, 300 * (i // 8) + (291 if i < 8 else 290))
             for i, name in enumerate(MAP_BY_WAY)
         },
+    },
+    "goldSlime": {**OF_FOUR, "scale": (3, 10), "only": UNSEEING},
+    "magmaSlime": {**OF_FOUR, "scale": (3, 10), "only": UNSEEING},
+    "king": {**OF_FOUR, "scale": (1, 2), "only": UNSEEING},
+    "wasp": {**OF_FOUR, "scale": (2, 9), "scales": {"alert": (1, 6)}},
+    "silverWasp": {**OF_FOUR, "scale": (3, 14), "scales": {"alert": (3, 17)}},
+    "frostMoth": {**OF_FOUR, "scale": (2, 9), "scales": {"alert": (1, 6)}},
+    "auroraMoth": {**OF_FOUR, "scale": (2, 9), "scales": {"alert": (1, 6)}},
+    "wisp": {**OF_FOUR, "scale": (3, 13), "only": UNSEEING},
+    "flameDrake": {
+        **MAP_OF_FOUR,
+        "scale": (4, 9),
+        "only": UNSEEING,
+        "at": middles(MAP_OF_FOUR["names"], 4, 380, 380, 370),
     },
 }
 # A keeper's walks ("<id>Walk", by the id of its "<id>Npc"), laid out as the

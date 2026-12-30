@@ -339,10 +339,10 @@
     "frames": ["idle", "idle2", "charge", "attack", "hurt", "rage", "side", "back"]
   },
   "kingField": {
-    "cell": [110, 120],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [120, 132],
+    "foot": 16,
+    "cols": 4,
+    "frames": ["down1", "down2", "down3", "down4", "up1", "up2", "up3", "up4", "side1", "side2", "side3", "side4", "idle", "back", "side"]
   },
   "kingIcon": {
     "cell": [44, 38],
@@ -375,10 +375,10 @@
     "frames": ["idle"]
   },
   "flameDrakeField": {
-    "cell": [130, 120],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [136, 128],
+    "foot": 16,
+    "cols": 4,
+    "frames": ["down1", "down2", "down3", "down4", "up1", "up2", "up3", "up4", "side1", "side2", "side3", "side4", "idle", "back", "side"]
   },
   "flameDrakeIcon": {
     "cell": [48, 42],
@@ -516,10 +516,27 @@
     "frames": ["idle"]
   },
   "waspField": {
-    "cell": [70, 80],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [72, 68],
+    "foot": 4,
+    "cols": 4,
+    "frames": [
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "idle",
+      "back",
+      "side",
+      "alert"
+    ]
   },
   "waspIcon": {
     "cell": [26, 28],
@@ -528,10 +545,27 @@
     "frames": ["idle"]
   },
   "silverWaspField": {
-    "cell": [60, 80],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [72, 72],
+    "foot": 6,
+    "cols": 4,
+    "frames": [
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "idle",
+      "back",
+      "side",
+      "alert"
+    ]
   },
   "silverWaspIcon": {
     "cell": [28, 30],
@@ -601,10 +635,10 @@
     "frames": ["idle"]
   },
   "wispField": {
-    "cell": [52, 68],
-    "foot": 2,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [60, 78],
+    "foot": 6,
+    "cols": 4,
+    "frames": ["down1", "down2", "down3", "down4", "up1", "up2", "up3", "up4", "side1", "side2", "side3", "side4", "idle", "back", "side"]
   },
   "wispIcon": {
     "cell": [22, 30],
@@ -613,10 +647,27 @@
     "frames": ["idle"]
   },
   "frostMothField": {
-    "cell": [70, 60],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [72, 72],
+    "foot": 16,
+    "cols": 4,
+    "frames": [
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "idle",
+      "back",
+      "side",
+      "alert"
+    ]
   },
   "frostMothIcon": {
     "cell": [26, 26],
@@ -625,10 +676,27 @@
     "frames": ["idle"]
   },
   "auroraMothField": {
-    "cell": [60, 80],
+    "cell": [72, 80],
     "foot": 20,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cols": 4,
+    "frames": [
+      "down1",
+      "down2",
+      "down3",
+      "down4",
+      "up1",
+      "up2",
+      "up3",
+      "up4",
+      "side1",
+      "side2",
+      "side3",
+      "side4",
+      "idle",
+      "back",
+      "side",
+      "alert"
+    ]
   },
   "auroraMothIcon": {
     "cell": [26, 28],
@@ -661,10 +729,10 @@
     "frames": ["idle"]
   },
   "goldSlimeField": {
-    "cell": [60, 80],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [66, 72],
+    "foot": 6,
+    "cols": 4,
+    "frames": ["down1", "down2", "down3", "down4", "up1", "up2", "up3", "up4", "side1", "side2", "side3", "side4", "idle", "back", "side"]
   },
   "goldSlimeIcon": {
     "cell": [32, 32],
@@ -673,10 +741,10 @@
     "frames": ["idle"]
   },
   "magmaSlimeField": {
-    "cell": [70, 80],
-    "foot": 10,
-    "cols": 8,
-    "frames": ["idle", "side", "back"]
+    "cell": [72, 84],
+    "foot": 12,
+    "cols": 4,
+    "frames": ["down1", "down2", "down3", "down4", "up1", "up2", "up3", "up4", "side1", "side2", "side3", "side4", "idle", "back", "side"]
   },
   "magmaSlimeIcon": {
     "cell": [32, 32],

@@ -2,8 +2,7 @@
 // front, its back, its side) came in the first sheets, and it slid about the
 // map on it, bobbing. Until a sheet with its walks comes (monsterWalk.ts
 // takes the sheet's own then, and nothing here is baked), its pictures are
-// bent into four frames a way: a leg slid up behind the body it hangs from, a
-// wing's tip raised and lowered, a slime pressed flat and sprung up.
+// bent into four frames a way, a leg slid up behind the body it hangs from.
 //
 // The numbers are px of the packed map cells (assets/sheets/<key>Field.png),
 // read off each picture at 8x, so a picture packed again at another scale or
@@ -22,16 +21,14 @@ export interface Texels {
   h: number;
 }
 
-// A part that moves against the rest of the picture: x0, y0 to x1, y1 (not
-// in it). A leg hangs from the top of its box; a wing from its `hinge` side.
+// A leg, which moves against the rest of the picture: x0, y0 to x1, y1 (not
+// in it). It hangs from the top of its box.
 type Box = readonly [number, number, number, number];
 interface Limb {
   box: Box;
-  hinge?: "left" | "right";
 }
-// How far a limb goes in one frame. A leg's: its foot sideways (none at the
-// top of its box, so it swings) and all of it up (-) or down. A wing's: its
-// tip up (-) or down (none at the hinge) and how much of its width shows.
+// How far a leg goes in one frame: its foot sideways (none at the top of its
+// box, so it swings) and all of it up (-) or down.
 type Move = readonly [number, number];
 interface Step {
   /** the head sideways (its shoulders half of it, its hips none) and all of the body down */
@@ -40,21 +37,12 @@ interface Step {
   /** a flame's tip sideways, more the higher over `core`, and how tall it stands there */
   flame?: Move;
 }
-interface Bend {
+interface Walk {
   limbs?: readonly Limb[];
   /** a flame's row its tongues rise from */
   core?: number;
   steps: readonly Step[];
 }
-// A slime's frame: its picture `of` its battle sheet (twice the map's
-// texels, so pressing it keeps its edges), as wide and as tall as `size`
-// says, `up` px off the ground.
-interface Press {
-  of: string;
-  size: readonly [number, number];
-  up?: number;
-}
-type Walk = Bend | { press: readonly Press[] };
 interface Steps {
   cell: readonly [number, number];
   walks: Readonly<Record<Way, Walk>>;
@@ -113,35 +101,7 @@ const trot = (one: readonly [Box, Move][], other: readonly [Box, Move][], sink: 
     ],
   };
 };
-// A beat of the wings: level, down, folded on the way up, up
-const beat = (limbs: Limb[], down: number, up: number, fold = 0.8): Walk => ({
-  limbs,
-  steps: [{}, { limbs: limbs.map(() => [down, 1]) }, { limbs: limbs.map(() => [0, fold]) }, { limbs: limbs.map(() => [-up, 1]) }],
-});
-const wing = (hinge: "left" | "right", ...box: Box): Limb => ({ box, hinge });
-const flicker = (core: number): Walk => ({
-  core,
-  steps: [{}, { flame: [6, 1] }, { flame: [0, 0.85] }, { flame: [-6, 1] }],
-});
-// A slime's hop: pressed down, sprung up, in the air, down again. `give`: how
-// much of its height it gives (a crown on it shows more of it).
-const hopOf = (ground: string, air: string, up: number, give: number): Walk => ({
-  press: [
-    { of: ground, size: [1 + give * 0.45, 1 - give] },
-    { of: ground, size: [1 - give * 0.35, 1 + give * 0.55] },
-    { of: air, size: [1, 1], up },
-    { of: ground, size: [1 + give * 0.25, 1 - give * 0.45] },
-  ],
-});
-const jelly = (cell: readonly [number, number], up: number, give: number): Steps => ({
-  cell,
-  walks: { down: hopOf("idle", "idle", up, give), up: hopOf("back", "back", up, give), side: hopOf("idle", "side", up, give) },
-});
-
 export const MONSTER_STEPS: Readonly<Record<string, Steps>> = {
-  goldSlime: jelly([60, 80], 8, 0.18),
-  magmaSlime: jelly([70, 80], 8, 0.18),
-  king: jelly([110, 120], 8, 0.11),
   cursedGoblin: {
     cell: [70, 80],
     walks: {
@@ -252,51 +212,6 @@ export const MONSTER_STEPS: Readonly<Record<string, Steps>> = {
       ),
     },
   },
-  flameDrake: {
-    cell: [130, 120],
-    walks: {
-      down: trot(
-        [
-          [
-            [19, 92, 45, 111],
-            [-3, -5],
-          ],
-          [
-            [72, 94, 93, 111],
-            [-3, -4],
-          ],
-        ],
-        [
-          [
-            [45, 96, 72, 111],
-            [-3, -5],
-          ],
-        ],
-        2,
-      ),
-      up: march([23, 92, 55, 112], [61, 102, 90, 112], 4, 2),
-      side: trot(
-        [
-          [
-            [21, 82, 42, 104],
-            [-3, 0],
-          ],
-          [
-            [78, 97, 99, 111],
-            [-3, -4],
-          ],
-        ],
-        [
-          [
-            [43, 95, 73, 111],
-            [-3, -4],
-          ],
-        ],
-        2,
-        [[-1, 4]],
-      ),
-    },
-  },
   // the legs whose lower halves stand clear of the others; the outer ones stay
   spider: {
     cell: [80, 70],
@@ -372,39 +287,6 @@ export const MONSTER_STEPS: Readonly<Record<string, Steps>> = {
       ),
     },
   },
-  wasp: {
-    cell: [70, 80],
-    walks: {
-      down: beat([wing("left", 38, 18, 64, 46)], 9, 3),
-      up: beat([wing("right", 4, 22, 29, 48), wing("left", 42, 22, 66, 48)], 7, 6),
-      side: beat([wing("left", 36, 18, 66, 44)], 9, 3),
-    },
-  },
-  silverWasp: {
-    cell: [60, 80],
-    walks: {
-      down: beat([wing("left", 29, 14, 60, 44)], 9, 3),
-      up: beat([wing("right", 2, 20, 25, 48), wing("left", 36, 20, 60, 48)], 7, 6),
-      side: beat([wing("left", 29, 14, 60, 43)], 9, 3),
-    },
-  },
-  frostMoth: {
-    cell: [70, 60],
-    walks: {
-      down: beat([wing("right", 8, 0, 24, 50), wing("left", 35, 0, 62, 50)], 6, 2, 0.7),
-      up: beat([wing("right", 4, 0, 29, 50), wing("left", 41, 0, 66, 50)], 6, 2, 0.7),
-      side: beat([wing("left", 26, 0, 66, 40)], 10, 1, 0.8),
-    },
-  },
-  auroraMoth: {
-    cell: [60, 80],
-    walks: {
-      down: beat([wing("left", 29, 8, 60, 60)], 8, 3, 0.7),
-      up: beat([wing("right", 0, 8, 25, 58), wing("left", 35, 8, 60, 58)], 6, 3, 0.7),
-      side: beat([wing("left", 24, 8, 60, 52)], 10, 2, 0.8),
-    },
-  },
-  wisp: { cell: [52, 68], walks: { down: flicker(46), up: flicker(46), side: flicker(48) } },
 };
 
 // (r, g, b, a) at `i` of `from` over what is at `o` of `to`
@@ -444,7 +326,7 @@ export function sweep({ data, w, h }: Texels): void {
 }
 
 /** `from` with its limbs moved as `step` says, behind the rest of it: what a leg goes up into hides it. */
-export function bent(from: Texels, bend: Bend, step: Step): Texels {
+export function bent(from: Texels, bend: Walk, step: Step): Texels {
   const { data, w, h } = from;
   const out: Texels = { data: new Uint8ClampedArray(data.length), w, h };
   const [lean, sink] = step.body ?? [0, 0];
@@ -457,21 +339,8 @@ export function bent(from: Texels, bend: Bend, step: Step): Texels {
   const draw = (x: number, y: number, ox: number, oy: number): void => {
     if (ox >= 0 && ox < w && oy >= 0 && oy < h) over(data, (y * w + x) * 4, out.data, (oy * w + ox) * 4);
   };
-  limbs.forEach(({ box: [x0, y0, x1, y1], hinge }, i) => {
-    const [mx, my] = step.limbs?.[i] ?? [0, hinge ? 1 : 0];
-    const wide = x1 - x0;
-    if (hinge) {
-      // From the hinge out, each column further up or down. Folded, the
-      // columns close up, the outer over the inner: it keeps its outline.
-      for (let far = 0; far < wide; far++) {
-        const at = Math.round(far * my);
-        const x = hinge === "left" ? x0 + far : x1 - 1 - far;
-        const ox = hinge === "left" ? x0 + at : x1 - 1 - at;
-        const dy = Math.round((mx * far) / (wide - 1));
-        for (let y = y0; y < Math.min(h, y1); y++) if (x < w && of[y * w + x] === i + 1) draw(x, y, ox, y + dy);
-      }
-      return;
-    }
+  limbs.forEach(({ box: [x0, y0, x1, y1] }, i) => {
+    const [mx, my] = step.limbs?.[i] ?? [0, 0];
     // A leg swings from the top of its box to its ankle, the foot under that
     // in one piece. Let down below where it is drawn it is as much longer:
     // its top row again over the gap.
@@ -495,41 +364,4 @@ export function bent(from: Texels, bend: Bend, step: Step): Texels {
   }
   if (limbs.length) sweep(out);
   return out;
-}
-
-/**
- * A slime's `from` (its battle frame, `per` texels to one of the map's) on a
- * map cell `w` x `h`, pressed to `size` about its feet: `foot` empty rows
- * under them in the map's cell, `fromFoot` in its own, and `up` px off the
- * ground. Each texel is the mean of the four quarters of it.
- */
-export function pressed(from: Texels, fromFoot: number, w: number, h: number, foot: number, { size, up = 0 }: Press, per = 2): Texels {
-  const out = new Uint8ClampedArray(w * h * 4);
-  const [sx, sy] = size;
-  const N = 3;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      let [r, g, b, a] = [0, 0, 0, 0];
-      for (let k = 0; k < N * N; k++) {
-        const px = x + ((k % N) + 0.5) / N - w / 2;
-        const py = h - foot - up - (y + (Math.floor(k / N) + 0.5) / N);
-        const u = Math.floor((px / sx) * per + from.w / 2);
-        const v = Math.ceil(from.h - fromFoot - (py / sy) * per) - 1;
-        if (u < 0 || u >= from.w || v < 0 || v >= from.h) continue;
-        const i = (v * from.w + u) * 4;
-        const alpha = from.data[i + 3];
-        r += from.data[i] * alpha;
-        g += from.data[i + 1] * alpha;
-        b += from.data[i + 2] * alpha;
-        a += alpha;
-      }
-      if (!a) continue;
-      const o = (y * w + x) * 4;
-      out[o] = r / a;
-      out[o + 1] = g / a;
-      out[o + 2] = b / a;
-      out[o + 3] = a / (N * N);
-    }
-  }
-  return { data: out, w, h };
 }

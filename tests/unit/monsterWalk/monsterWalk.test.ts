@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import packed from "../../../src/assets/sheets/sheets.json";
-import { bent, MONSTER_STEPS, pressed, STEPS, type Texels, WAYS } from "../../../src/monsterSteps";
+import { bent, MONSTER_STEPS, STEPS, type Texels, WAYS } from "../../../src/monsterSteps";
 import { ENEMIES } from "../../../src/monsters";
 import { MIN_STEP_MS, nextPhase, PACES, stepAt, stepsDrawn, walkArt, wayOf } from "../../../src/monsterWalk";
 
@@ -152,11 +152,6 @@ function filled(w: number, h: number, foot: number): Texels {
   return { data, w, h };
 }
 const same = (a: Texels, b: Texels): boolean => a.data.every((v, i) => v === b.data[i]);
-// the lowest row with anything in it
-function lowest({ data, w, h }: Texels): number {
-  for (let y = h - 1; y >= 0; y--) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3]) return y;
-  return -1;
-}
 
 describe("the bent steps", () => {
   const still = Object.keys(MONSTER_STEPS).filter((key) => walkArt(key) === "bent");
@@ -169,11 +164,7 @@ describe("the bent steps", () => {
       for (const way of WAYS) {
         const walk = walks[way];
         const from = filled(w, h, foot);
-        const battle = filled(w * 2, h * 2, foot * 2);
-        const frames =
-          "press" in walk
-            ? walk.press.map((press) => pressed(battle, foot * 2, w, h, foot, press))
-            : walk.steps.map((step) => bent(from, walk, step));
+        const frames = walk.steps.map((step) => bent(from, walk, step));
         expect(frames).toHaveLength(STEPS);
         frames.forEach((frame, i) => {
           expect([key, way, i, frame.w, frame.h]).toEqual([key, way, i, w, h]);
@@ -187,21 +178,11 @@ describe("the bent steps", () => {
     for (const key of still) {
       const { cell, walks } = MONSTER_STEPS[key];
       for (const way of WAYS) {
-        const walk = walks[way];
-        if ("press" in walk) continue;
-        for (const { box } of walk.limbs ?? []) {
+        for (const { box } of walks[way].limbs ?? []) {
           const [x0, y0, x1, y1] = box;
           expect([key, way, x0 >= 0 && y0 >= 0 && x0 < x1 && y0 < y1 && x1 <= cell[0] && y1 <= cell[1]]).toEqual([key, way, true]);
         }
       }
     }
-  });
-
-  test("a slime is pressed about its feet, and only its leap leaves the ground", () => {
-    const battle = filled(80, 100, 20);
-    const line = 50 - 10 - 1;
-    expect(lowest(pressed(battle, 20, 40, 50, 10, { of: "idle", size: [1.1, 0.8] }))).toBe(line);
-    expect(lowest(pressed(battle, 20, 40, 50, 10, { of: "idle", size: [0.9, 1.1] }))).toBe(line);
-    expect(lowest(pressed(battle, 20, 40, 50, 10, { of: "idle", size: [1, 1], up: 8 }))).toBe(line - 8);
   });
 });

@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import packed from "./assets/sheets/sheets.json";
-import { bent, MONSTER_STEPS, pressed, STEPS, type Texels, WAYS, type Way } from "./monsterSteps";
+import { bent, MONSTER_STEPS, STEPS, type Texels, WAYS, type Way } from "./monsterSteps";
 import { readableCanvas } from "./pixelart";
 import { frameOf, sourceKey } from "./sheets";
 
@@ -82,7 +82,7 @@ export const PACES: Readonly<Record<string, Pace>> = {
   goldSlime: hops(40),
   magmaSlime: hops(40),
   king: hops(56),
-  // the goblin's and the wolf's: what the side's feet cover on the ground in their sheets' two steps
+  // the goblin's, the wolf's and the flame drake's: what the side's feet cover on the ground in their sheets' two steps
   goblin: legs(37),
   cursedGoblin: legs(42),
   orc: legs(46),
@@ -95,7 +95,7 @@ export const PACES: Readonly<Record<string, Pace>> = {
   troll: legs(62),
   mossGolem: legs(58),
   iceGolem: legs(58),
-  flameDrake: legs(60),
+  flameDrake: legs(68),
   // its sheet's six at 50ms each, three frames of a 60Hz screen: at 85 they went by in 50 and 67 by turns
   bat: beats(75),
   wasp: beats(50),
@@ -174,7 +174,7 @@ export const walksOnMap = (scene: Phaser.Scene, monster: string): boolean => pic
 function picturesOf(scene: Phaser.Scene, monster: string): Pictures {
   const known = pictures.get(monster);
   if (known) return known;
-  const art = loaded(scene, monster) ? walkArt(monster) : "none";
+  const art = scene.textures.exists(sourceKey(fieldSheet(monster))) ? walkArt(monster) : "none";
   const names: Record<Way, string> = {
     down: standing(scene, monster, "down"),
     up: standing(scene, monster, "up"),
@@ -194,14 +194,6 @@ function picturesOf(scene: Phaser.Scene, monster: string): Pictures {
   };
   pictures.set(monster, made);
   return made;
-}
-
-// The sheets its steps are drawn from: the map's, and for a slime's the
-// battle's, which is pressed for them.
-function loaded(scene: Phaser.Scene, monster: string): boolean {
-  if (!scene.textures.exists(sourceKey(fieldSheet(monster)))) return false;
-  const steps = walkArt(monster) === "bent" ? MONSTER_STEPS[monster] : null;
-  return !steps || !WAYS.some((way) => "press" in steps.walks[way]) || scene.textures.exists(sourceKey(monster));
 }
 
 // The texture `monster` stands in facing `way`: "<monster>-down", "-up" or
@@ -240,23 +232,17 @@ function cellOf(scene: Phaser.Scene, sheet: string, name: string): Texels | null
 }
 
 // A way's four bent out of `monster`'s pictures, a row on a texture of their
-// own "<monster>@walk-<way>" (1-4ms, the KING SLIME's up to 12), or none
-// where a picture is missing
+// own "<monster>@walk-<way>" (1-4ms), or none where its picture is missing
 function bendFrames(scene: Phaser.Scene, monster: string, way: Way): Phaser.Textures.Frame[] {
   const key = `${monster}@walk-${way}`;
   const walk = MONSTER_STEPS[monster].walks[way];
-  const { cell, foot } = PACKED[fieldSheet(monster)];
-  const [w, h] = cell;
+  const [w, h] = PACKED[fieldSheet(monster)].cell;
   if (!scene.textures.exists(key)) {
     const canvas = readableCanvas(w * STEPS, h);
     const ctx = canvas.getContext("2d");
-    const plain = "press" in walk ? null : cellOf(scene, fieldSheet(monster), STANDS[way]);
+    const plain = cellOf(scene, fieldSheet(monster), STANDS[way]);
     for (let i = 0; i < STEPS; i++) {
-      let step: Texels | null = null;
-      if ("press" in walk) {
-        const from = cellOf(scene, monster, walk.press[i].of);
-        step = from && pressed(from, PACKED[monster].foot, w, h, foot, walk.press[i]);
-      } else step = plain && bent(plain, walk, walk.steps[i]);
+      const step = plain && bent(plain, walk, walk.steps[i]);
       const image = step && ctx?.createImageData(w, h);
       if (!step || !image) return [];
       image.data.set(step.data);
