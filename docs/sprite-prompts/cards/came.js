@@ -176,7 +176,7 @@
     "spider-map": SPIDER,
     "spider-way-front": SPIDER,
     "spider-way-back": SPIDER,
-    // its side came (spider-walk-side.png), with no step of use in it
+    // its side came too, with no step of use in it, and is not kept
     "spider-way-side": SPIDER,
     // each of its three ways, which are in P.CAME
     "fireImp-map": "scripts/fire-imp-walk-sheet.py",

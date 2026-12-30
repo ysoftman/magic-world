@@ -170,12 +170,12 @@ SALAMANDER 0.51~0.53배)라 배율을 방향마다 준다(패커의 `scales`, WO
 - **FLAME DRAKE** `flame-drake-walk-1.png`: `scripts/flame-drake-walk-sheet.py` 가 이 장의 부위로 `flame-drake-walk.png`(4x4, 패커의
   `MAP_OF_FOUR`)를 만든다. 어느 칸의 무엇을 쓰는지와 별을 메우는 법은 그 파일에 있다. `alert` 는 `flame-drake.png` 의 `charge` 다. 게임에
   넣을 때 배율은 4/9, `alert` 만 4/13 이다.
-- **SPIDER** `spider-walk-side.png`: 걸음에 쓸 칸이 없다(다리가 5~8개로 칸마다 다르고 두 걸음이 아니라 한 걸음이다). 대신
+- **SPIDER**: 받은 옆은 걸음에 쓸 칸이 없어(다리가 5~8개로 칸마다 다르고 두 걸음이 아니라 한 걸음이다) 지웠다(이력에만 있다). 대신
   `scripts/spider-walk-sheet.py` 가 `spider.png` 의 `idle`·`back` 다리를 관절로 움직여 세 방향을 모두 담은 `spider-walk.png`(8x3,
   `MAP_BY_WAY`)를 만든다. 배율은 5/24 다.
 - **FIRE IMP** `fire-imp-walk-front-2.png`·`fire-imp-walk-back-2.png`·`fire-imp-walk-side.png`: `scripts/fire-imp-walk-sheet.py` 가 셋으로
   `fire-imp-walk.png`(8x3, 패커의 `MAP_BY_WAY`)를 만든다. 자르는 자리, 줄이는 비율, 발 순서는 그 파일에 있다. `alert` 는 `fire-imp.png` 의
-  `charge` 다. 먼저 받은 `fire-imp-walk-front.png`·`fire-imp-walk-back.png` 는 뿔 사이의 술이 없어 쓰지 않는다. 옆의
+  `charge` 다. 먼저 받은 앞과 뒤는 뿔 사이의 술이 없어 지웠다(이력에만 있다). 옆의
   5번(다른 `alert`)은 귀 밑의 회색 점을 지우고 발 줄을 3~4px 올리면, 9번(눈 감기)은 오른 눈가의 검은 얼룩을 지우면 쓸 수 있다. 게임에
   넣을 때:
   - 패커의 `MAPS` 에 `cols`·`across` 8, `rows` 3, `names` `MAP_BY_WAY`, `scale` 1/4(앞·뒤), `scales` 는 옆(`MAP_BY_WAY[16:23]`) 5/16·`alert`

@@ -10,10 +10,10 @@ writes  art-src/sheets/spider-walk.png  8x3: a way a row, its stand, its six
 
 Nothing is resized: it is at the size of spider.png, so its texels are the
 battle's at half (5/24). The walks that were asked for came with five to eight
-legs and none in turn (spider-walk-side.png), where the first sheet has all
-eight apart. So each leg is cut out of a stand and bent at its joints, two sets
-of them in turn: one is on the ground, going back under it, while the other is
-lifted and set down ahead.
+legs and none in turn (not kept), where the first sheet has all eight apart. So
+each leg is cut out of a stand and bent at its joints, two sets of them in turn:
+one is on the ground, going back under it, while the other is lifted and set
+down ahead.
 
 The side is `idle`, the plainer of its two drawings from there. From behind it
 is `back`, whose legs are the same on either side. No drawing has it from the
