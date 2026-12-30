@@ -9,19 +9,50 @@ smaller (`size`), as one turned from the eye is.
 from __future__ import annotations
 
 from battle_cuts._moth import Joints, Moth, Wing, between, grown, moth, moths, stroked
-from battle_cuts.drawn import Between
-from battle_cuts.rig import Pic, Point, Poly, painted
+from battle_cuts._wasp import ungreened
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.rig import Pic, Point, Poly, painted, without
 
 BETWEEN = Between(
     "aurora-moth-between.png",
     0.78,
     {
         "coilA": (0, 1, 130, 1, -8),
-        "coilB": (0, 2, 126, 0.98, 20),
+        "coilB": (0, 2, 130, 0.96, 20),
         "attackA": (1, 1, 115, 1, 1),
-        "attackB": (1, 2, 130, 0.95, 20),
+        "attackB": (1, 2, 134, 0.93, 20),
     },
 )
+# where the middle of its near eye is in the first sheet's idle
+EYE = (261, 429)
+SHEETS = [
+    # its gather is not used: nothing crouches that beats its wings
+    Sheet(
+        "aurora-moth-battle.png",
+        0.345,
+        "- idle1 - idle3  - lunge - recover  - reel - -",
+        eye=EYE,
+        eyes={
+            "idle1": (522.7, 152.9, 0, 0),
+            "idle3": (1288.4, 207.9, 0, 0),
+            "lunge": (497.8, 541.7, -4, 9),
+            "recover": (1297.4, 526.7, 0, 4),
+            "reel": (532.7, 831.6, 1, 3),
+        },
+    ),
+    Sheet(
+        "aurora-moth-motion-1.png",
+        0.423,
+        "- ready ready2 -  - - push -  - - steady -",
+        eye=EYE,
+        eyes={
+            "ready": (418.2, 159.8, 0, 5),
+            "ready2": (732, 163.9, 0, 6),
+            "push": (719, 411.7, -1, 5),
+            "steady": (733.7, 710, 0.5, 1),
+        },
+    ),
+]
 
 # `leg` is the belly, which swings behind the ruff, and `leg2` its far side.
 # fmt: off
@@ -81,6 +112,62 @@ BLADES: dict[tuple[str, str], Poly] = {
 }
 # fmt: on
 
+# The later sheets' wings, by the frame they are from, and of the received
+# ready2 the feelers too: its body is under those of the ready.
+# fmt: off
+NEW: dict[str, dict[str, Poly | list[Poly]]] = {
+    "ready2": {
+        "junk": [277, 412, 288, 395, 294, 388, 299, 392, 297, 415, 292, 434, 286, 428, 280, 420],
+        "horn2": [170, 352, 173, 340, 180, 340, 187, 350, 192, 358, 200, 357, 207, 362, 212, 370, 218, 380, 224, 392, 229, 405, 231, 421, 228, 425, 215, 419, 200, 412, 186, 409, 178, 401, 179, 392, 172, 378, 169, 364],
+        "horn": [247, 408, 246, 392, 249, 375, 254, 362, 262, 354, 275, 347, 280, 340, 290, 332, 302, 331, 303, 340, 298, 355, 297, 366, 295, 376, 293, 384, 287, 395, 278, 406, 264, 413, 259, 425, 249, 425],
+        "fore2": [209, 366, 206, 345, 205, 320, 209, 300, 216, 284, 226, 280, 237, 284, 245, 298, 249, 307, 258, 315, 265, 330, 277, 341, 275, 347, 262, 354, 254, 362, 249, 375, 246, 392, 248, 407, 238, 410, 230, 414, 229, 405, 224, 392, 218, 380, 212, 370],
+        "fore": [292, 434, 296, 410, 299, 385, 303, 362, 311, 335, 324, 310, 341, 285, 361, 267, 380, 260, 396, 261, 405, 274, 407, 290, 418, 303, 420, 319, 431, 328, 437, 345, 432, 375, 435, 390, 427, 408, 414, 420, 395, 430, 370, 438, 345, 447, 322, 456, 314, 446, 304, 438],
+        "hind": [314, 460, 322, 456, 345, 447, 370, 438, 395, 430, 414, 420, 430, 421, 455, 426, 476, 439, 488, 455, 489, 466, 481, 481, 455, 487, 446, 498, 425, 503, 395, 504, 370, 501, 350, 493, 332, 486, 318, 476, 314, 466],
+    },
+    "ready": {
+        "fore": [322, 440, 318, 418, 330, 417, 352, 420, 375, 428, 400, 437, 425, 447, 445, 457, 458, 464, 466, 470, 468, 483, 481, 493, 483, 507, 495, 520, 497, 538, 485, 550, 465, 550, 440, 544, 412, 532, 390, 515, 368, 497, 345, 472, 330, 457],
+        "hind": [346, 412, 360, 412, 380, 414, 410, 420, 435, 431, 456, 444, 466, 455, 464, 464, 458, 464, 445, 457, 425, 447, 400, 437, 375, 428, 352, 420, 330, 417],
+        "fore2": [209, 436, 210, 450, 212, 460, 222, 470, 230, 478, 236, 492, 240, 505, 225, 517, 205, 520, 190, 522, 170, 532, 152, 533, 147, 515, 157, 495, 174, 470, 194, 449, 205, 436],
+    },
+    "idle1": {
+        "fore": [308, 446, 316, 432, 318, 422, 324, 418, 345, 432, 370, 450, 390, 467, 405, 480, 418, 497, 424, 507, 426, 535, 428, 562, 421, 570, 420, 590, 410, 602, 398, 602, 380, 592, 360, 574, 345, 555, 336, 538, 325, 507, 318, 480, 310, 462],
+        "hind": [317, 409, 330, 410, 355, 414, 380, 423, 405, 438, 430, 458, 449, 477, 458, 492, 457, 506, 440, 509, 424, 507, 418, 497, 405, 480, 390, 467, 370, 450, 345, 432, 324, 418],
+        "fore2": [219, 454, 221, 470, 225, 480, 232, 490, 238, 498, 240, 512, 249, 525, 249, 535, 232, 554, 218, 562, 205, 577, 193, 589, 180, 587, 172, 570, 173, 545, 178, 515, 190, 485, 204, 464, 214, 451],
+    },
+    "idle3": {
+        "horn2": [180, 330, 182, 321, 189, 321, 197, 334, 206, 333, 217, 342, 225, 358, 231, 375, 233, 390, 233, 405, 228, 406, 215, 401, 202, 397, 193, 384, 185, 370, 180, 355],
+        "horn": [252, 406, 252, 393, 253, 378, 257, 362, 265, 352, 276, 340, 290, 328, 305, 319, 318, 319, 314, 335, 310, 352, 304, 367, 299, 375, 290, 385, 275, 390, 263, 400, 258, 408],
+        "fore2": [224, 350, 221, 330, 221, 305, 225, 285, 233, 267, 243, 260, 252, 261, 263, 272, 271, 290, 279, 310, 285, 325, 284, 334, 276, 340, 265, 352, 257, 362, 253, 378, 252, 393, 246, 395, 236, 397, 233, 390, 231, 375, 226, 360],
+        "fore": [290, 417, 294, 400, 299, 385, 307, 362, 319, 335, 339, 305, 364, 281, 395, 261, 420, 252, 441, 253, 445, 268, 443, 290, 447, 312, 445, 322, 451, 340, 447, 358, 438, 370, 439, 385, 431, 400, 412, 415, 395, 420, 370, 423, 345, 428, 322, 433, 315, 428, 306, 418],
+        "hind": [318, 440, 322, 433, 345, 428, 370, 423, 395, 420, 412, 416, 431, 429, 443, 445, 448, 460, 441, 479, 425, 489, 419, 501, 400, 507, 380, 505, 362, 503, 348, 491, 332, 479, 322, 466, 318, 450],
+    },
+    "steady": {
+        "fore": [299, 421, 320, 402, 345, 383, 375, 367, 410, 356, 435, 352, 470, 352, 491, 359, 498, 370, 496, 386, 483, 396, 481, 416, 474, 426, 474, 441, 463, 451, 443, 457, 441, 468, 430, 470, 400, 470, 370, 465, 340, 458, 322, 452, 318, 435, 308, 425],
+        "hind": [318, 456, 322, 452, 340, 458, 370, 465, 400, 470, 430, 470, 446, 482, 459, 503, 461, 520, 451, 531, 420, 534, 405, 538, 380, 536, 365, 528, 350, 521, 338, 510, 325, 496, 318, 480],
+    },
+    "attackB": {
+        "fore2": [141, 440, 147, 427, 165, 418, 185, 416, 196, 419, 206, 425, 216, 430, 222, 433, 222, 446, 215, 450, 213, 453, 190, 452, 165, 450, 150, 447],
+    },
+}
+# fmt: on
+
+
+def hung(x: float, y: float) -> Joints:
+    """Where the parts hang from in a frame whose eye is so far off the idle's."""
+    at = {name: (a + x, b + y) for name, (a, b) in JOINTS["idle"].at.items()}
+    (a, b), (c, d) = JOINTS["idle"].neck, JOINTS["idle"].waist
+    return Joints(at, (a + x, b + y), -140, (c + x, d + y), 90)
+
+
+NEW_JOINTS = {
+    "ready2": hung(0, 17),
+    "ready": hung(0, 14),
+    "idle1": hung(0, 0),
+    "idle3": hung(0, 0),
+    "steady": hung(1, 3),
+    "attackB": hung(-2, 23),
+}
+
 
 def dolls(poses: dict[str, Pic]) -> dict[str, dict[str, Pic]]:
     made = moths(poses, PARTS, JOINTS, shapes=BLADES, ring=20)
@@ -114,31 +201,17 @@ def beat(
 
 # fmt: off
 CUTS: dict[str, Moth] = {
-    "idle1": Moth("idle", *beat("idle", 34, 16, -20, 0.92), horns=(-6, 6), legs=(-8, -8)),
-    "idle3": Moth("idle", *beat("idle", -24, -18, 20), horns=(6, -5), legs=(8, 8)),
-    "ready": Moth("charge", *beat("idle", 24, 14, -13, 0.92), lean=-9, by=(-4, 2), nod=3, horns=(12, 10), legs=(-8, 0)),
-    "ready2": Moth("charge", *beat("idle", -20, -12, 12), lean=-9, by=(-6, 6), nod=3, horns=(18, 16), legs=(8, 0)),
     "draw": Moth("charge", *beat("idle", -10, -8, 26, 0.95, 0.85), lean=5, by=(8, -2), nod=-3, horns=(-10, -8), legs=(10, 0)),
     "coil": Moth("charge", *beat("charge", -12, -6, 12, 0.95, 0.92), lean=10, by=(8, 6), nod=-9, horns=(16, 14), legs=(30, 0)),
-    "push": Moth("charge", *beat("idle", 56, 30, -26, 0.9, near=(-10, 4), far_size=0.92), lean=-12, by=(-4, 0), nod=5, horns=(20, 18), legs=(-14, 0)),
-    "lunge": Moth("attack", *beat("attack", 34, 12, 44, 0.92, 0.62), lean=-6, by=(-3, 0), nod=4, horns=(18, 24), legs=(-18, 0)),
     "swing": Moth("attack", *beat("attack", 17, 6, 20, 0.95, 0.85), lean=-3, nod=2, horns=(9, 12), legs=(16, 0)),
-    "follow": Moth("attack", *beat("attack", 58, 32, -46, 0.9, near=(-8, 4), far_size=0.68), lean=-7, by=(1, 2), nod=-3, horns=(-12, -8), legs=(-8, 0)),
-    "recover": Moth("charge", *beat("idle", 10, 6, -7, 0.96), lean=-3, by=(-2, 4), horns=(-10, -8), legs=(-6, 0)),
-    "settle": Moth("idle", *beat("idle", -15, -10, 14, 1, 0.92), lean=-2, by=(-2, 6), nod=-2, horns=(8, 6), legs=(16, 12)),
     "flung": Moth("hurt", *beat("hurt", -20, -10, -14), lean=14, by=(8, 0), nod=8, horns=(-24, -18), legs=(28, 0)),
-    "reel": Moth("hurt", *beat("hurt", 22, 14, 20, 0.92), lean=-5, by=(-4, 0), nod=-6, horns=(18, 14), legs=(-10, 0)),
-    "steady": Moth("idle", *beat("idle", 14, 6, 12, 0.95), lean=5, by=(2, 2), nod=-3, horns=(-12, -10), legs=(12, 10)),
 }
-# half way between two of those, or between one and the sheet's own drawing
+# half way between one of those and the sheet's own drawing, or the new steady
 CUTS |= {
-    "idle01": between(still("idle"), CUTS["idle1"], 0.5),
-    "idle30": between(still("idle"), CUTS["idle3"], 0.5),
-    "ready3": between(CUTS["ready"], CUTS["ready2"], 0.5),
     "draw2": Moth("charge", *beat("charge", -2, -1, -6, 1, 1.06), lean=1, by=(2, 0), nod=-1, horns=(6, 5), legs=(3, 0)),
     "coil2": between(still("charge"), CUTS["coil"], 0.5),
     "swing2": between(still("attack"), CUTS["swing"], 0.3),
-    "steady2": between(still("idle"), CUTS["steady"], 0.3, nod=-2, horns=(6, 5)),
+    "steady2": Moth("idle", *beat("idle", 15, 8, -9, 0.96), horns=(-3, 3), legs=(4, 3)),
 }
 # the eyes of `idle`, and the line of the lids
 EYES = [[246, 430, 252, 420, 262, 414, 272, 413, 275, 424, 274, 438, 266, 447, 254, 447, 247, 440], [215, 425, 219, 423, 225, 436, 225, 446, 219, 444, 215, 436]]
@@ -154,3 +227,32 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         asleep = stroked(painted(asleep, eye, LID), lids, 6)
     made = {name: moth(doll, JOINTS, m) for name, m in CUTS.items()}
     return {**made, "blink": asleep}
+
+
+# fmt: off
+BEATS: dict[str, Moth] = {
+    "idle3": Moth("idle", Wing("ready2"), Wing("ready2"), Wing("ready2", 22), horns=(6, -5), legs=(8, 8)),
+    "idle30": Moth("idle", Wing("idle3", -3), Wing("idle3"), Wing("idle3", -4), horns=(3, -3), legs=(4, 4)),
+    "idle01": Moth("idle", Wing("steady", 14, 1, 0.95), Wing("steady", 6, 1, 0.95), Wing("attackB", 0, 1, 0.92), horns=(-3, 3), legs=(-4, -4)),
+    "idle1": Moth("down", Wing("idle1", -8, by=(-5, 14)), Wing("idle1", -4, by=(-5, 14)), Wing("idle1"), horns=(-6, 6), legs=(-8, -8)),
+    "follow": Moth("attack", Wing("ready", 6, by=(-10, 22)), Wing("ready", 6, by=(-14, 30)), Wing("ready", 6, 1, 0.8), lean=-7, by=(1, 2), nod=-3, horns=(-12, -8), legs=(-8, 0)),
+    "settle": Moth("idle", Wing("idle3", -8), Wing("idle3", -9, by=(0, -2)), Wing("idle3", 8), lean=-2, by=(-2, 6), nod=-2, horns=(8, 6), legs=(16, 12)),
+    "ready": Moth("ready2", Wing("ready", -5, by=(-10, 22)), Wing("ready", -5, by=(-10, 22)), Wing("ready"), horns=(10, 12)),
+    "ready3": Moth("ready2", Wing("steady", 6, 1, 0.97), Wing("steady", -8, 1, 0.97), Wing("attackB", 0, 1, 0.92), horns=(5, 6)),
+}
+# the level far wing going on behind the head
+BEHIND = {("attackB", "fore2"): [141, 440, 147, 427, 165, 418, 185, 416, 206, 420, 225, 426, 245, 434, 245, 446, 222, 452, 190, 452, 165, 450, 150, 447]}
+# what lies behind the idle's belly, and behind its wing as that comes down
+TAIL = [324, 500, 350, 500, 350, 536, 326, 536, 322, 520]
+# fmt: on
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """A beat is over in 0.2s, so only the wings go in it, and the body under
+    them is the one it had: the idle's own, and the received ready2's."""
+    joints = {**JOINTS, **NEW_JOINTS}
+    doll = dolls(poses) | moths(new, NEW, NEW_JOINTS, shapes=BEHIND, ring=10)
+    joints["down"] = joints["idle"]
+    doll["down"] = {k: without(part, TAIL) for k, part in doll["idle"].items()}
+    clean = {name: ungreened(pic) for name, pic in new.items()}
+    return {**clean, **{name: moth(doll, joints, m) for name, m in BEATS.items()}}
