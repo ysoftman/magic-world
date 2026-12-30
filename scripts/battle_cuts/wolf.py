@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
-from .drawn import Between
-from .pins import Doll, Joints, Part, joints, mixed, turned
-from .rig import FEET, Pic, above, curled, cut, moved, over, stamped, without
+from .drawn import Between, Sheet
+from .pins import Doll, Joints, Part, joints, mended, mixed, pinned, turned
+from .rig import (
+    FEET,
+    Pic,
+    above,
+    curled,
+    cut,
+    moved,
+    outlined,
+    over,
+    stamped,
+    tidied,
+    without,
+)
 
 BETWEEN = Between(
     "wolf-between.png",
@@ -16,6 +28,24 @@ BETWEEN = Between(
         "attackB": (1, 2, 105, 0.97),
     },
 )
+# Not used: the battle sheet's two breaths, another stand with a leg more, and
+# the motion sheet's `draw`, a dog sat down. Its "recover", on the forelegs
+# with the rump still up, is the game's `follow`.
+SHEETS = [
+    Sheet(
+        "wolf-battle.png",
+        0.467,
+        "- - - -  - lunge - follow  - reel gather -",
+        flat="lunge",
+        by={"follow": (-23, 0), "gather": (-3, 0)},
+    ),
+    Sheet(
+        "wolf-motion-1.png",
+        0.467,
+        "- ready ready2 -  - - push -  - flung steady -",
+        flat="push",
+    ),
+]
 
 # Where the joints are in each drawing: N the near side's, F the far one's, H
 # the hind foot's.
@@ -51,17 +81,6 @@ ATTACK = joints("""
  toeH 466 522  heelH 482 498  kneeF 365 465  hockF 392 498  toeG 404 528  heelG 426 512
  tailA 424 412  tailB 455 405  tailC 440 365  tailD 456 326  tailO 480 410
 """)
-HURT = joints("""
- nose 150 430  chin 205 474  jaw 250 455  brow 166 400  eye 214 402
- earF 188 354  earFb 190 390  earM 226 336  earN 275 312  earNb 258 375  cheek 290 425
- neck 300 395  maneA 320 334  maneB 350 362  maneC 370 392
- bib 290 485  shoulder 325 430  elbowN 345 500  wristN 305 520
- toeN 268 556  soleN 290 557  heelN 314 556
- elbowF 285 510  wristF 232 502  toeF 240 540
- belly 352 520  back 375 410  rump 402 430  hip 385 465  knee 365 490  hock 415 510
- toeH 364 556  soleH 390 557  heelH 412 556
- tailA 412 450  tailB 440 430  tailC 420 385  tailD 422 340  tailO 470 410
-""")
 SIDE = joints("""
  nose 130 422  chin 170 450  jaw 225 434  brow 148 382  eye 195 395
  earF 176 306  earFb 178 350  earN 236 290  earNb 226 352  cheek 262 420
@@ -73,6 +92,39 @@ SIDE = joints("""
  toeH 384 550  soleH 404 551  heelH 428 550
  kneeF 340 475  hockF 365 505  toeG 318 548  soleG 340 549  heelG 360 548
  tailA 398 420  tailB 440 415  tailC 480 410  tailD 516 428  tailO 430 368
+""")
+# the later sheets', which have the far hind leg (G) in sight
+READY = joints("""
+ nose 155 438  chin 192 485  jaw 235 468  brow 163 400  eye 216 418
+ earF 193 328  earFb 195 373  earN 265 313  earNb 255 380  cheek 270 440
+ neck 305 417  maneA 313 333  maneB 345 360  maneC 362 387
+ bib 290 500  shoulder 327 430  elbowN 357 487  wristN 312 527
+ toeN 277 547  soleN 303 558  heelN 327 547
+ elbowF 263 513  toeF 173 547  heelF 220 547
+ back 387 400  rump 413 420  hip 407 457  belly 363 473  hock 453 487
+ toeH 423 548  heelH 467 548  kneeF 370 487  hockF 392 510  toeG 338 547  heelG 370 540
+ tailA 425 430  tailB 455 405  tailC 455 350  tailD 430 328  tailO 492 405
+""")
+READY2 = joints("""
+ nose 158 467  chin 193 510  jaw 235 493  brow 163 423  eye 218 442
+ earF 193 353  earFb 195 400  earN 267 339  earNb 253 403  cheek 270 463
+ neck 312 443  maneA 313 350  maneB 347 372  maneC 360 397
+ bib 295 513  shoulder 325 437  elbowN 350 493  wristN 313 530
+ toeN 280 548  soleN 303 558  heelN 328 547
+ elbowF 270 517  toeF 182 547  heelF 227 548
+ back 380 403  rump 407 427  hip 393 460  belly 363 480  hock 447 493
+ toeH 417 548  heelH 460 548  kneeF 370 490  hockF 385 510  toeG 335 547  heelG 370 540
+""")
+GATHER = joints("""
+ nose 173 480  chin 197 507  jaw 243 490  brow 180 437  eye 237 458
+ earF 238 373  earFb 213 410  earN 317 385  earNb 283 430  cheek 290 463
+ neck 313 457  maneA 313 340  maneB 350 352  maneC 377 378
+ bib 302 517  shoulder 337 433  elbowN 373 483  wristN 337 527
+ toeN 300 548  soleN 320 558  heelN 347 548
+ elbowF 257 507  toeF 180 547  heelF 227 547
+ back 393 393  rump 420 410  hip 403 453  belly 377 470  hock 453 497
+ toeH 420 547  heelH 463 547  kneeF 383 493  hockF 395 510  toeG 357 540  heelG 373 533
+ tailA 433 440  tailB 460 467  tailC 483 467  tailD 500 423  tailO 483 487
 """)
 HEAD = "nose chin jaw brow eye earF earFb earM earN earNb cheek fang fangB hinge"
 EARS = "earF earN"
@@ -89,12 +141,6 @@ CHARGE_HEAD = [
     281, 350, 280, 375, 278, 404, 282, 422, 298, 415, 301, 419, 292, 432, 316, 442, 300, 453,
     304, 470, 296, 474, 284, 480, 286, 486, 270, 487, 272, 498, 262, 498, 250, 494, 232, 499,
     215, 510, 212, 522, 206, 523, 200, 517, 185, 516, 175, 506, 163, 492, 156, 480,
-]
-# what the charge's head takes the place of
-ATTACK_FACE = [
-    145, 355, 168, 355, 168, 340, 190, 325, 195, 300, 210, 300, 240, 284, 300, 272, 325, 282,
-    322, 295, 306, 318, 304, 330, 280, 350, 270, 372, 262, 400, 246, 420, 238, 446, 225, 454, 190, 452,
-    185, 425, 145, 425,
 ]
 ATTACK_TAIL = [
     398, 330, 440, 312, 500, 340, 505, 450, 460, 452, 447, 444, 437, 432, 428, 420, 418, 406, 416, 397,
@@ -129,25 +175,6 @@ CHARGE_FAR_FORE = [
     252, 556,
 ]
 CHARGE_BIB = [266, 478, 285, 474, 306, 474, 312, 494, 306, 510, 288, 514, 270, 500]
-HURT_FACE = [
-    141, 420, 166, 417, 159, 412, 157, 398, 170, 396, 178, 380, 180, 352, 188, 348, 200, 354, 207, 360,
-    212, 345, 222, 332, 232, 330, 234, 344, 246, 330, 262, 313, 270, 307, 281, 307, 281, 330, 278, 352,
-    277, 366, 280, 379, 296, 381, 292, 392, 304, 398, 312, 410, 302, 419, 290, 420, 296, 440, 279, 438,
-    275, 449, 262, 460, 250, 459, 236, 463, 226, 476, 208, 483, 188, 479, 172, 469, 158, 456, 141, 436,
-]
-HURT_TAIL = [
-    380, 384, 392, 360, 392, 340, 405, 326, 446, 326, 480, 380, 482, 430, 460, 478, 425, 486, 419, 470,
-    408, 448, 400, 432, 392, 420, 384, 408,
-]
-HURT_FAR_FORE = [
-    208, 505, 222, 491, 240, 487, 262, 490, 290, 500, 300, 508, 292, 524, 275, 527, 258, 527, 258, 545,
-    240, 552, 218, 545,
-]
-HURT_NEAR_FORE = [
-    262, 564, 262, 535, 284, 526, 296, 512, 312, 500, 326, 493, 345, 493, 362, 498, 362, 512, 345, 524,
-    330, 532, 318, 540, 318, 564,
-]
-HURT_MARKS = [155, 270, 236, 270, 236, 316, 214, 316, 214, 340, 196, 340, 155, 316]
 SIDE_TAIL = [
     383, 402, 398, 380, 420, 355, 480, 360, 530, 415, 530, 440, 480, 468, 440, 460, 424, 453,
     411, 441, 404, 432, 392, 410,
@@ -183,23 +210,26 @@ ATTACK_FAR_HIND_HOLE = [
     325, 462, 350, 449, 374, 449, 388, 462, 404, 473, 410, 488, 440, 500, 440, 545, 385, 545, 360, 495, 330, 492,
 ]
 CHARGE_FAR_HOLE = [185, 560, 185, 520, 205, 515, 224, 499, 250, 495, 274, 499, 280, 512, 270, 530, 256, 545, 256, 560]
-HURT_FAR_HOLE = [
-    200, 505, 222, 488, 240, 485, 262, 490, 290, 500, 300, 508, 296, 524, 284, 534, 262, 536, 262, 552,
-    240, 560, 205, 550,
-]
-HURT_NEAR_HOLE = [
-    262, 564, 262, 535, 284, 526, 296, 512, 312, 502, 334, 504, 348, 514, 345, 524, 330, 532, 318, 540,
-    318, 564,
-]
-HURT_FACE_HOLE = [
-    141, 420, 166, 417, 159, 412, 157, 398, 170, 396, 178, 380, 180, 352, 188, 348, 200, 354, 207, 360,
-    212, 345, 222, 332, 232, 330, 234, 344, 246, 330, 262, 313, 270, 307, 281, 307, 281, 330, 270, 350,
-    262, 375, 258, 400, 250, 440, 246, 459, 236, 463, 226, 476, 208, 483, 188, 479, 172, 469, 158, 456, 141, 436,
-]
 # the idle's eye and brow, which the hurt's shut ones are laid on
 EYE = [192, 388, 193, 379, 208, 365, 226, 353, 238, 353, 246, 360, 248, 376, 240, 396, 226, 406, 206, 407, 194, 398]
+READY_TAIL = [
+    407, 404, 424, 390, 422, 362, 418, 318, 445, 316, 478, 332, 503, 375, 503, 415, 465, 448, 432, 448,
+    424, 430, 416, 416,
+]
+READY2_TAIL = [
+    408, 404, 425, 408, 450, 435, 500, 420, 510, 480, 480, 510, 448, 504, 444, 488, 434, 478, 430, 455,
+    424, 432, 414, 414,
+]
+READY2_RUMP = [396, 400, 416, 400, 440, 440, 450, 490, 450, 506, 432, 490, 418, 440]
+# the ears laid back, and the crown between them
+GATHER_EARS = [
+    190, 432, 196, 412, 202, 392, 218, 374, 234, 366, 246, 366, 246, 388, 240, 404, 262, 399, 300, 390,
+    313, 382, 317, 392, 312, 414, 300, 432, 288, 440, 276, 434, 262, 426, 250, 424, 235, 426, 215, 440,
+    200, 446,
+]
+# and a tuft of the mane by it, which the other ear stands before
+REEL_FAR_EAR = [148, 390, 148, 335, 222, 335, 236, 312, 256, 312, 253, 330, 244, 350, 226, 356, 204, 364, 190, 376, 182, 392]
 ATTACK_NEAR_RIM = [262, 430, 300, 430, 330, 478, 326, 492, 262, 460]
-ATTACK_FACE_RIM = [262, 288, 326, 288, 326, 330, 300, 385, 255, 420, 250, 380]
 # fmt: on
 
 IDLES = Doll(IDLE, {"tail": Part(IDLE_TAIL, TAIL)}, {}, TAIL)
@@ -219,37 +249,16 @@ CROUCH = Doll(
     f"{TAIL} elbowF {FOOT_F} {FOOT_N}",
 )
 FAR_HIND = "kneeF hockF toeG heelG"
-_leap_back = {
-    "tail": Part(ATTACK_TAIL, TAIL),
-    "farHind": Part(ATTACK_FAR_HIND, FAR_HIND + " belly hip", ATTACK_FAR_HIND_HOLE),
-    "far": Part(ATTACK_FAR_FORE, "elbowF toeF heelF chest", ATTACK_FAR_HOLE),
-}
-_leap_front = {
-    "near": Part(ATTACK_NEAR_FORE, "shoulder elbowN wristN toeN", ATTACK_NEAR_HOLE)
-}
-_leap_loose = f"{TAIL} {FAR_HIND} elbowF toeF heelF wristN toeN"
-LEAP = Doll(ATTACK, _leap_back, _leap_front, _leap_loose, [ATTACK_NEAR_RIM])
-# the leap with room for another head
-LEAP_BARE = Doll(
+LEAP = Doll(
     ATTACK,
-    _leap_back,
-    {**_leap_front, "face": Part(ATTACK_FACE, "eye")},
-    _leap_loose,
-    [ATTACK_NEAR_RIM, ATTACK_FACE_RIM],
-)
-STRUCK = Doll(
-    HURT,
     {
-        "tail": Part(HURT_TAIL, TAIL),
-        "far": Part(HURT_FAR_FORE, "elbowF wristF toeF bib", HURT_FAR_HOLE),
+        "tail": Part(ATTACK_TAIL, TAIL),
+        "farHind": Part(ATTACK_FAR_HIND, FAR_HIND + " belly hip", ATTACK_FAR_HIND_HOLE),
+        "far": Part(ATTACK_FAR_FORE, "elbowF toeF heelF chest", ATTACK_FAR_HOLE),
     },
-    {
-        "near": Part(
-            HURT_NEAR_FORE, "shoulder elbowN wristN " + FOOT_N, HURT_NEAR_HOLE
-        ),
-        "face": Part(HURT_FACE, HEAD, HURT_FACE_HOLE),
-    },
-    f"{TAIL} elbowF wristF toeF {FOOT_N}",
+    {"near": Part(ATTACK_NEAR_FORE, "shoulder elbowN wristN toeN", ATTACK_NEAR_HOLE)},
+    f"{TAIL} {FAR_HIND} elbowF toeF heelF wristN toeN",
+    [ATTACK_NEAR_RIM],
 )
 STEP = Doll(
     SIDE,
@@ -314,18 +323,6 @@ def stand(poses: dict[str, Pic]) -> dict[str, Pic]:
     }
     out |= {n: IDLES.put(idle, at) for n, at in breath.items()}
 
-    # the weight on the forelegs, the tail laid back and beating
-    at = sunk(IDLE, 26, 20, 2, -12)
-    at = turned(at, HEAD, -3, "neck")
-    ready = turned(at, TAIL, 20, "tailA")
-    at = sunk(IDLE, 46, 36, 14, -14)
-    at = turned(at, HEAD, 2, "neck")
-    at = turned(at, EARS, 10, "earNb")
-    ready2 = turned(at, TAIL, 40, "tailA")
-    out["ready"] = IDLES.put(idle, ready)
-    out["ready2"] = IDLES.put(idle, ready2)
-    out["ready3"] = IDLES.put(idle, mixed(ready, ready2, 0.5))
-
     out["draw"] = IDLES.put(idle, drawn())
     out["settle"] = IDLES.put(idle, sunk(IDLE, 28, 22, 16, 4))
 
@@ -345,44 +342,20 @@ def crouched(poses: dict[str, Pic]) -> dict[str, Pic]:
     return out
 
 
-def chest(rage: Pic, at: Joints, pitch: float, paw: float, bend: float = 0) -> Pic:
+def chest(rage: Pic, at: Joints, pitch: float, paw: float) -> Pic:
     """The rage's far foreleg, turned `paw`, and its bib over it, where the leap's shoulder is."""
     by = (at["shoulder"][0] - 322, at["shoulder"][1] - 424)
-    leg = curled(cut(rage, RAGE_FAR_FORE), bend, (238, 488), 60, 20)
-    leg = moved(leg, paw, (246, 462))
+    leg = moved(cut(rage, RAGE_FAR_FORE), paw, (246, 462))
     return moved(over(leg, cut(rage, RAGE_BIB)), pitch, (322, 424), by)
 
 
 def blow(poses: dict[str, Pic]) -> dict[str, Pic]:
-    attack, charge, rage = poses["attack"], poses["charge"], poses["rage"]
+    attack, rage = poses["attack"], poses["rage"]
     every = " ".join(ATTACK)
     head, jaw = HEAD, "chin jaw"
     hind = "knee hock toeH heelH"
     near = "elbowN wristN toeN"
-    face = cut(charge, CHARGE_HEAD)
     out = {}
-
-    at = turned(ATTACK, every, -6, "hip", (4, 14))
-    at = turned(at, near, -6, "shoulder", (0, -14))
-    at = turned(at, "wristN toeN", -4, "elbowN")
-    at = turned(at, "toeN", -40, "wristN")
-    at = turned(at, hind, 24, "hip")
-    at = turned(at, FAR_HIND, 12, "hip")
-    at = turned(at, TAIL, 25, "tailA", (-4, 0))
-    out["push"] = LEAP_BARE.put(
-        attack,
-        at,
-        face=moved(face, 4, CHARGE["neck"], (0, -32)),
-        far=chest(rage, at, -6, 14, -30),
-    )
-
-    at = turned(ATTACK, every, -5, "hip", (0, 16))
-    at = turned(at, jaw, 18, "hinge")
-    at = turned(at, near, -20, "elbowN")
-    at = turned(at, hind, 10, "hip")
-    at = turned(at, FAR_HIND, 4, "hip")
-    at = turned(at, TAIL, 18, "tailA", (-4, 0))
-    out["lunge"] = LEAP.put(attack, at, far=chest(rage, at, -4, 14))
 
     at = turned(ATTACK, every, 6, "hip", (2, -4))
     at = turned(at, head, 7, "neck", (2, -2))
@@ -394,93 +367,70 @@ def blow(poses: dict[str, Pic]) -> dict[str, Pic]:
     out["swing"] = LEAP.put(attack, at, far=chest(rage, at, 6, 20))
     # the bite three quarters shut, the paws all but there
     out["swing2"] = LEAP.put(attack, mixed(at, ATTACK, 0.72, (TAIL, 0.5)))
-
-    # down on the forelegs, the rump still up behind and the jaws shut
-    at = turned(ATTACK, every, -13, "hip", (2, 8))
-    at = turned(at, hind, 18, "hip")
-    at = turned(at, FAR_HIND, 22, "hip")
-    at = turned(at, TAIL, 34, "tailA", (-4, 0))
-    x = at["shoulder"][0] - CHARGE["shoulder"][0]
-    paws = [
-        moved(cut(charge, p), by=(round(x) + dx, 0))
-        for p, dx in ((CHARGE_FAR_FORE, -16), (CHARGE_BIB, 0), (CHARGE_NEAR_FORE, 0))
-    ]
-    out["follow"] = LEAP_BARE.put(
-        attack,
-        at,
-        far=over(paws[0], paws[1]),
-        near=paws[2],
-        face=moved(face, -4, CHARGE["neck"], (x + 4, -8)),
-    )
     return out
 
 
 def home(poses: dict[str, Pic]) -> dict[str, Pic]:
-    side, charge, hurt = poses["side"], poses["charge"], poses["hurt"]
+    side = poses["side"]
     out = {}
     # backing off: the far paw lifted, the tail not yet round
     at = turned(SIDE, " ".join(SIDE), by=(14, 0))
     at = sunk(at, 22, 12, 6, 0)
     at = turned(at, HEAD, -4, "neck")
-    at = turned(at, TAIL, -38, "tailA")
+    at = turned(at, TAIL, -64, "tailA")
     out["recover"] = STEP.put(side, at)
 
-    # winded: the belly low, the head hanging with the mouth open, the tail down
-    at = sunk(CHARGE, 10, 10, 10, 6)
-    out["gather"] = CROUCH.put(
-        charge,
-        at,
-        face=moved(cut(hurt, HURT_FACE), -4, HURT["neck"], (8, 44)),
-        tail=tail_of(side, at, 14, 20),
-    )
-    # a breath in: the back and the shoulders swell and lift the head a little
-    at = sunk(CHARGE, 2, 3, 2, 5)
-    at = turned(at, "belly", by=(0, 2))
-    out["gather2"] = CROUCH.put(
-        charge,
-        at,
-        face=moved(cut(hurt, HURT_FACE), -2, HURT["neck"], (7, 36)),
-        tail=tail_of(side, at, 9, 16),
-    )
     at = sunk(IDLE, 30, 22, 16, 4)
     at = turned(at, HEAD, 5, "neck")
-    out["uncurl"] = IDLES.put(poses["idle"], at, tail=tail_of(side, at, -32, 14))
+    out["uncurl"] = IDLES.put(poses["idle"], at, tail=tail_of(side, at, -50, 0))
     at = turned(mixed(at, IDLE, 0.62), TAIL, 24, "tailA")
     out["uncurl2"] = IDLES.put(poses["idle"], at)
     return out
 
 
 def struck(poses: dict[str, Pic]) -> dict[str, Pic]:
-    hurt, side, idle = without(poses["hurt"], HURT_MARKS), poses["side"], poses["idle"]
+    idle = poses["idle"]
     out = {}
-    # thrown back on its haunches
-    at = turned(
-        HURT,
-        " ".join(n for n in HURT if n not in f"{FOOT_N} {FOOT_H}".split()),
-        7,
-        "toeH",
-        (8, 4),
-    )
-    at = turned(at, HEAD + " " + MANE, 8, "shoulder")
-    at = turned(at, HEAD, 6, "neck")
-    at = turned(at, "wristF toeF", 24, "elbowF")
-    at = turned(at, FOOT_N, by=(6, 0))
-    at = turned(at, TAIL, -16, "tailA")
-    at = turned(at, TAIL, by=(-6, 0))
-    out["flung"] = STRUCK.put(hurt, at)
-
-    # and forward again, past where it stood
-    at = sunk(HURT, 12, 10, -4, -4)
-    at = turned(at, HEAD, -9, "neck")
-    at = turned(at, "wristF toeF", -14, "elbowF", (0, -4))
-    out["reel"] = STRUCK.put(hurt, at, tail=tail_of(side, at, -6, 22))
-
     at = sunk(IDLE, 22, 14, 10, 4)
     at = turned(at, HEAD, -5, "neck")
     at = turned(at, EARS, 12, "earNb")
-    out["steady"] = IDLES.put(idle, at, tail=tail_of(side, at, -50, -10))
     at = mixed(at, IDLE, 0.7, (FACE, 0.55))
     out["steady2"] = IDLES.put(idle, turned(at, TAIL, 16, "tailA"))
+    return out
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The low ready with the other's tail, the struck head with `gather`'s ears, and the half ways between the new ones."""
+    new = {n: ungreened(p) for n, p in new.items()}
+    out = dict(new)
+    # its own tail hung: up and down by half the wolf at every beat
+    lay = {"deg": 14, "about": (418, 425), "by": (-6, 10)}
+    tail = moved(cut(new["ready"], READY_TAIL), **lay)
+    low = outlined(without(new["ready2"], READY2_TAIL), READY2_RUMP)
+    out["ready2"] = mended(over(tail, low))
+    at = {**READY2, **{n: READY[n] for n in TAIL.split()}}
+    at = turned(at, TAIL, **lay)
+    out["ready3"] = pinned(new["ready"], READY, mixed(READY, at, 0.5))
+    # its ears folded like a hound's
+    ears = moved(cut(new["gather"], GATHER_EARS), by=(8, -46))
+    out["reel"] = tidied(mended(over(without(new["reel"], REEL_FAR_EAR), ears)))
+    # a breath in, as the first drawings' gather2 has it
+    at = turned(GATHER, HEAD, by=(-1, -8))
+    at = turned(at, MANE, by=(0, -7))
+    at = turned(at, "bib shoulder back rump hip", by=(0, -5))
+    at = turned(at, "elbowN elbowF belly", by=(0, -3))
+    at = turned(at, TAIL, -5, "tailA", (0, -5))
+    at = {n: (x - 8, y) for n, (x, y) in at.items()}
+    was = {n: (x - 8, y) for n, (x, y) in GATHER.items()}
+    out["gather2"] = pinned(new["gather"], was, at)
+    return {n: above(p, FEET[1]) for n, p in out.items()}
+
+
+def ungreened(pic: Pic) -> Pic:
+    """`pic` with the green the key left in its lines made outline: it has none of its own."""
+    r, g, b = pic[..., 0], pic[..., 1], pic[..., 2]
+    out = pic.copy()
+    out[(g > r + 0.03) & (g > b - 0.02), :3] = (3 / 255, 3 / 255, 8 / 255)
     return out
 
 
