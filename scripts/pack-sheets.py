@@ -158,10 +158,10 @@ BAT_BATTLE = (1, 3)
 # 255, all but one in that rim and 3162 of them its near-black outline's;
 # none of its wings' pale blue does (144, 177, 219 on average before and
 # after), nor does the key take any of it (the nearest wing texel is 0.66
-# from the green, the key's edge 0.5). The 23 that stay green, 18 of them
-# further in than the rim, are the sheet's own: a sliver of a far wing drawn
-# green between the two of the charge (9 texels, at the cue) and the gaps
-# between its legs (14).
+# from the green, the key's edge 0.5). `key_hue`: the 23 it left green, 18
+# of them further in than the rim, erased: the inner edge of a far wing drawn
+# green in the charge (9 texels, at the cue) and the gaps between its legs
+# (14).
 WASP_BATTLE = (10, 29)
 # The WOLF's battle frames, at the GOBLIN's ratio: the two sheets are drawn to
 # one size (their outlines 10 and 11 sheet px by one measure, 3.8 and 4.2px
@@ -192,7 +192,8 @@ WASP_BATTLE = (10, 29)
 # `despill`: of the texels within two of the empty, 2030 of its 12204 kept
 # the sheet's green by over 0.1; 2 with it. Only the rim's green moves: none
 # of the 397 white texels of its fangs and its hurt's ticks, nor of its eyes'
-# 155 yellow, by over 4 levels of 255.
+# 155 yellow, by over 4 levels of 255. `key_hue`: what it left green further
+# in erased, 10 texels, 4 of them by its paws at rest.
 WOLF_BATTLE = (5, 13)
 # The SPIDER's battle frames, by its mass and not its height, and short of
 # the others' 1.18 a side for the packs it stands in. Its 64-cell grid was a
@@ -285,9 +286,9 @@ WISP_BATTLE = (1, 3)
 # `despill`: of the 32874 opaque texels within two of the empty, 6839 kept
 # the sheet's green by over 0.1; none with it. 10298 move by over 4 levels
 # of 255, every one in that rim: its pale blues and white never have green
-# over blue, so none of the wings moves. The 195 that stay green, further
-# in than the rim, are the sheet's own: a wisp of it drawn between the
-# wind-up's wings (76) and between the dart's wings and antennae (76).
+# over blue, so none of the wings moves. `key_hue`: the 195 it left green,
+# further in than the rim, erased: a wisp of it between the wind-up's wings
+# (76) and between the dart's wings and antennae (76).
 FROST_MOTH_BATTLE = (10, 29)
 # The FIRE IMP's battle frames, by its mass and not its height, as the WOLF's
 # and the SPIDER's: its 64-cell grid was an imp with its wings folded up
@@ -310,8 +311,9 @@ FROST_MOTH_BATTLE = (10, 29)
 # `despill`: of the 40105 opaque texels within two of the empty, 9316 kept
 # the sheet's green by over 0.1; none with it. 16385 move by over 4 levels
 # of 255, every one in that rim: its reds, its horns' bone and its eyes'
-# yellow never have green over red. The 104 that stay green, further in,
-# are the sheet's own specks (between the idle2's wing and arm, 39).
+# yellow never have green over red. `key_hue`: the 104 it left green, further
+# in, erased (39 of them between the idle2's horns), and with them crumbs of
+# dark green by the hurt's face.
 FIRE_IMP_BATTLE = (4, 9)
 # The YETI's battle frames, at 1.18 times its 64-cell grid's height as the
 # SLIME's, the GOBLIN's and the ORC's: 123px tall and 122 wide (its grid 104
@@ -331,8 +333,8 @@ FIRE_IMP_BATTLE = (4, 9)
 # the sheet's green by over 0.1; none with it. 5846 move by over 4 levels
 # of 255, every one in that rim, (3, 71, 29) to (3, 29, 29) on average: its
 # white and pale blue fur and its navy hands never have green over blue.
-# The 23 that stay green, further in, are the sheet's own specks (13 in its
-# idle, 10 in its wind-up).
+# `key_hue`: the 23 it left green, further in, erased (13 in its idle, by its
+# face, 10 in its wind-up).
 YETI_BATTLE = (10, 23)
 # The SALAMANDER's battle frames, by its mass and not its height, and held
 # to the SPIDER's room in a pack: its 64-cell grid was a lizard as tall as
@@ -990,29 +992,54 @@ SHEETS: dict[str, dict] = {
         "names": BOSS,
         "flat": BOSS,
     },
+    # The TROLL KING's, the MOSS GOLEM's and the FLAME DRAKE's `despill`: of
+    # the 32137, 28043 and 44926 opaque texels within two of the empty, 14393,
+    # 13063 and 8920 kept their sheet's blue, blue and green by over 0.1; none
+    # with it. All but 112 of the 77364 that move by over 4 levels of 255 are
+    # the outlines': the two navy ones to black at the rim, as the GOBLIN's,
+    # their inside still navy, the FLAME DRAKE's (3, 44, 10) to (3, 10, 10).
+    # The FLAME DRAKE's `key_hue`: the green left between its head and its
+    # wings (back), over its tail and by its claws erased; its reds and golds
+    # never have green over red.
     "troll": {
         "file": "troll-king.png",
         "cols": 4,
         "rows": 2,
         "names": BOSS,
         "scale": TROLL_BATTLE,
+        "despill": True,
     },
-    "mossGolem": {"file": "moss-golem.png", "cols": 4, "rows": 2, "names": BOSS},
-    "flameDrake": {"file": "flame-drake.png", "cols": 4, "rows": 2, "names": BOSS},
+    "mossGolem": {
+        "file": "moss-golem.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "despill": True,
+    },
+    "flameDrake": {
+        "file": "flame-drake.png",
+        "cols": 4,
+        "rows": 2,
+        "names": BOSS,
+        "despill": True,
+        "key_hue": 0.1,
+    },
     # The GLACIER GOLEM, the MOSS GOLEM's twin in ice, drawn at its size (334
     # sheet px tall at rest for the moss golem's 327, its wound-up fist 354
     # for 359) and set as it is: at 5/8, on its feet.
     # `despill`: of the 34879 opaque texels within two of the empty, 11000
     # kept the sheet's magenta by over 0.1; none with it. 24486 move by over
     # 4 levels of 255, every one in that rim: its ice and stone never have
-    # red and blue over green. The 192 that stay magenta, further in, are
-    # the sheet's own specks (under its arm at rest, in its rage's crystals).
+    # red and blue over green. `key_hue`: the 192 it left magenta, further in,
+    # erased with the dark violet round them (under its arm at rest, in its
+    # wind-up's crystals and its rage's).
     "iceGolem": {
         "file": "glacier-golem.png",
         "cols": 4,
         "rows": 2,
         "names": BOSS,
         "despill": True,
+        "key_hue": 0.1,
     },
     "slime": {
         "file": "slime.png",
@@ -1038,7 +1065,8 @@ SHEETS: dict[str, dict] = {
     # texels (6110; 7657). A rare one and a seal's keeper are fought alone
     # (pack.ts rollPack), so it meets no neighbour and no plate. The tallest
     # it gets is its raised club (charge, 324 sheet px, 125px; the GOBLIN's
-    # 339 and 131), 6px under the GOBLIN's for its blow's cue.
+    # 339 and 131), 6px under the GOBLIN's for its blow's cue; the one
+    # drawn again for it (REDRAWN) is 122px.
     # On its feet, as the GOBLIN: its low swing (attack) brings its eyes 20px
     # toward the hero and 13 down at contact (the GOBLIN's 16 and 2), the
     # club's head 94px ahead of its feet (88).
@@ -1075,6 +1103,7 @@ SHEETS: dict[str, dict] = {
         "flat": BOSS,
         "scale": WASP_BATTLE,
         "despill": True,
+        "key_hue": 0.1,
     },
     # The SILVER WASP, the WASP's jackpot twin in steel, drawn at its size
     # (its texels 0.98 times the WASP's over the eight frames at one ratio,
@@ -1103,9 +1132,10 @@ SHEETS: dict[str, dict] = {
     # kept the sheet's green by over 0.1; 4 with it. 2927 move by over 4
     # levels of 255, all but 19 in that rim, (2, 25, 11) to (2, 8, 11) on
     # average; its wings' pale blue does not (138, 181, 223 on average
-    # before and after, 3 of 19374 texels at their very edge). The 17 that
-    # stay green are the sheet's own: under its jaw and between its front
-    # legs in the wind-up (14, at the cue), 2 in its dart, 1 in its rage.
+    # before and after, 3 of 19374 texels at their very edge). `key_hue`: the
+    # 17 it left green erased, under its jaw and between its front legs in the
+    # wind-up (14, at the cue), 2 in its dart, 1 in its rage. At 0.15: 0.1
+    # took a bite of the outline of its hurt's gold tick.
     "silverWasp": {
         "file": "silver-wasp.png",
         "cols": 4,
@@ -1115,6 +1145,7 @@ SHEETS: dict[str, dict] = {
         "flat": BOSS,
         "scale": WASP_BATTLE,
         "despill": True,
+        "key_hue": 0.15,
     },
     "wolf": {
         "file": "wolf.png",
@@ -1126,6 +1157,7 @@ SHEETS: dict[str, dict] = {
         "flat": ["attack"],
         "scale": WOLF_BATTLE,
         "despill": True,
+        "key_hue": 0.1,
     },
     "spider": {
         "file": "spider.png",
@@ -1163,6 +1195,7 @@ SHEETS: dict[str, dict] = {
         "flat": BOSS,
         "scale": FROST_MOTH_BATTLE,
         "despill": True,
+        "key_hue": 0.1,
     },
     # The AURORA MOTH, the FROST MOTH's jackpot twin, drawn at its size (287
     # sheet px tall at rest for 282, 293 wide for 286, its texels 0.96 times
@@ -1213,6 +1246,7 @@ SHEETS: dict[str, dict] = {
         "flat": ["attack"],
         "scale": FIRE_IMP_BATTLE,
         "despill": True,
+        "key_hue": 0.1,
     },
     # The GILDED IMP, the FIRE IMP's jackpot twin, drawn at its size (its
     # texels 51508 at rest at one ratio, the FIRE IMP's 53179; 284 sheet px
@@ -1315,6 +1349,7 @@ SHEETS: dict[str, dict] = {
         "names": BOSS,
         "scale": YETI_BATTLE,
         "despill": True,
+        "key_hue": 0.1,
     },
     "salamander": {
         "file": "salamander.png",
