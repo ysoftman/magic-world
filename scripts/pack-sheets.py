@@ -968,9 +968,8 @@ SHEETS: dict[str, dict] = {
     # and the resize mixes it with what is inside it, where the cave's
     # monsters draw theirs 2-4 texels wide and pack it near black: on his cave
     # spot the SLIME, the GOBLIN and the BAT lose 11-15% by day and 26-32% at
-    # night, the hero's walk 11 and 24, his grid none. Outer texels that kept
-    # the darkest drawn px under them would lose 4.5 and 17% there (the
-    # crater's 0 and 8); not done, so he packs as the keepers do.
+    # night, the hero's walk 11 and 24, his grid none. The full sheet he packs
+    # now has its outline as dark as drawn (`outline`), and loses as they do.
     "peddlerNpc": {
         "file": "npc-peddler.png",
         "cols": 4,
@@ -1956,6 +1955,7 @@ def keeper_stand(who: str) -> dict:
         "step": first["step"],
         "feet": first["feet"],
         "despill": True,
+        "outline": 1,
     }
 
 
@@ -1981,6 +1981,7 @@ def keeper_walk(who: str) -> dict:
         "step": 8,
         "feet": SHEETS[f"{who}Npc"]["feet"],
         "despill": True,
+        "outline": 1,
     }
 
 
@@ -2049,6 +2050,60 @@ def refilled(alpha: np.ndarray, dist: np.ndarray, share: float) -> np.ndarray:
     taken[0] = False
     taken[np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]])] = False
     return taken[labels]
+
+
+# A sheet's `outline`: how far its outermost texels go to the darkest px drawn
+# under them. A keeper's outline is about a texel wide on the map (0.7-1.7px;
+# the hero's and the monsters' two to four), so the area filter blends it with
+# what is inside it, and more in the views drawn later and thinner: over the
+# eight, the outermost texels' luma was 14-34 standing and stepping to the
+# front, 40-74 from behind and 16-45 from the side, so the outline faded as one
+# of them turned to walk. At 1 it is 1-5, 6-13 and 2-7. Lost into the ground
+# they stand on (AGENTS.md, the ring's loss) at night in autumn, the worst of
+# the town: 3-23% standing and 14-37% walking, to 0-2 and 0-4; the PEDDLER in
+# the cave 56 and 70% by day and 83 and 88 by night, to 9 and 10, 26 and 22.
+# - No darker than drawn, but a line drawn lighter than INK (the ARENA's back
+#   is outlined in brown, luma 28 at 1) goes down to it, its hue kept.
+# - What runs under four texels across (a spear's shaft, a staff, a bow and its
+#   string, a flask's neck, a curl's tip) goes THIN as far: its outline is most
+#   of it, and at 1 the GAMBLER's flask from the side was a black cross.
+# The alpha is left alone, so no figure grows. Not for the townsfolk's walks:
+# theirs is 7-12 as it is.
+INK = 10 / 255
+THIN = 0.5
+LUMA = np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def runs(solid: np.ndarray, least: int) -> np.ndarray:
+    """The solid texels whose row has `least` or more of them on end there."""
+    padded = np.pad(solid, ((0, 0), (least - 1, least - 1)))
+    width = solid.shape[1]
+    # full[:, i]: the `least` texels up to column i, all solid
+    full = np.logical_and.reduce(
+        [padded[:, k : k + width + least - 1] for k in range(least)]
+    )
+    return solid & np.logical_or.reduce([full[:, k : k + width] for k in range(least)])
+
+
+def outlined(small: np.ndarray, src: np.ndarray, share: float) -> np.ndarray:
+    """`small`, the cell packed from `src`, with its outline as dark as drawn."""
+    solid = small[..., 3] >= 0.5
+    about = np.pad(solid, 1)
+    inner = about[:-2, 1:-1] & about[2:, 1:-1] & about[1:-1, :-2] & about[1:-1, 2:]
+    # the darkest px under each texel: written lightest first, the last stays
+    ys, xs = np.where(src[..., 3] >= 0.5)
+    rgb = src[ys, xs, :3]
+    order = np.argsort(-(rgb @ LUMA), kind="stable")
+    ty = ((ys + 0.5) * small.shape[0] / src.shape[0]).astype(int)
+    tx = ((xs + 0.5) * small.shape[1] / src.shape[1]).astype(int)
+    dark = small[..., :3].copy()
+    dark[ty[order], tx[order]] = rgb[order]
+    dark *= np.minimum(1, INK / np.maximum(dark @ LUMA, 1e-4))[..., None]
+    broad = runs(solid, 4) & runs(solid.T, 4).T
+    k = np.where(solid & ~inner, np.where(broad, share, share * THIN), 0)
+    out = small.copy()
+    out[..., :3] += (dark - small[..., :3]) * k[..., None].astype(np.float32)
+    return out
 
 
 def load(
@@ -2338,6 +2393,8 @@ def pack(key: str, spec: dict, debug: Path | None) -> dict:
         small = cv2.resize(pre, (cw, ch), interpolation=cv2.INTER_AREA)
         a = small[..., 3:4]
         small[..., :3] = np.where(a > 1e-4, small[..., :3] / np.maximum(a, 1e-4), 0)
+        if spec.get("outline"):
+            small = outlined(small, src, spec["outline"])
         r, c = divmod(i, per_row)
         sheet[r * ch : (r + 1) * ch, c * cw : (c + 1) * cw] = small
 
