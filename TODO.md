@@ -39,8 +39,9 @@
   맞게 돌아 다시 뽑지 않는다. 생성은 ChatGPT·Gemini 무료 한도와 ego
   lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). 사용자 결정(2026-12-30)으로
   모두 Gemini(다섯 시간에 15~18장)로 먼저 뽑고, ChatGPT(하루 두세 장)와 agy(한 주에 여섯 장쯤, 다음은 2027-01-02 23:48)는 한도가 풀리면
-  흠이 큰 것부터 다시 뽑아 더 나은 쪽을 고른다. 2026-12-30 에 카드의 시트를 다 받아 새로 받을 것은 없다. 흠 때문에 다시 뽑을 것은 지금까지
-  `orc-motion-1.png` 의 7번 `push` 하나다(나중에 온 `-motion` 열다섯 장은 아직 가리지 않았다).
+  흠이 큰 것부터 다시 뽑아 더 나은 쪽을 고른다. 2026-12-30 에 카드의 시트를 다 받아 새로 받을 것은 없다. 다시 뽑아 견줄 것은 사이 컷에서
+  안 쓰거나 많이 고칠 칸이 있는 열 종이다(ORC, AURORA MOTH, SILVER WASP, FROST MOTH, BAT, SALAMANDER, GLACIER GOLEM, FIRE IMP, TROLL KING, YETI. 칸은
+  `received.md`). 새 칸이 더 나을 때만 바꾸고, 모두 지금 컷으로 이어지니 급하지 않다.
   몬스터 전투와 맵, 사람의 걷기는 다 받았고(HUNTER 의 앞·옆은 거절되어 조립한다), 서 있는 NPC 시트 여덟도 빈칸 없이 찼다. 걷기·서 있는 NPC 도 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(NPC 의
   뒤만 카드 그대로 보낸다). 받은 카드는 `cards/came.js` 의 `P.CAME`, 스크립트가 지금 그림으로 만드는 것은 `P.MADE`, 다른 카드가 대신해
   뽑지 않는 것은 `P.COVERED` 에 있고, 시트마다 고칠 칸과 게임에 넣을 때의 값은 `docs/sprite-prompts/received.md` 에 있다.
@@ -64,8 +65,13 @@
     맞고, 처음 시트의 좌표를 그대로 쓴다). `DRAWN` 이 종마다 둘째 파일과 4x3 을 읽게 하고 `tests/unit/battleCuts` 를 같이 본다.
   - 몬스터 전투의 사이 컷(4x3, `<id>-motion` 카드): 지금은 부위를 잘라 조립한 컷으로 돈다(새로 그려 온 칸이 있으면 그것이
     먼저다). 23종을 모두 받았다(`<지금 이름>-motion-1.png`). 종마다 쓸 칸·고칠 칸과 같이 뺄 조립 컷은 `received.md` 의 "전투 사이 컷" 에
-    있다(나중에 온 열다섯 종은 아직 적지 않았다): 그대로 지금 컷 위에 얹고 전투를 본다. 패커의 `new_sheets` 는 `<이름>-motion.png` 한 장만 넣고 전투 줄(`BATTLES`)의 `more` 를
+    있다: 지금 컷 위에 얹고 전투를 본다. 패커의 `new_sheets` 는 `<이름>-motion.png` 한 장만 넣고 전투 줄(`BATTLES`)의 `more` 를
     덮어쓴다: 여러 장을 잇는 FLAME DRAKE(사이 컷 두 장)와 SPIDER·SALAMANDER(전투 두 장)를 넣기 전에 이어 붙이게 고친다.
+    고칠 칸이 있는 종은 받은 시트를 그대로 묶지 않고, 고친 시트를 조립 스크립트로 만들어 묶는다. 같이 빼거나 다시 만들 컷도
+    `received.md` 에 종마다 있다. `scripts/battle_cuts/drawn.py` 와 `tests/unit/battleCuts` 의 `DRAWN` 에서는 SALAMANDER `coilB`, SPIDER `pushA`,
+    YETI `pushA pushB` 를 지우고 GLACIER GOLEM 의 `pushB` 를 `lungeA` 로 바꾼다. `ready3` 을 빼는 종(WOLF·SLIME·SPIDER 와 나는 종·불꽃 여섯)은 그
+    테스트의 `FINE_POSES` 예외로 둔다. WOLF·SLIME·SPIDER 는 BattleScene `syncPose`·`restingPose` 가 `has("ready3")` 로 "무대를 기다릴 때도 움직이는
+    종" 을 가려서, 그냥 빼면 다시 한 그림에 멈춘다: 그 검사를 남는 사이 칸(`idle01` 등)으로 바꾼다.
   - 몬스터 맵(7x4): 시트를 `<지금 이름>-walk.png` 로 받아 패커 `MAPS` 에 한 줄을 넣으면 게임이 그 칸으로 걷는다. 그 종의
     `MONSTER_STEPS` 줄을 지운다. 4행의 숨 내쉰 칸(`idle2 back2 sideOut`)·눈 감은 칸(`sideBlink`)·알아챔 앞뒤 칸(`notice alert2`)은
     게임이 아직 쓰지 않는다: 서 있는 로머의 숨·깜빡임과 `!` 의 앞뒤 자세로 쓸 수 있다.
