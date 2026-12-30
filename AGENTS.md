@@ -694,7 +694,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     `art-src/sheets/` 의 처음 받은 시트다.
   - `refs/` 의 그림은 커밋하지 않는다(`.gitignore`, 사용자 요청, 2026-12-30). 받았거나 뽑지 않는 카드에서는 `cards.js` 가 그 그림을 빼고
     받은 시트, 프롬프트, 그림을 만드는 명령(`sprite-prompt-refs.py --only <이름,이름>`)만 보여 준다. 다시 뽑을 때 돌려 만들고 다 뽑으면
-    지운다. 저장소에는 `fill-<id>.png` 22장만 남아 있다: 받은 전투 시트의 별을 덮는 데 쓰니(`received.md`) 그 시트를 게임에 넣은 종의 것부터 지운다.
+    지운다. 저장소에는 `fill-<id>.png` 만 남아 있다: 받은 전투 시트의 별을 덮는 데 쓰니(`received.md`) 그 시트를 게임에 넣은 종의 것부터 지운다.
   - 몬스터 전투 카드(GOBLIN 빼고 22종)는 그림이 하나다: 게임의 지금 자세 여섯을 제 칸에 놓고 나머지 여섯 칸(`idle1 idle3 lunge recover reel
     gather`)을 비운 `refs/fill-<id>.png` 이고, 생성기는 빈칸만 채운다. `scripts/prompt_guides/fill.py` 가 만들고(그림의 흠을 지우는 표는
     `MENDS`) 칸별 문구는 종 데이터의 `fill` 이라 같이 고친다. 변종에도 제 `fill` 이 있어야 한다(없으면 원종의 문구가 나온다).

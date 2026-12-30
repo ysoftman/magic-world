@@ -311,12 +311,12 @@
   // a redraw's note on the page: what to attach, and what to look at in the
   // sheet that comes (`loose`: what must not jump from frame to frame)
   const REDO_NOTE =
-    "맵에서 걸음이 어색해 걸음을 새로 적었습니다(지금 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 지금 시트의 서 있는 칸에서 앞·뒤·옆을 크게 뽑은 디자인이고, 그림 2 는 이 사람의 옷을 회색으로 입힌 인형의 걸음 자세 안내입니다. 지금 게임의 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
-  // The sheet that comes goes beside the one the game packs (`have`), not over
-  // it: a villager's `file`
+    "맵에서 걸음이 어색해 걸음을 새로 적었습니다(처음 시트는 앞·뒤에서 본 행에서 좌우 발이 제대로 번갈아 나오지 않습니다). 그림 1 은 처음 시트의 서 있는 칸에서 앞·뒤·옆을 크게 뽑은 디자인이고, 그림 2 는 이 사람의 옷을 회색으로 입힌 인형의 걸음 자세 안내입니다. 처음 시트는 틀린 걸음까지 따라 그릴 수 있어 첨부하지 않습니다. 배치는 그대로입니다(행마다 서 있기 1칸 + 걷기 6칸).";
+  // The sheet that comes goes beside the first one, which the sheet in the game
+  // (`have`) is partly made of, not over it: a villager's `file`
   const again = (who) => `${who}-walk-2.png`;
   const saveNote = (who) =>
-    `받은 그림은 art-src/sheets/${again(who)} 로 저장합니다. 지금 게임이 쓰는 ${who}-walk.png 는 덮어쓰지 않습니다.`;
+    `받은 그림은 art-src/sheets/${again(who)} 로 저장합니다. ${who}-walk.png 는 덮어쓰지 않습니다.`;
   const checkNote = (loose) =>
     `받으면 볼 것: (1) 1행 일곱 칸에 모두 얼굴이 보이는지(주인공은 세 장 모두 5~7열에 뒷모습이 섞여 왔습니다), (2) 1·2행에서 2~4열과 5~7열의 딛는 발이 서로 반대인지, (3) 2열과 7열이 서 있는 그림이 아닌지, (4) 두 발이 다 뜬 칸이 없는지, (5) 3행에서 앞으로 나가는 다리가 번갈아 바뀌는지, (6) ${loose} 모양이 칸마다 튀지 않는지, (7) 안내 그림의 파랑·주황이나 가는 팔다리가 옮지 않았는지, (8) 네 행의 키가 같은지. 3행과 4행은 하나만 잘 와도 됩니다(다른 쪽은 뒤집어 씁니다).`;
 
@@ -339,14 +339,16 @@
   // Someone who walks about a map as the hero does, the hero's layout, rows
   // and steps. IMAGE 1 is a picture of the design (`ref`): of its three sides
   // for a villager (`sides`; the third faces RIGHT), cut from the stands of
-  // its walk sheet in the game (`have`), and of its one stand for an NPC, whose
+  // its first walk sheet, and of its one stand for an NPC, whose
   // sheet shows no other. What it wears is said by row: `worn`, `what` is in
   // every frame and the `first` of it, and `views`, how it is seen from the
   // `front`, the `back` and the `side` (a function of the side it goes to and
   // the one it goes away from; npcs.js asks it for the standing sheet too). It
   // is asked as tall as the guide's dummy (WALK_H).
   // `same`: image1Design's. `he`: its pronoun. `guide`: whose dummy, where its
-  // `id` is not. `came`: how tall its sheet in the game stands. `file`: the name
+  // `id` is not. `came`: how tall its first sheet stands. `have`: the sheet
+  // the game walks it on, put together of its three ways (people-ways.js), as
+  // `done` says. `file`: the name
   // the sheet that comes is kept under in art-src/sheets. `group` and
   // `role`: the page's group and what the prompt calls it. `gait`, `manner`,
   // `sway`, `kept` (walkMotion), `skirt` and `held` (their lines). `cape`: what
@@ -559,9 +561,9 @@
   };
 
   const villagers = [
-    // Its right row came squat (193 sheet px where the others stand 196 to
-    // 205), so the game packs the left and mirrors it for the right. The side
-    // in IMAGE 1 is that left stand mirrored too, and faces RIGHT as the others'.
+    // The right row of its first sheet came squat (193 sheet px where the others
+    // stand 196 to 205). The side in IMAGE 1 is the left stand mirrored, and faces
+    // RIGHT as the others'.
     {
       id: "farmer",
       ko: "농부 소년",
@@ -569,7 +571,8 @@
       art: 29,
       ref: `${REFS}farmer-design.png`,
       sides: true,
-      have: `${SHEETS}farmer-walk.png`,
+      have: `${SHEETS}farmer-walk-ways.png`,
+      done: true,
       file: again("farmer"),
       redo: true,
       came: 204,
@@ -594,8 +597,7 @@
       kept: "the tunic, the belt and the wraps",
       note: `${REDO_NOTE} 지난번에는 서 있는 키 약 204px 로 와서 맵 2/7 로 넣었고(맵 58px, 주인공의 0.82배), 3행만 땅딸막하게 와서(193px, 나머지 196~205px) 4행을 뒤집어 썼습니다. 옆걸음은 여섯 칸 모두 같은 다리가 앞이었습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote("farmer")} ${checkNote("머리·옷")} 더 볼 것: 목의 주황 끈과 버클이 2행(뒷모습)에 나오지 않는지, 흰 손목 천이 28칸 모두 양 손목에 있는지.`,
     },
-    // Its left row came 4.5% taller than the right, so the game packs the
-    // right and mirrors it for the left
+    // The left row of its first sheet came 4.5% taller than the right
     {
       id: "fisher",
       ko: "어부 요리사",
@@ -603,7 +605,8 @@
       art: 28,
       ref: `${REFS}fisher-design.png`,
       sides: true,
-      have: `${SHEETS}fisher-walk.png`,
+      have: `${SHEETS}fisher-walk-ways.png`,
+      done: true,
       file: again("fisher"),
       redo: true,
       came: 196,
@@ -628,9 +631,7 @@
       kept: "the hat, its brim and the jacket",
       note: `${REDO_NOTE} 지난번에는 서 있는 키 약 196px 로 와서 맵 2/7 로 넣었고(맵 56px, 주인공의 0.79배), 4행이 4.5% 크게 와서 3행을 뒤집어 썼습니다. 이번에는 안내 인형과 같은 200px 로 요청합니다. ${saveNote("fisher")} ${checkNote("모자·손수건")} 더 볼 것: 모자챙이 1행에서 양쪽 같은 폭이고 옆 행에서 앞은 짧고 뒤는 긴지, 챙 위로 머리카락이 삐져나오지 않는지(지난 시트의 앞모습에 작은 조각이 있었습니다), 콧수염이 2행에 나오지 않는지.`,
     },
-    // Its left row came 2% taller than the right, so the game packs the right
-    // and mirrors it for the left; the right is set on its body's box, as its
-    // swinging hem carried the head on the feet
+    // The left row of its first sheet came 2% taller than the right
     {
       id: "traveler",
       ko: "순례자 수녀",
@@ -639,7 +640,8 @@
       art: 29,
       ref: `${REFS}traveler-design.png`,
       sides: true,
-      have: `${SHEETS}traveler-walk.png`,
+      have: `${SHEETS}traveler-walk-ways.png`,
+      done: true,
       file: again("traveler"),
       redo: true,
       came: 204,

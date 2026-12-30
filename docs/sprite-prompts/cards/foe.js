@@ -522,21 +522,34 @@
       ? `받은 시트(art-src/sheets/${file})가 있고 게임에는 아직 넣지 않았습니다.`
       : `받은 그림은 art-src/sheets/${file} 로 저장합니다.${also}`;
   // or that no one is to draw it: a script makes it (came.js, P.MADE), a map of
-  // the foe's ways where they came
-  const madeKo = (id) => {
-    const ways = P.CAME.has(id.replace(/-map$/, "-way-front"));
+  // the foe's ways where they came. `there`: the game has it
+  const madeKo = (id, there) => {
+    const foe = id.replace(/-map$/, "");
+    const ways = P.WAYS.includes(foe) && !P.MADE[`${foe}-way-front`];
     return P.MADE[id]
-      ? `뽑지 않습니다. ${P.MADE[id]} 가 ${ways ? "한 방향씩 받은 시트 셋으로" : "지금 그림으로"} ${P.madeSheet(id)} 를 만듭니다.`
+      ? `뽑지 않습니다. ${P.MADE[id]} 가 ${ways ? "한 방향씩 받은 시트 셋으로" : "지금 그림으로"} ${P.madeSheet(id)} 를 만듭니다.${there ? " 게임에 들어가 있습니다." : ""}`
       : "";
+  };
+  // One in the game: which sheet it is, the one a script made of what came
+  // (`came`), or the cells of it that are laid among the battle's cuts
+  // (scripts/battle_cuts/<id>.py SHEETS; the GOBLIN's is packed whole)
+  const thereKo = (c, which) => {
+    const sheet = c.done[which];
+    const came = c.came?.[which];
+    if (which !== "map" && c.fill)
+      return `받은 시트(${sheet})에서 쓸 칸을 골라 전투에 넣었습니다(scripts/battle_cuts/${c.id}.py 의 SHEETS).`;
+    return came
+      ? `받은 시트(${came})로 만든 ${sheet} 가 게임에 들어가 있습니다.`
+      : `받은 시트(${sheet})가 게임에 들어가 있습니다.`;
   };
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
     const id = which === "map" ? `${c.id}-map` : c.id;
-    const made = madeKo(id);
+    const made = madeKo(id, c.done?.[which]);
     return [
       made,
       c.done?.[which] && !made
-        ? `받은 시트(${c.done[which]})가 게임에 들어가 있습니다. 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
+        ? `${thereKo(c, which)} 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
         : "",
       what,
       c.done?.[which] || made
@@ -582,8 +595,8 @@
   // `blow`, `hurt`, `reel`, `gather`, `rage` and `largest` (the pose that sets
   // the sheet's scale; a map's is its gait's `widest`): the GOBLIN's only, the
   // lines of its battle card (battleSheet);
-  // `done`: its sheets of these layouts already in the game, `inGame`: one of
-  // another layout there;
+  // `done`: its sheets of these layouts already in the game (`battle`, `motion`,
+  // `map`), `inGame`: one of another layout there;
   // `came`: a sheet's name as it came, if not the plain one (cameAs), a way's
   // by `front`, `back` or `side`.
   function foeCards(c) {
@@ -610,13 +623,16 @@
     });
     const lines = P.BETWEENS[c.id];
     const motionFile = lines && fileName(newSheet(c, "motion"));
+    const inPlay = c.done?.motion;
     const motion = lines && {
       id: `${c.id}-motion`,
       group: c.group,
       ko: `${c.ko} · ${SHEET_KO.motion}`,
       en: c.en,
-      note: `전투 자세 사이에 끼울 그림을 빈칸 채우기로 받는 카드입니다. 그림 1 은 이 종이 이미 가진 자세 여섯을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸 여섯만 채웁니다. 어느 움직임을 받는지는 종마다 다릅니다(아래 프레임 이름). ${keepAs(`${c.id}-motion`, motionFile, " 패커가 읽는 -motion.png 와 배치가 달라 -1 을 붙입니다.")} 받은 그림이 게임에 들어가기 전까지는 부위를 잘라 조립한 컷으로 돕니다. 받으면 볼 것: 있던 여섯 칸이 그대로인지, 빈칸 여섯의 얼굴·외곽선·몸집이 양옆 칸과 같은지, 2열과 3열이 서로 다르고 양옆 칸을 되풀이하지 않았는지, 3행의 눈이 문구대로 감기고 떠졌는지 봅니다.`,
-      file: motionFile,
+      note: `전투 자세 사이에 끼울 그림을 빈칸 채우기로 받는 카드입니다. 그림 1 은 이 종이 이미 가진 자세 여섯을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸 여섯만 채웁니다. 어느 움직임을 받는지는 종마다 다릅니다(아래 프레임 이름). ${inPlay ? `${thereKo(c, "motion")} 다시 뽑은 그림은 art-src/sheets/${motionFile.replace(/-1\.png$/, "-2.png")} 로 저장합니다. ${inPlay} 는 덮어쓰지 않습니다.` : `${keepAs(`${c.id}-motion`, motionFile, " 패커가 읽는 -motion.png 와 배치가 달라 -1 을 붙입니다.")} 받은 그림이 게임에 들어가기 전까지는 부위를 잘라 조립한 컷으로 돕니다.`} 받으면 볼 것: 있던 여섯 칸이 그대로인지, 빈칸 여섯의 얼굴·외곽선·몸집이 양옆 칸과 같은지, 2열과 3열이 서로 다르고 양옆 칸을 되풀이하지 않았는지, 3행의 눈이 문구대로 감기고 떠졌는지 봅니다.`,
+      ...(inPlay
+        ? { have: SHEETS + inPlay, haveLabel: "받은 시트(첨부하지 않음)" }
+        : { file: motionFile }),
       ref: `${REFS}motion-${c.id}.png`,
       refLabel: "가운데 두 열을 비운 시트",
       frames: lines.rows.map(([frames]) => frames),
@@ -673,7 +689,7 @@
           fileName(newSheet(c, "map")).replace(/\.png$/, `-${way}.png`);
         const inMap = !!c.done?.map;
         const whole = P.MADE[`${c.id}-map`] && P.madeSheet(`${c.id}-map`);
-        const made = madeKo(id);
+        const made = madeKo(id, inMap);
         const used = inMap && !made;
         const came = used || P.CAME.has(id);
         return {
@@ -716,6 +732,7 @@
               ),
               ref: `${REFS}fill-${c.id}.png`,
               refLabel: "여섯 칸을 비운 시트",
+              haveLabel: c.done?.battle && "받은 시트(첨부하지 않음)",
               smeta: {
                 canvas: "1248x832",
                 grid: "4x3",

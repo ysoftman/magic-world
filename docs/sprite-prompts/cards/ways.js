@@ -16,7 +16,7 @@
 // `seen`, `rest` and `manner`; what the map card says of its seven columns is
 // said of these cells in BODIES, by the foe's body.
 //
-// The ways whose sheets came are in came.js (P.CAME). With a foe's three there,
+// The ways whose sheets came and wait are in came.js (P.CAME). With a foe's three,
 // one 8x3 sheet is put together of them for the packer (scripts/
 // wolf-walk-sheet.py did the WOLF's; pack-sheets.py MAP_BY_WAY), and the foe's
 // map card gets its `done`.
