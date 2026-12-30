@@ -11,9 +11,21 @@ from __future__ import annotations
 
 import numpy as np
 
-from battle_cuts._golem_drake import backed, bent, part, turned
-from battle_cuts.drawn import Between
-from battle_cuts.rig import Pic, empty, moved, over, painted, tidied, without
+from battle_cuts._golem_drake import bent, part, turned
+from battle_cuts.drawn import Between, Sheet
+from battle_cuts.pins import joints, mixed, pinned
+from battle_cuts.pins import turned as swung
+from battle_cuts.rig import (
+    Pic,
+    cut,
+    empty,
+    moved,
+    outlined,
+    over,
+    painted,
+    tidied,
+    without,
+)
 
 BETWEEN = Between(
     "flame-drake-between.png",
@@ -25,6 +37,24 @@ BETWEEN = Between(
         "attackB": (1, 2, 78, 1),
     },
 )
+# The battle sheet's `recover` stands on its hind legs between two frames on all
+# fours, for two ticks: it would hop on its way home
+SHEETS = [
+    Sheet(
+        "flame-drake-battle.png",
+        0.911,
+        "- - - -  - - - -  - reel gather -",
+        by={"reel": (-4, 0), "gather": (9, 0)},
+    ),
+    Sheet("flame-drake-motion-1.png", 0.909, "- - - -  - draw - -  - - - -"),
+    Sheet(
+        "flame-drake-motion-2.png",
+        0.741,
+        "- ready ready2 -  - - push lunge  - flung steady -",
+        at={"ready": 582, "ready2": 969, "flung": 582, "steady": 967},
+        by={"push": (6, 0)},
+    ),
+]
 
 # fmt: off
 # round the wing of each pose, roughly: `part` keeps to its outline
@@ -33,8 +63,6 @@ WING = {
     "idle2": [332,292, 340,280, 360,280, 400,290, 440,305, 470,335, 491,372, 490,385, 460,390, 440,405, 435,446, 415,446, 408,427, 372,425, 358,440, 320,427, 302,415, 297,402, 320,387, 345,370, 345,307, 335,300],
     "charge": [345,265, 425,212, 478,212, 478,230, 470,250, 468,290, 480,320, 496,338, 480,346, 442,340, 432,355, 428,375, 428,420, 410,420, 402,407, 385,404, 364,408, 355,412, 325,408, 300,405, 295,390, 304,370, 326,352, 331,335, 331,310, 325,292, 322,292, 322,270],
     "attack": [307,292, 335,282, 402,258, 440,258, 476,272, 476,284, 457,300, 457,325, 490,370, 487,382, 450,373, 435,390, 433,436, 422,436, 410,412, 365,412, 360,428, 327,420, 302,412, 297,397, 316,382, 326,362, 323,335, 320,310, 307,306],
-    "side": [312,254, 345,252, 360,260, 400,262, 440,285, 470,307, 484,332, 482,346, 456,350, 440,370, 436,406, 418,406, 410,394, 368,390, 364,408, 355,412, 312,403, 297,395, 297,378, 317,365, 330,340, 328,290, 312,276],
-    "hurt": [352,272, 360,265, 382,265, 440,295, 470,330, 489,380, 487,392, 450,385, 432,400, 427,428, 420,428, 412,405, 375,402, 362,420, 335,415, 312,405, 307,392, 325,380, 355,355, 365,340, 365,300, 360,282, 352,280],
     "rage": [332,232, 360,217, 420,220, 470,240, 520,292, 522,305, 485,300, 472,320, 472,370, 465,370, 455,355, 420,350, 395,375, 392,388, 360,380, 337,375, 330,365, 347,345, 365,325, 367,300, 355,255, 332,247],
 }
 # Where each pose's pins are: its feet stay on the ground, `paw` is a raised
@@ -44,8 +72,6 @@ PINS = {
     "idle2": {"feet": [(175,552),(235,552),(265,552),(335,552),(350,552),(405,552)], "chest": [(225,475),(305,480)], "hip": [(370,485)], "neck": (290,440), "head": [(150,420),(208,392),(240,345),(310,265),(248,272),(290,370)], "tail": [(395,495),(440,517),(478,485),(475,425),(492,460)]},
     "charge": {"feet": [(185,552),(240,552),(275,552),(345,552),(365,552),(420,552)], "chest": [(225,440),(310,450)], "hip": [(375,470)], "neck": (280,390), "head": [(160,340),(227,320),(335,210),(290,218),(300,300),(200,250)], "tail": [(395,480),(440,510),(484,470),(475,405),(497,455)]},
     "attack": {"feet": [(178,552),(250,552),(270,552),(348,552),(375,552),(430,552)], "chest": [(240,470),(320,470)], "hip": [(385,470)], "neck": (285,430), "head": [(127,360),(160,374),(203,345),(290,272),(220,270),(270,345),(230,365)], "jaw": [(158,418),(170,440),(195,432),(212,408)], "hinge": (214,374), "tail": [(400,490),(440,512),(480,480),(472,415),(490,455)]},
-    "side": {"feet": [(265,552),(332,552),(368,552),(415,552)], "paw": [(190,480),(205,522),(235,515)], "chest": [(240,440),(310,450)], "hip": [(380,470)], "neck": (280,400), "head": [(135,380),(195,355),(295,238),(240,238),(275,315),(182,262)], "tail": [(400,480),(440,500),(482,460),(468,400),(487,430)]},
-    "hurt": {"feet": [(215,552),(275,552),(290,552),(345,552),(368,552),(420,552)], "chest": [(225,430),(310,440)], "hip": [(380,470)], "neck": (285,390), "head": [(168,340),(220,325),(333,255),(270,255),(305,325)], "tail": [(400,480),(440,505),(485,460),(470,400),(490,440)]},
     "rage": {"feet": [(265,552),(310,552),(320,552),(380,552),(395,552),(448,552)], "paw": [(170,500),(180,535),(220,530)], "chest": [(265,440),(370,450)], "hip": [(410,470)], "neck": (320,380), "head": [(160,320),(200,328),(225,305),(310,212),(265,225),(305,285),(255,320)], "jaw": [(215,395),(235,410),(253,380)], "hinge": (255,330), "tail": [(430,480),(470,505),(515,450),(490,390),(508,415)]},
 }
 # the wing's: where it is joined to the back (two), its wrist, and its finger ends
@@ -54,18 +80,8 @@ WINGS = {
     "idle2": [(312,418),(350,428),(350,295),(427,430),(480,372)],
     "charge": [(305,400),(350,400),(337,280),(418,408),(480,330),(470,220)],
     "attack": [(308,405),(350,418),(322,295),(428,428),(482,370),(468,278)],
-    "side": [(305,392),(350,402),(322,265),(427,392),(475,335)],
-    "hurt": [(318,398),(355,410),(370,278),(422,422),(482,382)],
     "rage": [(340,365),(385,380),(350,240),(467,362),(513,297)],
 }
-# the raised paw of the hurt pose, over the foot it still stands on
-PAW = [160,450, 215,446, 230,462, 236,488, 228,500, 230,532, 188,532, 160,500]
-# ink of the foot on the paw, and of the paw on the foot
-UNDER_PAW = [228,492, 246,492, 246,540, 200,540, 214,532, 226,526]
-BY_FOOT = [195,498, 228,498, 228,523, 222,527, 214,535, 195,537]
-SHOULDER = (228, 472)
-# the marks of the blow over the hurt head
-MARKS = [170,205, 240,205, 240,262, 215,275, 170,275]
 # fmt: on
 INK = (3, 3, 8)
 # fmt: off
@@ -83,8 +99,6 @@ def held(*points: tuple) -> list:
 def bodied(poses: dict[str, Pic], name: str) -> tuple[Pic, Pic]:
     """A pose without its wing, and the wing."""
     pic = poses[name]
-    if name == "hurt":
-        pic = without(pic, MARKS)
     wing, body = part(pic, WING[name])
     (x, y), (u, v) = WINGS[name][:2]
     # under the wing's root, where one that goes up bares the cut
@@ -153,53 +167,85 @@ def wing_of(pic: Pic, at: list, deg: float, tip: float, by: tuple) -> Pic:
 def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     apart = {n: bodied(poses, n) for n in WING}
 
-    def drake(
-        base: str, wing: tuple = (0, 0), wing_by: tuple | None = None, **how
-    ) -> Pic:
+    def drake(base: str, wing: tuple = (0, 0), **how) -> Pic:
         chest, hip = how.get("chest", (0, 0)), how.get("hip", (0, 0))
-        by = wing_by or ((chest[0] + hip[0]) / 2, (chest[1] + hip[1]) / 2)
+        by = ((chest[0] + hip[0]) / 2, (chest[1] + hip[1]) / 2)
         b, w = apart[base]
         return over(body(b, PINS[base], **how), wing_of(w, WINGS[base], *wing, by))
-
-    def struck(paw: tuple, **how) -> Pic:
-        """From the hurt pose, its raised paw a part of its own."""
-        return over(drake("hurt", **how), moved(claw, paw[0], SHOULDER, paw[1:]))
-
-    claw, rest = part(apart["hurt"][0], PAW)
-    claw = without(claw, UNDER_PAW)
-    apart["hurt"] = (tidied(without(rest, BY_FOOT)), apart["hurt"][1])
 
     # fmt: off
     return {
         "idle1": drake("idle", (1, -1), head=(0, 2, 3), nod=-1, chest=(-1, 6), hip=(0, 3), tail=-7),
         "idle3": drake("idle", (-5, -10), head=(0, 4, 4), nod=-1, chest=(1, 0), hip=(0, 1), tail=9),
-        "ready": backed(drake("idle", (-7, -20), head=(-2, -8, 10), nod=6, chest=(-10, 4), hip=(-6, -3), tail=-14), INK, (294, 424)),
-        "ready2": backed(drake("idle", (2, -2), head=(-3, -4, 30), nod=8, chest=(-6, 20), hip=(-2, 14), tail=8), INK, (298, 440)),
-        "draw": drake("idle", (-8, -18), head=(16, 28, -10), nod=-18, chest=(16, -4), hip=(12, 6), tail=16),
         "coil": drake("charge", (4, 8), head=(10, 20, 14), nod=-10, chest=(14, 12), hip=(10, 10), tail=14),
-        "push": drake("side", (10, 20), head=(-6, -6, 22), nod=10, chest=(-14, 8), hip=(-14, 0), tail=10, paw=(14, -10, -4)),
-        "lunge": drake("attack", (4, 10), head=(4, 4, 2), jaw=24, chest=(-8, -4), hip=(-12, -6), tail=4, feet={0: (-10, -16), 1: (-12, -10), 5: (6, -6), 4: (6, 0)}),
         "swing": drake("rage", (0, 0), head=(-4, -30, 20), chest=(-30, 6), hip=(-26, 0), tail=-4, paw=(0, -20, 0), feet=dict.fromkeys(range(6), (-30, 0))),
         "follow": drake("idle2", (-14, -22), head=(-8, -14, 22), nod=-4, chest=(-12, 12), hip=(-8, -4), tail=-18),
         "recover": drake("idle2", (-4, -12), head=(6, 8, -2), nod=-4, chest=(4, 2), hip=(4, 2), tail=-8),
         "settle": drake("idle", (5, 6), head=(0, 3, 12), nod=2, chest=(1, 8), hip=(1, 5), tail=5),
-        "gather": drake("idle2", (12, 18), head=(-4, 2, 26), nod=-8, chest=(0, 14), hip=(0, 12), tail=10),
         "uncurl": drake("idle2", (5, 8), head=(-1, 2, 9), chest=(0, 6), hip=(0, 6), tail=3),
-        "flung": struck((28, 6, -4), wing=(-10, -18), head=(14, 16, 6), nod=8, chest=(14, 0), hip=(10, 4), tail=18),
-        "reel": struck((-14, 0, 6), wing=(8, 6), head=(-6, -6, 16), chest=(-4, 6), hip=(0, 4), tail=-10),
-        "steady": drake("idle", (5, 2), head=(6, 12, 4), nod=-2, chest=(6, 4), hip=(3, 4), tail=-8),
         "blink": painted(painted(poses["idle"], LID, RED), LASH, INK),
         # half way between two of those: the head, the wing and the tail go last
         "idle01": drake("idle", (0, -2), head=(0, 1, 1), chest=(-1, 4), hip=(0, 2), tail=-3),
         "idle12": drake("idle", (3, 3), head=(0, 6, 7), nod=-3, chest=(0, 9), hip=(1, 6), tail=-5),
         "idle23": drake("idle2", (-1, -3), head=(0, -1, -1), nod=0, chest=(0, -5), hip=(0, -4), tail=3),
         "idle30": drake("idle", (-3, -7), head=(0, 2, 2), nod=-0.5, chest=(1, -1), hip=(0, 0), tail=6),
-        "ready3": backed(drake("idle", (-3, -11), head=(-2.5, -6, 20), nod=7, chest=(-8, 12), hip=(-4, 6), tail=-4), INK, (296, 434)),
         "draw2": drake("charge", (2, 14), head=(4, 10, 12), nod=-6, chest=(5, 3), hip=(4, 3), tail=6),
         "coil2": drake("charge", (1, 2), head=(5, 10, 7), nod=-5, chest=(7, 6), hip=(5, 5), tail=6),
         "swing2": drake("attack", (-3, -6), head=(3, -2, -8), jaw=2, chest=(-4, -3), hip=(-6, -2), tail=-3, feet={0: (-4, -14), 1: (-4, -10)}),
-        "gather2": backed(drake("idle2", (5, 8), head=(-3, 2, 18), nod=-5, chest=(0, 7), hip=(0, 10), tail=4), INK, (296, 413)),
         "uncurl2": drake("idle", (3, 3), head=(0, 3, 5), nod=-1, chest=(0, 4), hip=(0, 3), tail=2),
         "steady2": drake("idle", (3, 2), head=(3, 6, 2), nod=-1, chest=(2, 1), hip=(1, 1), tail=-5),
     }
     # fmt: on
+
+
+# where the received ones have their joints: ready, the same in ready2, and gather
+AT_R = joints("""
+    horn 247 278  horn2 308 277  ear 294 348  snout 142 415  jaw 177 451  eye 211 393
+    wrist 347 298  tip 494 387  low 427 434  arrow 475 411  bend 480 470  chest 219 453  back 376 453
+    s1 172 557  s2 240 557  s3 254 557  s4 331 557  s5 347 557  s6 413 557
+""")
+AT_R2 = joints("""
+    horn 233 306  horn2 293 302  ear 282 372  snout 127 439  jaw 161 478  eye 198 420
+    wrist 335 322  tip 491 399  low 423 450  arrow 468 429  bend 475 488  chest 215 467  back 374 455
+    s1 172 557  s2 240 557  s3 254 557  s4 331 557  s5 347 557  s6 413 557
+""")
+AT_G = joints("""
+    horn 235 345  horn2 280 340  ear 270 405  snout 130 460  jaw 160 490  eye 195 440
+    root 320 430  wrist 330 350  tip 480 425  low 420 430  arrow 480 440  bend 490 480
+    chest 230 490  back 380 450  hip 380 490
+    s1 160 557  s2 220 557  s3 250 557  s4 310 557  s5 360 557  s6 420 557
+""")
+# fmt: off
+# push's tail, for the two that came with no arrow on theirs, what is cut off of
+# those, how it is turned about its root and moved, and its under side where the leg was
+TAIL = [411,445, 415,452, 419,470, 422,500, 440,500, 448,512, 530,512, 530,400, 470,400, 480,450, 450,444, 427,444, 424,447]
+BARE = {
+    "reel": [403,425, 403,456, 392,460, 393,500, 400,512, 400,524, 540,524, 540,425],
+    "gather": [417,448, 417,480, 416,503, 424,512, 424,562, 520,562, 520,440, 417,440],
+}
+ROOT = (415, 470)
+TAIL_BY = {"reel": (0, (-33, 15)), "gather": (14, (-7, 10))}
+UNDER = [418,494, 456,494, 456,520, 418,520]
+# the backdrop between the crouch's legs
+DOT = [362,522, 376,522, 376,535, 362,535]
+# fmt: on
+
+
+def redrawn(new: dict[str, Pic], _: dict[str, Pic]) -> dict[str, Pic]:
+    """The received ones with their tails mended, and what goes between them."""
+    tail = outlined(cut(new["push"], TAIL), UNDER, width=5)
+
+    def tailed(name: str) -> Pic:
+        deg, by = TAIL_BY[name]
+        return over(moved(tail, deg, ROOT, by), without(new[name], BARE[name]))
+
+    gather = painted(tailed("gather"), DOT, INK)
+    risen = swung(AT_G, "horn horn2 ear snout jaw eye", by=(2, -12))
+    risen = swung(risen, "root wrist tip low chest back", by=(0, -8))
+    risen = swung(risen, "arrow bend hip", by=(0, -4))
+    return {
+        "ready3": pinned(new["ready"], AT_R, mixed(AT_R, AT_R2, 0.5), grip=2),
+        "reel": tailed("reel"),
+        "gather": gather,
+        "gather2": pinned(gather, AT_G, risen, grip=2),
+    }
