@@ -157,6 +157,35 @@ export function petCrouch(share: number, queued: boolean, now: number): IdlePose
   return { dx: 0, angle: PET_LEAN * t + rock, sx: 1, sy: 1, tool: 0 };
 }
 
+// Come to rest from a beat (a flinch, its way home), the hero keeps that one's
+// last cell HERO_REST_WAIT_MS before its breath takes over: its own action may
+// start the frame after. With its pick on the way it keeps it for that one's
+// crouch, up to HERO_KEPT_MS, as a foe's hurt is kept for its cue (BattleScene
+// flashKept): the breath showed for a frame or two between (QA, 2026-12-30:
+// about once in four minutes of FIGHTs queued ahead). HERO_SOON_MS: a gauge
+// this near full is a moment off, and more is time for a cell of the breath. A
+// pick made at READY comes unannounced, and may still cut a breath that short.
+export const HERO_REST_WAIT_MS = 40;
+export const HERO_KEPT_MS = 200;
+export const HERO_SOON_MS = 100;
+
+/** The hero's own next action, as it stands there (BattleScene syncHero). */
+export interface HeroNext {
+  /** its pick taken off the queue and not begun yet, its leftovers hurried */
+  taken: boolean;
+  /** its pick waiting for the stage */
+  queued: boolean;
+  /** ms till its gauge is full, with a pick reserved for that; null with none */
+  readyIn: number | null;
+}
+
+/** Whether the hero keeps the cell it wears, `rested` ms after its last beat (null once it breathes), over its breath's. */
+export function heroKeeps(rested: number | null, { taken, queued, readyIn }: HeroNext): boolean {
+  const soon = readyIn !== null && readyIn <= HERO_SOON_MS;
+  if (rested === null) return taken || (soon && readyIn > 0);
+  return rested < (taken || queued || soon ? HERO_KEPT_MS : HERO_REST_WAIT_MS);
+}
+
 /** `pose` breathing out, `p` (0..1) of the way through EXHALE_MS */
 export function exhaled(pose: IdlePose, p: number): IdlePose {
   if (p <= 0 || p >= 1) return pose;

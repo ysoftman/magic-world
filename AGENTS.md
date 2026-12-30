@@ -1070,8 +1070,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   그것을 쓰고, 없으면 `heroField` 로 돈다(`sheetLooks.ts` 의 `setWalkDressed`).
 - 주인공 전투의 사이 컷 열(`battleBends.ts` 의 `HERO_CUTS`)도 "적 자세" 절처럼 조립한 컷이 먼저고 휜 컷이 대신한다. 박자마다 칸의 줄을
   `heroPlay(칸, ms)` 로 틀고(`HERO_WIND_UP`·`HERO_HOME`), 쉴 때의 숨(`HERO_BREATH`)은 `syncHero` 가 고른다. 새 자세를 넣을 때
-  `setTexture` 를 직접 부르지 않는다: 다음 프레임에 `syncHero` 가 되돌린다. 쉬는 그림은 `HERO_REST_WAIT_MS` 뒤에 입는다(피격에서
-  돌아오자마자 제 차례가 오면 한 프레임 끼었다).
+  `setTexture` 를 직접 부르지 않는다: 다음 프레임에 `syncHero` 가 되돌린다. 쉬는 그림은 `HERO_REST_WAIT_MS` 뒤에 입고,
+  고른 행동이 곧 시작하면 `HERO_KEPT_MS` 까지 마지막 칸을 쥔다(`battleIdle.ts` 의 `heroKeeps`. 그 사이 숨 칸이 한두 프레임 끼었다).
 - 걷기 시트 `hero-walk.png` 는 받은 세 장(`hero-walk-1.png`·`-2.png`·`-3.png`, 원본 그대로)에서 칸을 골라 `scripts/hero-walk-sheet.py`
   가 조립한 것이다(사용자 요청, 2026-12-27). 세 장 모두 첫 줄 뒤쪽 칸이 뒷모습으로 왔고 앞 칸들은 같은 발이라 한 장으로는 걸음이
   안 된다. 칸은 그 스크립트의 `PICKS` 표에 있다: 아래는 한 걸음의 세 칸과 그 칸의 목 아래를 뒤집은 세 칸, 위는 두 걸음 다 그려진

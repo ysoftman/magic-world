@@ -23,6 +23,8 @@ import {
   easePose,
   exhaled,
   foeTell,
+  type HeroNext,
+  heroKeeps,
   heroStance,
   IDLE_EASE_MS,
   type IdlePose,
@@ -354,9 +356,6 @@ const HERO_COIL_MS = 90;
 const HERO_COIL_MIN_MS = 80;
 const HERO_RUN_LAST_MS = 30;
 const HERO_FOLLOW_MIN_MS = 40;
-// its last cell kept this long as it comes to rest: its own action may start
-// the frame after (a flinch hurried, clearTail), its breath one frame between
-const HERO_REST_WAIT_MS = 40;
 const REST_SHAPE: readonly [number, readonly [number, number]] = [0, [1, 1]];
 const HERO_FLINCH: readonly [number, readonly [number, number]] = [-12, [1.06, 0.94]];
 const HERO_FLINCH_HEAVY: readonly [number, readonly [number, number]] = [-18, [1.1, 0.9]];
@@ -1612,7 +1611,7 @@ export class BattleScene extends Phaser.Scene {
   // each fighter's footing and shadow (stand())
   private heroStance!: Stance;
   // the sheet hero's beat under way (heroPlay), whether it just stands there
-  // (syncHero breathes it) and from when, till it does (HERO_REST_WAIT_MS),
+  // (syncHero breathes it) and since when, till it does (heroKeeps),
   // and the blow it landed last (meleeHit, poseRest)
   private heroRun: { cells: HeroCells; from: number; ms: number } | null = null;
   private heroRests = true;
@@ -9135,7 +9134,7 @@ export class BattleScene extends Phaser.Scene {
     if (!this.sheetHero) return;
     this.heroRun = null;
     this.heroRests = name === null;
-    this.heroRestAt = name === null ? this.time.now + HERO_REST_WAIT_MS : null;
+    this.heroRestAt = name === null ? this.time.now : null;
     if (name && (force || !this.statusFx.on(this.playerSprite))) this.wearHero(name);
   }
 
@@ -9164,11 +9163,22 @@ export class BattleScene extends Phaser.Scene {
       this.wearHero(cellAt(run.cells, (this.time.now - run.from) / run.ms));
       return;
     }
-    if (!this.heroRests || (this.heroRestAt ?? 0) > this.time.now) return;
-    // (its cell kept as its own action starts: one a frame before its crouch)
+    if (!this.heroRests) return;
+    // its cell kept as its own action starts, or is about to (battleIdle
+    // heroKeeps): one of its breath a frame or two before its crouch
     if (this.staged === this.playerSprite && this.heroRestAt === null) return;
+    const rested = this.heroRestAt === null ? null : this.time.now - this.heroRestAt;
+    if (heroKeeps(rested, this.heroNext())) return;
     this.heroRestAt = null;
     this.wearHero(this.heroBreath());
+  }
+
+  private heroNext(): HeroNext {
+    return {
+      taken: this.heroStaged && !this.staged,
+      queued: this.atbQueue.includes("act"),
+      readyIn: this.reserve ? (1 - this.atb.fill.hero) * this.atb.ms.hero : null,
+    };
   }
 
   // the cell of its breath the hero stands in now; null, its plain frame, with

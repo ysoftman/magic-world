@@ -5,8 +5,11 @@ import {
   easePose,
   exhaled,
   foeTell,
+  HERO_KEPT_MS,
+  HERO_SOON_MS,
   HERO_STEP_PX,
   HERO_TOOL,
+  heroKeeps,
   heroStance,
   idleReach,
   PET_FROM,
@@ -129,6 +132,58 @@ describe("exhaled", () => {
     const mid = exhaled(REST_POSE, 0.5);
     expect(mid.sx).toBeCloseTo(EXHALE_SHAPE[0]);
     expect(mid.sy).toBeCloseTo(EXHALE_SHAPE[1]);
+  });
+});
+
+describe("heroKeeps", () => {
+  const FRAME = 1000 / 60;
+  const IDLE = { taken: false, queued: false, readyIn: null };
+
+  // The frames a cell of the breath shows for between the hero's last beat and
+  // its own next action, as BattleScene syncHero goes: at rest from 0 with a
+  // pick reserved, the gauge full `fills` ms later, the action begun a frame
+  // after. Kept or not, a breath begun is what shows from there.
+  const breathsBefore = (fills: number): number => {
+    let shown = 0;
+    for (let t = 0; t < fills + FRAME; t += FRAME) if (shown > 0 || !heroKeeps(t, { ...IDLE, readyIn: Math.max(0, fills - t) })) shown++;
+    return shown;
+  };
+
+  // measured in the game, 2026-12-30: down from a heavy blow's rise with 36ms
+  // of its gauge to go, and swaying back from a hit with 53, its breath showed
+  // for one and two frames before the crouch of the FIGHT queued
+  test("no breath for a frame or two before the action queued", () => {
+    expect(breathsBefore(36)).toBe(0);
+    expect(breathsBefore(53)).toBe(0);
+    for (let fills = 0; fills <= 600; fills++) {
+      const n = breathsBefore(fills);
+      expect(n === 0 || n >= 5).toBe(true);
+    }
+  });
+
+  test("keeps the last cell for its pick at the stage, not for long", () => {
+    for (const next of [
+      { ...IDLE, queued: true },
+      { ...IDLE, taken: true },
+    ]) {
+      expect(heroKeeps(HERO_KEPT_MS - 1, next)).toBe(true);
+      expect(heroKeeps(HERO_KEPT_MS, next)).toBe(false);
+    }
+  });
+
+  test("breathes on with nothing to do, or a gauge a while from full", () => {
+    expect(heroKeeps(60, IDLE)).toBe(false);
+    expect(heroKeeps(60, { ...IDLE, readyIn: HERO_SOON_MS + 1 })).toBe(false);
+    expect(heroKeeps(null, IDLE)).toBe(false);
+  });
+
+  // already breathing: a foe's whole action may be on the stage before its
+  // own, and a READY's first-time tips hold up a pick with the gauge full
+  test("stops a breath under way only for what is a moment off", () => {
+    expect(heroKeeps(null, { ...IDLE, readyIn: HERO_SOON_MS })).toBe(true);
+    expect(heroKeeps(null, { ...IDLE, taken: true })).toBe(true);
+    expect(heroKeeps(null, { ...IDLE, queued: true })).toBe(false);
+    expect(heroKeeps(null, { ...IDLE, readyIn: 0 })).toBe(false);
   });
 });
 
