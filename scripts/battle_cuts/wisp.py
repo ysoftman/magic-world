@@ -226,12 +226,40 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     return {**{name: flame(fires, m) for name, m in CUTS.items()}, "blink": asleep}
 
 
-# the eyes and the mouth of the received recover, rings and round
+# the eyes and the mouth of the charge, and the mouth of the drawn pushB
 # fmt: off
-RINGS = [[262, 436, 312, 436, 312, 500, 262, 500], [218, 440, 256, 440, 256, 496, 218, 496], [246, 486, 277, 486, 277, 523, 257, 523, 246, 512]]
+GRIN = [[243, 463, 250, 464, 265, 484, 265, 507, 250, 507, 246, 492, 244, 478], [278, 484, 300, 458, 322, 454, 322, 510, 278, 510], [262, 504, 288, 504, 288, 519, 262, 519]]
+LIP: Poly = [184, 502, 204, 502, 204, 515, 188, 515, 184, 511]
+
+
+@dataclass
+class Face:
+    """The face a received cell gets for its own: where its own eyes and mouth
+    are, and how the other's go there."""
+
+    bare: list[Poly]
+    by: Point
+    lean: float = 0
+    size: Point = (1, 1)
+
+
+# From the cue to the way home it wears one face, the charge's: the first
+# sheet's cells and the ones between have it. The received ones scowled, one
+# with its eyes half shut, one with its teeth bared, and the recover's were rings:
+# in a blow of 0.4 s the mouth went over five times.
+FACES = {
+    "ready": Face([[220, 456, 256, 456, 256, 509, 224, 509, 220, 480], [262, 452, 320, 452, 320, 509, 262, 509], [244, 503, 284, 503, 284, 527, 244, 527]], (-9, 1)),
+    "ready2": Face([[220, 456, 256, 456, 256, 509, 224, 509, 220, 480], [262, 452, 320, 452, 320, 509, 262, 509], [244, 503, 284, 503, 284, 527, 244, 527]], (-9, 1)),
+    "coil": Face([[224, 474, 268, 474, 268, 507, 224, 507], [276, 474, 336, 474, 336, 507, 276, 507], [252, 507, 298, 507, 298, 524, 252, 524]], (3, 5), 4, (1.03, 0.94)),
+    "push": Face([[222, 458, 258, 458, 258, 506, 222, 506], [260, 456, 320, 456, 320, 505, 260, 505], [244, 505, 294, 505, 294, 530, 244, 530]], (-10, 1), -7),
+    "recover": Face([[262, 436, 312, 436, 312, 500, 262, 500], [218, 440, 256, 440, 256, 496, 218, 496], [246, 486, 277, 486, 277, 523, 257, 523, 246, 512]], (-17, -6)),
+    # its eyes are the pushB's and the swing's: the frown between them, the mouth
+    "lunge": Face([[193, 466, 201, 466, 201, 479, 196, 482, 193, 480], [178, 494, 214, 494, 214, 516, 178, 516]], (1, -7)),
+}
 # fmt: on
-# the ones of the reel, which was laid by the same eye
-CALM: Poly = [216, 436, 312, 436, 312, 512, 216, 512]
+# and how much of the way to white, theirs being the charge's: the cells before
+# the blow half of it, or the whole face lit up at once as it began
+LIT = {"ready": 0.3, "ready3": 0.36, "ready2": 0.44, "coil": 0.7}
 # the received ready2, its tongue to be laid over
 READY2 = Fire((272, 482), Tongue(-90, 44, 236), Tongue(-15, 70, 170))
 
@@ -258,18 +286,44 @@ def strewn(pic: Pic, loose: list[Pic]) -> Pic:
     return over(*out)
 
 
-def calmed(pic: Pic, reel: Pic) -> Pic:
-    """The received recover with the face of the reel."""
-    dark = ((pic[..., 0] < 0.6) & (pic[..., 3] > 0.5)).astype(np.uint8)
-    lines = cv2.dilate(dark, np.ones((7, 7), np.uint8)) > 0
-    bare = area(*RINGS)
-    skin = spread(pic, (pic[..., 3] > 0.5) & ~lines & ~bare)
+def inkof(pic: Pic, *polys: Poly) -> Pic:
+    """The lines of the face in `polys`, with nothing of the white they are on."""
+    # by the green, which the light blue at the flame's edge has nearly all of
+    green, there = pic[..., 1], area(*polys) & (pic[..., 3] > 0.5)
+    out = spread(pic, there & (green < 0.55))
+    out[..., 3] = np.clip((0.84 - green) / 0.32, 0, 1) * there
+    return out
+
+
+def faced(pic: Pic, own: Face, lines: Pic) -> Pic:
+    """`pic` with those lines for its own eyes and mouth."""
+    solid = pic[..., 3] > 0.5
+    # the dark that is shut in by what is light, not the blue of the flame's
+    # edge; and the faint ends of a line, shut in by the white
+    mine = np.zeros((CANVAS, CANVAS), np.uint8)
+    for some in (pic[..., 1] < 0.75, pic[..., 0] < 0.86):
+        some = some | ~solid
+        _, labels = cv2.connectedComponents(some.astype(np.uint8), connectivity=4)
+        mine[some & (labels != labels[0, 0]) & area(*own.bare)] = 1
+    bare = cv2.dilate(mine, np.ones((9, 9), np.uint8)) > 0
+    bare &= (pic[..., 0] > 0.72) | (cv2.dilate(mine, np.ones((5, 5), np.uint8)) > 0)
+    skin = spread(pic, solid & (pic[..., 1] > 0.8) & ~bare)
     flat = cv2.medianBlur((skin[..., :3] * 255).round().astype(np.uint8), 21)
     out = pic.copy()
     out[bare, :3] = flat[bare] / 255
-    face = reel.copy()
-    face[..., 3] *= (reel[..., 0] < 0.6) & area(CALM)
-    return over(out, face)
+    there = placed(lines, turn(own.lean, (276, 486), own.by, own.size))
+    out = over(out, there)
+    # as sharp as the cells bent out of the charge (flame)
+    near = cv2.dilate((there[..., 3] > 0.1).astype(np.uint8), np.ones((5, 5), np.uint8))
+    return np.where(near[..., None] > 0, crisp(out, 0.7), out)
+
+
+def lit(pic: Pic, much: float) -> Pic:
+    """`pic` with the white of its face so much whiter."""
+    out = pic.copy()
+    light = np.clip((pic[..., :1] - 0.62) / 0.15, 0, 1) * much
+    out[..., :3] += (1 - pic[..., :3]) * light
+    return out
 
 
 def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
@@ -279,16 +333,18 @@ def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
     # thrown the way the hurt and the reel lie, about its near eye
     turned = out["flung"][:, ::-1]
     out["flung"] = moved(turned, by=(2 * (EYE[0] + 12) - (CANVAS - 1), 0))
-    # its face as white as the charge's before it and the push's after
-    light = np.clip((out["coil"][..., :1] - 0.62) / 0.15, 0, 1) * 0.7
-    out["coil"][..., :3] += (1 - out["coil"][..., :3]) * light
-    out["recover"] = calmed(out["recover"], out["reel"])
+    grin = inkof(fires["charge"][0], *GRIN)
+    lip = inkof(new["pushB"], LIP)
+    for name, own in FACES.items():
+        out[name] = faced(out[name], own, lip if name == "lunge" else grin)
     laid_over = placed(
         smoothed(out["ready2"], 5),
         blown(READY2.core, READY2.side, 14, 0, 1.05),
         blown(READY2.core, READY2.top, 96, -14, 0.86),
     )
     out["ready3"] = crisp(laid_over, 0.7)
+    for name, much in LIT.items():
+        out[name] = lit(out[name], much)
     names = "idle1 idle3 ready ready2 ready3 coil push lunge recover flung reel steady"
     return {
         name: strewn(out[name], sparks(fires, CUTS[name])) for name in names.split()
