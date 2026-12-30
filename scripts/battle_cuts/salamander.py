@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
-from .drawn import Between
+from .drawn import Between, Sheet
 from .pins import Doll, Joints, Part, joints, mixed, pinned, turned
-from .rig import FEET, Pic, above, cut, empty, moved, outlined, over, painted, stamped
+from .rig import (
+    FEET,
+    Pic,
+    above,
+    area,
+    cut,
+    empty,
+    moved,
+    outlined,
+    over,
+    painted,
+    stamped,
+)
 
 BETWEEN = Between(
     "salamander-between.png",
@@ -16,6 +28,29 @@ BETWEEN = Between(
         "followB": (1, 2, 114, 0.98),
     },
 )
+SHEETS = [
+    Sheet(
+        "salamander-battle.png",
+        0.422,
+        # its recover is the attack come down on its forefeet, so the follow
+        "- - - -  - lunge - follow  - reel gather -",
+        flat="lunge",
+        by={"lunge": (4, 0)},
+        key_hue=0.1,
+    ),
+    Sheet(
+        "salamander-motion-1.png",
+        0.526,
+        "- ready ready2 -  - coil push -  - - steady -",
+        flat="push",
+        at={"coil": (454, 541)},
+        # its hind foot where coilA's and swing's are
+        by={"push": (10, 0)},
+        key_hue=0.1,
+    ),
+]
+# stretched out lower than the drawn push after it, which would rise again
+LEFT_OUT = "coilB"
 
 # Where the joints are in each drawing: N the near side's, F the far one's, H
 # the near hind foot's, G the far hind one's.
@@ -156,6 +191,15 @@ ATTACK_BELLY_RIM = [316, 516, 384, 516, 384, 534, 316, 534]
 EYE = [214, 402, 236, 396, 264, 396, 262, 420, 238, 424, 216, 424]
 # fmt: on
 
+# of the received frames: the attack's upper teeth, which its lunge was drawn
+# without, two claws too many under that one's elbow, and the far foreleg the
+# reel has as light as the near one
+# fmt: off
+ATTACK_TEETH = [160, 418, 204, 418, 204, 436, 190, 436, 178, 432, 172, 441, 160, 441]
+LUNGE_CLAWS = ([308, 492, 317, 492, 317, 501, 308, 501], [323, 493, 334, 493, 334, 501, 323, 501])
+REEL_FAR_FORE = [180, 548, 180, 518, 200, 505, 212, 484, 240, 470, 262, 470, 268, 500, 250, 516, 248, 548]
+# fmt: on
+
 # the two tones of its belly, which is painted in where a foreleg hid it
 ORANGE, YELLOW = (214, 135, 38), (253, 192, 60)
 # a part that is in no drawing: only what `put` is given for it
@@ -265,7 +309,7 @@ def stand(poses: dict[str, Pic]) -> dict[str, Pic]:
     at = lashed(at, -7, 12)
     out["steady"] = STANDING.put(idle, at)
     out["steady2"] = STANDING.put(idle, mixed(at, IDLE, 0.7, (FACE, 0.55), (TAIL, 0.4)))
-    at = sunk(IDLE, 32, 18, 12, 0)
+    at = sunk(IDLE, 36, 20, 13, -10)
     at = turned(at, HEAD, 5, "neck")
     at = lashed(at, 5, -12)
     out["uncurl"] = STANDING.put(idle, at)
@@ -297,7 +341,7 @@ def reared(poses: dict[str, Pic]) -> dict[str, Pic]:
     at = turned(at, "elbowF wristF clawF", 9, (240, 436), (6, 0))
     at = lashed(at, 9, 18)
     out["coil"] = rear(at)
-    out["coil2"] = rear(mixed(CHARGE, at, 0.5, (TAIL, 0.35)))
+    out["coil2"] = rear(mixed(CHARGE, at, 0.65, (TAIL, 0.5)))
     return out
 
 
@@ -386,6 +430,22 @@ def struck(poses: dict[str, Pic]) -> dict[str, Pic]:
     at = turned(at, HEAD, -7, "neck")
     out["reel"] = STRUCK.put(hurt, lashed(at, 8, 16))
     return out
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The received frames mended, and the ones between them that are only lower or higher."""
+    lunge = over(new["lunge"], moved(cut(poses["attack"], ATTACK_TEETH), by=(17, -4)))
+    for claw in LUNGE_CLAWS:
+        lunge = painted(lunge, claw, (8, 3, 6))
+    reel = new["reel"].copy()
+    lit = area(REEL_FAR_FORE) & (reel[..., 0] > 0.6) & (reel[..., 1] < 0.5)
+    reel[lit, :3] *= (0.66, 0.42, 0.75)
+    return {
+        "ready3": moved(new["ready"], size=(1, 0.92)),
+        "lunge": lunge,
+        "reel": reel,
+        "gather2": moved(new["gather"], size=(1, 1.05)),
+    }
 
 
 def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
