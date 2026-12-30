@@ -6,7 +6,9 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .drawn import Between
+from .drawn import Between, Sheet
+from .pins import joints, mixed, pinned
+from .pins import turned as swung
 from .rig import (
     Pic,
     Point,
@@ -21,7 +23,8 @@ from .rig import (
     without,
 )
 
-# both rows came 8-20% over its bulk, and 12-16px over charge's height
+# both rows came 8-20% over its bulk, and 12-16px over charge's height. The last
+# goes after the received lunge: the raised fist is further out in it
 BETWEEN = Between(
     "moss-golem-between.png",
     0.68,
@@ -29,13 +32,28 @@ BETWEEN = Between(
         "drawA": (0, 1, 83, 0.94),
         "drawB": (0, 2, 89, 0.925),
         "pushA": (1, 1, 66, 0.92),
-        "pushB": (1, 2, 54, 0.93),
+        "lungeA": (1, 2, 54, 0.93),
     },
 )
+SHEETS = [
+    Sheet(
+        "moss-golem-battle.png",
+        0.921,
+        "- - - -  - lunge - recover  - reel gather -",
+        # its fists are on the ground before its feet
+        by={"gather": (-31, 5)},
+    ),
+    Sheet(
+        "moss-golem-motion-1.png",
+        0.921,
+        "- ready - -  - draw - -  - flung steady -",
+        at={"ready": 480, "flung": 434},
+    ),
+]
 
 # Each boulder has its own outline, and between two of them it is one: both
 # polygons take it in, so a boulder that is moved has its rim and so has the
-# one it leaves. By the pose (I idle, C charge, A attack, H hurt) it is cut from.
+# one it leaves. By the pose (I idle, C charge, A attack) it is cut from.
 # fmt: off
 PARTS: dict[str, dict[str, Poly]] = {
     "I": {
@@ -65,29 +83,18 @@ PARTS: dict[str, dict[str, Poly]] = {
         "farLeg": [194,530, 206,518, 213,512, 205,508, 205,482, 214,470, 222,460, 234,452, 258,450, 272,458, 283,474, 292,500, 292,520, 305,522, 305,552, 270,552, 270,561, 194,561],
         "nearLeg": [342,488, 352,482, 372,490, 424,488, 428,500, 438,502, 438,522, 448,532, 448,561, 353,561, 353,540, 358,532, 343,530],
     },
-    "H": {
-        "head": [206,296, 217,296, 217,277, 225,268, 234,262, 253,262, 253,256, 278,248, 278,245, 316,245, 316,257, 334,257, 334,275, 343,300, 334,330, 325,345, 316,360, 312,372, 302,382, 284,388, 236,390, 232,384, 225,378, 214,365, 206,365, 196,354, 196,327, 206,327],
-        "far": [134,386, 146,384, 146,374, 155,364, 164,355, 196,355, 205,362, 214,372, 224,384, 224,392, 245,398, 256,412, 262,430, 262,460, 244,470, 184,470, 184,460, 164,460, 164,450, 152,450, 144,440, 144,430, 134,428],
-        "boulder": [342,267, 374,267, 374,277, 386,278, 386,287, 398,288, 398,297, 428,297, 428,307, 438,308, 447,322, 456,337, 456,362, 440,366, 430,378, 408,384, 380,388, 362,380, 354,370, 354,345, 340,344, 330,330, 334,300, 343,290],
-        "near": [430,374, 440,362, 468,362, 468,374, 478,376, 487,386, 497,405, 497,450, 487,452, 486,468, 476,480, 460,492, 448,498, 400,498, 385,492, 374,480, 374,460, 362,452, 350,440, 350,415, 362,403, 382,395, 396,384],
-        "torso": [234,384, 284,384, 312,360, 330,342, 354,344, 362,376, 396,386, 382,398, 362,404, 352,416, 352,440, 364,456, 364,500, 344,508, 334,520, 312,520, 300,508, 284,490, 270,470, 262,462, 262,430, 250,408, 234,400],
-        "farLeg": [194,530, 204,520, 214,510, 214,480, 224,470, 246,466, 272,464, 284,474, 304,490, 304,508, 292,520, 292,528, 303,530, 303,561, 194,561],
-        "nearLeg": [350,488, 364,480, 384,490, 436,494, 437,518, 447,530, 447,561, 351,561, 351,540, 360,530, 350,518],
-    },
 }
 # the dark between and behind the boulders: a moved one bares this, not the sky
 CORE: dict[str, Poly] = {
     "I": [244,300, 340,280, 400,372, 396,430, 364,446, 370,470, 376,498, 350,500, 312,495, 290,470, 262,445, 236,425, 226,404],
     "C": [225,300, 250,256, 270,246, 338,246, 380,360, 372,400, 392,425, 345,455, 340,490, 300,496, 270,460, 236,430, 212,395],
     "A": [205,300, 320,290, 400,372, 380,424, 348,444, 356,470, 366,496, 340,500, 304,505, 280,480, 252,446, 236,430, 205,408],
-    "H": [226,300, 340,290, 420,380, 370,420, 364,500, 300,508, 270,466, 256,440, 230,395],
 }
 # moss off the back of the head, left on the shoulders when the head goes forward
 NAPE: dict[str, Poly] = {
     "I": [290,262, 354,258, 354,334, 345,350, 316,345, 290,300],
     "C": [262,300, 300,300, 300,330, 262,330],
     "A": [276,262, 311,262, 320,280, 318,345, 296,360, 276,300],
-    "H": [300,262, 334,262, 343,300, 334,345, 306,352],
 }
 # the eyes shut: the lids over the sockets, and the line under each
 LIDS: tuple[Poly, ...] = (
@@ -110,7 +117,6 @@ JOINTS: dict[str, dict[str, Point]] = {
     "I": {"head": (290, 385), "far": (220, 370), "near": (425, 354), "boulder": (392, 325), "hip": (320, 480)},
     "C": {"head": (240, 380), "far": (250, 350), "near": (350, 350), "boulder": (376, 312), "hip": (310, 470)},
     "A": {"head": (265, 375), "far": (236, 386), "near": (415, 368), "boulder": (374, 335), "hip": (315, 485)},
-    "H": {"head": (280, 380), "far": (252, 412), "near": (438, 378), "boulder": (398, 340), "hip": (325, 485)},
 }
 # fmt: on
 # the dark between the boulders, and what is behind one that has moved
@@ -122,7 +128,7 @@ type Set = tuple[str, float, Point]
 
 def parts(p: dict[str, Pic]) -> dict[str, Pic]:
     out = {}
-    for pose, whole in (("I", "idle"), ("C", "charge"), ("A", "attack"), ("H", "hurt")):
+    for pose, whole in (("I", "idle"), ("C", "charge"), ("A", "attack")):
         pic = inked(p[whole])
         for name, poly in PARTS[pose].items():
             out[name + pose] = tidied(cut(pic, poly), 60)
@@ -133,10 +139,6 @@ def parts(p: dict[str, Pic]) -> dict[str, Pic]:
     chest = painted(empty(), FIST_C, RIM)
     out["torsoA"] = outlined(
         out["torsoA"], [205, 375, 226, 375, 226, 424, 205, 424], colour=RIM
-    )
-    # the fist's rim where it lay on the hip
-    out["nearH"] = outlined(
-        out["nearH"], [340, 425, 396, 425, 396, 505, 340, 505], colour=RIM
     )
     out["torsoC"] = over(chest, without(out["torsoC"], FIST_C))
     return out
@@ -221,7 +223,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
     # the fist hides the near leg above its shin in all but `charge`: that one is
     # drawn up to the hip, for a fist that lifts off it
     stand = (d["farLegI"], moved(d["nearLegC"], by=(-12, 0)))
-    heel = (d["farLegI"], moved(d["nearLegC"], -4, (366, 558), (-12, 0)))
     step = (
         moved(d["farLegC"], 7, (270, 480), (-12, -8)),
         moved(d["nearLegC"], -8, (366, 558)),
@@ -255,36 +256,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
                 ("I", 0, (1, 0)),
             ),
         ),
-        "ready": golem(
-            "I",
-            -4,
-            (-6, 8),
-            ("I", -3, (-8, 6)),
-            ("I", 26, (0, -4)),
-            ("I", 14, (2, -6)),
-            None,
-            heel,
-        ),
-        "ready2": golem(
-            "I",
-            -6,
-            (-8, 21),
-            ("I", -5, (-12, 12)),
-            ("I", 14, (0, 0)),
-            ("I", 22, (0, -2)),
-            None,
-            heel,
-        ),
-        "draw": golem(
-            "I",
-            -2,
-            (-6, 2),
-            ("A", 0, (-6, 6)),
-            ("I", 108, (12, -16)),
-            ("I", 26, (-2, 0)),
-            ("I", 0, (-4, -4)),
-            stand,
-        ),
         "coil": golem(
             "C",
             3,
@@ -304,16 +275,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             ("C", 5, (1, 4)),
             ("C", 0, (0, 0)),
             step,
-        ),
-        "lunge": golem(
-            "A",
-            -4,
-            (-8, 4),
-            ("A", -4, (-6, 2)),
-            ("A", 55, (-4, -12)),
-            ("A", 26, (-4, 0)),
-            None,
-            dash,
         ),
         "swing": golem(
             "A",
@@ -335,16 +296,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             None,
             dash,
         ),
-        "recover": golem(
-            "I",
-            -5,
-            (-10, 10),
-            ("I", -2, (-8, 6)),
-            ("I", 28, (0, 2)),
-            ("I", -4, (0, 0)),
-            None,
-            stand,
-        ),
         "settle": golem(
             "I",
             -2,
@@ -355,16 +306,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             None,
             stand,
         ),
-        "gather": golem(
-            "I",
-            -4,
-            (-4, 22),
-            ("I", -5, (-8, 22)),
-            ("I", -4, (4, 16)),
-            ("I", 16, (-4, 14)),
-            ("I", 0, (0, 6)),
-            stand,
-        ),
         "uncurl": golem(
             "I",
             -2,
@@ -373,39 +314,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             ("I", 0, (2, 8)),
             ("I", 8, (-2, 6)),
             ("I", 0, (0, 4)),
-            stand,
-        ),
-        "flung": golem(
-            "H",
-            6,
-            (8, 2),
-            ("H", 6, (8, 0)),
-            ("H", 26, (-4, -10)),
-            ("H", -14, (6, -8)),
-            ("H", 3, (4, -2)),
-            (
-                moved(d["farLegH"], 12, (290, 500), (-2, -4)),
-                moved(d["nearLegC"], by=(-12, 0)),
-            ),
-        ),
-        "reel": golem(
-            "I",
-            4,
-            (10, 4),
-            ("H", 4, (0, 4)),
-            ("H", -14, (20, 34)),
-            ("I", -12, (0, -4)),
-            None,
-            stand,
-        ),
-        "steady": golem(
-            "I",
-            2,
-            (6, 4),
-            ("I", 2, (4, 4)),
-            ("I", 8, (0, 0)),
-            ("I", -8, (0, 0)),
-            None,
             stand,
         ),
         "blink": blinking(p["idle"]),
@@ -458,16 +366,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
                 ("I", 0, (0, 0)),
             ),
         ),
-        "ready3": golem(
-            "I",
-            -5,
-            (-7, 14),
-            ("I", -4, (-10, 9)),
-            ("I", 20, (0, -2)),
-            ("I", 18, (1, -4)),
-            None,
-            heel,
-        ),
         "draw2": golem(
             "C",
             -1,
@@ -499,16 +397,6 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             ("A", 2, (0, 0)),
             None,
         ),
-        "gather2": golem(
-            "I",
-            -3.5,
-            (-4, 19),
-            ("I", -4, (-7, 20)),
-            ("I", -3, (4, 13)),
-            ("I", 15, (-4, 8)),
-            ("I", 0, (0, 4)),
-            stand,
-        ),
         "uncurl2": golem(
             "I",
             -1,
@@ -529,4 +417,53 @@ def cuts(p: dict[str, Pic]) -> dict[str, Pic]:
             None,
             stand,
         ),
+    }
+
+
+# where the received ones have their joints: ready, gather and flung
+AT_R = joints("""
+    crown 270 260  brow 210 320  jaw 240 400  back 360 285  shoulder 440 320  chest 330 400
+    far 180 400  fist 150 480  elbow 465 365  near 455 440  waist 320 450
+    knee 260 485  knee2 390 485  s1 200 558  s2 295 558  s3 400 558  s4 465 558
+""")
+AT_G = joints("""
+    crown 250 330  brow 180 385  jaw 220 440  back 300 295  shoulder 350 350  elbow 360 430
+    chest 280 440  far 130 390  bend 130 470  fist 130 540  fist2 170 540  near 300 550  near2 360 550
+    knee 220 490  s1 200 550  s2 260 550  hip 400 420  s3 400 550  s4 440 550
+""")
+AT_F = joints("""
+    crown 370 240  brow 330 310  jaw 370 345  back 450 310  far 240 380  fist 220 300
+    chest 350 400  waist 350 440  hip 420 450  foot 250 510  toes 200 490  knee 390 490  s1 370 550  s2 440 550
+    shoulder 470 350  elbow 500 385  near 540 440  tips 545 480
+""")
+
+# the received lunge's ear, which it has at rest in no drawing: the back of the
+# head drawn on down to the shoulder there, moss before it and behind
+# fmt: off
+NECK: tuple[tuple[Poly, tuple[int, int, int]], ...] = (
+    ([270,288, 288,288, 288,345, 276,345, 276,326, 270,326], (57, 92, 38)),
+    ([288,284, 312,284, 312,290, 318,290, 318,334, 300,334, 300,340, 288,340], (82, 130, 34)),
+    ([294,284, 312,284, 312,302, 300,302, 300,296, 294,296], (131, 170, 38)),
+    ([276,276, 286,276, 286,284, 292,284, 292,296, 296,296, 296,326, 292,326, 292,338, 288,338, 288,350, 278,350, 278,338, 282,338, 282,326, 286,326, 286,296, 282,296, 282,288, 276,288], (3, 4, 4)),
+)
+# fmt: on
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The new ones in the cell, and what goes between them made of them."""
+    upper = "crown brow jaw back shoulder chest far fist elbow near waist"
+    low = swung(swung(AT_R, upper, by=(-3, 18)), "knee knee2", by=(-3, 6))
+    flung = swung(AT_F, "elbow", 6, "shoulder")
+    risen = swung(AT_G, "crown brow jaw", by=(1, -8))
+    risen = swung(risen, "back shoulder chest", by=(0, -6))
+    risen = swung(risen, "elbow far hip", by=(0, -3))
+    lunge = new["lunge"]
+    for poly, colour in NECK:
+        lunge = painted(lunge, poly, colour)
+    return {
+        "lunge": lunge,
+        "ready2": pinned(new["ready"], AT_R, low, grip=2),
+        "ready3": pinned(new["ready"], AT_R, mixed(AT_R, low, 0.45), grip=2),
+        "gather2": pinned(new["gather"], AT_G, risen),
+        "flung": pinned(new["flung"], AT_F, swung(flung, "near tips", 9, "shoulder")),
     }
