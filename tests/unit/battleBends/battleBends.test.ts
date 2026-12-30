@@ -4,8 +4,8 @@ import { inflateSync } from "node:zlib";
 import packed from "../../../src/assets/sheets/sheets.json";
 import { beaten, beatsOf, bend, type Cut, cutOf, cutsOf, HERO_CUTS, type Stance, stanceOf, toward } from "../../../src/battleBends";
 import { BETWEEN_POSES, type FoePose, MOVE_POSES, POSED_FOES } from "../../../src/foePoses";
-import type { Texels } from "../../../src/monsterSteps";
 import { PACES } from "../../../src/monsterWalk";
+import type { Texels } from "../../../src/sheets";
 
 interface Sheet {
   cell: number[];

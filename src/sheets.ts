@@ -53,7 +53,6 @@ import wolfUrl from "./assets/sheets/wolf.png";
 import yetiUrl from "./assets/sheets/yeti.png";
 import { beaten, beatsOf, cutOf, cutsOf, HERO_CUTS, type Stance } from "./battleBends";
 import { type FoePose, poseBody, poseTexture, SHEET_POSES } from "./foePoses";
-import type { Texels } from "./monsterSteps";
 import { ART_PX, readableCanvas, texelsOf } from "./pixelart";
 
 // The supplied sprite sheets, loaded as the pictures they are: every frame a
@@ -71,6 +70,13 @@ import { ART_PX, readableCanvas, texelsOf } from "./pixelart";
 // and scale then read as they always did, and every texel is still drawn.
 // What reads a body cell by cell (a fighter's footing, statusFx.ts) reads
 // "<key>@body" as before: the frame at a quarter, on the ART_PX grid.
+
+/** A cell's texels, four bytes each. */
+export interface Texels {
+  data: Uint8ClampedArray;
+  w: number;
+  h: number;
+}
 
 interface PackedSheet {
   /** a frame's cell, in texels (screen px in battle) */

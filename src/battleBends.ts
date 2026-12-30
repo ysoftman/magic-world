@@ -1,9 +1,7 @@
 // The drawings between a fighter's battle poses that no sheet has drawn: its
 // own pictures bent toward one another. A first sheet has a picture a pose
-// (foePoses.ts), so a blow snapped from one held 150-400ms onto the next; the
-// map's monsters are walked out of such single pictures the same way
-// (monsterSteps.ts). A sheet that draws a cell has its own and nothing is
-// bent for it.
+// (foePoses.ts), so a blow snapped from one held 150-400ms onto the next. A
+// sheet that draws a cell has its own and nothing is bent for it.
 //
 // Two pictures of one body are never blended (a cross-fade is a ghost of
 // both): the one is leant, pressed and moved part of the way to where the
@@ -14,7 +12,7 @@
 // No Phaser: texels in, texels out (sheets.ts bakes them).
 
 import { type FoePose, POSED_FOES } from "./foePoses";
-import { bent, sweep, type Texels } from "./monsterSteps";
+import type { Texels } from "./sheets";
 
 /** How a picture stands on its foot line, in its own texels. */
 export interface Stance {
@@ -273,13 +271,14 @@ interface Wing {
   readonly of: readonly number[];
   readonly root: Point;
 }
-interface Beat {
-  readonly wings?: readonly Wing[];
-  /** a flame's row its tongues rise from */
-  readonly core?: number;
+type Beat = {
   /** how far a wing's tip goes down and up, degrees; a flame's one way and the other, px */
   readonly by: Point;
-}
+} & (
+  | { readonly wings: readonly Wing[] }
+  /** a flame's row its tongues rise from */
+  | { readonly core: number }
+);
 export const BEATS: Readonly<Record<string, Beat>> = {
   bat: {
     wings: [
@@ -357,6 +356,46 @@ const inside = (of: readonly number[], x: number, y: number): boolean => {
   }
   return within;
 };
+
+// a piece smaller than this left on its own by a part's move: an edge of it
+// that lay outside its outline
+const SCRAP_PX = 14;
+
+/** Clears the pieces of a picture under SCRAP_PX, corners joining. */
+function sweep({ data, w, h }: Texels): void {
+  const seen = new Uint8Array(w * h);
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] || !data[start * 4 + 3]) continue;
+    const piece = [start];
+    seen[start] = 1;
+    for (let k = 0; k < piece.length; k++) {
+      const [x, y] = [piece[k] % w, Math.floor(piece[k] / w)];
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          const n = ny * w + nx;
+          if (seen[n] || !data[n * 4 + 3]) continue;
+          seen[n] = 1;
+          piece.push(n);
+        }
+      }
+    }
+    if (piece.length < SCRAP_PX) for (const n of piece) data[n * 4 + 3] = 0;
+  }
+}
+
+// `from`, a flame, its tongues rising from row `core`: their tips `by` px sideways, less the lower
+function blown({ data, w, h }: Texels, core: number, by: number): Texels {
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y++) {
+    const high = Math.max(0, core - y) / core;
+    const dx = Math.round(by * high * high * 2);
+    for (let x = Math.max(0, -dx); x < Math.min(w, w - dx); x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3]) out.set(data.subarray(i, i + 4), i + dx * 4);
+    }
+  }
+  return { data: out, w, h };
+}
 
 // `from` with each wing's tip `by` degrees further round its root (clockwise
 // over 0, a wing on the left the other way), the rest of it less, the nearer
@@ -441,7 +480,7 @@ export function beaten(kind: string, pose: FoePose, idle: Texels): Texels | null
   const beat = BEATS[kind];
   if (!beat || (pose !== "idle1" && pose !== "idle3")) return null;
   const by = beat.by[pose === "idle1" ? 0 : 1];
-  if (!beat.wings) return bent(idle, { core: beat.core, steps: [] }, { flame: [by, 1] });
+  if ("core" in beat) return blown(idle, beat.core, by);
   return flapped(idle, beat.wings, pose === "idle1" ? by : -by);
 }
 
