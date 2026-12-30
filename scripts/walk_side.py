@@ -1,6 +1,6 @@
 """What the walk sheets of the foes on two legs share: they came a way a sheet,
 the front and the back 4x2 and the side 5x2, and the side of each wants the same
-put right (docs/sprite-prompts/received.md).
+put right.
 
   light  The near leg is the bright one and the far leg the dark one in all six
          steps, or two of them read as the same foot: `relit`.

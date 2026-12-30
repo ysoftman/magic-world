@@ -531,16 +531,23 @@
       : "";
   };
   // One in the game: which sheet it is, the one a script made of what came
-  // (`came`), or the cells of it that are laid among the battle's cuts
-  // (scripts/battle_cuts/<id>.py SHEETS; the GOBLIN's is packed whole)
+  // (`came`), or the cells of it, and of its `second`, that are laid among the
+  // battle's cuts (scripts/battle_cuts/<id>.py SHEETS; the GOBLIN's battle
+  // sheet, without a `fill`, is packed whole)
   const thereKo = (c, which) => {
     const sheet = c.done[which];
     const came = c.came?.[which];
-    if (which !== "map" && c.fill)
-      return `받은 시트(${sheet})에서 쓸 칸을 골라 전투에 넣었습니다(scripts/battle_cuts/${c.id}.py 의 SHEETS).`;
+    if (which === "motion" || (which === "battle" && c.fill))
+      return `받은 시트(${[sheet, c.second?.[which]].filter(Boolean).join(", ")})에서 쓸 칸을 골라 전투에 넣었습니다(scripts/battle_cuts/${c.id}.py 의 SHEETS).`;
     return came
       ? `받은 시트(${came})로 만든 ${sheet} 가 게임에 들어가 있습니다.`
       : `받은 시트(${sheet})가 게임에 들어가 있습니다.`;
+  };
+  // the name to keep one drawn again under, and what it is not to write over
+  const againKo = (c, which) => {
+    const stem = fileName(newSheet(c, which)).replace(/(-1)?\.png$/, "");
+    const second = c.second?.[which];
+    return `art-src/sheets/${stem}-${second ? 3 : 2}.png 로 저장합니다. ${c.done[which]}${second ? ` 와 ${second}` : ""} 는 덮어쓰지 않습니다.`;
   };
   const noteOf = (c, which, what, check) => {
     const file = fileName(newSheet(c, which));
@@ -549,7 +556,7 @@
     return [
       made,
       c.done?.[which] && !made
-        ? `${thereKo(c, which)} 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 art-src/sheets/${file.replace(/\.png$/, "-2.png")} 로 저장합니다. ${c.done[which]} 는 덮어쓰지 않습니다.`
+        ? `${thereKo(c, which)} 같은 배치로 다시 뽑을 때만 쓰고, 다시 뽑은 그림은 ${againKo(c, which)}`
         : "",
       what,
       c.done?.[which] || made
@@ -596,7 +603,8 @@
   // the sheet's scale; a map's is its gait's `widest`): the GOBLIN's only, the
   // lines of its battle card (battleSheet);
   // `done`: its sheets of these layouts already in the game (`battle`, `motion`,
-  // `map`), `inGame`: one of another layout there;
+  // `map`), `second`: one drawn again that is there beside the first,
+  // `inGame`: one of another layout there;
   // `came`: a sheet's name as it came, if not the plain one (cameAs), a way's
   // by `front`, `back` or `side`.
   function foeCards(c) {
@@ -629,7 +637,7 @@
       group: c.group,
       ko: `${c.ko} · ${SHEET_KO.motion}`,
       en: c.en,
-      note: `전투 자세 사이에 끼울 그림을 빈칸 채우기로 받는 카드입니다. 그림 1 은 이 종이 이미 가진 자세 여섯을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸 여섯만 채웁니다. 어느 움직임을 받는지는 종마다 다릅니다(아래 프레임 이름). ${inPlay ? `${thereKo(c, "motion")} 다시 뽑은 그림은 art-src/sheets/${motionFile.replace(/-1\.png$/, "-2.png")} 로 저장합니다. ${inPlay} 는 덮어쓰지 않습니다.` : `${keepAs(`${c.id}-motion`, motionFile, " 패커가 읽는 -motion.png 와 배치가 달라 -1 을 붙입니다.")} 받은 그림이 게임에 들어가기 전까지는 부위를 잘라 조립한 컷으로 돕니다.`} 받으면 볼 것: 있던 여섯 칸이 그대로인지, 빈칸 여섯의 얼굴·외곽선·몸집이 양옆 칸과 같은지, 2열과 3열이 서로 다르고 양옆 칸을 되풀이하지 않았는지, 3행의 눈이 문구대로 감기고 떠졌는지 봅니다.`,
+      note: `전투 자세 사이에 끼울 그림을 빈칸 채우기로 받는 카드입니다. 그림 1 은 이 종이 이미 가진 자세 여섯을 1·4열에 놓고 2·3열을 비운 시트이고, 생성기는 그 빈칸 여섯만 채웁니다. 어느 움직임을 받는지는 종마다 다릅니다(아래 프레임 이름). ${inPlay ? `${thereKo(c, "motion")} 다시 뽑은 그림은 ${againKo(c, "motion")}` : `${keepAs(`${c.id}-motion`, motionFile, " 패커가 읽는 -motion.png 와 배치가 달라 -1 을 붙입니다.")} 받은 그림이 게임에 들어가기 전까지는 부위를 잘라 조립한 컷으로 돕니다.`} 받으면 볼 것: 있던 여섯 칸이 그대로인지, 빈칸 여섯의 얼굴·외곽선·몸집이 양옆 칸과 같은지, 2열과 3열이 서로 다르고 양옆 칸을 되풀이하지 않았는지, 3행의 눈이 문구대로 감기고 떠졌는지 봅니다.`,
       ...(inPlay
         ? { have: SHEETS + inPlay, haveLabel: "받은 시트(첨부하지 않음)" }
         : { file: motionFile }),
@@ -789,6 +797,7 @@
     done: undefined,
     inGame: undefined,
     came: undefined,
+    second: undefined,
     ...c,
   });
 

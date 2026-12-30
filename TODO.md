@@ -23,30 +23,21 @@
   - BattleScene `FOE_XS` 위 주석의 무리 폭(그림 128px, 몸 100..124px, 다섯 마리 때 뒷줄이 앞줄 몸 뒤로 0..8px)은 격자 때
     값이다. 시트 종(SPIDER 는 다리까지 139px 로 다섯 마리면 이웃과 31px, FIRE IMP 은 날개까지·SALAMANDER 는 꼬리까지 141px 로
     33px 겹침)으로 다시 재고 `FoePlates` 의 판 폭 근거도 본다.
-  - 패커 `despill` 은 빈 곳에서 2px 안만 내린다. 그보다 안쪽에 남은 초록이 WOLF 에 81 sheet px(12곳, 가장 큰 것 26px. 전투 시트
-    10텍셀, 맵 시트 1텍셀), WASP 전투 시트에 23텍셀(`charge` 의 날개 사이 조각 9, 다리 사이 틈 14), SILVER WASP 에
-    17텍셀이다(`charge` 의 턱 밑·앞다리 사이 14). GUARD 의 얼룩을 지운 `key_hue` 가 그 방법이니(키 색 계열의 고유색이 없는
-    시트에만) 세 시트의 고유색에 초록 계열이 없는지 보고 켜서 전·후 텍셀 수와 날개·다리 색을 견준다.
-  - 보스 시트 셋(TROLL KING·MOSS GOLEM·FLAME DRAKE)은 아직 패커 `despill` 을 안 켰다(받은 시트의 테두리에 키 색이 남은 px:
-    14393·13063·8920, GOBLIN 은 켜기 전 14548). 켜고 전투·맵에서 키 색이 남은 테두리 텍셀 수와 외곽선 색을 전·후로 견준다.
 
-- 움직임이 있는 새 시트로 바꾸기(`docs/sprite-prompts/`). 몬스터의 맵 걸음 23종, 마을 사람 셋의 걷기, NPC 여덟의 서기와 걷기는 게임에 넣었고, 전투는 한 종씩 넣는 중이다. 생성은 ChatGPT·Gemini 무료 한도와 ego
+- 움직임이 있는 새 시트로 바꾸기(`docs/sprite-prompts/`). 몬스터의 맵 걸음 23종, 마을 사람 셋의 걷기, NPC 여덟의 서기와 걷기, 몬스터의 전투 23종은 게임에 넣었다(2026-12-30). 남은 것은 다시 뽑을 칸이다. 생성은 ChatGPT·Gemini 무료 한도와 ego
   lite 로 한다(AGENTS.md "스프라이트 그림 생성" 절). 사용자 결정(2026-12-30)으로
   모두 Gemini(다섯 시간에 15~18장)로 먼저 뽑고, ChatGPT(하루 두세 장)와 agy(한 주에 여섯 장쯤, 다음은 2027-01-02 23:48)는 한도가 풀리면
   흠이 큰 것부터 다시 뽑아 더 나은 쪽을 고른다. 2026-12-30 에 카드의 시트를 다 받아 새로 받을 것은 없다. 다시 뽑아 견줄 것은 사이 컷에서
-  안 쓰거나 많이 고칠 칸이 있는 열 종이다(ORC, AURORA MOTH, SILVER WASP, FROST MOTH, BAT, SALAMANDER, GLACIER GOLEM, FIRE IMP, TROLL KING, YETI. 칸은
-  `received.md`). 새 칸이 더 나을 때만 바꾸고, 모두 지금 컷으로 이어지니 급하지 않다.
+  안 쓰거나 많이 고친 칸이 있는 열 종(ORC, AURORA MOTH, SILVER WASP, FROST MOTH, BAT, SALAMANDER, GLACIER GOLEM, FIRE IMP, TROLL KING, YETI)과 GOBLIN 전투의
+  `charge`(가까운 팔이 없다)이고, 칸은 `received.md` 의 "다시 뽑을 칸" 에 있다. 새 칸이 더 나을 때만 바꾸고, 모두 지금 컷으로 이어지니 급하지 않다.
   걷기와 서 있는 NPC 도 다시 뽑을 때는 인형 안내 없이 게임의 지금 자세를 두고 빈칸만 받는다(NPC 의 뒤만 카드 그대로 보낸다). 받은 카드는 `cards/came.js` 의 `P.CAME`, 스크립트가 지금 그림으로 만드는 것은 `P.MADE`, 다른 카드가 대신해
-  뽑지 않는 것은 `P.COVERED` 에 있고, 시트마다 고칠 칸과 게임에 넣을 때의 값은 `docs/sprite-prompts/received.md` 에 있다.
+  뽑지 않는 것은 `P.COVERED` 에 있고, 남은 흠과 쓰지 않은 칸의 까닭은 `docs/sprite-prompts/received.md` 에 있다.
   전투 4x3 과 사이 컷(`-motion`) 카드는 인형 안내 없이, 있는 자세 여섯을 두고 빈 여섯 칸만 받는다. 23종을 모두 받았다.
   - 종마다의 체형으로 그린 안내 그림(`sprite-prompt-refs.py` 의 `gait-<id>`)과 체형 문구로 뽑은 첫 석 장(BAT·GOBLIN·WOLF)은 체형과 그림체는 맞게 왔지만
     GOBLIN·WOLF 의 발이 틀렸다: 앞·뒤의 여섯 걸음이 거의 같은 발이고, 옆은 가까운 다리가 늘 앞이다. 4행도 앞의 두 칸이 옆모습으로 왔다. 발의
     순서부터 보고, 조립할 수 없는 행만 짧은 프롬프트(한 방향, 큰 칸 여덟)로 다시 뽑는다: WOLF 의 뒤와 옆이 그렇게 맞게 왔다.
-  - 몬스터 전투(4x3 과 사이 컷): 받은 새 칸을 그 종의 조립한 컷 자리에 얹는다. 방법은 `scripts/battle_cuts/drawn.py` 머리 주석, 종마다 쓸 칸·고칠 칸·뺄
-    컷은 `received.md` 의 "전투" 와 "전투 사이 컷" 이다. 넣은 종은 그 줄을 지우고 `refs/fill-<id>.png` 도 지운다. 숨결 `focus`·말풍선 높이·접촉 자리를 전투에서 본다.
-  - 게임에 넣은 맵 걸음에서 고칠 것(TROLL KING 의 앞)은 `received.md` 의 "게임에 넣은 맵 걸음에 남은 것" 에 있다.
   - 받은 옆 시트의 눈 감은 칸과 알아챔 앞뒤 칸(GOBLIN 의 `notice alert2`)은 게임이 아직 쓰지 않는다: 서 있는 로머의 깜빡임과 `!` 의 앞뒤 자세로 쓸 수 있다. 쓸 수 있는
-    종은 같은 절에 있다. 서 있는 NPC 시트의 4행(왼쪽 옆 다섯 칸, 뒤 두 칸)도 아직 쓰지 않는다.
+    종은 `received.md` 의 "게임에 넣은 맵 걸음에 남은 것" 에 있다. 서 있는 NPC 시트의 4행(왼쪽 옆 다섯 칸, 뒤 두 칸)도 아직 쓰지 않는다.
 
 ## 예정
 

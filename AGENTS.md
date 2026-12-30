@@ -694,7 +694,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     `art-src/sheets/` 의 처음 받은 시트다.
   - `refs/` 의 그림은 커밋하지 않는다(`.gitignore`, 사용자 요청, 2026-12-30). 받았거나 뽑지 않는 카드에서는 `cards.js` 가 그 그림을 빼고
     받은 시트, 프롬프트, 그림을 만드는 명령(`sprite-prompt-refs.py --only <이름,이름>`)만 보여 준다. 다시 뽑을 때 돌려 만들고 다 뽑으면
-    지운다. 저장소에는 `fill-<id>.png` 만 남아 있다: 받은 전투 시트의 별을 덮는 데 쓰니(`received.md`) 그 시트를 게임에 넣은 종의 것부터 지운다.
+    지운다.
   - 몬스터 전투 카드(GOBLIN 빼고 22종)는 그림이 하나다: 게임의 지금 자세 여섯을 제 칸에 놓고 나머지 여섯 칸(`idle1 idle3 lunge recover reel
     gather`)을 비운 `refs/fill-<id>.png` 이고, 생성기는 빈칸만 채운다. `scripts/prompt_guides/fill.py` 가 만들고(그림의 흠을 지우는 표는
     `MENDS`) 칸별 문구는 종 데이터의 `fill` 이라 같이 고친다. 변종에도 제 `fill` 이 있어야 한다(없으면 원종의 문구가 나온다).
@@ -1004,7 +1004,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   2px 안만 배경의 키 채널(초록 G, 파랑 B, 자홍 R·B)을 내리고 알파는 그대로 둔다(Field·Icon 도 따라간다). 지금 켠 시트는
   `heroWalk`·`farmerWalk`·`fisherWalk`·`travelerWalk`·`slime`·`goldSlime`·`magmaSlime`·`goblin`·`cursedGoblin`·`bat`·`wasp`·
   `silverWasp`·`wolf`·`spider`·`orc`·`wisp`·`iceGolem`·`frostMoth`·`auroraMoth`·`yeti`·`fireImp`·`gildedImp`·`salamander`·
-  `elderNpc`·`shopNpc`·`guardNpc`·`hunterNpc`·`gamblerNpc`·`arenaNpc`·`blacksmithNpc`·`peddlerNpc` 와 그 여덟의 `<id>Walk` 다(주인공·KING SLIME 은 제
+  `troll`·`mossGolem`·`flameDrake`·`elderNpc`·`shopNpc`·`guardNpc`·`hunterNpc`·`gamblerNpc`·`arenaNpc`·`blacksmithNpc`·`peddlerNpc` 와 그 여덟의 `<id>Walk` 다(주인공·KING SLIME 은 제
   알파가 있어 키잉을 안 거친다. 아래의 서 있는 NPC 수치는 처음 네 칸 시트의 것이고, 새 시트 16장도 배경색이 남은 테두리가 모두 0 이다). 배경과 같은 계열의 외곽선(파랑 배경의 남색)은 그 2px 가 검정이 되니 켜기 전·후로 키 색이 남은
   테두리 텍셀 수와 몸·외곽선 색을 견준다(GOBLIN·ORC 는 바깥 외곽선만 바뀌었고, MAGMA SLIME 의 외곽선은 (9, 2, 55) → (9, 2, 9),
   GILDED IMP 은 (1, 1, 39) → (1, 1, 1), 서 있는 NPC 는 ELDER (4, 53, 4) → (4, 5, 4), SHOP (2, 36, 1) → (2, 2, 1), GUARD (4, 54, 3) → (4,
@@ -1014,14 +1014,14 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   23718 중 9052 → 0, BAT 은 8873 중 506 → 2, WASP 은 12443 중 662 → 5, SILVER WASP 은 12789 중 505 → 4, WOLF 는 12204 중 2030 → 2,
   SPIDER 는 36207 중 7460 → 0, NIGHT WISP 은 34346 중 4081 → 0, FROST MOTH 는 32874 중 6839 → 0, AURORA MOTH 는 28643 중 5162 → 0,
   YETI 는 23886 중 3680 → 0, FIRE IMP 은 40105 중 9316 → 0, SALAMANDER 는 32417 중 7553 → 0, CURSED GOBLIN 은 30204 중 6208 → 0,
+  FLAME DRAKE 는 44926 중 8920 → 0, 파랑 배경의 TROLL KING 은 32137 중 14393 → 0, MOSS GOLEM 은 28043 중 13063 → 0,
   자홍 배경의 GLACIER GOLEM 은 34879 중 11000 → 0, HUNTER 는 7662 → 0, GAMBLER 는 22564 중 9933
   → 0, ARENA 는 17264 중 7814 → 0, BLACKSMITH 는 18559 중 11943 → 0, PEDDLER 는 15107 중 6529 → 0, 파랑 배경의 GOLDEN SLIME 은
   16993 중 4127 → 0, MAGMA SLIME 은 17580 중 4387 → 0, GILDED IMP 은 36077 중 11248 → 0 이고
   송곳니·눈·날개·불꽃·얼음·털·금빛·민트·청록 색과 마을 사람·서 있는 NPC 의 옷·머리·장신구 색은 그대로다. 가장 많이 바뀐 것은
   GAMBLER 의 보라 68217 sheet px 중 41·분홍 17296 중 56 이 바깥 테두리에서 회색이 된 것이고, PEDDLER 는 물약 2380 px 중 57(유리
-  가장자리의 22 는 회색)·두건 59031 중 7 이다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(WOLF 81 sheet px·전투 시트
-  10텍셀, WASP 전투 시트 23텍셀: `charge` 의 날개 사이 조각 9, 다리 사이 틈 14, SILVER WASP 17텍셀: `charge` 의 턱 밑·앞다리 사이
-  14, CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점. 서 있는 NPC 는 ELDER 133·SHOP 12·HUNTER
+  가장자리의 22 는 회색)·두건 59031 중 7 이다). 2px 보다 안쪽에 남은 배경색 덩어리에는 닿지 않는다(눈에 띄던 시트에는 아래의
+  `key_hue` 를 켰다. 어둡고 작아 둔 것은 CURSED GOBLIN 전투 시트 8텍셀: 팔과 몸 사이, MAGMA SLIME 은 시트에 그려진 파란 점. 서 있는 NPC 는 ELDER 133·SHOP 12·HUNTER
   44 sheet px: 머리칼 틈·손·활 곁의 1~22px 점. ARENA 안쪽의 망토 안감 보라 58텍셀,
   BLACKSMITH 의 머리칼 자두색 69 sheet px, PEDDLER 왼뺨 곁 머리칼의 진홍 40 sheet px 는 배경이 아니라 시트 색이다). 주인공 걷기
   시트의 옵션을 바꾸면 `hero-regions.py` 도 다시 돌린다(`drawn()` 이 같은 값으로 읽는다).
@@ -1032,7 +1032,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     채널보다 그 몫 넘게 큰 px 가 씨앗, 그 절반 넘는 이웃이 한 얼룩, 둘레 3px 의 키 색·반투명 px 까지). GUARD(0.1)의 `talk` 투구
     오른쪽 짙은 올리브 7텍셀과 다리 사이 3·창 곁 2텍셀이 그것이다: despill 처럼 키 색만 빼면 짙은 회색 혹이, 씨앗만 지우면 더
     어두운 가운데와 둘레 고리가 남았다. 지운 것은 2655 sheet px, 묶은 뒤 초록이 10단계 넘는 텍셀은 0 이다. 그림의 고유색에 키 색
-    계열이 없는 시트에만 켠다(있으면 그 색도 지운다. GUARD 의 빨강·강철 파랑·금·살색·은에는 없다).
+    계열이 없는 시트에만 켠다(있으면 그 색도 지운다. GUARD 의 빨강·강철 파랑·금·살색·은에는 없다). 몬스터는 WOLF·WASP·FROST MOTH·
+    YETI·FIRE IMP·GLACIER GOLEM·FLAME DRAKE 가 0.1, SILVER WASP 이 0.15 다(0.1 이면 `hurt` 의 노란 표시 외곽선이 뚫린다). 몬스터의 이 값이나
+    `despill` 을 바꾸면 그 종의 컷(`battle-cuts.py <키>`)과 처음 시트에서 조립한 맵 시트(`<종>-walk-sheet.py` 등)도 다시 만든다.
   - `refill`(RGB 거리): 키는 배경과의 거리만 보므로 배경에 가까운 고유색도 뚫는다. GAMBLER(0.25, 자홍 배경)의 보라 홍채((220,
     76, 208), 배경에서 0.35)는 눈마다 2~4텍셀이 74~95% 불투명으로 묶였고 despill 이 그 둘레를 회색((94, 75, 90))으로 바꿨다. 빈
     곳과 이어지지 않고 배경에서 그 거리 안의 px 가 하나도 없는 키 구멍을 그린 색 그대로 되돌린다(`refilled()`: 홍채·브로치 보석·

@@ -11,20 +11,20 @@ own file, <KEY>.py, so that several can be worked on at once:
     redrawn  what is mended of those, and the cuts made anew out of them
     LEFT_OUT cuts that do not go with them, and are not made
 
-HOW TO PUT A SPECIES' LATER SHEETS IN (orc.py and bat.py are done so)
+HOW TO PUT A SPECIES' LATER SHEETS IN (all are done so; one drawn again is, too)
 
 Only <KEY>.py is written, and only that species' picture comes of it: no table
 of several, no test to change. Several can be at it at once.
 
-1. docs/sprite-prompts/received.md has, a species an entry in "전투" and one in
-   "전투 사이 컷", which cells to use, what to mend and the numbers: `scale`,
-   `at`, `stand` and `flat` are written here as they are there, in the px of
-   the sheet itself. Its six first poses stay the first sheet's: "-" for them,
-   as for a cell not used (one of those drawn better since goes in by the
-   packer, not here). A cell drawn again is a line of its own, its file with
-   that one name in it. A cell goes by the name of the cut it stands for in the
-   game's order (PLAYS in battle-cuts.py), not by its card's: the ORC's
-   "recover", its club on the ground, is the game's `follow`.
+1. docs/sprite-prompts/received.md has ("전투") which cells are to be drawn again
+   and why the ones left out are. Of a sheet that came, look which cells to use
+   and what to mend, and read the numbers off it: `scale`, `at`, `stand` and
+   `flat` are in the px of the sheet itself. Its six first poses stay the first
+   sheet's: "-" for them, as for a cell not used (one of those drawn better
+   since goes in by the packer, not here). A cell drawn again is a line of its
+   own, its file with that one name in it. A cell goes by the name of the cut it
+   stands for in the game's order (PLAYS in battle-cuts.py), not by its card's:
+   the ORC's "recover", its club on the ground, is the game's `follow`.
 2. scripts/battle-cuts.py KEY --debug FOLDER, never without the KEY: the
    others' would be made anew. It writes the KEY's picture and its line of
    cuts.json. First see to what it says is out of its cell and cut off there:

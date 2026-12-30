@@ -5,6 +5,7 @@
 //
 // An id is added in the commit that keeps its sheet, and goes when the sheet is
 // in the game: its card says so itself then (`done` in its unit's file).
+// None is left (2026-12-30): every sheet kept is in the game.
 //
 // And the cards no one is to draw (P.MADE): a script puts that sheet together
 // from the pictures the game has, or from the ways of a foe or an NPC that came
@@ -23,47 +24,7 @@
 // sheet it makes of them, as those ways' cards say (people-ways.js). In the
 // game or not is `done` of the walk card's data (walk.js, npcs.js).
 (() => {
-  window.SPRITE_PACK.CAME = new Set([
-    "wasp",
-    "iceGolem",
-    "king",
-    "cursedGoblin",
-    "troll",
-    "mossGolem",
-    "flameDrake",
-    "wolf",
-    "goldSlime",
-    "salamander",
-    "magmaSlime",
-    "wisp",
-    "frostMoth",
-    "silverWasp",
-    "auroraMoth",
-    "spider",
-    "yeti",
-    "fireImp",
-    "gildedImp",
-    "goblin-motion",
-    "wasp-motion",
-    "wolf-motion",
-    "cursedGoblin-motion",
-    "flameDrake-motion",
-    "mossGolem-motion",
-    "silverWasp-motion",
-    "troll-motion",
-    "auroraMoth-motion",
-    "goldSlime-motion",
-    "salamander-motion",
-    "king-motion",
-    "spider-motion",
-    "magmaSlime-motion",
-    "fireImp-motion",
-    "wisp-motion",
-    "gildedImp-motion",
-    "iceGolem-motion",
-    "yeti-motion",
-    "frostMoth-motion",
-  ]);
+  window.SPRITE_PACK.CAME = new Set([]);
   const SPIDER = "scripts/spider-walk-sheet.py";
   const FARMER = "scripts/farmer-walk-sheet.py";
   const FISHER = "scripts/fisher-walk-sheet.py";

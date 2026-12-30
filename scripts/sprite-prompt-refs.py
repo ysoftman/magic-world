@@ -4,9 +4,7 @@
 dummy that shows the poses. A foe's battle card has one, its own poses.
 
 They are kept while their card is one to draw and no longer: any other card has
-the command that makes its own again (cards.js there). The fill-<id>.png are
-kept until the battle sheets are in the game, as they cover the star on those
-(received.md).
+the command that makes its own again (cards.js there).
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/sprite-prompt-refs.py
     ... scripts/sprite-prompt-refs.py --only gait-goblin,foe-goblin
@@ -316,10 +314,9 @@ FOES = {
 # specks by GLACIER GOLEM's arms, the dot over FIRE IMP's horn. Thinner bits of
 # a figure than its mark (the tip of a flame, a claw) stay.
 STUCK = {"wisp": (9, 500), "iceGolem": (7, 50), "fireImp": (3, 30)}
-# pack-sheets.py `key_hue`, for a sheet the game packs without it: FLAME DRAKE's
-# `back` has the background's green, darkened, between the head and the wings,
-# and the ELDER's hair a few dull green px between its strands
-KEY_HUE = {"flameDrake": 0.1, "elderNpc": 0.1}
+# pack-sheets.py `key_hue`, for a sheet the game packs without it: the ELDER's
+# hair has a few dull green px of the background between its strands
+KEY_HUE = {"elderNpc": 0.1}
 
 
 # The WOLF's `back` has its left foreleg out beside the rump, and its map sheet
