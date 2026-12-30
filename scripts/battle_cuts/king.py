@@ -22,8 +22,8 @@ from ._jelly import (
     spread,
     spun,
 )
-from .drawn import Between
-from .rig import Pic, area, cut, moved, over
+from .drawn import Between, Sheet
+from .rig import Pic, area, cut, leant, moved, outlined, over, tidied
 
 # its second frame up came a fifth over its bulk and taller than push is
 BETWEEN = Between(
@@ -35,6 +35,19 @@ BETWEEN = Between(
         "attackB": (1, 2, 97, 1),
     },
 )
+SHEETS = [
+    Sheet(
+        "king-slime-battle.png",
+        0.799,
+        "- gather - -  - lunge - recover  - reel - -",
+        by={"reel": (-7, 0)},
+    ),
+    Sheet(
+        "king-slime-motion-1.png",
+        4 / 5,
+        "- ready ready2 -  - draw push -  - flung steady -",
+    ),
+]
 
 # fmt: off
 # where its rim is held, off the --grid pictures: the crown's left end and its
@@ -70,6 +83,7 @@ GOLD = {
     "charge": [240, 326, 400, 326, 400, 416, 240, 416],
     "attack": [240, 312, 364, 312, 364, 402, 240, 402],
     "hurt": [270, 298, 412, 298, 412, 390, 270, 390],
+    "ready": [172, 290, 314, 290, 314, 388, 172, 388],
 }
 HEAD = {
     "idle": [248, 364, 270, 354, 296, 347, 320, 345, 345, 347, 368, 353, 392, 364, 392, 384, 248, 384],
@@ -77,7 +91,11 @@ HEAD = {
     "charge": [246, 402, 270, 393, 295, 388, 320, 386, 345, 388, 368, 393, 390, 402, 390, 424, 246, 424],
     "attack": [246, 392, 268, 380, 292, 370, 316, 362, 340, 356, 366, 350, 372, 384, 340, 410, 246, 410],
     "hurt": [264, 382, 288, 370, 312, 363, 336, 361, 360, 364, 380, 372, 400, 386, 400, 402, 264, 402],
+    "ready": [186, 384, 200, 368, 225, 356, 250, 348, 280, 343, 314, 340, 316, 360, 290, 380, 236, 394, 196, 390],
 }
+# the received flung's eyes, drawn at its back, and a second shine that came with them
+SQUINT = [330, 430, 462, 430, 462, 496, 330, 496]
+SPOT = [264, 406, 297, 406, 297, 438, 264, 438]
 # what flies off it as it lands (attack)
 DROPS = [[428, 314, 482, 314, 482, 368, 428, 368], [440, 374, 496, 374, 496, 424, 440, 424]]
 # its shut eyes: middle, row, squares across
@@ -197,8 +215,9 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
         pressed(mixed((idle, 0.55), (attack, 0.45)), 0.93, 1), 12, (430, 520), 1.1
     ) + (12, 0)
     king("lunge", "idle", p, (16, -12), 8, turn=6)
-    p = spun(attack.points, 7, (440, 500))
-    king("swing", "attack", p, (8, -20), 6, turn=7)
+    # its crown still on its way back from the lunge's brow
+    p = bowed(pressed(spun(attack.points, 6, (440, 500)), 1.08, 0.97), -26)
+    king("swing", "attack", p, (4, -14), -3, turn=4)
     p = spun(attack.points, 2, (440, 500))
     king("swing2", "attack", p, (3, -10), 3, turn=2)
     # just off its back
@@ -234,3 +253,28 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
     king("steady2", "idle", p, (2, -2), 1)
     out["blink"] = shut(poses["idle"], idle, LIDS)
     return out
+
+
+def faced(pic: Pic, by: float) -> Pic:
+    """The received flung with its eyes `by` px on, and one shine."""
+    dark = ((pic[..., :3].max(axis=2) < 0.3) & (pic[..., 3] > 0.5)).astype(np.uint8)
+    lines, blurred = (cv2.dilate(dark, np.ones((n, n), np.uint8)) > 0 for n in (5, 11))
+    eyes = pic.copy()
+    eyes[..., 3] *= lines & area(SQUINT)
+    bare = (blurred & area(SQUINT)) | area(SPOT)
+    skin_of = spread(pic, (pic[..., 3] > 0.5) & ~blurred & ~bare)
+    flat = cv2.medianBlur((skin_of[..., :3] * 255).round().astype(np.uint8), 21)
+    out = pic.copy()
+    out[bare, :3] = flat[bare] / 255
+    return over(out, moved(eyes, by=(by, 0)))
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    # half way from the received ready, its crown over its eyes, to its ready2
+    body, crown = parted(new["ready"], "ready")
+    body = outlined(tidied(body), [160, 325, 340, 325, 340, 400, 160, 400], width=12)
+    half = over(
+        leant(body, 24, 0.92, 1.02, height=180),
+        moved(crown, 3, (242, 380), (23, 14)),
+    )
+    return {"flung": faced(new["flung"], -83), "ready3": half}
