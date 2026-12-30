@@ -10,7 +10,7 @@
 
 ## 칸 번호
 
-왼쪽 위부터 1 이다. Gemini 로 받은 그림은 1248x832 다(`orc-battle.png` 만 1248x831). ChatGPT 로 받은 그림(`golden-slime-battle.png`,
+왼쪽 위부터 1 이다. Gemini 로 받은 그림은 1248x832 다(몇 장은 1248x831, `magma-slime-motion-1.png` 만 1152x864). ChatGPT 로 받은 그림(`golden-slime-battle.png`,
 `salamander-battle.png`, `aurora-moth-battle.png`, `spider-battle-2.png`, `flame-drake-motion-2.png`)은 1536x1024 라 같은 그림이 16/13 배 크다.
 아래의 키·배율·열은 모두 그 시트의 px 다.
 
@@ -26,8 +26,8 @@
   조립한다.
 - 서 있는 NPC(4x2): `idle talkUp talk talk2` / `a b c idle`. `a b c` 는 고유 동작의 세 자세다.
 - 전투(4x3): `idle idle1 idle2 idle3` / `charge lunge attack recover` / `hurt reel gather rage`
-- 전투 사이 컷(4x3, `<지금 이름>-motion-1.png`): 1·4열이 이미 있던 자세이고 2·3열(2·3·6·7·10·11번)이 새 칸이다. 어느 움직임인지는 종마다 달라
-  "전투 사이 컷" 절의 표에 있다. 열두 칸이 모두 새 그림인 패커의 `MOTION` 배치가 아니다.
+- 전투 사이 컷(4x3, `<지금 이름>-motion-1.png`): 1·4열이 이미 있던 자세이고 2·3열(2·3·6·7·10·11번)이 새 칸이다. 어느 움직임인지는
+  "전투 사이 컷" 절에 있다. 열두 칸이 모두 새 그림인 패커의 `MOTION` 배치가 아니다.
 
 두 발로 걷는 종은 받은 방향 모두 1행이 제 왼발(옆에서는 가까운 발)이 앞이라 방향을 바꿔도 걸음이 이어진다. FIRE IMP 의 앞만 두 행이
 바뀌어 왔고 조립 스크립트가 바꿔 넣는다. SALAMANDER 도 세 방향 모두 1행이 왼 앞발을 내밀고 왼 뒷발을 뒤에 둔다. 마을 사람의 옆만 오른쪽을
@@ -339,21 +339,19 @@ HUNTER 의 서 있는 그림은 Gemini 가 앞모습과 같은 까닭으로 거�
 
 ## 전투 사이 컷
 
-카드는 스물세 종에 다 있고 여덟 종을 받았다. 이미 있는 자세 둘을 1·4열에 두고 그 사이의 빈칸 둘을 받은 것이고(그림은 `scripts/prompt_guides/motion.py`,
-문구는 `cards/betweens/`), 1행은 모두 `idle ready ready2 idle2` 다. 크기는 1248x832(GOBLIN 만 1248x831)이고 별은 12번(`idle`)이라 새 칸에는
-없다. FLAME DRAKE 만 두 장이다: `-2` 는 틀린 칸을 비워 ChatGPT 로 다시 받은 것이고(1536x1024) 별이 없다.
+스물세 종을 모두 받았다(2026-12-30). 쓸 칸과 고칠 칸은 먼저 온 여덟 종만 아래에 적었다: 나중에 온 열다섯 종은 적은 뒤에 넣는다. 이미 있는 자세 둘을 1·4열에 두고 그 사이의 빈칸 둘을 받은 것이고(그림은 `scripts/prompt_guides/motion.py`,
+문구는 `cards/betweens/`), 1행은 모두 `idle ready ready2 idle2` 다. 크기는 1248x832(GOBLIN·TROLL KING·FIRE IMP 은 1248x831)이고 별은 12번(`idle`)이라 새 칸에는
+없다. MAGMA SLIME 만 1152x864 로 왔다: 칸이 288x288 이고 둔 여섯 칸이 보낸 그림의 폭 0.93배·키 0.96배라 배율을 따로 읽는다. FLAME DRAKE 만 두 장이다: `-2` 는 틀린 칸을 비워 ChatGPT 로 다시 받은 것이고(1536x1024) 별이 없다.
 이름의 `-1` 은 패커의 `MOTIONS` 가 읽을 `<지금 이름>-motion.png` 를 비워 두려는 것이다.
 
-| 시트          | 2행                          | 3행                      |
-| ------------- | ---------------------------- | ------------------------ |
-| GOBLIN        | `idle draw push lunge`       | `hurt flung steady idle` |
-| ORC           | `idle draw push lunge`       | `hurt flung steady idle` |
-| WASP          | `attack recover settle idle` | `hurt flung reel idle`   |
-| WOLF          | `idle draw push lunge`       | `hurt flung steady idle` |
-| SLIME         | `idle draw push lunge`       | `hurt flung steady idle` |
-| CURSED GOBLIN | `idle draw charge lunge`     | `hurt flung steady idle` |
-| FLAME DRAKE   | `idle draw push lunge`       | `hurt flung steady idle` |
-| MOSS GOLEM    | `idle draw push lunge`       | `hurt flung steady idle` |
+2행은 `idle draw push lunge`, 3행은 `hurt flung steady idle` 이고, 다른 종만 적으면 이렇다.
+
+| 시트                      | 2행                          | 3행                      |
+| ------------------------- | ---------------------------- | ------------------------ |
+| WASP, SILVER WASP         | `attack recover settle idle` | `hurt flung reel idle`   |
+| CURSED GOBLIN             | `idle draw charge lunge`     | `hurt flung steady idle` |
+| NIGHT WISP, SALAMANDER    | `charge coil push lunge`     | `hurt flung steady idle` |
+| GOLDEN SLIME, MAGMA SLIME | `gather uncurl uncurl2 idle` | `hurt flung steady idle` |
 
 받은 칸은 조립한 컷보다 먼저 쓰이지만, 그 사이의 `ready3`·`draw2`·`steady2` 는 처음 시트의 `idle`·`charge` 에서 조립한 그림으로 남는다. 튀는 것은
 `scripts/battle_cuts/` 에서 새 칸으로 다시 만들거나 뺀다: 없는 칸의 시간은 다음 칸이 받는다(`cellsOf`). 이음은 정지 그림을 순서대로 놓고 본 것이고, 묶어서 전투로
@@ -632,7 +630,7 @@ AURORA MOTH 와 `spider-battle-2.png` 는 그렇게 받은 장의 잘 온 여덟
   오르내리니 눈으로 세운다(`at`). `idle` 의 눈에서 잰 거리(시트 px, 아래가 +)는 2번 −23, 3번 +16, 4번 +2, `charge` +15, `lunge` −26, `attack` +16,
   `recover` −18, `hurt` +13, `reel` −14 다: `lunge` 를 그대로 두면 한 칸에 전투 19px 올랐다 내린다. 2번의 눈을 1·3번 사이(+8)에 두면 날개 끝이 발
   줄보다 전투 19px 내려간다. 가로는 4번이 몸 상자에서 8px 앞으로 나간다. 2·4·6번에는 먼 쪽 작은 날개가 보이지 않는다.
-- **SILVER WASP** `silver-wasp-battle.png`: 8번과 10번을 빼고 쓴다. 둘은 사이 컷(`silverWasp-motion`)으로 다시 받고, 올 때까지는 조립한 컷에 맡긴다.
+- **SILVER WASP** `silver-wasp-battle.png`: 8번과 10번을 빼고 쓴다. 둘은 사이 컷 `silver-wasp-motion-1.png` 의 6번과 11번으로 다시 받았다: 그 두 칸을 보고 정할 때까지는 조립한 컷에 맡긴다.
   8번 `recover` 는 침이 오른쪽 아래가 아니라 왼쪽 아래로 넘어갔다 돌아오고, 머리 왼쪽에 셋째 날개가, 열 1066 안팎에 외곽선 없는 흐린 다리가 하나 더 있다. 10번
   `reel` 은 얼굴과 몸이 정면으로 돌아 두 눈이 보이고 배가 왼쪽으로 말렸으며 머리가 `hurt` 보다 40px 남짓 높다. 8·10·11번의 입은 처음 시트에 없는 두 갈래 부리다:
   쓰는 11번 `gather` 는 1번의 입으로 바꾼다(붙여 보지 않음). 눈으로 세운다(`at`): `idle` 의 눈에서 2번 −7, 3번 +18, 4번 0, `charge` +17, `lunge`
