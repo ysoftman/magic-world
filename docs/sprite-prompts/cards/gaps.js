@@ -84,7 +84,7 @@
     },
     iceGolem: {
       done: true,
-      rows: ["push - - lunge", "attack - - follow"],
+      rows: ["lunge - - swing", "attack - - follow"],
       zoom: 0.66,
       back: "magenta",
       who: "the same pale blue stone head at the same size with the crest of bright ice crystals, glowing narrow dark eyes, ice crystals on the shoulders, big round boulder fists, short thick stone legs",
@@ -92,9 +92,9 @@
       no: "ice chips, snow",
       lines: [
         [
-          "THROWING THE PUNCH. Column 1 leans back, one big fist raised high above and BEHIND the head at the right, the rear leg stretched out to the right. Column 4 leans forward, the far fist beside the crest at the LEFT of the head, the near fist down at the belly at the right.",
-          "the raised fist comes forward over the top of the crest, still high; the other fist rises into view at the chest; the head and shoulders begin to tip to the LEFT.",
-          "the leading fist has come over to just above and in front of the crest at the LEFT; the other fist drops to the ribs at the right; the back bends forward.",
+          "THROWING THE PUNCH. Column 1 leans to the LEFT, one big fist raised high above and BEHIND the crest at the right, the other fist held out low at the LEFT, the rear leg stretched out to the right. Column 4 stands on both legs under the body, the far fist beside the crest at the LEFT of the head, the near fist down at the belly at the right.",
+          "the raised fist comes forward over the top of the crest, still high; the other fist is drawn back to the chest; the rear leg begins to come in.",
+          "the leading fist has come over to just above and in front of the crest at the LEFT; the other fist drops to the ribs at the right; the rear leg is nearly under the body.",
         ],
         [
           "THE FIST SINKING AFTER THE PUNCH. Column 1 holds the far arm straight out to the LEFT at the height of the face, the fist closed. Column 4 has the head lower and the same fist sunk to the height of the belly at the LEFT, the shoulders down.",
@@ -215,8 +215,8 @@
       no: "flames, sparks",
       lines: [
         [
-          "DRAWING BACK TO SPRING. Column 1 crouches with both feet on the ground, the arms low at the sides, the wings half folded, the mouth shut. Column 4 is rising off the ground with one leg drawn up, both clawed hands up at the height of the horns' roots, the wing at the right spread wide, the mouth open.",
-          "the arms start up, the hands at the height of the chest; the wings begin to open; the heels leave the ground; the mouth begins to open.",
+          "DRAWING BACK TO SPRING. Column 1 crouches with both feet on the ground, the clawed hands out at the sides at the height of the belly, the wings half open, the mouth shut. Column 4 is rising off the ground with one leg drawn up, both clawed hands up at the height of the horns' roots, the wing at the right spread wide, the mouth open.",
+          "the hands are at the height of the chest; the wings open a little further; the heels leave the ground; the mouth begins to open.",
           "the hands are at the height of the chin, claws spread; the wings are three quarters open; one knee is coming up; the mouth is half open.",
         ],
         [
@@ -450,9 +450,9 @@
           "the wings are at a low slant to the right; the abdomen is nearly uncurled, the sting pointing straight down.",
         ],
         [
-          "COMING UPRIGHT AFTER THE STING. Column 1 is tipped forward with the abdomen stretched out straight to the right, the sting pointing right, the wings raised. Column 4 hovers more upright, the abdomen hanging down to the right, the sting pointing down to the right, the wings level.",
-          "the abdomen begins to sink, the sting pointing right and a little down, the wings coming down.",
-          "the abdomen hangs at a middle slant, the head lifts, the wings are nearly level.",
+          "COMING UPRIGHT AFTER THE STING. Column 1 is tipped forward with the abdomen stretched out straight to the right, the sting pointing right, the wings swept back low to the right. Column 4 hovers more upright, the abdomen hanging down to the right, the sting pointing down, the wings raised at a slant.",
+          "the abdomen begins to sink, the sting pointing right and a little down, the wings starting up.",
+          "the abdomen hangs at a middle slant, the head lifts, the wings are half raised.",
         ],
       ],
     },

@@ -176,6 +176,7 @@
         motion: "bat-motion-1.png",
         map: "bat-walk.png",
       },
+      second: { motion: "bat-motion-2.png" },
       h: 220,
       battle: BAT_BATTLE,
       bg: "#00FF00",
@@ -434,6 +435,7 @@
         motion: "orc-motion-1.png",
         map: "orc-walk.png",
       },
+      second: { motion: "orc-motion-2.png" },
       h: 330,
       battle: ORC_BATTLE,
       bg: "#0000FF",
@@ -561,6 +563,7 @@
         motion: "frost-moth-motion-1.png",
         map: "frost-moth-walk.png",
       },
+      second: { motion: "frost-moth-motion-2.png" },
       came: { map: "frost-moth-walk-1.png" },
       h: LIKE.moth.h,
       battle: FROST_MOTH_BATTLE,
@@ -693,6 +696,7 @@
         motion: "fire-imp-motion-1.png",
         map: "fire-imp-walk.png",
       },
+      second: { motion: "fire-imp-motion-2.png" },
       // its first two came bald
       came: {
         front: "fire-imp-walk-front-2.png",
