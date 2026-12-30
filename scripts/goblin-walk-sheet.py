@@ -124,7 +124,7 @@ LEGS = {
 # far the body is down on them, and the free arm: in front how far the fist is
 # from where it hangs (up and out behind the body, down and in before it),
 # behind the column it is taken from. The body is a px of the map down on a
-# step and two with the weight on it, as in refs/gait-goblin.png.
+# step and two with the weight on it, as in the gait-goblin guide.
 TURNED = True
 PICKS = {
     "front": [

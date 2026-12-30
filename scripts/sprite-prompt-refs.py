@@ -3,6 +3,11 @@
 (docs/sprite-prompts/refs/). A card has two: IMAGE 1, the design, and IMAGE 2, a
 dummy that shows the poses. A foe's battle card has one, its own poses.
 
+They are kept while their card is one to draw and no longer: any other card has
+the command that makes its own again (cards.js there). The fill-<id>.png are
+kept until the battle sheets are in the game, as they cover the star on those
+(received.md).
+
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/sprite-prompt-refs.py
     ... scripts/sprite-prompt-refs.py --only gait-goblin,foe-goblin
 
@@ -60,11 +65,11 @@ has its own. For the same reason a received sheet is not attached whole: its
 wrong steps would be a model too. The design comes from IMAGE 1 alone, the size
 and the place of every row from the guide.
 
-Run it again when a walk, foe or NPC sheet is received again (the designs are cut
-from it), a card's background (FOES, NPCS, WALKERS) or height (prompt_guides/base.py
-TALLS) changes, or a pose does. The guides' poses and the cards'
-words for them go together: walk.js WALK_ROWS, cards/gaits/<body>.js, the
-GOBLIN's battle columns in monsters.js. A battle sheet that is received again
+A picture that is kept is out of date when a walk, foe or NPC sheet is received
+again (the designs are cut from it), a card's background (FOES, NPCS, WALKERS) or
+height (prompt_guides/base.py TALLS) changes, or a pose does. The guides' poses
+and the cards' words for them go together: walk.js WALK_ROWS,
+cards/gaits/<body>.js, the GOBLIN's battle columns in monsters.js. A battle sheet that is received again
 changes its fill-<id>.png, and the words for it (`fill` in monsters.js, bosses.js
 and variants.js) and its MENDS (prompt_guides/fill.py) are read off that picture,
 and its motion-<id>.png, with the words of cards/betweens/.

@@ -60,5 +60,30 @@ window.SPRITE_CARDS = (() => {
         }
       : {};
   };
-  return cards.map((c, i) => ({ ...c, ...kept(c), n: i + 1 }));
+  // The pictures made for a card to attach (refs/) are not kept for one that is
+  // not to draw: `unkept` tells which they were and `remake` is the command that
+  // makes them again. A picture in art-src/sheets stays. One to draw shows them
+  // as ever, and has the command for those that are not there yet.
+  const MADE_FOR = /^refs\/(.+)\.png$/;
+  const remakeOf = (names) =>
+    `~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/sprite-prompt-refs.py --only ${names.join(",")}`;
+  const unkept = (c) => {
+    const own = [
+      ["ref", "그림 1", c.refLabel],
+      ["style", "그림 2", c.styleLabel],
+    ].filter(([field]) => MADE_FOR.test(c[field] ?? ""));
+    if (!own.length) return {};
+    const remake =
+      c.remake ?? remakeOf(own.map(([field]) => MADE_FOR.exec(c[field])[1]));
+    if (!c.covered && (c.redo || !c.have)) return { remake };
+    return {
+      remake,
+      unkept: own.map(([field, tag, label]) => ({ tag, src: c[field], label })),
+      ...Object.fromEntries(own.map(([field]) => [field, undefined])),
+    };
+  };
+  return cards.map((c, i) => {
+    const card = { ...c, ...kept(c), n: i + 1 };
+    return { ...card, ...unkept(card) };
+  });
 })();

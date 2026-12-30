@@ -649,6 +649,8 @@
             file: fileName(newSheet(c, "between")),
             ref: `${REFS}between-${c.id}.png`,
             refLabel: "가운데를 비운 시트",
+            // not one of sprite-prompt-refs.py's
+            remake: blankSheet(c.id, gap),
             sheet: gapSheet(c, gap),
           }),
       frames: gap.rows.map((row) => {

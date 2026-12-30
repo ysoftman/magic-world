@@ -15,7 +15,7 @@
     <style>
       /* VOICE work tool, everyday
    IDEA the game's own pause-menu panels: navy windows, white pixel frames, gold titles
-   PICTURE each character's design picture (or its received sheet) and its pose guide, beside its prompt
+   PICTURE each card's received sheet beside its prompt; of a card still to draw, its design picture and its pose guide
    COLOUR navy #0b0b2b ground, panel #16164a, gold #ffd166, sky #8ecbff, done green #86efac
    TYPE Press Start 2P for names and numbers + system sans for Korean, monospace prompts
    LAYOUT laptop: header with progress, the three steps and filters, then cards (sprite left, prompt right); phone: stacked */
@@ -338,6 +338,20 @@
       .note ol {
         padding-left: 28px;
       }
+      /* the pictures the card does not keep, and what makes them */
+      .make {
+        margin: 0 0 12px;
+        font-size: 14px;
+        color: var(--dim);
+      }
+      .make p {
+        margin: 0 0 6px;
+      }
+      .make code {
+        color: var(--ink);
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
       /* a file's path goes to the next line whole, not broken at a hyphen,
          and with the bracket or comma at it */
       .note .path,
@@ -641,13 +655,19 @@
           <p class="lead">
             ‘전투 빈칸’ 카드는 시트를 통째로 그리는 대신 게임의 두 자세 사이에
             끼울 네 장만 받는 카드입니다. 받아서 게임에 넣은 종의 카드에는 받은
-            시트와 다시 뽑는 명령만 있고, 붙일 그림과 프롬프트는 없습니다.
-            지금은 모든 종이 그렇습니다. ‘맵 한 방향’ 카드는 맵 걸음을
-            앞·뒤·옆으로 나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에
-            모여 있고, 게임에 아직 넣지 않은 것은 카드에 적혀 있습니다. 필터
-            ‘만든 것’은 스크립트가 지금 그림이나 받은 시트로 만들어 뽑지 않는
-            시트이고, ‘뽑지 않는 것’은 한 방향 카드가 대신하거나 지금 게임의
-            시트로 충분해 뽑지 않는 시트입니다.
+            시트와 빈칸 시트를 만드는 명령만 있고, 프롬프트는 없습니다. 지금은
+            모든 종이 그렇습니다. ‘맵 한 방향’ 카드는 맵 걸음을 앞·뒤·옆으로
+            나누어 한 방향씩 받습니다. 받은 시트는 필터 ‘받은 것’에 모여 있고,
+            게임에 아직 넣지 않은 것은 카드에 적혀 있습니다. 필터 ‘만든 것’은
+            스크립트가 지금 그림이나 받은 시트로 만들어 뽑지 않는 시트이고,
+            ‘뽑지 않는 것’은 한 방향 카드가 대신하거나 지금 게임의 시트로 충분해
+            뽑지 않는 시트입니다.
+          </p>
+          <p class="lead" id="unkept-lead">
+            더 뽑을 것이 없는 카드에는 붙일 그림(그림 1·2)을 두지 않고 그 그림을
+            만드는 명령만 둡니다. 지금은 카드 <span id="unkept"></span>장이
+            그렇습니다. 설명에 나오는 그림 1·2 가 카드에 없으면 그 명령으로 만든
+            뒤 붙입니다.
           </p>
         </div>
         <div class="prog" aria-live="polite">
@@ -663,11 +683,13 @@
               그림 1, 그림 2(있으면)를 순서대로 생성기에 첨부합니다. 카드의 작은
               그림을 생성기로 끌어다 놓거나, 경로를 복사해 파일 창에서 ⌘⇧G 를
               누르고 붙여 넣습니다. 몇 장인지는 카드의 ‘첨부’ 태그에 있습니다.
-              그림 1 은 그 캐릭터의 디자인입니다: 이미 받은 시트이거나, 거기서
-              서 있는 모습만 크게 뽑은 것입니다. 그림 2 는 자세 안내입니다: 같은
-              배치로 그린 회색 인형이고, 배치·자세·크기만 따르게 합니다. 점선
-              테두리의 참고 그림은 견주어 보는 것이라 첨부하지 않습니다. 그림을
-              누르면 크게 보입니다.
+              그림이 없는 카드는 ‘그림 만드는 명령’ 을 복사해 저장소 루트에서
+              먼저 돌립니다: 그림은 <code>docs/sprite-prompts/refs/</code> 에
+              생기고, 다 뽑으면 지웁니다. 그림 1 은 그 캐릭터의 디자인입니다:
+              이미 받은 시트이거나, 거기서 서 있는 모습만 크게 뽑은 것입니다.
+              그림 2 는 자세 안내입니다: 같은 배치로 그린 회색 인형이고,
+              배치·자세·크기만 따르게 합니다. 점선 테두리의 참고 그림은 견주어
+              보는 것이라 첨부하지 않습니다. 그림을 누르면 크게 보입니다.
             </p>
           </div>
           <div>
@@ -1013,15 +1035,18 @@
             localStorage.setItem(KEY, JSON.stringify([...done]));
           } catch (e) {}
         };
-        // what a card has to copy: its prompt, or the command that makes its
-        // picture 1 again
+        const bare = cards.filter((c) => c.unkept).length;
+        document.getElementById("unkept").textContent = bare;
+        document.getElementById("unkept-lead").hidden = !bare;
+        // what a card has to copy: its prompt, or, of one without, the command
+        // that makes its picture 1 again
         const promptOf = (c) => c.sheet ?? c.remake;
         const promptKo = (c) => (c.sheet ? "프롬프트" : "명령");
         // The pictures of a card, as its thumbnails and the viewer show them:
         // the ones it attaches, in order, then the game's sheet where picture 1
         // is another one, only to compare with. `refLabel` and `styleLabel`:
-        // the card's own words for its picture 1 and 2. A card with nothing to
-        // attach shows the game's sheet alone.
+        // the card's own words for its picture 1 and 2. A card whose pictures
+        // are not kept (`unkept`, ../cards.js) shows the sheet alone.
         const picsOf = (c) => {
           const own = !!c.have && refSrc(c) === c.have;
           const pics = [];
@@ -1047,7 +1072,7 @@
             });
           if (c.have && !own)
             pics.push({
-              tag: refSrc(c) ? "참고" : "받은 시트",
+              tag: c.sheet ? "참고" : "받은 시트",
               src: c.have,
               label: c.haveLabel ?? "지금 게임의 시트(첨부하지 않음)",
               alt: `${c.ko} ${c.haveLabel ?? "지금 게임의 시트"}`,
@@ -1093,6 +1118,10 @@
           );
           return `${para(note.slice(0, starts[0]))}<ol>${items.map((s) => `<li>${text(s)}</li>`).join("")}</ol>${para(note.slice(end))}`;
         };
+        // which pictures the card attaches and does not have here, and the
+        // command that makes them
+        const makeHtml = (c) =>
+          `<div class="make"><p>${c.unkept.map((p) => p.tag).join("과 ")}${c.unkept.at(-1).tag.endsWith("1") ? "은" : "는"} 카드에 두지 않습니다. 다시 뽑을 때만 이 명령을 저장소 루트에서 돌려 만든 뒤 붙입니다: ${c.unkept.map((p) => `${p.tag} <code>${esc(p.src)}</code>${p.label ? ` ${esc(p.label)}` : ""}`).join(", ")}</p><code>${esc(c.remake)}</code></div>`;
         const state = (c) => {
           const box = `<label><input type="checkbox" id="d-${esc(c.id)}" data-id="${esc(c.id)}"> 생성함</label>`;
           if (c.redo)
@@ -1121,11 +1150,13 @@
         <div id="meta-${esc(c.id)}"></div>
         <p class="frames">프레임 이름(행마다): ${c.frames.map((r) => `<code>${esc(r)}</code>`).join(" / ")}</p>
         ${c.note ? `<div class="note">${noteHtml(c.note)}</div>` : ""}
+        ${c.unkept ? makeHtml(c) : ""}
         <pre id="p-${esc(c.id)}"></pre>
         <div class="acts">
           <button type="button" data-copy="prompt" data-id="${esc(c.id)}">${promptKo(c)} 복사</button>
           ${refSrc(c) ? `<button type="button" class="sec" data-copy="ref" data-id="${esc(c.id)}">그림 1 경로 복사</button>` : ""}
           ${c.style ? `<button type="button" class="sec" data-copy="style" data-id="${esc(c.id)}">그림 2 경로 복사</button>` : ""}
+          ${c.sheet && c.remake ? `<button type="button" class="sec" data-copy="remake" data-id="${esc(c.id)}">그림 만드는 명령 복사</button>` : ""}
           <span class="msg" id="m-${esc(c.id)}" aria-live="polite"></span>
           ${state(c)}
         </div>
@@ -1137,8 +1168,10 @@
         // The place of a picture whose file is not there says so. The picture
         // stays under it, hidden, and is asked for again when the window is
         // come back to.
-        const lackHtml = (p) =>
-          `아직 없는 그림입니다.<br><code>${esc(repoPath(p.src))}</code> 로 저장하면 여기에 나옵니다`;
+        const lackHtml = (c, p) =>
+          c.remake && p.src.startsWith("refs/")
+            ? `아직 만들지 않은 그림입니다.<br><code>${esc(repoPath(p.src))}</code><br>‘그림 만드는 명령’ 을 돌리면 여기에 나옵니다`
+            : `아직 없는 그림입니다.<br><code>${esc(repoPath(p.src))}</code> 로 저장하면 여기에 나옵니다`;
         // (Neither event bubbles.)
         const settle = (e) => {
           const b = e.target.closest?.(".zoom");
@@ -1154,7 +1187,7 @@
           else if (!says) {
             const lack = document.createElement("p");
             lack.className = "lack";
-            lack.innerHTML = lackHtml(p);
+            lack.innerHTML = lackHtml(c, p);
             b.after(lack);
           }
           const what = { [refSrc(c)]: "ref", [c.style]: "style" }[p.src];
@@ -1174,7 +1207,8 @@
 
         const metaHtml = (c) => {
           const m = c.smeta;
-          const attached = picsOf(c).filter((p) => !p.aside).length;
+          const attached =
+            picsOf(c).filter((p) => !p.aside).length + (c.unkept?.length ?? 0);
           return `<div class="tags">${attached ? `<span class="attach">첨부 ${attached}장</span>` : ""}<span>캔버스 ${esc(m.canvas)}</span><span>${esc(m.grid)} 배치</span>${m.height ? `<span>키 약 ${esc(m.height)}</span>` : ""}<span>게임 안 ${esc(m.game)}</span><span class="key"><em style="background:${esc(m.bg)}"></em>배경 ${esc(m.bg)} 또는 투명</span></div>`;
         };
         for (const c of cards) {
@@ -1269,14 +1303,18 @@
           const text =
             what === "prompt"
               ? promptOf(c)
-              : pathOf(what === "style" ? c.style : refSrc(c));
+              : what === "remake"
+                ? c.remake
+                : pathOf(what === "style" ? c.style : refSrc(c));
           try {
             await navigator.clipboard.writeText(text);
             say(
               c,
               what === "prompt"
                 ? `${promptKo(c)}${c.sheet ? "를" : "을"} 복사했습니다`
-                : "경로를 복사했습니다",
+                : what === "remake"
+                  ? "명령을 복사했습니다"
+                  : "경로를 복사했습니다",
             );
           } catch (err) {
             if (what === "prompt") {

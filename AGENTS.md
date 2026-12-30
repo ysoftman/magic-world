@@ -687,13 +687,16 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     지금 시트를 통째로 붙이지 않고(틀린 걸음까지 본이 된다) `refs/` 의 그림이다: 서 있는 모습만 크게 뽑은 디자인
     (`hero-design.png`·`<who>-design.png`·`npc-<id>-design.png`, 몬스터는 옆과 뒤 `foe-<id>.png`). 서 있는 NPC 카드의 그림 1 은
     `art-src/sheets/` 의 처음 받은 시트다.
+  - `refs/` 의 그림은 뽑을 카드의 것만 저장소에 둔다(사용자 요청, 2026-12-30). 받았거나 뽑지 않는 카드에서는 `cards.js` 가 그 그림을 빼고
+    받은 시트, 프롬프트, 그림을 만드는 명령(`sprite-prompt-refs.py --only <이름,이름>`)만 보여 준다. 다시 뽑을 때 돌려 만들고 다 뽑으면
+    지운다. 지금은 `fill-<id>.png` 22장만 남아 있다: 받은 전투 시트의 별을 덮는 데 쓰니(`received.md`) 그 시트를 게임에 넣은 종의 것부터 지운다.
   - 몬스터 전투 카드(GOBLIN 빼고 22종)는 그림이 하나다: 게임의 지금 자세 여섯을 제 칸에 놓고 나머지 여섯 칸(`idle1 idle3 lunge recover reel
     gather`)을 비운 `refs/fill-<id>.png` 이고, 생성기는 빈칸만 채운다. `scripts/prompt_guides/fill.py` 가 만들고(그림의 흠을 지우는 표는
     `MENDS`) 칸별 문구는 종 데이터의 `fill` 이라 같이 고친다. 변종에도 제 `fill` 이 있어야 한다(없으면 원종의 문구가 나온다).
   - 자세 안내는 걷기 `walk-guide.png`(주인공)·`walk-guide-<id>.png`(마을 사람·NPC, 옷·물건을 회색으로 입힘), 서 있는 NPC
-    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-goblin.png`(GOBLIN 카드만 쓴다. 나머지 22종의 것은 2026-12-29 에 지웠다) 이고 몬스터는
-    변종까지 제 체형으로 그린다. `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`) 시트를
-    새로 받으면 다시 돌린다. 안내 그림의 자세와 카드의 칸별 문구는 같은 칸이니 같이 고친다: `people.py` 와
+    `stand-guide-<id>.png`, 주인공 전투 `hero-battle-guide.png`, 몬스터 맵 `gait-<id>.png`, 몬스터 전투 `battle-goblin.png`(GOBLIN 카드만 쓴다)이고 몬스터는
+    변종까지 제 체형으로 그린다. `scripts/sprite-prompt-refs.py` 가 만들고(`--only <이름>`, 그리는 코드는 `scripts/prompt_guides/`)
+    저장소에는 두지 않는다. 안내 그림의 자세와 카드의 칸별 문구는 같은 칸이니 같이 고친다: `people.py` 와
     `cards/walk.js`, `<body>.py` 와 `cards/gaits/<body>.js`, `stand.py`(1·2·4행)·`stand_<id>.py`(3행 고유 동작)와 `cards/npcs.js`,
     GOBLIN 의 `battle_biped.py` 자세 표와 카드 데이터의 `blow`·`hurt`·`reel`·`gather`·`rage`·`largest`, `hero_battle.py` 와
     `cards/walk.js`. 몸 구조마다 인형 하나를 쓰던 때 GOBLIN 이 인형처럼 홀쭉하게 와서 종마다 그린다.

@@ -94,10 +94,11 @@
 // compare with and not to attach: a generator copies its wrong frames along
 // with its design); `redo`, true where that sheet is to be drawn again (the
 // page counts the card as left until it is checked; the line goes when the
-// new sheet is in the game); `remake`, in place of `sheet` and `ref`, of a
-// card whose sheet is in the game and whose picture 1 is not kept: the command
-// that makes that picture again (foe.js, the gap cards); `frames`, the frames'
-// names in the packer's order, a row a string.
+// new sheet is in the game); `remake`, the command that makes the card's
+// pictures in refs/ again, which are kept for a card to draw alone: ../cards.js
+// gives it to every card that has such pictures and takes them off one that is
+// not to draw, and a gap card in the game has it in place of `sheet` and `ref`
+// (foe.js); `frames`, the frames' names in the packer's order, a row a string.
 window.SPRITE_PACK = (() => {
   const SHEETS = "../../art-src/sheets/";
   const HERO_SHEET = `${SHEETS}hero.png`;
