@@ -5,8 +5,10 @@
 
 reads   art-src/sheets/<foe>.png          as pack-sheets.py does (SHEETS)
         scripts/battle_cuts/<KEY>.py      its cuts: `cuts(poses) -> {name: picture}`
-        art-src/sheets/<foe>-between.png  frames a generator drew between two of
-                                          them (battle_cuts/drawn.py)
+        art-src/sheets/<foe>-between.png, -battle.png, -motion-<n>.png
+                                          frames a generator drew, which take the
+                                          place of those cuts (battle_cuts/drawn.py,
+                                          and how a species' are put in)
 writes  src/assets/cuts/<KEY>.png         the cuts, in cells of the foe's own (sheets.json)
         src/assets/cuts/cuts.json         which are in which cell
 
@@ -16,10 +18,12 @@ legs of those drawings are parts, turned about their joints (battle_cuts/rig.py)
 into what comes between. The game loads a foe's for the battle it is in
 (src/sheets.ts), so they weigh nothing till then.
 
-With KEYs only those are made, and the json keeps the rest. --debug writes
-<KEY>-play.png, the cuts among the poses in the order they are seen, 3 times
-the game's size, and <KEY>-cells.png. --grid writes the sheet's own poses with
-the canvas' columns and rows on them, to read polygons off. --gaps writes the
+With KEYs only those are made, and the json keeps the rest: several may run at
+once, each with its own. --debug writes <KEY>-play<n>.png, the cuts among the
+poses in the order they are seen, 3 times the game's size: white names are the
+sheet's own poses, green ones a generator's frames, yellow ones put together.
+--grid writes the sheet's own poses and the later sheets' frames with the
+canvas' columns and rows on them, to read polygons off. --gaps writes the
 picture a generator is given: the poses named in --rows, a cell each, and empty
 cells (-) for it to fill.
 """
@@ -30,6 +34,7 @@ import argparse
 import fcntl
 import importlib
 import json
+import os
 import runpy
 import sys
 import tempfile
@@ -43,7 +48,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.dont_write_bytecode = True
 
-from battle_cuts import drawn as between
+from battle_cuts import drawn
 from battle_cuts.rig import CANVAS, FEET, Pic, empty
 
 OUT = ROOT / "src" / "assets" / "cuts"
@@ -110,6 +115,8 @@ PLAYS = {
 }
 # one that beats its wings where it hangs: up, level, down, level
 BEATS = ("bat", "wasp", "silverWasp", "frostMoth", "auroraMoth", "wisp")
+# ...which does not crouch, one received included (it would hang still in it), and whose strokes have no idle2
+NOT_BEATING = {"gather", "uncurl", "gather2", "uncurl2", "idle12", "idle23"}
 BEAT = "idle3 idle30 idle idle01 idle1 idle01 idle idle30 idle3 blink idle ready ready3 ready2 ready3"
 # The hero's, who faces RIGHT, are others (battleBends.ts HERO_CUTS, BattleScene
 # HERO_WIND_UP and HERO_HOME).
@@ -143,7 +150,9 @@ HERO_PLAYS = {
 
 
 def order_of(key: str) -> list[str]:
-    return HERO_ORDER if key == "hero" else ORDER
+    if key == "hero":
+        return HERO_ORDER
+    return [n for n in ORDER if key not in BEATS or n not in NOT_BEATING]
 
 
 def plays_of(key: str) -> list[str]:
@@ -216,21 +225,25 @@ def on_grey(cell: np.ndarray, k: int) -> np.ndarray:
     return cv2.resize(flat, None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
 
 
-def labelled(cell: np.ndarray, name: str, own: bool, k: int) -> np.ndarray:
+# the names in a play, BGR: the sheet's own poses, a generator's frames, cuts put together
+OWN, NEW, CUT = (255, 255, 255), (110, 255, 90), (60, 230, 255)
+
+
+def labelled(cell: np.ndarray, name: str, tone: tuple, k: int) -> np.ndarray:
     pic = on_grey(cell, k).copy()
     pic[:, 0] = 90
-    cv2.putText(
-        pic, name, (6, 16), 0, 0.5, (255, 255, 255) if own else (60, 230, 255), 1
-    )
+    cv2.putText(pic, name, (6, 16), 0, 0.5, tone, 1)
     return pic
 
 
-def debug(key: str, own: dict, made: dict, folder: Path, foot: int) -> None:
-    """The plays, a line of so many cells: white names are the sheet's drawings, yellow ones cuts."""
+def debug(
+    key: str, own: dict, made: dict, new: set[str], folder: Path, foot: int
+) -> None:
+    """The plays, a line of so many cells, the names in OWN, NEW and CUT."""
     folder.mkdir(parents=True, exist_ok=True)
     cells = {
-        **{k: (v, True) for k, v in own.items()},
-        **{k: (v, False) for k, v in made.items()},
+        **{k: (v, OWN) for k, v in own.items()},
+        **{k: (v, NEW if k in new else CUT) for k, v in made.items()},
     }
     ch, cw = next(iter(own.values())).shape[:2]
     k = 3 if cw <= 200 else 2
@@ -252,17 +265,47 @@ def debug(key: str, own: dict, made: dict, folder: Path, foot: int) -> None:
         )
 
 
+def cuts_of(
+    key: str, pack: dict, own: dict[str, Pic], ratio: tuple[int, int]
+) -> tuple[dict[str, Pic], set[str]]:
+    """All of `key`'s cuts on the canvas, and the names of those a generator drew."""
+    species = importlib.import_module(f"battle_cuts.{key}")
+    made = species.cuts(own)
+    new = drawn.cuts(species, pack["load"])
+    new |= drawn.cells(species, pack["cut_out"], ratio)
+    made |= new
+    if hasattr(species, "redrawn"):
+        made |= species.redrawn(new, own)
+    left_out = getattr(species, "LEFT_OUT", "").split()
+    none = [n for n in left_out if n not in made]
+    if none:
+        sys.exit(f"{key}: LEFT_OUT, but no cut of it: {', '.join(none)}")
+    made = {n: pic for n, pic in made.items() if n not in left_out}
+    unknown = [n for n in made if n not in order_of(key) or n in own]
+    if unknown:
+        sys.exit(f"{key}: the sheet's own, or none it has: {', '.join(unknown)}")
+    # those with an A or a B are as many as were drawn
+    there = {*own, *made, *left_out}
+    missing = [n for n in order_of(key) if n not in there and n[-1] not in "AB"]
+    if missing:
+        sys.exit(f"{key}: not made, nor in its LEFT_OUT: {', '.join(missing)}")
+    return made, set(new)
+
+
+def swapped(path: Path, data: bytes) -> None:
+    """`path` written whole: the dev server may read it at any time."""
+    part = path.with_name(f".{path.name}.{os.getpid()}")
+    part.write_bytes(data)
+    part.replace(path)
+
+
 def make(key: str, pack: dict, sheets: dict, folder: Path | None) -> list[str]:
     own, ratio = poses_of(key, pack)
     meta = sheets[key]
-    made = importlib.import_module(f"battle_cuts.{key}").cuts(own)
-    made |= between.cuts(key, pack["load"])
-    unknown = [n for n in made if n not in order_of(key) or n in own]
-    if unknown:
-        sys.exit(f"{key}: no such cut, or the sheet's own: {', '.join(unknown)}")
+    made, new = cuts_of(key, pack, own, ratio)
     names = [n for n in order_of(key) if n in made]
     cells = {n: cell_of(made[n], ratio, meta, f"{key} {n}") for n in names}
-    drawn = {n: cell_of(p, ratio, meta, f"{key} {n}") for n, p in own.items()}
+    poses = {n: cell_of(p, ratio, meta, f"{key} {n}") for n, p in own.items()}
     cw, ch = meta["cell"]
     ground = ch - meta["foot"]
 
@@ -270,7 +313,7 @@ def make(key: str, pack: dict, sheets: dict, folder: Path | None) -> list[str]:
         rows = np.where((cell[..., 3] >= 128).any(axis=1))[0]
         return ground - int(rows.min()), int(rows.max()) + 1 - ground
 
-    tops = {n: span(c) for n, c in {**drawn, **cells}.items()}
+    tops = {n: span(c) for n, c in {**poses, **cells}.items()}
     for n in names:
         if tops[n][1]:
             print(
@@ -286,17 +329,22 @@ def make(key: str, pack: dict, sheets: dict, folder: Path | None) -> list[str]:
         sheet[r * ch : (r + 1) * ch, c * cw : (c + 1) * cw] = cells[n]
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"{key}.png"
-    cv2.imwrite(str(path), sheet[..., [2, 1, 0, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 9])
-    print(f"{key}: {len(names)} cuts of {cw}x{ch}, {path.stat().st_size // 1024} KB")
+    png = cv2.imencode(
+        ".png", sheet[..., [2, 1, 0, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 9]
+    )[1]
+    swapped(path, png.tobytes())
+    print(f"{key}: {len(names)} cuts of {cw}x{ch}, {len(png) // 1024} KB")
     if folder:
-        debug(key, drawn, cells, folder, meta["foot"])
+        debug(key, poses, cells, new, folder, meta["foot"])
     return names
 
 
 def grid(key: str, pack: dict, folder: Path) -> None:
     """Each pose twice its size, a line every 20 px of the canvas and a yellow one every 100."""
     folder.mkdir(parents=True, exist_ok=True)
-    own, _ = poses_of(key, pack)
+    own, ratio = poses_of(key, pack)
+    species = importlib.import_module(f"battle_cuts.{key}")
+    own |= drawn.cells(species, pack["cut_out"], ratio)
     some = np.max([p[..., 3] for p in own.values()], axis=0) > 0.5
     ys, xs = np.where(some)
     x0, x1 = xs.min() // 20 * 20, (xs.max() // 20 + 1) * 20
@@ -322,9 +370,9 @@ def grid(key: str, pack: dict, folder: Path) -> None:
 
 def gaps(key: str, pack: dict, out: Path, rows: str, zoom: float, back: str) -> None:
     """A sheet of `key`'s with cells left empty, for a generator to fill (battle_cuts/drawn.py)."""
-    own, _ = poses_of(key, pack)
-    made = importlib.import_module(f"battle_cuts.{key}").cuts(own)
-    sheet = between.gaps(
+    own, ratio = poses_of(key, pack)
+    made, _ = cuts_of(key, pack, own, ratio)
+    sheet = drawn.gaps(
         {**own, **made}, [r.split() for r in rows.split("/")], zoom, back
     )
     cv2.imwrite(str(out), sheet)
@@ -339,7 +387,7 @@ def main() -> None:
     ask.add_argument("--gaps", type=Path)
     ask.add_argument("--rows", default="draw - - draw2/swing - - swing2")
     ask.add_argument("--zoom", type=float, default=0.68)
-    ask.add_argument("--back", choices=between.BACKS, default="blue")
+    ask.add_argument("--back", choices=drawn.BACKS, default="blue")
     args = ask.parse_args()
     pack = packer()
     if args.gaps:
@@ -366,7 +414,7 @@ def main() -> None:
             f"  {json.dumps(k)}: {json.dumps(' '.join(v) if isinstance(v, list) else v)}"
             for k, v in kept.items()
         ]
-        path.write_text("{\n" + ",\n".join(lines) + "\n}\n")
+        swapped(path, ("{\n" + ",\n".join(lines) + "\n}\n").encode())
 
 
 if __name__ == "__main__":

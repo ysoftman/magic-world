@@ -8,6 +8,7 @@ over the hips, the head, the club's arm and the near arm turned on it.
 
 from __future__ import annotations
 
+from battle_cuts.drawn import Between
 from battle_cuts.goblin import OUTLINE, apart, bled, finished, posed
 from battle_cuts.rig import (
     Pic,
@@ -19,6 +20,17 @@ from battle_cuts.rig import (
     over,
     painted,
     stamped,
+)
+
+BETWEEN = Between(
+    "cursed-goblin-between.png",
+    0.80,
+    {
+        "lungeA": (0, 1, 59, 1),
+        "lungeB": (0, 2, 74, 1),
+        "followA": (1, 1, 63, 0.97),
+        "followB": (1, 2, 51, 1),
+    },
 )
 
 # Each pose's parts, read off --grid (goblin.py's rule: a shared outline goes

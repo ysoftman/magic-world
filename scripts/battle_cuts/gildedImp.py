@@ -16,7 +16,20 @@ from battle_cuts._imp import (
     taken_apart,
     xy,
 )
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, tidied
+
+# its lunge is the drawn one: the arm turned at the shoulder hid the face
+BETWEEN = Between(
+    "gilded-imp-between.png",
+    0.76,
+    {
+        "pushA": (0, 1, 102, 1.02, 7),
+        "lunge": (0, 2, 105, 1, 10),
+        "attackA": (1, 1, 119, 0.95),
+        "attackB": (1, 2, 116, 0.93),
+    },
+)
 
 # Polygons read off --grid, the outer edge of the outline, first come first
 # served: a part takes the whole line round it from what lies behind it.

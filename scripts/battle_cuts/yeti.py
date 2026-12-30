@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .drawn import Between
 from .rig import (
     Pic,
     Point,
@@ -14,6 +15,17 @@ from .rig import (
     stamped,
     tidied,
     without,
+)
+
+BETWEEN = Between(
+    "yeti-between.png",
+    0.70,
+    {
+        "drawA": (0, 1, 86, 1),
+        "drawB": (0, 2, 77, 1),
+        "pushA": (1, 1, 42, 1),
+        "pushB": (1, 2, 46, 0.97),
+    },
 )
 
 # fmt: off

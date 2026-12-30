@@ -3,7 +3,19 @@
 from __future__ import annotations
 
 from ._jelly import DROP, Skin, drops, skin
+from .drawn import Between
 from .rig import Pic
+
+BETWEEN = Between(
+    "slime-between.png",
+    0.76,
+    {
+        "coilA": (0, 1, 130, 0.94),
+        "coilB": (0, 2, 106, 0.97),
+        "followA": (1, 1, 95, 1),
+        "followB": (1, 2, 101, 1),
+    },
+)
 
 # fmt: off
 # where its rim is held, off the --grid pictures: the tip, the notch behind it,

@@ -1,28 +1,74 @@
-"""Frames a generator drew between two of a species' cuts.
+"""What a generator drew of a species, laid among its cuts: whole drawings,
+where turning the parts can only leave an arm changing hands or a neck coming
+down out. The sheets are kept as they came (art-src/sheets/, never edited), and
+which of their cells are used, how large and where is written in the species'
+own file, <KEY>.py, so that several can be worked on at once:
 
-It is given a sheet of ours with the cells between two poses left empty
-(`battle-cuts.py --gaps`) and fills them in (docs/sprite-prompts/between.md), so
-the rest of the sheet holds it to the same body: an arm changing hands or a neck
-coming down is drawn, where turning the parts can only leave one out.
+    BETWEEN  two frames between two of its cuts, asked for with the cells about
+             them filled (docs/sprite-prompts/between.md)
+    SHEETS   the cells of its later sheets, <name>-battle.png and
+             <name>-motion-<n>.png, under the names of the cuts they stand for
+    redrawn  what is mended of those, and the cuts made anew out of them
+    LEFT_OUT cuts that do not go with them, and are not made
 
-The sheets are kept as they came, art-src/sheets/<name>-between.png. A frame
-comes in the middle of its cell, not where its feet were, and now and then a
-little large: each has the x its cell's left edge goes to on the canvas (the one
-it lies best over its two neighbours at, or the next that keeps it in the
-packed cell) and its size over theirs. Its lowest row is put on the ground, or
-as far over it as a leap was drawn over its cell's ground line.
+HOW TO PUT A SPECIES' LATER SHEETS IN (orc.py and bat.py are done so)
+
+Only <KEY>.py is written, and only that species' picture comes of it: no table
+of several, no test to change. Several can be at it at once.
+
+1. docs/sprite-prompts/received.md has, a species an entry in "전투" and one in
+   "전투 사이 컷", which cells to use, what to mend and the numbers: `scale`,
+   `at`, `stand` and `flat` are written here as they are there, in the px of
+   the sheet itself. Its six first poses stay the first sheet's: "-" for them,
+   as for a cell not used (one of those drawn better since goes in by the
+   packer, not here). A cell drawn again is a line of its own, its file with
+   that one name in it. A cell goes by the name of the cut it stands for in the
+   game's order (PLAYS in battle-cuts.py), not by its card's: the ORC's
+   "recover", its club on the ground, is the game's `follow`.
+2. scripts/battle-cuts.py KEY --debug FOLDER, never without the KEY: the
+   others' would be made anew. It writes the KEY's picture and its line of
+   cuts.json. First see to what it says is out of its cell and cut off there:
+   the foe's cell is the first sheet's, and most new ones reach out of it.
+   Move the frame (`at`, `by`), make it smaller (`size`), or turn the club.
+3. In the plays the new frames have green names, the put-together ones yellow.
+   Each new one between its neighbours: does the head go up and down again (a
+   breath from idle to idle2 only down), do the feet change, is the outline as
+   thick. A cut out of the old drawings between two new ones is made anew
+   (`redrawn`), a `ready3` and a `gather2` nearly always.
+   What may be left out (LEFT_OUT) are the half ways (foePoses.ts FINE_POSES)
+   and the frames with an A or a B: their time is the next one's. Of the
+   breath's, idle01 idle12 idle23 idle30, all or none: the game breathes in
+   eight cells or in four. Any other left out would be bent instead
+   (battleBends.ts), so none of those is.
+4. A mend is done on the canvas (rig.py), on which every frame lies as the
+   first sheet's poses do, with the tools of rig.py, puppet.py and pins.py:
+   `redrawn(new, poses)` is given the new frames and the sheet's own poses and
+   returns those it changes or adds. `--grid FOLDER` writes them all with the
+   canvas' columns and rows, to read polygons off.
+5. One that beats its wings or its flame (BEATS in battle-cuts.py) is laid by
+   its eyes (`eyes`): in the air its lowest row is a wing's tip. It has no
+   gather, received or not: it would hang still in it. Its wings may go a few
+   px behind its plate in a pack, no more: let the body sink as they go up.
+6. bun test tests/unit/battleCuts, then a fight: nothing over y 202 (the foe's
+   window), no frame that shows for one tick between two others.
+
+The specks of the background's colour a generator leaves in the black lines are
+taken off by themselves (`inked`); `key_hue` is for blots of it elsewhere.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 
 import cv2
 import numpy as np
 
-from .rig import CANVAS, FEET, Pic
+from .rig import CANVAS, FEET, Pic, Point
 
-SHEETS = Path(__file__).resolve().parents[2] / "art-src" / "sheets"
+FOLDER = Path(__file__).resolve().parents[2] / "art-src" / "sheets"
 # --gaps: a sheet of 4 x 2 cells, their ground line so far over a cell's foot
 SIZE = (1248, 832)
 ACROSS, DOWN = 4, 2
@@ -30,271 +76,151 @@ LIFT = 24
 # a flat ground none of the species' own colours is near, as its sheet's is
 BACKS = {"blue": (0.0, 0.0, 1.0), "green": (0.0, 1.0, 0.0), "magenta": (1.0, 0.0, 1.0)}
 
-# a file, the size the sheet was given at (its px over the received sheet's),
-# and by its name each frame's cell (row, column), x, size and, off the ground,
-# how high (canvas px; under 0 for a flier's wing that sweeps below its feet)
+# a frame's cell (row, column), x, size and, off the ground, how high (canvas
+# px; under 0 for a flier's wing that sweeps below its feet)
 Frame = tuple[int, int, int, float] | tuple[int, int, int, float, int]
-DRAWN: dict[str, tuple[str, float, dict[str, Frame]]] = {
-    # the club from one hand into two and up over the crown, then down. drawB is
-    # as tall as the foe's window lets it stand as it rears (y 203, the window's
-    # foot 202: BattleScene FOE_REAR_SHAPE)
-    "troll": (
-        "troll-king-between.png",
-        0.70,
-        {
-            "drawA": (0, 1, 60, 0.97),
-            "drawB": (0, 2, 75, 0.955),
-            "swingA": (1, 1, 58, 1),
-            "swingB": (1, 2, 68, 1),
-        },
-    ),
-    # both rows came 8-20% over its bulk, and 12-16px over charge's height
-    "mossGolem": (
-        "moss-golem-between.png",
-        0.68,
-        {
-            "drawA": (0, 1, 83, 0.94),
-            "drawB": (0, 2, 89, 0.925),
-            "pushA": (1, 1, 66, 0.92),
-            "pushB": (1, 2, 54, 0.93),
-        },
-    ),
-    "flameDrake": (
-        "flame-drake-between.png",
-        0.68,
-        {
-            "dashA": (0, 1, 98, 1),
-            "dashB": (0, 2, 90, 1),
-            "attackA": (1, 1, 87, 1),
-            "attackB": (1, 2, 78, 1),
-        },
-    ),
-    "goblin": (
-        "goblin-between.png",
-        0.90,
-        {
-            "lungeA": (0, 1, 149, 0.97, 7),
-            "lungeB": (0, 2, 99, 0.98),
-            "followA": (1, 1, 95, 1),
-            "followB": (1, 2, 85, 0.98),
-        },
-    ),
-    "cursedGoblin": (
-        "cursed-goblin-between.png",
-        0.80,
-        {
-            "lungeA": (0, 1, 59, 1),
-            "lungeB": (0, 2, 74, 1),
-            "followA": (1, 1, 63, 0.97),
-            "followB": (1, 2, 51, 1),
-        },
-    ),
-    "orc": (
-        "orc-between.png",
-        0.72,
-        {
-            "lungeA": (0, 1, 55, 1),
-            "lungeB": (0, 2, 82, 1),
-            "followA": (1, 1, 80, 0.97),
-            "followB": (1, 2, 71, 0.95),
-        },
-    ),
-    "wolf": (
-        "wolf-between.png",
-        0.70,
-        {
-            "lungeA": (0, 1, 101, 1),
-            "lungeB": (0, 2, 108, 0.98, 20),
-            "attackA": (1, 1, 98, 1, 17),
-            "attackB": (1, 2, 105, 0.97),
-        },
-    ),
-    "yeti": (
-        "yeti-between.png",
-        0.70,
-        {
-            "drawA": (0, 1, 86, 1),
-            "drawB": (0, 2, 77, 1),
-            "pushA": (1, 1, 42, 1),
-            "pushB": (1, 2, 46, 0.97),
-        },
-    ),
-    # its third frame of the way home is the blow itself again
-    "iceGolem": (
-        "glacier-golem-between.png",
-        0.66,
-        {
-            "pushA": (0, 1, 50, 0.96),
-            "pushB": (0, 2, 58, 0.97),
-            "attackB": (1, 2, 27, 1),
-        },
-    ),
-    # both of the frames off the ground came a fifth over its bulk
-    "fireImp": (
-        "fire-imp-between.png",
-        0.76,
-        {
-            "drawA": (0, 1, 120, 0.97),
-            "drawB": (0, 2, 125, 0.93, 7),
-            "attackA": (1, 1, 140, 0.93, 28),
-            "attackB": (1, 2, 91, 0.95),
-        },
-    ),
-    # its lunge is the drawn one: the arm turned at the shoulder hid the face
-    "gildedImp": (
-        "gilded-imp-between.png",
-        0.76,
-        {
-            "pushA": (0, 1, 102, 1.02, 7),
-            "lunge": (0, 2, 105, 1, 10),
-            "attackA": (1, 1, 119, 0.95),
-            "attackB": (1, 2, 116, 0.93),
-        },
-    ),
-    # its second frame up came a fifth over its bulk and taller than push is
-    "king": (
-        "king-slime-between.png",
-        0.72,
-        {
-            "dashA": (0, 1, 113, 0.94),
-            "attackA": (1, 1, 91, 1.03),
-            "attackB": (1, 2, 97, 1),
-        },
-    ),
-    "spider": (
-        "spider-between.png",
-        0.72,
-        {
-            "pushA": (0, 1, 84, 1.06),
-            "pushB": (0, 2, 108, 0.96),
-            "recoverA": (1, 1, 100, 1.03),
-            "recoverB": (1, 2, 84, 1.04),
-        },
-    ),
-    "slime": (
-        "slime-between.png",
-        0.76,
-        {
-            "coilA": (0, 1, 130, 0.94),
-            "coilB": (0, 2, 106, 0.97),
-            "followA": (1, 1, 95, 1),
-            "followB": (1, 2, 101, 1),
-        },
-    ),
-    "goldSlime": (
-        "golden-slime-between.png",
-        0.76,
-        {
-            "coilA": (0, 1, 130, 0.94),
-            "coilB": (0, 2, 105, 0.96),
-            "attackA": (1, 1, 120, 0.97, 16),
-            "attackB": (1, 2, 123, 0.96),
-        },
-    ),
-    "magmaSlime": (
-        "magma-slime-between.png",
-        0.76,
-        {
-            "coilA": (0, 1, 135, 0.93),
-            "coilB": (0, 2, 110, 0.93),
-            "attackA": (1, 1, 112, 1),
-            "attackB": (1, 2, 115, 1),
-        },
-    ),
-    "salamander": (
-        "salamander-between.png",
-        0.72,
-        {
-            "coilA": (0, 1, 140, 1),
-            "coilB": (0, 2, 126, 0.98),
-            "followA": (1, 1, 114, 1),
-            "followB": (1, 2, 114, 0.98),
-        },
-    ),
-    # the fliers, down to the wasps, are laid by their eyes, on the way from one
-    # neighbour's to the other's: by the whole of them the wings pull the body about
-    "wisp": (
-        "wisp-between.png",
-        0.70,
-        {
-            "pushA": (0, 1, 99, 1, 11),
-            "pushB": (0, 2, 97, 1, 20),
-            "followA": (1, 1, 81, 1, 9),
-            "followB": (1, 2, 83, 1, 9),
-        },
-    ),
-    "bat": (
-        "bat-between.png",
-        0.70,
-        {
-            "coilA": (0, 1, 101, 0.98, -3),
-            "coilB": (0, 2, 90, 1, -12),
-            "attackA": (1, 1, 93, 1, -4),
-            "attackB": (1, 2, 81, 1, -14),
-        },
-    ),
-    "frostMoth": (
-        "frost-moth-between.png",
-        0.78,
-        {
-            "coilA": (0, 1, 129, 1, 13),
-            "coilB": (0, 2, 124, 1, 33),
-            "attackA": (1, 1, 123, 1, 14),
-            "attackB": (1, 2, 115, 1, 17),
-        },
-    ),
-    "auroraMoth": (
-        "aurora-moth-between.png",
-        0.78,
-        {
-            "coilA": (0, 1, 130, 1, -8),
-            "coilB": (0, 2, 126, 0.98, 20),
-            "attackA": (1, 1, 115, 1, 1),
-            "attackB": (1, 2, 130, 0.95, 20),
-        },
-    ),
-    "wasp": (
-        "wasp-between.png",
-        0.80,
-        {
-            "coilA": (0, 1, 149, 1.02, 5),
-            "coilB": (0, 2, 141, 1.02, 10),
-            "followA": (1, 1, 116, 0.98, 17),
-            "followB": (1, 2, 114, 1, -20),
-        },
-    ),
-    "silverWasp": (
-        "silver-wasp-between.png",
-        0.80,
-        {
-            "coilA": (0, 1, 145, 1, -14),
-            "coilB": (0, 2, 140, 1, -24),
-            "followA": (1, 1, 122, 1.02, 9),
-            "followB": (1, 2, 112, 1.02, -26),
-        },
-    ),
-}
 
 
-def cuts(key: str, load) -> dict[str, Pic]:
-    """`key`'s frames on the canvas, their ground keyed out as the packer does (`load`)."""
-    if key not in DRAWN:
+@dataclass(frozen=True)
+class Between:
+    """The frames of a <name>-between.png by their names. One comes in the
+    middle of its cell, not where its feet were, and now and then a little
+    large: each has the x its cell's left edge goes to on the canvas (the one
+    it lies best over its two neighbours at, or the next that keeps it in the
+    packed cell) and its size over theirs. Its lowest row is put on the ground,
+    or as far over it as a leap was drawn over its cell's ground line. A flier
+    is laid by its eyes, on the way from one neighbour's to the other's: by the
+    whole of it the wings pull the body about."""
+
+    file: str
+    # the size the sheet was given at (its px over the received sheet's)
+    zoom: float
+    frames: Mapping[str, Frame]
+
+
+@dataclass(frozen=True)
+class Sheet:
+    """Cells of a later sheet, by the names of the cuts they are. Where one
+    stands is the packer's (pack-sheets.py cut_out): on the middle of its feet
+    and its lowest row, or by the options, which name the cell; columns and
+    rows are the sheet's own px, from its top left."""
+
+    file: str
+    # the game's px to one of the sheet's (its idle as tall as the first's)
+    scale: float
+    # its cells in reading order, "-" one that is not used
+    cells: str
+    cols: int = 4
+    # stood on the middle of its span, not of its feet
+    flat: str = ""
+    # the columns its feet are looked for in, where a club or a hand is among them
+    stand: Mapping[str, tuple[int, int]] = field(default_factory=dict)
+    # stood on this column, and on this row of the sheet and not its lowest
+    at: Mapping[str, float | Point] = field(default_factory=dict)
+    # laid by its eye: where that is (column, row) and how far from the idle's
+    # (`eye`, on the canvas) it goes, in the game's px, right and down
+    eyes: Mapping[str, tuple[float, float, float, float]] = field(default_factory=dict)
+    eye: Point = FEET
+    # moved besides, in the game's px, right and down
+    by: Mapping[str, Point] = field(default_factory=dict)
+    # its size over the rest's, across and up
+    size: Mapping[str, Point] = field(default_factory=dict)
+    # without the loose specks about it
+    bare: str = ""
+    # what is left of the background inside the figures, and what the key took
+    # of their own colours (pack-sheets.py smudges, refilled): the shares
+    key_hue: float = 0
+    refill: float = 0
+
+
+def laid(pic: Pic, at: np.ndarray) -> Pic:
+    """`pic` (its colours not yet weighted by its alpha) on the canvas by `at`."""
+    pre = pic.copy()
+    pre[..., :3] *= pre[..., 3:]
+    out = np.clip(
+        cv2.warpAffine(pre, at, (CANVAS, CANVAS), flags=cv2.INTER_CUBIC), 0, 1
+    )
+    a = out[..., 3:]
+    out[..., :3] = np.where(a > 1e-3, out[..., :3] / np.maximum(a, 1e-3), 0)
+    return np.clip(out, 0, 1).astype(np.float32)
+
+
+def cuts(species: ModuleType, load: Callable) -> dict[str, Pic]:
+    """The frames of its BETWEEN on the canvas, their ground keyed out as the packer does (`load`)."""
+    spec: Between | None = getattr(species, "BETWEEN", None)
+    if not spec:
         return {}
-    file, zoom, frames = DRAWN[key]
-    sheet = load(SHEETS / file, True, 0, 0).astype(np.float32)
+    sheet = load(FOLDER / spec.file, True, 0, 0).astype(np.float32)
     w, h = SIZE[0] // ACROSS, SIZE[1] // DOWN
     out = {}
-    for name, (row, col, x, size, *up) in frames.items():
-        cell = sheet[row * h : (row + 1) * h, col * w : (col + 1) * w].copy()
-        cell[..., :3] *= cell[..., 3:]
-        k = size / zoom
+    for name, (row, col, x, size, *up) in spec.frames.items():
+        cell = sheet[row * h : (row + 1) * h, col * w : (col + 1) * w]
+        k = size / spec.zoom
         low = np.where((cell[..., 3] > 0.5).any(axis=1))[0].max() + 1
         at = np.array([[k, 0, x], [0, k, FEET[1] - sum(up) - low * k]], np.float32)
-        pic = cv2.warpAffine(cell, at, (CANVAS, CANVAS), flags=cv2.INTER_CUBIC)
-        pic = np.clip(pic, 0, 1)
-        a = pic[..., 3:]
-        pic[..., :3] = np.where(a > 1e-3, pic[..., :3] / np.maximum(a, 1e-3), 0)
-        out[name] = np.clip(pic, 0, 1).astype(np.float32)
+        out[name] = laid(cell, at)
+    return out
+
+
+def inked(rgba: np.ndarray, file: str) -> None:
+    """The lines of a sheet's figures as black as they are drawn: a generator
+    leaves bits of the background in them, deeper in than the packer's despill
+    goes, and they showed as blue specks."""
+    corner = cv2.imread(str(FOLDER / file))[:16, :16, ::-1].reshape(-1, 3)
+    ground = np.median(corner, axis=0)
+    key = ground > (ground.max() + ground.min()) / 2
+    rgb = rgba[..., :3]
+    others = rgb[..., ~key].max(axis=2)
+    spill = np.maximum(rgb[..., key].min(axis=2) - others, 0) * (others < DARK)
+    rgb[..., key] -= spill[..., None]
+
+
+# the highest its other channels are where a px is a line's
+DARK = 0.15
+
+
+def cells(
+    species: ModuleType, cut_out: Callable, ratio: tuple[int, int]
+) -> dict[str, Pic]:
+    """The cells of its SHEETS on the canvas, cut out as the packer does
+    (`cut_out`), at the size of the first sheet's poses, packed at `ratio`."""
+    out = {}
+    px = ratio[1] / ratio[0]
+    for sheet in getattr(species, "SHEETS", ()):
+        names = sheet.cells.split()
+        spec = {
+            "file": sheet.file,
+            "cols": sheet.cols,
+            "names": names,
+            "despill": True,
+            "flat": sheet.flat.split(),
+            "stand": sheet.stand,
+            "bare": sheet.bare.split(),
+            "key_hue": sheet.key_hue,
+            "refill": sheet.refill,
+        }
+        frames = cut_out(spec, ratio)
+        inked(frames[0]["rgba"], sheet.file)
+        for frame in frames:
+            name = frame["name"]
+            if name == "-":
+                continue
+            wide, tall = (sheet.scale * px * s for s in sheet.size.get(name, (1, 1)))
+            # the spot of the sheet it is held by, and where on the canvas that goes
+            spot, to = (frame["ax"], frame["ground"]), FEET
+            if name in sheet.at:
+                at = sheet.at[name]
+                spot = at if isinstance(at, tuple) else (at, frame["ground"])
+            if name in sheet.eyes:
+                x, y, right, down = sheet.eyes[name]
+                spot, to = (x, y), (sheet.eye[0] + right * px, sheet.eye[1] + down * px)
+            right, down = sheet.by.get(name, (0, 0))
+            pic = frame["rgba"].copy()
+            pic[..., 3] *= frame["mask"]
+            # a px of it is centred half a px into it
+            x = to[0] + right * px - (spot[0] - 0.5) * wide - 0.5
+            y = to[1] + down * px - (spot[1] - 0.5) * tall - 0.5
+            out[name] = laid(pic, np.array([[wide, 0, x], [0, tall, y]], np.float32))
     return out
 
 

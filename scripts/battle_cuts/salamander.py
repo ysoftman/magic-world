@@ -2,8 +2,20 @@
 
 from __future__ import annotations
 
+from .drawn import Between
 from .pins import Doll, Joints, Part, joints, mixed, pinned, turned
 from .rig import FEET, Pic, above, cut, empty, moved, outlined, over, painted, stamped
+
+BETWEEN = Between(
+    "salamander-between.png",
+    0.72,
+    {
+        "coilA": (0, 1, 140, 1),
+        "coilB": (0, 2, 126, 0.98),
+        "followA": (1, 1, 114, 1),
+        "followB": (1, 2, 114, 0.98),
+    },
+)
 
 # Where the joints are in each drawing: N the near side's, F the far one's, H
 # the near hind foot's, G the far hind one's.

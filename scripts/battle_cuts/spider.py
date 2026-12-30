@@ -10,6 +10,7 @@ from collections.abc import Callable
 import numpy as np
 
 from ._limbs import braced, limb, sealed
+from .drawn import Between
 from .rig import (
     CANVAS,
     Pic,
@@ -23,6 +24,17 @@ from .rig import (
     stamped,
     tidied,
     without,
+)
+
+BETWEEN = Between(
+    "spider-between.png",
+    0.72,
+    {
+        "pushA": (0, 1, 84, 1.06),
+        "pushB": (0, 2, 108, 0.96),
+        "recoverA": (1, 1, 100, 1.03),
+        "recoverB": (1, 2, 84, 1.04),
+    },
 )
 
 # fmt: off

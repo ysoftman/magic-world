@@ -6,7 +6,19 @@ from __future__ import annotations
 from dataclasses import replace
 
 from ._jelly import DROP, Skin, drops, skin
+from .drawn import Between
 from .rig import Pic
+
+BETWEEN = Between(
+    "golden-slime-between.png",
+    0.76,
+    {
+        "coilA": (0, 1, 130, 0.94),
+        "coilB": (0, 2, 105, 0.96),
+        "attackA": (1, 1, 120, 0.97, 16),
+        "attackB": (1, 2, 123, 0.96),
+    },
+)
 
 # fmt: off
 # where its rim is held, off the --grid pictures: the tip, the notch behind it,

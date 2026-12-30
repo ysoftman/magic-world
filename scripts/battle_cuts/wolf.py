@@ -2,8 +2,20 @@
 
 from __future__ import annotations
 
+from .drawn import Between
 from .pins import Doll, Joints, Part, joints, mixed, turned
 from .rig import FEET, Pic, above, curled, cut, moved, over, stamped, without
+
+BETWEEN = Between(
+    "wolf-between.png",
+    0.70,
+    {
+        "lungeA": (0, 1, 101, 1),
+        "lungeB": (0, 2, 108, 0.98, 20),
+        "attackA": (1, 1, 98, 1, 17),
+        "attackB": (1, 2, 105, 0.97),
+    },
+)
 
 # Where the joints are in each drawing: N the near side's, F the far one's, H
 # the hind foot's.

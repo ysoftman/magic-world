@@ -13,6 +13,7 @@ from collections.abc import Mapping
 import cv2
 import numpy as np
 
+from battle_cuts.drawn import Between
 from battle_cuts.rig import (
     Pic,
     Point,
@@ -28,6 +29,17 @@ from battle_cuts.rig import (
     painted,
     tidied,
     without,
+)
+
+BETWEEN = Between(
+    "goblin-between.png",
+    0.90,
+    {
+        "lungeA": (0, 1, 149, 0.97, 7),
+        "lungeB": (0, 2, 99, 0.98),
+        "followA": (1, 1, 95, 1),
+        "followB": (1, 2, 85, 0.98),
+    },
 )
 
 # Each pose's parts, read off --grid. An outline two parts share goes to the

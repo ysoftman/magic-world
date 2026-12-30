@@ -4,7 +4,19 @@
 from __future__ import annotations
 
 from battle_cuts._moth import Joints, Moth, Wing, between, fitted, moth, moths, stroked
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, Point, Poly, cut, painted
+
+BETWEEN = Between(
+    "frost-moth-between.png",
+    0.78,
+    {
+        "coilA": (0, 1, 129, 1, 13),
+        "coilB": (0, 2, 124, 1, 33),
+        "attackA": (1, 1, 123, 1, 14),
+        "attackB": (1, 2, 115, 1, 17),
+    },
+)
 
 # fmt: off
 PARTS: dict[str, dict[str, Poly | list[Poly]]] = {

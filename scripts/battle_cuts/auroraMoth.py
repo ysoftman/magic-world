@@ -9,7 +9,19 @@ smaller (`size`), as one turned from the eye is.
 from __future__ import annotations
 
 from battle_cuts._moth import Joints, Moth, Wing, between, grown, moth, moths, stroked
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, Point, Poly, painted
+
+BETWEEN = Between(
+    "aurora-moth-between.png",
+    0.78,
+    {
+        "coilA": (0, 1, 130, 1, -8),
+        "coilB": (0, 2, 126, 0.98, 20),
+        "attackA": (1, 1, 115, 1, 1),
+        "attackB": (1, 2, 130, 0.95, 20),
+    },
+)
 
 # `leg` is the belly, which swings behind the ruff, and `leg2` its far side.
 # fmt: off

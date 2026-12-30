@@ -6,7 +6,19 @@ than the WASP's and holds the head lower, so its angles are its own.
 from __future__ import annotations
 
 from ._wasp import Move, Part, Shape, cuts_of
+from .drawn import Between
 from .rig import Pic, painted
+
+BETWEEN = Between(
+    "silver-wasp-between.png",
+    0.80,
+    {
+        "coilA": (0, 1, 145, 1, -14),
+        "coilB": (0, 2, 140, 1, -24),
+        "followA": (1, 1, 122, 1.02, 9),
+        "followB": (1, 2, 112, 1.02, -26),
+    },
+)
 
 # fmt: off
 IDLE = Shape(

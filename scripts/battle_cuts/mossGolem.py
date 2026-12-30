@@ -6,6 +6,7 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from .drawn import Between
 from .rig import (
     Pic,
     Point,
@@ -18,6 +19,18 @@ from .rig import (
     painted,
     tidied,
     without,
+)
+
+# both rows came 8-20% over its bulk, and 12-16px over charge's height
+BETWEEN = Between(
+    "moss-golem-between.png",
+    0.68,
+    {
+        "drawA": (0, 1, 83, 0.94),
+        "drawB": (0, 2, 89, 0.925),
+        "pushA": (1, 1, 66, 0.92),
+        "pushB": (1, 2, 54, 0.93),
+    },
 )
 
 # Each boulder has its own outline, and between two of them it is one: both

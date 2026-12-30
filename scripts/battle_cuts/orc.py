@@ -5,10 +5,36 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from .drawn import Between, Sheet
 from .pins import Joints, joints, mixed, pinned
 from .pins import turned as swung
 from .puppet import INK, Step, behind, bent, cleared, lifted, part, sealed, turned
-from .rig import Pic, Point, Poly, empty, outlined, over, painted, tidied, without
+from .rig import Pic, Point, Poly, cut, empty, outlined, over, painted, tidied, without
+
+BETWEEN = Between(
+    "orc-between.png",
+    0.72,
+    {
+        "lungeA": (0, 1, 55, 1),
+        "lungeB": (0, 2, 82, 1),
+        "followA": (1, 1, 80, 0.97),
+        "followB": (1, 2, 71, 0.95),
+    },
+)
+SHEETS = [
+    Sheet(
+        "orc-battle.png",
+        0.595,
+        "- idle1 - -  - lunge - follow  - reel gather -",
+        at={"follow": 1099},
+    ),
+    Sheet(
+        "orc-motion-1.png",
+        0.595,
+        "- ready ready2 -  - draw - -  - flung steady -",
+        at={"draw": 482, "flung": 468},
+    ),
+]
 
 SHADE = (52, 84, 38)
 LID = (118, 160, 48)
@@ -294,6 +320,87 @@ def sleeve(upper: Step, body: Step) -> Pic:
     )
     hull = cv2.convexHull(rim.astype(np.float32)).reshape(-1)
     return outlined(painted(empty(), hull.tolist(), SHADE), width=4, colour=INK)
+
+
+# the new ready, and where the new ready2 has what it is held by
+AT_R = joints("""
+    tuft 317 235  tip 362 282  tie 303 275  skull 260 285  nape 332 315
+    brow 220 330  eye 272 347  ear 340 325  jaw 285 400  chin 230 392
+    neck 330 375  chest 295 435  belt 310 465  skirt 312 515
+    shoulder 367 365  elbow 420 390  fist 427 445
+    far 210 435  wrist 185 430  grip 160 412  club 157 340  tip2 155 250  butt 170 465
+    knee 252 490  shin 255 520  knee2 380 490  shin2 395 525
+    s1 215 545  s2 245 545  s3 275 545  s5 372 550  s6 400 550  s7 427 550
+""")
+AT_R2 = joints("""
+    tuft 307 254  tip 350 302  tie 292 292  skull 247 305  nape 320 335
+    brow 207 347  eye 262 367  ear 325 345  jaw 275 417  chin 217 412
+    neck 317 390  chest 285 445  belt 305 476  skirt 310 522
+    shoulder 360 380  elbow 415 405  fist 427 455
+    far 215 460  wrist 192 452  grip 165 455  club 140 380  tip2 117 320  butt 192 492
+    knee 252 497  shin 260 525  knee2 372 502  shin2 387 530
+    s1 220 545  s2 250 545  s3 280 545  s5 365 550  s6 393 550  s7 420 550
+""")
+# the new gather
+AT_G = joints("""
+    tuft 302 262  tip 352 312  tie 292 302  skull 255 315  nape 322 340
+    brow 212 362  eye 270 382  ear 332 352  jaw 280 430  chin 225 420
+    neck 330 400  chest 290 460  belt 305 480  skirt 315 525
+    shoulder 367 380  elbow 415 435  fist 410 475
+    far 230 455  wrist 207 485  grip 205 505  club 150 465  tip2 112 445
+    knee 250 495  shin 255 525  knee2 370 500  shin2 390 525
+    s1 215 545  s2 245 545  s3 275 545  s5 380 550  s6 405 550  s7 430 550
+""")
+# the club in the new ready2 with the fist on it, and in the gather and the
+# follow as far as the hand it is slid under
+CLUB_R2 = [
+    60,
+    290,
+    177,
+    290,
+    180,
+    418,
+    196,
+    422,
+    202,
+    440,
+    198,
+    464,
+    206,
+    496,
+    212,
+    520,
+    60,
+    520,
+]
+CLUB_G = [60, 400, 170, 400, 196, 448, 196, 494, 184, 497, 180, 520, 60, 520]
+CLUB_F = [60, 440, 175, 440, 222, 480, 222, 575, 60, 575]
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The new ones' clubs back in the cell, which they reached out of, and what moves with them made of them."""
+    at = swung(AT_R2, "grip club tip2 butt", 10, "wrist")
+    fist = turned(cut(new["ready2"], CLUB_R2), (10, AT_R2["wrist"], (0, 0)))
+    ready2 = sealed(over(cleared(new["ready2"], CLUB_R2, by=0), fist))
+    # a thread of the butt's old edge
+    ready2 = without(ready2, [201, 485, 216, 485, 216, 510, 201, 510])
+    clubs = {}
+    for name, poly, turn in (
+        ("gather", CLUB_G, (12, (200, 490), (10, 0))),
+        ("follow", CLUB_F, (0, (0, 0), (15, 0))),
+    ):
+        club = turned(cut(new[name], poly), turn)
+        clubs[name] = over(club, without(new[name], poly))
+    risen = swung(AT_G, f"{HAIR} {HEAD}", by=(1, -9))
+    risen = swung(risen, TRUNK, by=(0, -5))
+    risen = swung(risen, NEAR, by=(1, -5))
+    risen = swung(risen, "grip club tip2", 3, "wrist")
+    return {
+        **clubs,
+        "ready2": ready2,
+        "ready3": pinned(new["ready"], AT_R, mixed(AT_R, at, 0.5)),
+        "gather2": pinned(clubs["gather"], AT_G, risen),
+    }
 
 
 class Orc:

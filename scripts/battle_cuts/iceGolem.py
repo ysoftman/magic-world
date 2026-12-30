@@ -14,7 +14,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from battle_cuts._golem_drake import backed, bent, carried, grounded, part, turned
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, empty, moved, over, painted, tidied, without
+
+# its third frame of the way home is the blow itself again
+BETWEEN = Between(
+    "glacier-golem-between.png",
+    0.66,
+    {
+        "pushA": (0, 1, 50, 0.96),
+        "pushB": (0, 2, 58, 0.97),
+        "attackB": (1, 2, 27, 1),
+    },
+)
 
 INK = (3, 3, 24)
 # the stones in the shade, for what an arm that moves off bares

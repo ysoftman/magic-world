@@ -12,7 +12,19 @@ from __future__ import annotations
 import numpy as np
 
 from battle_cuts._golem_drake import backed, bent, part, turned
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, empty, moved, over, painted, tidied, without
+
+BETWEEN = Between(
+    "flame-drake-between.png",
+    0.68,
+    {
+        "dashA": (0, 1, 98, 1),
+        "dashB": (0, 2, 90, 1),
+        "attackA": (1, 1, 87, 1),
+        "attackB": (1, 2, 78, 1),
+    },
+)
 
 # fmt: off
 # round the wing of each pose, roughly: `part` keeps to its outline

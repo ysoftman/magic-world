@@ -22,7 +22,19 @@ from ._jelly import (
     spread,
     spun,
 )
+from .drawn import Between
 from .rig import Pic, area, cut, moved, over
+
+# its second frame up came a fifth over its bulk and taller than push is
+BETWEEN = Between(
+    "king-slime-between.png",
+    0.72,
+    {
+        "dashA": (0, 1, 113, 0.94),
+        "attackA": (1, 1, 91, 1.03),
+        "attackB": (1, 2, 97, 1),
+    },
+)
 
 # fmt: off
 # where its rim is held, off the --grid pictures: the crown's left end and its

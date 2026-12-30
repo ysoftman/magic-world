@@ -11,7 +11,19 @@ import cv2
 import numpy as np
 
 from battle_cuts._moth import Step, between, crisp, placed, smoothed, stroked, turn
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, Point, Poly, area, over, painted
+
+BETWEEN = Between(
+    "wisp-between.png",
+    0.70,
+    {
+        "pushA": (0, 1, 99, 1, 11),
+        "pushB": (0, 2, 97, 1, 20),
+        "followA": (1, 1, 81, 1, 9),
+        "followB": (1, 2, 83, 1, 9),
+    },
+)
 
 
 @dataclass

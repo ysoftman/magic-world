@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import cutNames from "../../../src/assets/cuts/cuts.json";
 import packed from "../../../src/assets/sheets/sheets.json";
 import { HERO_CUTS } from "../../../src/battleBends";
-import { FINE_POSES, POSED_FOES } from "../../../src/foePoses";
+import { BETWEEN_POSES, blowCells, DRAWN_POSES, FINE_POSES, type FoePose, hasFine, MOVE_POSES, POSED_FOES } from "../../../src/foePoses";
 
 // The cuts put together between a fighter's battle poses (scripts/battle-cuts.py),
 // as sheets.ts bakeCuts takes them apart: in cells of the sheet's, so many a row,
@@ -13,41 +13,19 @@ const FOLDER = `${import.meta.dir}/../../../src/assets/cuts`;
 const NAMES = cutNames as Record<string, string>;
 const SHEETS = packed as Record<string, { cell: number[]; frames: string[] }>;
 const BEATING = ["bat", "wasp", "silverWasp", "frostMoth", "auroraMoth", "wisp"];
-const FOE_CUTS = [
-  ..."idle1 idle3 ready ready2 draw coil push lunge swing follow recover settle gather uncurl flung reel steady blink".split(" "),
-  ...FINE_POSES,
-];
+// what every foe has, its sheet's or a cut: left out, it would be bent again
+const FOE_CUTS = [...MOVE_POSES, ...BETWEEN_POSES];
+// what the game goes on without: which of them a foe has is its own file's to
+// say (scripts/battle_cuts/<key>.py)
+const MAY_LACK = [...FINE_POSES, ...DRAWN_POSES];
 // one that beats its wings where it hangs does not crouch, and its strokes have no idle2
 const HANGS = ["gather", "uncurl", "gather2", "uncurl2", "idle12", "idle23"];
 // the hero's half ways, which nothing bends (BattleScene leaves out what is not there)
 const HERO_FINE = "breath01 breath12 dip2 coil2 swing2 reach recoil steady2".split(" ");
 
-// what a generator drew between two of them besides (scripts/battle_cuts/drawn.py)
-const DRAWN: Readonly<Record<string, string>> = {
-  troll: "drawA drawB swingA swingB",
-  mossGolem: "drawA drawB pushA pushB",
-  flameDrake: "dashA dashB attackA attackB",
-  goblin: "lungeA lungeB followA followB",
-  cursedGoblin: "lungeA lungeB followA followB",
-  orc: "lungeA lungeB followA followB",
-  wolf: "lungeA lungeB attackA attackB",
-  yeti: "drawA drawB pushA pushB",
-  iceGolem: "pushA pushB attackB",
-  fireImp: "drawA drawB attackA attackB",
-  gildedImp: "pushA attackA attackB",
-  king: "dashA attackA attackB",
-  spider: "pushA pushB recoverA recoverB",
-  slime: "coilA coilB followA followB",
-  goldSlime: "coilA coilB attackA attackB",
-  magmaSlime: "coilA coilB attackA attackB",
-  salamander: "coilA coilB followA followB",
-  wisp: "pushA pushB followA followB",
-  bat: "coilA coilB attackA attackB",
-  frostMoth: "coilA coilB attackA attackB",
-  auroraMoth: "coilA coilB attackA attackB",
-  wasp: "coilA coilB followA followB",
-  silverWasp: "coilA coilB followA followB",
-};
+// the half ways of a breath, and of a wing's stroke
+const BREATH = "idle01 idle12 idle23 idle30".split(" ");
+const STROKE = "idle01 idle30".split(" ");
 
 // a PNG's width and height, from its header
 const sizeOf = (file: string): [number, number] => {
@@ -73,11 +51,35 @@ describe("the cuts between battle poses", () => {
       expect(new Set(names).size).toBe(names.length);
     });
 
-    test(`${who}: every cut its sheet does not draw`, () => {
+    if (who === "hero") {
+      test("hero: every cut its sheet does not draw", () => {
+        const all = [...Object.keys(HERO_CUTS), ...HERO_FINE];
+        expect(list.split(" ").sort()).toEqual(all.filter((n) => !SHEETS.hero.frames.includes(n)).sort());
+      });
+      continue;
+    }
+
+    test(`${who}: every cut its sheet does not draw, and none the game has no use for`, () => {
+      const names = list.split(" ");
       const own = SHEETS[who].frames;
-      const all = who === "hero" ? [...Object.keys(HERO_CUTS), ...HERO_FINE] : FOE_CUTS;
-      const wanted = all.filter((n) => !own.includes(n) && !(BEATING.includes(who) && HANGS.includes(n)));
-      expect(list.split(" ").sort()).toEqual([...wanted, ...(DRAWN[who]?.split(" ") ?? [])].sort());
+      const [hangs, all] = [BEATING.includes(who), [...own, ...names]];
+      const wanted = FOE_CUTS.filter((n) => !(hangs && HANGS.includes(n)));
+      expect(wanted.filter((n) => !all.includes(n))).toEqual([]);
+      const may: string[] = [...wanted, ...MAY_LACK.filter((n) => !(hangs && HANGS.includes(n)))];
+      expect(names.filter((n) => own.includes(n) || !may.includes(n))).toEqual([]);
+      // some half ways, or it stands still as it waits for the stage
+      expect(hasFine((p) => names.includes(p))).toBe(true);
+      // a breath goes through all of its own or through none (foePoses breathOf, beatOf)
+      const quarters = (hangs ? STROKE : BREATH).filter((n) => names.includes(n));
+      expect([0, (hangs ? STROKE : BREATH).length]).toContain(quarters.length);
+    });
+
+    test(`${who}: a blow goes through every frame drawn for it`, () => {
+      const names = list.split(" ") as FoePose[];
+      const has = (p: FoePose): boolean => names.includes(p) || SHEETS[who].frames.includes(p);
+      const { cue, dash, home } = blowCells(who, has);
+      const beats = [cue, dash, home].flatMap((beat) => (beat ?? []).map(([, pose]) => pose));
+      expect(names.filter((p) => DRAWN_POSES.includes(p) && !beats.includes(p))).toEqual([]);
     });
   }
 });

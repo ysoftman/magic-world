@@ -17,7 +17,53 @@ from battle_cuts._moth import (
     stroked,
     turn,
 )
+from battle_cuts.drawn import Between, Sheet
 from battle_cuts.rig import Pic, Point, Poly, area, cut, over, painted, tidied
+
+BETWEEN = Between(
+    "bat-between.png",
+    0.70,
+    {
+        "coilA": (0, 1, 101, 0.98, -3),
+        "coilB": (0, 2, 90, 1, -12),
+        "attackA": (1, 1, 93, 1, -4),
+        "attackB": (1, 2, 81, 1, -14),
+    },
+)
+# where the middle of its near eye is in the first sheet's idle
+EYE = (287.3, 468.3)
+SHEETS = [
+    # its gather is not used: nothing crouches that beats its wings (its battle
+    # hangs it at its strokes), and in one picture they stood still for 0.6-1.6s
+    Sheet(
+        "bat-battle.png",
+        0.429,
+        "- idle1 - idle3  - lunge - recover  - reel - -",
+        eye=EYE,
+        # up as the wings come down, and sinking as they go up, whose tips were
+        # behind its plate in a pack (ui/FoePlates.ts) else
+        eyes={
+            "idle1": (447.5, 177.7, 0, -2),
+            "idle3": (1065.7, 182.1, 0, 4),
+            "lunge": (417, 486.3, -14, -5),
+            "recover": (1058.5, 435.9, -4, -4),
+            "reel": (431.8, 695.1, 2, -4),
+        },
+    ),
+    Sheet(
+        "bat-motion-1.png",
+        0.429,
+        "- ready ready2 -  - - push -  - flung steady -",
+        eye=EYE,
+        eyes={
+            "ready": (440.2, 158.6, -6, -3),
+            "ready2": (742.5, 182.4, -7, 0),
+            "push": (735.8, 422.3, -10, -8),
+            "flung": (444, 695, 2, -6),
+            "steady": (758.4, 719.6, 1, -3),
+        },
+    ),
+]
 
 # Where each part is in each drawing it is taken from. A wing's polygon keeps
 # off the head's and the body's outline, which stay with those.
@@ -399,6 +445,35 @@ EYES = [[262, 468, 276, 462, 290, 452, 302, 450, 303, 470, 294, 480, 276, 481, 2
 LIDS = [[260, 472, 270, 482, 286, 485, 300, 479, 305, 470], [228, 470, 235, 481, 245, 481]]
 # fmt: on
 LID = (128, 66, 160)
+
+
+# the wings of the new ready2, up
+# fmt: off
+NEAR_R = [322, 453, 319, 441, 323, 423, 334, 405, 340, 389, 340, 260, 540, 260, 540, 459, 440, 459, 380, 489, 368, 489, 364, 479, 355, 470, 345, 465, 335, 468, 325, 464]
+FAR_R = [120, 260, 238, 260, 239, 361, 234, 375, 222, 396, 218, 414, 216, 428, 210, 429, 205, 419, 120, 419]
+# what is left of their old edges over where they join it now
+CRUMBS = [[336, 411, 366, 411, 366, 418, 349, 426, 336, 418], [202, 359, 222, 359, 222, 375, 213, 375, 202, 370]]
+# fmt: on
+
+
+def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
+    """The new ready2 with its wings level, on their way down to the ready's."""
+    parts = parted(new["ready2"], near=NEAR_R, far=FAR_R)
+    body = parts["rest"]
+    wings = [
+        placed(
+            grown(parts[name], body, GROWN, 4, 6),
+            curl(deg, root, 160, 6, 0.95, axis, 0.35),
+            turn(0, root, size=(size, 0.88)),
+        )
+        for name, root, deg, axis, size in (
+            ("near", (334, 456), 56, -40, 0.84),
+            ("far", (222, 421), -62, -135, 0.76),
+        )
+    ]
+    level = crisp(tidied(over(wings[1], wings[0], body)), 0.4)
+    level[..., 3] *= ~area(*CRUMBS)
+    return {"ready3": level}
 
 
 def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:

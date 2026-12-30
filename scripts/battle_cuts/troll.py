@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .drawn import Between
 from .pins import joints, mixed, pinned
 from .pins import turned as swung
 from .puppet import Step, bent, cleared, lifted, rimmed, sealed, turned
@@ -17,6 +18,20 @@ from .rig import (
     painted,
     tidied,
     without,
+)
+
+# the club from one hand into two and up over the crown, then down. drawB is
+# as tall as the foe's window lets it stand as it rears (y 203, the window's
+# foot 202: BattleScene FOE_REAR_SHAPE)
+BETWEEN = Between(
+    "troll-king-between.png",
+    0.70,
+    {
+        "drawA": (0, 1, 60, 0.97),
+        "drawB": (0, 2, 75, 0.955),
+        "swingA": (1, 1, 58, 1),
+        "swingB": (1, 2, 68, 1),
+    },
 )
 
 INK = (1, 1, 20)

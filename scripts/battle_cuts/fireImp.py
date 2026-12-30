@@ -4,7 +4,20 @@
 from __future__ import annotations
 
 from battle_cuts._imp import Doll, Lean, Part, Turn, inked, lidded, taken_apart, xy
+from battle_cuts.drawn import Between
 from battle_cuts.rig import Pic, tidied, without
+
+# both of the frames off the ground came a fifth over its bulk
+BETWEEN = Between(
+    "fire-imp-between.png",
+    0.76,
+    {
+        "drawA": (0, 1, 120, 0.97),
+        "drawB": (0, 2, 125, 0.93, 7),
+        "attackA": (1, 1, 140, 0.93, 28),
+        "attackB": (1, 2, 91, 0.95),
+    },
+)
 
 # Polygons read off --grid, outer edge of the outline first come first served:
 # a part takes the whole line round it from what lies behind it.

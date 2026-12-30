@@ -5,7 +5,19 @@ beats them down once to dart, and its tail whips out straight behind the bite.
 from __future__ import annotations
 
 from ._wasp import Move, Part, Shape, cuts_of
+from .drawn import Between
 from .rig import Pic, painted
+
+BETWEEN = Between(
+    "wasp-between.png",
+    0.80,
+    {
+        "coilA": (0, 1, 149, 1.02, 5),
+        "coilB": (0, 2, 141, 1.02, 10),
+        "followA": (1, 1, 116, 0.98, 17),
+        "followB": (1, 2, 114, 1, -20),
+    },
+)
 
 # fmt: off
 IDLE = Shape(
