@@ -52,6 +52,17 @@ SHEETS = [
             "steady": (733.7, 710, 0.5, 1),
         },
     ),
+    # the two of that sheet drawn again
+    Sheet(
+        "aurora-moth-motion-2.png",
+        0.424,
+        "- - - -  - draw - -  - flung - -",
+        eye=EYE,
+        eyes={
+            "draw": (409.1, 453, 1.5, 8),
+            "flung": (435, 671, 5, 0),
+        },
+    ),
 ]
 
 # `leg` is the belly, which swings behind the ruff, and `leg2` its far side.
@@ -83,21 +94,11 @@ PARTS: dict[str, dict[str, Poly | list[Poly]]] = {
         "hind": [306, 449, 330, 451, 360, 446, 400, 440, 425, 439, 440, 436, 478, 460, 478, 510, 430, 535, 380, 535, 350, 530, 340, 518, 326, 504, 312, 490, 306, 470],
         "leg": [267, 532, 268, 520, 273, 512, 280, 506, 290, 504, 296, 496, 302, 486, 312, 485, 325, 498, 336, 512, 345, 525, 345, 560, 330, 568, 312, 568, 300, 558, 275, 548, 263, 540],
     },
-    "hurt": {
-        "marks": [[160, 296, 240, 296, 240, 360, 215, 368, 160, 368], [338, 502, 347, 510, 362, 524, 362, 545, 340, 540]],
-        "horn2": [204, 360, 232, 360, 244, 375, 250, 392, 250, 410, 246, 418, 238, 425, 225, 419, 208, 411, 204, 390],
-        "fore2": [246, 345, 254, 325, 264, 306, 276, 302, 294, 304, 300, 325, 305, 344, 296, 351, 286, 356, 277, 361, 268, 371, 262, 383, 259, 396, 259, 412, 254, 408, 250, 392, 247, 375],
-        "horn": [259, 422, 259, 396, 262, 383, 268, 371, 277, 361, 286, 355, 296, 350, 307, 344, 322, 344, 320, 356, 312, 366, 308, 378, 302, 392, 292, 402, 280, 410, 272, 418, 268, 423],
-        "fore": [288, 442, 287, 424, 289, 405, 299, 393, 305, 379, 310, 366, 318, 356, 321, 343, 345, 320, 380, 296, 425, 286, 460, 286, 460, 380, 452, 430, 425, 447, 380, 447, 330, 448, 322, 440, 312, 432, 300, 432],
-        "hind": [330, 448, 380, 447, 425, 447, 455, 455, 482, 500, 482, 540, 420, 548, 390, 540, 360, 525, 345, 509, 337, 499, 328, 482, 322, 460],
-        "leg": [267, 534, 268, 526, 274, 516, 282, 508, 292, 500, 300, 492, 308, 484, 322, 480, 332, 490, 340, 500, 350, 508, 358, 518, 358, 535, 340, 540, 336, 557, 325, 568, 308, 568, 290, 555, 264, 543],
-    },
 }
 JOINTS = {
     "idle": Joints({"fore": (302, 430), "hind": (320, 454), "fore2": (242, 402), "horn": (257, 404), "horn2": (231, 404), "leg": (298, 498), "leg2": (226, 502)}, (285, 450), -140, (300, 500), 90),
     "charge": Joints({"fore": (298, 440), "hind": (324, 474), "fore2": (249, 428), "horn": (258, 432), "horn2": (238, 434), "leg": (316, 502)}, (290, 470), -150, (310, 500), 90),
     "attack": Joints({"fore": (286, 440), "hind": (308, 456), "fore2": (240, 416), "horn": (243, 430), "horn2": (223, 428), "leg": (302, 504)}, (276, 458), -150, (300, 500), 90),
-    "hurt": Joints({"fore": (304, 438), "hind": (328, 456), "fore2": (258, 408), "horn": (264, 418), "horn2": (240, 422), "leg": (308, 500)}, (292, 455), -145, (300, 500), 90),
 }
 # fmt: on
 
@@ -108,7 +109,6 @@ BLADES: dict[tuple[str, str], Poly] = {
     ("idle", "fore2"): [214, 312, 222, 298, 232, 292, 256, 292, 260, 312, 260, 345, 256, 375, 250, 400, 236, 404, 226, 385, 217, 355, 212, 330],
     ("charge", "fore2"): [232, 400, 224, 372, 228, 345, 240, 320, 256, 310, 278, 310, 286, 330, 292, 355, 288, 375, 277, 395, 264, 415, 254, 430, 246, 430],
     ("attack", "fore2"): [230, 402, 208, 335, 208, 300, 225, 273, 250, 273, 266, 295, 278, 318, 287, 345, 284, 365, 272, 386, 256, 405, 244, 420, 234, 414],
-    ("hurt", "fore2"): [252, 398, 246, 372, 246, 345, 254, 325, 264, 306, 276, 302, 294, 304, 300, 325, 305, 344, 300, 364, 288, 384, 274, 402, 264, 414, 256, 410],
 }
 # fmt: on
 
@@ -201,10 +201,8 @@ def beat(
 
 # fmt: off
 CUTS: dict[str, Moth] = {
-    "draw": Moth("charge", *beat("idle", -10, -8, 26, 0.95, 0.85), lean=5, by=(8, -2), nod=-3, horns=(-10, -8), legs=(10, 0)),
     "coil": Moth("charge", *beat("charge", -12, -6, 12, 0.95, 0.92), lean=10, by=(8, 6), nod=-9, horns=(16, 14), legs=(30, 0)),
     "swing": Moth("attack", *beat("attack", 17, 6, 20, 0.95, 0.85), lean=-3, nod=2, horns=(9, 12), legs=(16, 0)),
-    "flung": Moth("hurt", *beat("hurt", -20, -10, -14), lean=14, by=(8, 0), nod=8, horns=(-24, -18), legs=(28, 0)),
 }
 # half way between one of those and the sheet's own drawing, or the new steady
 CUTS |= {
@@ -231,12 +229,12 @@ def cuts(poses: dict[str, Pic]) -> dict[str, Pic]:
 
 # fmt: off
 BEATS: dict[str, Moth] = {
-    "idle3": Moth("idle", Wing("ready2"), Wing("ready2"), Wing("ready2", 22), horns=(6, -5), legs=(8, 8)),
-    "idle30": Moth("idle", Wing("idle3", -3), Wing("idle3"), Wing("idle3", -4), horns=(3, -3), legs=(4, 4)),
+    "idle3": Moth("up", Wing("ready2", by=(-5, 5)), Wing("ready2", by=(-4, 0)), Wing("ready2", 22), horns=(6, -5), legs=(8, 8)),
+    "idle30": Moth("up", Wing("idle3", -3, by=(-5, 5)), Wing("idle3", by=(-4, 0)), Wing("idle3", -4), horns=(3, -3), legs=(4, 4)),
     "idle01": Moth("idle", Wing("steady", 14, 1, 0.95), Wing("steady", 6, 1, 0.95), Wing("attackB", 0, 1, 0.92), horns=(-3, 3), legs=(-4, -4)),
     "idle1": Moth("down", Wing("idle1", -8, by=(-5, 14)), Wing("idle1", -4, by=(-5, 14)), Wing("idle1"), horns=(-6, 6), legs=(-8, -8)),
     "follow": Moth("attack", Wing("ready", 6, by=(-10, 22)), Wing("ready", 6, by=(-14, 30)), Wing("ready", 6, 1, 0.8), lean=-7, by=(1, 2), nod=-3, horns=(-12, -8), legs=(-8, 0)),
-    "settle": Moth("idle", Wing("idle3", -8), Wing("idle3", -9, by=(0, -2)), Wing("idle3", 8), lean=-2, by=(-2, 6), nod=-2, horns=(8, 6), legs=(16, 12)),
+    "settle": Moth("up", Wing("idle3", -8, by=(-5, 5)), Wing("idle3", -9, by=(-4, -2)), Wing("idle3", 8), lean=-2, by=(-2, 6), nod=-2, horns=(8, 6), legs=(16, 12)),
     "ready": Moth("ready2", Wing("ready", -5, by=(-10, 22)), Wing("ready", -5, by=(-10, 22)), Wing("ready"), horns=(10, 12)),
     "ready3": Moth("ready2", Wing("steady", 6, 1, 0.97), Wing("steady", -8, 1, 0.97), Wing("attackB", 0, 1, 0.92), horns=(5, 6)),
 }
@@ -244,6 +242,8 @@ BEATS: dict[str, Moth] = {
 BEHIND = {("attackB", "fore2"): [141, 440, 147, 427, 165, 418, 185, 416, 206, 420, 225, 426, 245, 434, 245, 446, 222, 452, 190, 452, 165, 450, 150, 447]}
 # what lies behind the idle's belly, and behind its wing as that comes down
 TAIL = [324, 500, 350, 500, 350, 536, 326, 536, 322, 520]
+# the edges of its ruff and belly that are bare when that wing goes up
+BARED = {"rest": [320, 446, 314, 456, 314, 470, 317, 478, 319, 488], "leg": [316, 474, 320, 488, 326, 501, 331, 512], "leg2": [250, 520, 252, 530, 246, 536]}
 # fmt: on
 
 
@@ -252,7 +252,9 @@ def redrawn(new: dict[str, Pic], poses: dict[str, Pic]) -> dict[str, Pic]:
     them is the one it had: the idle's own, and the received ready2's."""
     joints = {**JOINTS, **NEW_JOINTS}
     doll = dolls(poses) | moths(new, NEW, NEW_JOINTS, shapes=BEHIND, ring=10)
-    joints["down"] = joints["idle"]
+    joints["down"] = joints["up"] = joints["idle"]
     doll["down"] = {k: without(part, TAIL) for k, part in doll["idle"].items()}
+    lined = {k: stroked(doll["idle"][k], line, 8) for k, line in BARED.items()}
+    doll["up"] = doll["idle"] | lined
     clean = {name: ungreened(pic) for name, pic in new.items()}
     return {**clean, **{name: moth(doll, joints, m) for name, m in BEATS.items()}}
