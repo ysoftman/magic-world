@@ -17,8 +17,9 @@ holds four. A round of them covers the ground of a round of six (monsterWalk.ts)
 The sheet has the same leg forward in most of a row. So the other step is made
 of its own parts: from the front the body turned left to right under a head and
 wings that stay (FRONT), from the side the two forelegs changed over, the near
-one light and before the chest, the far one dark and behind it (SIDE), and from
-behind a foot lifted off the one body (BACK). The stands are the sheet's own
+one light and before the chest, the far one dark and behind it, and both hind
+legs set anew from the one it draws whole (SIDE), and from behind a foot lifted
+off the one body (BACK). The stands are the sheet's own
 last cells, which have all feet down: the back's with the generator's star
 mended from the cell two before it. Of the front's, whose shoulders are another
 animal's, it is the step with one paw flat, that half of the body on both sides.
@@ -28,10 +29,12 @@ wing spread, and as large as that sheet is drawn: about 1.4 times these, so it
 takes 4/13 where the rest take 4/9 (its cell is not whole sheet px at the 5/16 of
 the map's pictures so far).
 
-On the map a foot goes back 34px in half a round of the side, from where it is
-set down (71 of a cell's columns) to where it is lifted (148), so with 68px a
-round it keeps its place on the ground: PACES (monsterWalk.ts) has 60, for the
-steps bent from one picture.
+On the map a forefoot goes back 34px in half a round of the side, from where it
+is set down (71 of a cell's columns) to where it is lifted (148), so with the 68px
+a round of PACES (monsterWalk.ts) it keeps its place on the ground. The hind feet
+are set by that: down for three steps of the four, 17px on the map (38 of the
+sheet's) further back in each, and lifted in the one, the near one a step before
+the near forefoot. One foot of the four is in the air at a time.
 """
 
 from __future__ import annotations
@@ -58,6 +61,7 @@ WIDE, HIGH, GROUND = 380, 380, 370
 SPECK = 40
 
 INK, ORANGE, SHADE = (8, 4, 8), (232, 74, 44), (176, 40, 40)
+THIGH = (166, 32, 40)
 # The colours of the scales on a near leg and on a far one, dark to light, and
 # what a claw of the one is multiplied by to be the other's
 NEAR = [(0, 0, 0), (150, 36, 38), (215, 60, 42), (234, 78, 48), (250, 110, 70)]
@@ -184,21 +188,66 @@ def front(row: list[Pic]) -> tuple[list[Pic], Pic]:
 # ----------------------------------------------------------------------- side
 
 # in the first, its lifted far paw; in the third, the same, and the near leg it
-# stands on, which with the near hind one goes to the far side
+# stands on, which goes to the far side
 PAW = at(80,188, 95,192, 96,212, 112,226, 112,238, 100,247, 78,247, 62,226, 62,204)  # fmt: skip
 FAR_PAW = at(40, 186, 88, 186, 100, 204, 112, 214, 122, 214, 96, 246, 40, 246)
 STANDING = at(121,212, 163,212, 166,228, 154,246, 146,262, 84,262, 84,246, 118,226)  # fmt: skip
-HIND = box(196, 226, 250, 262)
 # in the second, the far leg set down ahead and the near one under the body
 AHEAD = at(30, 236, 64, 236, 84, 204, 112, 218, 112, 224, 92, 258, 30, 258)
 UNDER = at(146, 213, 180, 213, 180, 262, 122, 262, 122, 240, 148, 228)
 
+# The hind legs of the third and of the second, off their bodies: the far one
+# with what is behind the near foreleg, the near one from under its thigh; then
+# the back of the thigh that bares, and where the thigh and the tail end
+THIRD_HIND = (
+    at(171,214, 166,222, 157,234, 149,243, 145,262, 195,262, 198,240, 190,222, 184,214),
+    at(196,229, 218,228, 219,212, 226,207, 236,212, 246,218, 246,262, 196,262),
+)  # fmt: skip
+THIRD_THIGH = at(219, 208, 229, 206, 226, 219, 216, 227, 217, 218)
+THIRD_EDGE = [(216, 227), (225, 220), (228, 209), (238, 212), (248, 220)]
+SECOND_HIND = at(181,212, 200,226, 226,228, 224,214, 232,209, 242,214, 256,224, 256,262, 180,262, 180,240)  # fmt: skip
+SECOND_THIGH = at(225, 209, 233, 206, 231, 218, 222, 227, 223, 218)
+SECOND_EDGE = [(222, 226), (230, 219), (232, 209), (243, 214), (256, 223)]
+# the third's near one, which is both of them in every step: its shin up to
+# where the thigh hides it, its foot, and the points it is set by
+LEG = at(211,237, 211,231, 217,228, 217,205, 223,205, 230,207, 237,210, 240,216, 243,224, 245,232, 245,262, 196,262, 196,240)  # fmt: skip
+SHIN, FOOT = at(210, 200, 260, 200, 260, 241, 212, 241), box(190, 234, 260, 270)
+KNEE, ANKLE, TOE = (226, 212), (229, 238), (204, 254)
+
+
+def hind(
+    leg: Pic, toe: int, knee: tuple[int, int], heel: float = 0, up: int = 0
+) -> Pic:
+    """`leg` with its toes in a cell's column `toe`, `up` px over the ground, its
+    foot turned about them until the heel is `heel` degrees up, and its shin
+    from there to `knee`."""
+    by = np.array([toe - TOE[0], -up])
+    turn = np.radians(-heel)
+    x, y = np.subtract(ANKLE, TOE)
+    ankle = (
+        TOE
+        + by
+        + (x * np.cos(turn) - y * np.sin(turn), x * np.sin(turn) + y * np.cos(turn))
+    )
+    was, now = np.subtract(KNEE, ANKLE), knee - ankle
+    deg = np.degrees(np.arctan2(now[1], now[0]) - np.arctan2(was[1], was[0]))
+    tall = np.hypot(*now) / np.hypot(*was)
+    foot = moved(cut(leg, FOOT), -heel, at(*TOE), by)
+    return over(foot, moved(cut(leg, SHIN), deg, at(*ANKLE), ankle - ANKLE, (1, tall)))
+
 
 def side(row: list[Pic]) -> tuple[list[Pic], Pic]:
     first, down, lifted, stand = row
+    light = cut(lifted, LEG)
+    dark = recoloured(light, area(LEG), NEAR, FAR, CLAW_FAR)
+    lifted = painted(without(lifted, *THIRD_HIND), THIRD_THIGH, THIGH)
+    lifted = line(lifted, THIRD_EDGE)
+    down = painted(without(down, SECOND_HIND), SECOND_THIGH, THIGH)
+    down = line(down, SECOND_EDGE)
+
     paw = cut(first, PAW)
     paw = near(paw, paw[..., 0] < 150 / 255)
-    other = far(without(lifted, FAR_PAW), STANDING, HIND)
+    other = far(without(lifted, FAR_PAW), STANDING)
     other = line(other, [(108, 207), (122, 214), (140, 214), (163, 213)])
     other = upper_arm(
         other,
@@ -212,7 +261,29 @@ def side(row: list[Pic]) -> tuple[list[Pic], Pic]:
         [(84, 205), (104, 193), (122, 188)],
         [(104, 226), (124, 217), (142, 213), (150, 208)],
     )
-    steps = [lifted, down, over(other, moved(paw, by=(9, 1))), ahead]
+    # a leg that is under the body or behind it goes on in the thigh; one that
+    # is before it, or lifted, comes from behind that
+    steps = [
+        over(
+            hind(dark, 148, (180, 214)), lifted, hind(light, 243, (229, 210), heel=26)
+        ),
+        over(
+            hind(dark, 186, (205, 212)),
+            hind(light, 214, (219, 210), heel=24, up=11),
+            down,
+        ),
+        over(
+            hind(dark, 223, (212, 208), heel=26),
+            hind(light, 168, (202, 214)),
+            other,
+            moved(paw, by=(9, 1)),
+        ),
+        over(
+            hind(dark, 184, (196, 208), heel=20, up=11),
+            ahead,
+            hind(light, 206, (229, 213)),
+        ),
+    ]
     return [tidied(pic) for pic in steps], stand
 
 
