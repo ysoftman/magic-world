@@ -89,6 +89,8 @@ SHEETS: dict[str, dict] = {
         "rows": [306],
         "scale": 1 / 4,
         "despill": 1,
+        # the generator's star
+        "erase": [(1096, 680, 1160, 744)],
         "keys": [
             "crop-sprout",
             *(f"crop-{crop}-young" for crop in CROPS),
