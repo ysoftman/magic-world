@@ -1,12 +1,13 @@
 import type Phaser from "phaser";
 import { dice } from "../fxPad";
-import { EDITABLE_POS, T_PATH, TILE } from "../levels";
+import { EDITABLE_POS, FARM_POS, FISH_POS, FISH_SIGN_POS, T_GRASS, T_PATH, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { weatherOn } from "../weather";
-import { type Air, between, centre, Motes, Now, type TownLayers } from "./townAir";
+import { PROP_FEET } from "./standing";
+import { type Air, between, centre, Motes, Now, pictureOf, type TownLayers } from "./townAir";
 import type { Building } from "./townBuildings";
 import type { FolkOptions } from "./townFolk";
 import { texelsOfKey } from "./townParts";
-import { PUDDLE_SHAPES, PUDDLE_SIZES } from "./townSeasonArt";
+import { PENNANTS, PUDDLE_SHAPES, PUDDLE_SIZES, WIRE_W } from "./townSeasonArt";
 import type { Rect } from "./Villagers";
 
 // What the calendar does to the town: after the rain, on a festival's day and
@@ -265,4 +266,233 @@ function eavesOf(scene: Phaser.Scene, key: string): Spot[] {
     const n = out + 2;
     return [{ x: (way > 0 ? n : BOX - 1 - n) - BOX / 2, y: low + 8 - BOX / 2 + 2 }];
   });
+}
+
+// where each building's string of flags hangs, of those that have one (the ARENA has its banners, the tent its bulbs)
+const HUNG = ["house", "hut-elder", "stall-shop", "lodge-hunter", "forge"];
+const nameOf = (building: Building): string => building.key().replace(/-(winter|autumn)$/, "");
+// the fringe of the tent's roof, from its middle
+const FRINGE = -2;
+// the foot of the SHOP's awning, from its middle, and how far out its market pennants stand
+const AWNING_FOOT = -14;
+const STALL_SIDE = 74;
+// the pond's pennants: at most this many, this far apart
+const STAKES = 7;
+const STAKE_APART = TILE * 1.4;
+// how far from the water's tiles a stake may stand
+const BY_WATER = 30;
+const CONFETTI = [0xff6a5a, 0xffd848, 0x6ab8ff, 0x7ad880, 0xffffff];
+const BULB_TINT = 0xffc864;
+
+/** A festival's day: strings of flags on the houses, and each festival's own thing by the place it is for. */
+export class TownFeast {
+  private readonly scene: Phaser.Scene;
+  private readonly layers: TownLayers;
+  private readonly o: PuddleOptions;
+  private readonly labels: readonly Rect[];
+  private readonly strings: Phaser.GameObjects.Bob[];
+  private readonly lights: Array<{ halo: Phaser.GameObjects.Bob; dot: Phaser.GameObjects.Bob }>;
+  private readonly garland: Phaser.GameObjects.Bob;
+  private readonly sheaves: Phaser.GameObjects.Bob[];
+  private readonly wires: Phaser.GameObjects.Bob[];
+  private readonly stars: Phaser.GameObjects.Bob[];
+  private readonly shines: Phaser.GameObjects.Bob[];
+  private stakes: Array<{ image: Phaser.GameObjects.Image; x: number; y: number; tone: number }> = [];
+  private readonly confetti: Motes;
+  private readonly toss = new Now([90, 260]);
+  private readonly eaves = new Map<string, Spot[]>();
+  private shop: Spot | null = null;
+  private kind: Air["festival"] = null;
+  private lookedAt = -9000;
+
+  constructor(scene: Phaser.Scene, layers: TownLayers, o: PuddleOptions, labels: readonly Rect[]) {
+    this.scene = scene;
+    this.layers = layers;
+    this.o = o;
+    this.labels = labels;
+    const bobs = (n: number, layer: "wall" | "glow", frame: string): Phaser.GameObjects.Bob[] =>
+      Array.from({ length: n }, () => layers.bob(layer, frame));
+    this.strings = bobs(HUNG.length, "wall", "bunting-1");
+    this.lights = Array.from({ length: HUNG.length * 4 }, () => {
+      const halo = layers.bob("glow", "halo-9");
+      halo.tint = BULB_TINT;
+      return { halo, dot: layers.bob("glow", "dot-2") };
+    });
+    this.garland = layers.bob("wall", "garland");
+    this.sheaves = bobs(2, "wall", "sheaf");
+    this.wires = bobs(2, "wall", "wire");
+    this.stars = bobs(12, "wall", "star-off");
+    this.shines = bobs(12, "glow", "halo-9");
+    for (const shine of this.shines) shine.tint = BULB_TINT;
+    this.confetti = new Motes(layers, "air", 16, labels);
+  }
+
+  look(air: Air): void {
+    if (air.festival !== this.kind || air.time - this.lookedAt > 2000) {
+      this.lookedAt = air.time;
+      this.kind = air.festival;
+      this.stake();
+    }
+    this.hang(air);
+    this.farm(air);
+    this.tent(air);
+    for (const s of this.stakes) s.image.setVisible(air.sees(s.x, s.y, 40));
+  }
+
+  // the strings across the houses' fronts, under their roofs
+  private hang(air: Air): void {
+    let light = 0;
+    this.shop = null;
+    const night = air.dusk;
+    for (const [i, name] of HUNG.entries()) {
+      const string = this.strings[i];
+      const building = this.kind && this.o.buildings.find((b) => nameOf(b) === name);
+      const ends = building ? this.endsOf(building) : [];
+      if (!building || ends.length < 2) {
+        string.visible = false;
+        continue;
+      }
+      const { x, y } = building.at();
+      // the higher of its two eaves; the SHOP's under its awning, clear of the bottles
+      const top = y + (name === "stall-shop" ? AWNING_FOOT : Math.min(ends[0].y, ends[1].y) + 2);
+      string.visible = air.sees(x, y, 70);
+      centre(string, x, top + 10);
+      if (name === "stall-shop") this.shop = { x, y };
+      // bulbs along the cord, from dusk
+      for (let j = 0; j < 4; j++) {
+        const { halo, dot } = this.lights[light++];
+        halo.visible = dot.visible = string.visible && night > 0;
+        if (!dot.visible) continue;
+        const u = (j + 0.5) / 4;
+        const at = { x: string.x + u * pictureOf(string).width, y: string.y + 2 + Math.round(3 * 4 * u * (1 - u)) * 2 };
+        centre(halo, at.x, at.y);
+        centre(dot, at.x, at.y);
+        halo.alpha = 0.2 * night;
+        dot.alpha = 0.85 * night;
+        dot.tint = 0xffe8a8;
+      }
+    }
+    for (; light < this.lights.length; light++) this.lights[light].halo.visible = this.lights[light].dot.visible = false;
+  }
+
+  private endsOf(building: Building): Spot[] {
+    const key = building.key();
+    let ends = this.eaves.get(key);
+    if (!ends) {
+      ends = eavesOf(this.scene, key);
+      this.eaves.set(key, ends);
+    }
+    return ends;
+  }
+
+  // the harvest: straw along the field's back rail and a sheaf at each end of it
+  private farm(air: Air): void {
+    const on = this.kind === "harvest" && air.sees(FARM_POS.x, FARM_POS.y - TILE / 2, 120);
+    this.garland.visible = on;
+    for (const sheaf of this.sheaves) sheaf.visible = on;
+    if (!on) return;
+    const rail = FARM_POS.y - TILE * 1.5;
+    centre(this.garland, FARM_POS.x, rail + 12);
+    for (const [i, sheaf] of this.sheaves.entries()) centre(sheaf, FARM_POS.x + (i ? 1 : -1) * (TILE * 1.5 - 4), rail + 34);
+  }
+
+  // the lucky day: star bulbs under the tent's roof and down its two sides
+  private tent(air: Air): void {
+    const tent = this.kind === "lucky" ? this.o.buildings.find((b) => nameOf(b) === "tent-gambler") : undefined;
+    const at = tent?.at();
+    const on = !!at && air.sees(at.x, at.y, 80);
+    for (const wire of this.wires) wire.visible = false;
+    for (const star of this.stars) star.visible = on;
+    if (!on || !at) return;
+    const wire = this.wires[0];
+    wire.visible = true;
+    const y = at.y + FRINGE;
+    centre(wire, at.x, y + 6);
+    for (const [i, star] of this.stars.entries()) {
+      if (i < 8) {
+        const u = i / 7;
+        centre(star, at.x - WIRE_W + u * WIRE_W * 2, y + 1 + 4 * u * (1 - u) * 8);
+      } else {
+        const [side, n] = [i % 2 ? 1 : -1, (i - 8) >> 1];
+        centre(star, at.x + side * (WIRE_W - 1), y + 17 + n * 18);
+      }
+    }
+  }
+
+  // pennants on stakes: round the pond for the derby, either side of the SHOP on market day
+  private stake(): void {
+    const shop = this.kind === "market" ? this.o.buildings.find((b) => nameOf(b) === "stall-shop")?.at() : undefined;
+    const spots = shop
+      ? [-1, 1].map((side) => ({ x: shop.x + side * STALL_SIDE, y: shop.y + FOOT }))
+      : this.kind === "derby"
+        ? stakesOn(this.o.level, this.labels)
+        : [];
+    while (this.stakes.length < spots.length) {
+      const i = this.stakes.length;
+      const stake = { x: 0, y: 0, tone: i % PENNANTS, image: null as unknown as Phaser.GameObjects.Image };
+      // its foot at the stake's y, sorted with whoever walks by it
+      stake.image = this.layers.onProp(() => ({ y: stake.y - PROP_FEET }), `pennant-${stake.tone}-0`);
+      this.stakes.push(stake);
+    }
+    for (const [i, s] of this.stakes.entries()) {
+      const spot = spots[i];
+      s.x = spot?.x ?? -999;
+      s.y = spot?.y ?? -999;
+      s.image.setPosition(s.x - 4, s.y - s.image.height);
+    }
+  }
+
+  step(air: Air): void {
+    this.confetti.step(air.dt, air.wind * 0.6);
+    if (!this.kind) return;
+    const blow = air.still ? 1 : air.time / Math.max(120, 420 - air.wind * 12);
+    for (const [i, string] of this.strings.entries())
+      if (string.visible) string.setFrame(this.layers.frame(`bunting-${air.still ? 1 : Math.round(Math.sin(blow + i * 1.7)) + 1}`));
+    for (const [i, s] of this.stakes.entries()) s.image.setFrame(`pennant-${s.tone}-${air.still ? 0 : Math.floor(blow * 1.5 + i) % 3}`);
+    // every other bulb, turn and turn about: under once a second
+    const beat = air.still ? 0 : Math.floor(air.time / 700);
+    for (const [i, star] of this.stars.entries()) {
+      const on = (i + beat) % 2 === 0;
+      const shine = this.shines[i];
+      shine.visible = star.visible && on && air.dusk > 0;
+      if (!star.visible) continue;
+      star.setFrame(this.layers.frame(on ? "star-on" : "star-off"));
+      if (!shine.visible) continue;
+      centre(shine, star.x + 5, star.y + 5);
+      shine.alpha = 0.55 * air.dusk;
+    }
+    if (this.kind === "market" && this.shop && !air.still && this.toss.due(air.dt) && air.sees(this.shop.x, this.shop.y, 90))
+      this.confetti.add({
+        x: this.shop.x + between(-66, 66),
+        y: this.shop.y - between(24, 46),
+        vy: between(14, 30),
+        life: between(2.4, 3.6),
+        frames: ["dot-2"],
+        tints: [pick(CONFETTI)],
+        fade: [0.1, 0.3],
+        sway: [between(4, 9), between(1.5, 3)],
+      });
+  }
+}
+
+/** Grass by the water for the derby's stakes, spread round the pond, clear of the signs, the FISHER's spot and the tags. */
+function stakesOn(level: Level, labels: readonly Rect[]): Spot[] {
+  const wet = (x: number, y: number): boolean => {
+    const tile = level[Math.floor(y / TILE)]?.[Math.floor(x / TILE)];
+    return tile === T_WATER_A || tile === T_WATER_B;
+  };
+  const grass = (x: number, y: number): boolean => level[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === T_GRASS;
+  const keep = [FISH_POS, FISH_SIGN_POS];
+  const out: Spot[] = [];
+  // a step of a third of a tile: on grass, with water a little way off to one side
+  for (let y = TILE / 2; y < level.length * TILE; y += TILE / 3)
+    for (let x = TILE / 2; x < level[0].length * TILE; x += TILE / 3) {
+      if (out.length >= STAKES) return out;
+      if (!grass(x, y) || wet(x, y - 12)) continue;
+      if (![wet(x + BY_WATER, y), wet(x - BY_WATER, y), wet(x, y + BY_WATER), wet(x, y - BY_WATER)].some(Boolean)) continue;
+      if (labels.some((r) => x + 16 > r.x && x - 16 < r.x + r.w && y > r.y && y - 40 < r.y + r.h)) continue;
+      if (keep.some((p) => Math.hypot(p.x - x, p.y - y) < CLEAR)) continue;
+      if (out.every((q) => Math.hypot(q.x - x, q.y - y) >= STAKE_APART)) out.push({ x, y });
+    }
+  return out;
 }
