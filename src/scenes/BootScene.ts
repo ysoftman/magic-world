@@ -17,6 +17,7 @@ import { bakeNpcSheets, preloadNpcSheets } from "../npcSheets";
 import { bakePixelFonts } from "../pixelText";
 import { preloadTitleBackdrop } from "../sceneryBackdrops";
 import { bakeSceneryLandmarks, preloadLandmarks } from "../sceneryLandmarks";
+import { bakeNature, preloadNature } from "../sceneryNature";
 import { preloadHeroLooks } from "../sheetLooks";
 import { bakeMonsterSheets, preloadMonsterSheets } from "../sheetMonsters";
 import { bakeSheets, preloadSheets } from "../sheets";
@@ -52,6 +53,7 @@ export class BootScene extends Phaser.Scene {
     preloadVillagerSheets(this);
     preloadNpcSheets(this);
     preloadHeroLooks(this);
+    preloadNature(this);
     preloadTitleBackdrop(this);
     preloadLandmarks(this);
   }
@@ -86,6 +88,8 @@ export class BootScene extends Phaser.Scene {
     bakeProps.call(this);
     bakeCaveDecor.call(this);
     bakeVolcanoDecor.call(this);
+    // the trees and rocks that have a picture, over their grids
+    bakeNature(this);
     bakeIcons.call(this);
     bakeLandmarks.call(this);
     // the buildings that have a drawing, over their grids

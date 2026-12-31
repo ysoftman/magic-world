@@ -55,6 +55,7 @@ import {
 } from "./pixelart";
 import { PixelText } from "./pixelText";
 import { askBackdrop } from "./sceneryBackdrops";
+import { picturedLooks, SCENERY_INDEXES } from "./sceneryNature";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
 import { fieldStance } from "./sheetMonsters";
@@ -106,7 +107,7 @@ function renderIndexes(base: number): readonly number[] {
 // collide index list — paint a variant that was never registered and it turns
 // walkable with nothing to warn you.
 const SOLID_TERRAIN_INDEXES: number[] = [...SOLID].filter((tile) => !OBJECT_TILES.has(tile)).flatMap(renderIndexes);
-const SOLID_OBJECT_INDEXES: number[] = [...OBJECT_TILES].filter((tile) => SOLID.has(tile)).flatMap(renderIndexes);
+const SOLID_OBJECT_INDEXES: number[] = [...[...OBJECT_TILES].filter((tile) => SOLID.has(tile)).flatMap(renderIndexes), ...SCENERY_INDEXES];
 
 const TERRAIN_LAYER_DEPTH = 0;
 /**
@@ -263,7 +264,10 @@ export function paintTile(layers: TileLayers, tx: number, ty: number, index: num
 }
 
 function putObject(layers: TileLayers, tx: number, ty: number, index: number): void {
-  layers.objects.putTileAt(pickVariant(renderIndexes(index), tx, ty), tx, ty);
+  const { width, height } = layers.objects.layer;
+  const border = tx === 0 || ty === 0 || tx === width - 1 || ty === height - 1;
+  const looks = picturedLooks(layers.objects.tileset[0].name, index, border) ?? renderIndexes(index);
+  layers.objects.putTileAt(pickVariant(looks, tx, ty), tx, ty);
 }
 
 /**
