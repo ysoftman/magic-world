@@ -11,8 +11,11 @@ import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { MAX_MAPS, REGIONS, type TreasureRegion } from "../treasure";
 import { type FieldFx, PanelFx } from "./fieldFx";
+import { warmOwn } from "./fxKit";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { CLASP, DRAUGHT, DUST, FALL, FIZZ, GLINT, RISE } from "./panelArt";
 import { panelFrame, pickBand } from "./panelFrame";
+import { PanelStage } from "./panelStage";
 import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 import { drawTreasureMap } from "./TreasureDig";
@@ -151,6 +154,15 @@ const HEALS: Partial<Record<ConsumableKey, FieldFx>> = {
 };
 // the floor under an icon: its foot (16 under its middle) and 4 more
 const HEAL_FLOOR_DY = 20;
+// what flies up from a drink to the figure it fills, and the figures it fills
+const RESTORES: Partial<Record<ConsumableKey, { tints: number[]; cells: StatCell[] }>> = {
+  potion: { tints: [0x4ade80, 0xbbf7d0], cells: ["hp"] },
+  hiPotion: { tints: [0x4ade80, 0xbbf7d0], cells: ["hp"] },
+  mPotion: { tints: [0x60a5fa, 0xbfdbfe], cells: ["mp"] },
+  ether: { tints: [0x60a5fa, 0xbfdbfe], cells: ["mp"] },
+  elixir: { tints: [0xffde5e, 0xfff4bc], cells: ["hp", "mp"] },
+};
+const TONIC_TINTS: Record<TonicKey, number> = { swiftTonic: 0x7dd3fc, luckTonic: 0xbef264, vitalTonic: 0xf9a8d4 };
 
 const equip = (label: string, key: EquipmentKey): EquipItem => ({ label, key, kind: "equip" });
 const tonic = (label: string, key: TonicKey): TonicItem => ({ label, key, kind: "tonic" });
@@ -350,6 +362,7 @@ export class InventoryUI {
   private pendingTonic = -1;
   // a restore's ring under the used icon
   private fx: PanelFx;
+  private stage: PanelStage;
 
   private keyUp: Phaser.Input.Keyboard.Key;
   private keyDown: Phaser.Input.Keyboard.Key;
@@ -439,7 +452,8 @@ export class InventoryUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
-    pickBand(scene, () => this.cursor, { left: 18, right: 538, h: 38 });
+    const band = pickBand(scene, () => this.cursor, { left: 18, right: 538, h: 38 });
+    this.stage = new PanelStage(scene, this.panel, { dim: this.dim, band });
 
     const statText = (x: number, y: number, text: string, color: string): PixelText => {
       const t = scene.add.pixelText(x, y, text, retroStyle(4, color)).setOrigin(0, 0).setScrollFactor(0).setDepth(152).setVisible(false);
@@ -541,6 +555,8 @@ export class InventoryUI {
     this.escQueued = false;
     this.dim.setVisible(true);
     this.panel.setVisible(true);
+    this.stage.open();
+    this.stage.every(1700, () => this.shine());
     this.title.setVisible(true);
     for (const t of this.statTexts) t.setVisible(true);
     this.pendingTonic = -1;
@@ -552,6 +568,7 @@ export class InventoryUI {
     this.showPage();
     this.refresh();
     this.fx.warm();
+    warmOwn(this.scene, CLASP, FIZZ, DUST, RISE, FALL, GLINT, DRAUGHT);
   }
 
   isActive(): boolean {
@@ -595,18 +612,15 @@ export class InventoryUI {
   private useItem(): void {
     const item = INVENTORY_ITEMS[this.index];
     if (item.kind === "map") {
-      Sfx.error();
-      this.showMsg(GameState.treasureMaps[item.slot] ? "Find the X and press Z!" : "No map here!");
+      this.refuse(GameState.treasureMaps[item.slot] ? "Find the X and press Z!" : "No map here!");
       return;
     }
     if (GameState.inventory[item.key] <= 0) {
-      Sfx.error();
-      this.showMsg("Not owned!");
+      this.refuse("Not owned!");
       return;
     }
     if (item.kind === "material") {
-      Sfx.error();
-      this.showMsg("Take it to the BLACKSMITH!");
+      this.refuse("Take it to the BLACKSMITH!");
       return;
     }
     if (item.kind === "tonic") {
@@ -614,46 +628,44 @@ export class InventoryUI {
       return;
     }
     if (item.kind === "equip") {
+      const was = this.figures();
       const result = GameState.equipToggle(item.key);
       Sfx.buy();
       GameState.save();
       this.showMsg(result);
       this.refresh();
+      this.worn(GameState.isEquipped(item.key), was);
       return;
     }
     switch (item.key) {
       case "candy":
-        Sfx.error();
-        this.showMsg("Candy is for battle!");
+        this.refuse("Candy is for battle!");
         return;
       case "bomb":
-        Sfx.error();
-        this.showMsg("Bomb is for battle!");
+        this.refuse("Bomb is for battle!");
         return;
       case "potion":
       case "hiPotion":
         if (GameState.player.hp >= GameState.effMaxHp()) {
-          Sfx.error();
-          this.showMsg("HP is already full!");
+          this.refuse("HP is already full!");
           return;
         }
         break;
       case "mPotion":
       case "ether":
         if (GameState.player.mp >= GameState.player.maxMp) {
-          Sfx.error();
-          this.showMsg("MP is already full!");
+          this.refuse("MP is already full!");
           return;
         }
         break;
       case "elixir":
         if (GameState.player.hp >= GameState.effMaxHp() && GameState.player.mp >= GameState.player.maxMp) {
-          Sfx.error();
-          this.showMsg("HP and MP are already full!");
+          this.refuse("HP and MP are already full!");
           return;
         }
         break;
     }
+    const was = this.figures();
     GameState.inventory[item.key] -= 1;
     const result = item.use();
     Sfx.buy();
@@ -663,6 +675,66 @@ export class InventoryUI {
     const heal = HEALS[item.key];
     const icon = this.icons[this.index];
     if (heal) this.fx.play(heal, icon.x, icon.y + HEAL_FLOOR_DY, 1);
+    const drink = RESTORES[item.key];
+    if (!drink) return;
+    this.stage.pick();
+    this.stage.pop(icon);
+    this.stage.play(FIZZ, icon.x, icon.y).setTint(drink.tints[1]);
+    for (const cell of drink.cells) {
+      const to = this.statValues[cell];
+      this.stage.flow([icon.x, icon.y], [to.x + 24, to.y + 8], {
+        n: 9,
+        tints: drink.tints,
+        ms: 520,
+        landed: () => this.tellStats(was, [cell]),
+      });
+    }
+    if (GameState.inventory[item.key] === 0) this.stage.play(DUST, icon.x, icon.y);
+  }
+
+  private refuse(text: string): void {
+    Sfx.error();
+    this.stage.refuse();
+    this.showMsg(text);
+  }
+
+  // A piece on: clasps close round its icon, and what it does to the hero
+  // rises or falls beside those figures. Off: dust, and the same.
+  private worn(on: boolean, was: Record<StatCell, [string, number]>): void {
+    const icon = this.icons[this.index];
+    this.stage.pick();
+    this.stage.pop(icon);
+    if (on) this.stage.play(CLASP, icon.x, icon.y).setTint(0xffd166);
+    else this.stage.play(DUST, icon.x, icon.y);
+    this.tellStats(was);
+  }
+
+  /** A light behind each figure that is not what it was, and which way it went in the gutter before its label. */
+  private tellStats(was: Record<StatCell, [string, number]>, cells?: StatCell[]): void {
+    const now = this.figures();
+    // "90/190" by both its halves: a charm taken off lowers only the second
+    const size = (figure: string): number => figure.split("/").reduce((n, part) => n + Number.parseInt(part, 10), 0);
+    for (const cell of cells ?? (Object.keys(now) as StatCell[])) {
+      const [before, after] = [was[cell], now[cell]];
+      if (before[0] === after[0]) continue;
+      const up = size(after[0]) > size(before[0]);
+      const v = this.statValues[cell];
+      const label = STAT_COLUMNS.find((c) => c.cells.some(([k]) => k === cell));
+      if (!label) continue;
+      const [l, r] = [label.x, v.x + v.width];
+      this.stage.pulse((l + r) / 2, v.y + 8, (r - l) * 1.35, 18, up ? 0x4ade80 : 0xff6b6b, 800);
+      this.stage.play(up ? RISE : FALL, l - 14, v.y + 8);
+    }
+  }
+
+  // every so often a glint on one of the worn pieces on the page
+  private shine(): void {
+    const worn = this.icons.filter((icon, i) => {
+      const item = INVENTORY_ITEMS[i];
+      return icon.visible && item.kind === "equip" && GameState.isEquipped(item.key);
+    });
+    const icon = worn[Math.floor(Math.random() * worn.length)];
+    if (icon) this.stage.play(GLINT, icon.x + 9, icon.y - 9, { add: true }).setTint(0xfff0b0);
   }
 
   private showMsg(text: string, hold = 1200): void {
@@ -687,13 +759,13 @@ export class InventoryUI {
     const attr = TONIC_ATTR[key];
     const label = ATTR_LABEL[attr];
     if (GameState.boostRoom(attr) <= 0) {
-      Sfx.error();
-      this.showMsg(`Tonics add no more: ${label} is at +${GameState.boosts[attr]}%`);
+      this.refuse(`Tonics add no more: ${label} is at +${GameState.boosts[attr]}%`);
       return;
     }
     if (this.pendingTonic !== this.index) {
       this.pendingTonic = this.index;
       Sfx.move();
+      this.stage.pick();
       this.showMsg(
         `${label} +${Math.min(BOOST_STEP[attr], GameState.boostRoom(attr))}% for good? ${keyNames("Z")}: drink`,
         CONFIRM_HOLD_MS,
@@ -701,10 +773,10 @@ export class InventoryUI {
       return;
     }
     this.pendingTonic = -1;
+    const was = this.figures();
     const rise = GameState.useTonic(key);
     if (rise <= 0) {
-      Sfx.error();
-      this.showMsg("Not owned!");
+      this.refuse("Not owned!");
       return;
     }
     Sfx.buy();
@@ -713,17 +785,28 @@ export class InventoryUI {
     this.refresh();
     const icon = this.icons[this.index];
     this.fx.play(HEAL_ALL, icon.x, icon.y + HEAL_FLOOR_DY, 1);
+    this.stage.pick();
+    this.stage.pop(icon);
+    this.stage.play(DRAUGHT, icon.x, icon.y).setTint(TONIC_TINTS[key]);
+    const to = this.statValues[attr];
+    this.stage.flow([icon.x, icon.y], [to.x + 24, to.y + 8], {
+      n: 16,
+      tints: [TONIC_TINTS[key], 0xffffff],
+      ms: 680,
+      spread: 420,
+      landed: () => this.tellStats(was, [attr]),
+    });
   }
 
-  // the status grid's figures (STAT_COLUMNS), each bonus a glyph after its value
-  private refreshStats(): void {
+  // the status grid's figures (STAT_COLUMNS), each with the share that isn't the level's
+  private figures(): Record<StatCell, [string, number]> {
     const p = GameState.player;
     const a = GameState.attrs();
     const own = levelAttrs(p.level);
     const maxHp = GameState.effMaxHp();
     const atk = GameState.effAtk();
     const def = GameState.effDef();
-    const figures: Record<StatCell, [string, number]> = {
+    return {
       lv: [`${p.level}`, 0],
       hp: [`${p.hp}/${maxHp}`, maxHp - p.maxHp],
       mp: [`${p.mp}/${p.maxMp}`, 0],
@@ -734,7 +817,11 @@ export class InventoryUI {
       crit: [`${a.crit}%`, a.crit - own.crit],
       regen: [`${a.regen}%`, a.regen - own.regen],
     };
-    for (const [cell, [value, bonus]] of Object.entries(figures) as Array<[StatCell, [string, number]]>) {
+  }
+
+  // each bonus a glyph after its value
+  private refreshStats(): void {
+    for (const [cell, [value, bonus]] of Object.entries(this.figures()) as Array<[StatCell, [string, number]]>) {
       const v = this.statValues[cell].setText(value);
       this.statBonuses[cell].setText(bonus > 0 ? `(+${bonus})` : "").setX(v.x + (value.length + 1) * STAT_GLYPH);
     }
@@ -792,6 +879,7 @@ export class InventoryUI {
   // what the cursor is on and its page is the one shown
   private renderCursor(): void {
     if (pageOf(this.index) !== this.page) {
+      this.stage.sweep((pageOf(this.index) - this.page + PAGES) % PAGES === 1 ? "right" : "left");
       this.page = pageOf(this.index);
       this.showPage();
     }
@@ -832,6 +920,7 @@ export class InventoryUI {
     this.mapTitle.setVisible(false);
     this.msgTimer?.remove();
     this.fx.clear();
+    this.stage.close();
     for (const t of this.items) t.setVisible(false);
     for (const t of this.counts) t.setVisible(false);
     for (const t of this.icons) t.setVisible(false);
@@ -852,6 +941,7 @@ export class InventoryUI {
     this.mapTitle.destroy();
     this.msgTimer?.remove();
     this.fx.clear();
+    this.stage.destroy();
     for (const t of this.items) t.destroy();
     for (const t of this.counts) t.destroy();
     for (const t of this.icons) t.destroy();

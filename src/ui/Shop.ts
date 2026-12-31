@@ -1,5 +1,4 @@
 import Phaser from "phaser";
-import * as coinSpin from "pixelfx/fx/pickups/coin-spin";
 import { ATTR_KEYS, ATTR_LABEL, type AttrKey, BOOST_STEP, EQUIP_ATTRS } from "../attributes";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD, PIXEL } from "../config";
@@ -22,9 +21,12 @@ import { itemInfo } from "../itemInfo";
 import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { SHOP_ITEMS, type ShopItem } from "../shopItems";
-import { type FieldFx, GOLD_BURST, PanelFx } from "./fieldFx";
+import { GOLD_BURST, PanelFx } from "./fieldFx";
+import { warmOwn } from "./fxKit";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { CLASP, DUST, GLINT } from "./panelArt";
 import { buttonFrame, panelFrame, pickBand } from "./panelFrame";
+import { PanelStage } from "./panelStage";
 import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
 import { PanelKeeper } from "./speakerFace";
 import { isTouchDevice } from "./TouchControls";
@@ -145,27 +147,11 @@ const ICON_NONE_ALPHA = 0.35;
 // the panel, and on touch (y 422..448) far above the d-pad and Z.
 const INFO_Y = PANEL_TOP + PANEL_H - 83;
 
-// A sale's moment (ui/fieldFx.ts): a gold coin flips up out of the sold
-// piece's icon, turning once with a flash across its face and twinkles round
-// it, and fades (pickups/coin-spin, its floor shadow cropped off and its
-// hover left to a tween). One pixelfx pixel to a screen pixel, as the icons
-// are drawn (64px art at half size): a 14px coin, 18 either way with its
-// twinkles. It rises from the icon's middle into the 12px gap over the icon,
-// under the row above's. A buy bursts gold on the bought icon, as the
-// KITCHEN's dish does (GOLD_BURST). spawn/coin-drop was tried first: at this
-// pixel its coins were 8px specks and its puff stayed behind the icon.
-const COIN: FieldFx = {
-  key: "fx-shop-coin",
-  // one turn, its coin (17 over the floor) on the anchor: 24 frames of 36x32,
-  // a row of 864x32
-  sheet: { fx: coinSpin, span: [0, 1.6], frames: 24, focus: [0, -17], crop: [10, 12, 46, 44] },
-  // a turn at 2x, a flipped coin's
-  ms: 800,
-  fade: [100, 300],
-};
-// how far it rises: from the icon's middle to the gap between the icon's top
-// (16 up) and the one above's foot (28 up)
-const COIN_RISE = 22;
+// A trade's moment: coins fly between the purse (the gold figure) and the
+// row's icon, out for a buy, where the gold burst meets them as the KITCHEN's
+// dish has it (GOLD_BURST), and in for a sale. How many go by the price, so a
+// sword is dearer to the eye than a potion.
+const coinsFor = (gold: number): number => Math.min(12, 3 + Math.floor(Math.log2(1 + gold / 8)));
 
 export class ShopUI {
   private scene: Phaser.Scene;
@@ -195,11 +181,12 @@ export class ShopUI {
   private msgTimer?: Phaser.Time.TimerEvent;
   // the row whose sale waits on a second Z (see sell()), -1 for none
   private pendingSell = -1;
-  // a sale's coin and a buy's burst on the row's icon
+  // a buy's burst on the row's icon
   private fx: PanelFx;
   // under a left column four rows short of the longest (the tonics'), over
   // the info line: 124x172, her feet 18px over it
   private keeper: PanelKeeper;
+  private stage: PanelStage;
 
   private keyUp: Phaser.Input.Keyboard.Key;
   private keyDown: Phaser.Input.Keyboard.Key;
@@ -225,8 +212,8 @@ export class ShopUI {
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    this.fx = new PanelFx(scene, COIN, GOLD_BURST);
     this.keeper = new PanelKeeper(scene, "shop", NAME_X + 240, INFO_Y - 18);
+    this.fx = new PanelFx(scene, GOLD_BURST);
 
     this.dim = scene.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5)
@@ -293,7 +280,8 @@ export class ShopUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
-    pickBand(scene, () => this.cursor, { left: 18, right: (c) => (c.x < NAME_X + COL_W / 2 ? 510 : 588), h: 40 });
+    const band = pickBand(scene, () => this.cursor, { left: 18, right: (c) => (c.x < NAME_X + COL_W / 2 ? 510 : 588), h: 40 });
+    this.stage = new PanelStage(scene, this.panel, { dim: this.dim, band });
     // The pager shares the header row, right aligned at the panel's inner
     // column edge: "< 1/2 >" in retroStyle(4) (7 x 16 = 112px, x 1068..1180,
     // y 76..92 under the panel's top), 128px clear of the longest right-hand
@@ -432,6 +420,9 @@ export class ShopUI {
     this.escQueued = false;
     this.dim.setVisible(true);
     this.panel.setVisible(true);
+    this.stage.open();
+    this.stage.every(2300, () => this.shine());
+    warmOwn(this.scene, CLASP, DUST, GLINT);
     this.title.setVisible(true);
     this.goldText.setVisible(true);
     this.msg.setVisible(true);
@@ -465,6 +456,7 @@ export class ShopUI {
       this.mode = this.mode === "buy" ? "sell" : "buy";
       this.pendingSell = -1;
       Sfx.move();
+      this.stage.sweep(this.mode === "sell" ? "right" : "left");
       this.refresh();
     }
     const prev = this.index;
@@ -519,33 +511,28 @@ export class ShopUI {
   private buy(): void {
     const item = LIST[this.index];
     if (item.unlocked && !item.unlocked()) {
-      Sfx.error();
-      this.showMsg(item.lockedMsg ?? "Not for sale yet!");
+      this.refuse(item.lockedMsg ?? "Not for sale yet!");
       return;
     }
     if (item.key && GameState.inventory[item.key] > 0) {
-      Sfx.error();
-      this.showMsg("Already owned!");
+      this.refuse("Already owned!");
       return;
     }
     // "Tonics add no more SPD!" 24 glyphs, "Your tonics will reach the REGEN
     // cap!" 37: both inside the msg line's 59
     if (isTonic(item.invKey) && tonicMaxed(item.invKey)) {
       const label = ATTR_LABEL[TONIC_ATTR[item.invKey]];
-      Sfx.error();
-      this.showMsg(GameState.inventory[item.invKey] > 0 ? `Your tonics will reach the ${label} cap!` : `Tonics add no more ${label}!`);
+      this.refuse(GameState.inventory[item.invKey] > 0 ? `Your tonics will reach the ${label} cap!` : `Tonics add no more ${label}!`);
       return;
     }
     // a consumable at its cap (itemCaps.ts): refused as a full purse's sale is
     if (GameState.itemRoom(item.invKey) <= 0) {
-      Sfx.error();
-      this.showMsg("Bag is full!");
+      this.refuse("Bag is full!");
       return;
     }
     const price = shopPrice(item.price);
     if (GameState.gold < price) {
-      Sfx.error();
-      this.showMsg("Not enough gold!");
+      this.refuse("Not enough gold!");
       return;
     }
     GameState.gold -= price;
@@ -561,22 +548,48 @@ export class ShopUI {
     // on the icon, at the screen's own pixel: its ring 41px round, within the
     // rows either side and the panel's left edge (the icon at x 136)
     const icon = this.icons[this.index];
-    this.fx.play(GOLD_BURST, icon.x, icon.y, 1);
+    const purse = this.purse();
+    this.stage.pick();
+    this.stage.pop(icon);
+    this.stage.pulse(purse[0], purse[1], 220, 30, 0xffb347);
+    this.stage.flow(purse, [icon.x, icon.y], {
+      n: coinsFor(price),
+      mote: "coin",
+      landed: () => {
+        this.fx.play(GOLD_BURST, icon.x, icon.y, 1);
+        if (worn) this.stage.play(CLASP, icon.x, icon.y).setTint(0xffd166);
+      },
+    });
+  }
+
+  private refuse(text: string): void {
+    Sfx.error();
+    this.stage.refuse();
+    this.showMsg(text);
+  }
+
+  // the middle of the gold figure, wherever its digits end
+  private purse(): [number, number] {
+    return [this.goldText.x - this.goldText.width / 2, this.goldText.y];
+  }
+
+  // every so often a glint off the purse
+  private shine(): void {
+    const [x, y] = this.purse();
+    this.stage.play(GLINT, x + (Math.random() - 0.5) * this.goldText.width, y - 8, { add: true }).setTint(0xbfe0ff);
   }
 
   private sell(): void {
     const item = LIST[this.index];
     const count = GameState.inventory[item.invKey];
     if (count <= 0) {
-      Sfx.error();
-      this.showMsg("Nothing to sell!");
+      this.refuse("Nothing to sell!");
       return;
     }
     // refused whenever the price won't all fit under the cap: at 9998G a
     // 160G MYTHRIL SWORD went for the 1G that did
     if (GameState.gold + sellPrice(item.price) > MAX_GOLD) {
-      Sfx.error();
-      this.showMsg("Gold is full!");
+      this.refuse("Gold is full!");
       return;
     }
     // The last copy of a refined piece takes its REFINE level with it (bought
@@ -587,6 +600,7 @@ export class ShopUI {
     if (lost > 0 && this.pendingSell !== this.index) {
       this.pendingSell = this.index;
       Sfx.error();
+      this.stage.pick();
       this.showMsg(`Its +${lost} will be lost! ${keyNames("Z")}: sell`, CONFIRM_HOLD_MS);
       return;
     }
@@ -604,8 +618,18 @@ export class ShopUI {
     this.showMsg(`Sold for ${gold}G!`);
     this.refresh();
     const icon = this.icons[this.index];
-    const coin = this.fx.play(COIN, icon.x, icon.y, 1);
-    this.scene.tweens.add({ targets: coin, y: icon.y - COIN_RISE, duration: COIN.ms, ease: "Sine.easeOut" });
+    this.stage.pick();
+    this.stage.pop(icon);
+    if (count === 1) this.stage.play(DUST, icon.x, icon.y);
+    const purse = this.purse();
+    this.stage.flow([icon.x, icon.y], purse, {
+      n: coinsFor(gold),
+      mote: "coin",
+      landed: () => {
+        this.stage.pulse(purse[0], purse[1], 240, 32, 0xffd166);
+        this.stage.play(GLINT, purse[0], purse[1] - 8, { add: true }).setTint(0xfff0b0);
+      },
+    });
   }
 
   private showMsg(text: string, hold = 1200): void {
@@ -682,6 +706,7 @@ export class ShopUI {
   // what the boss fight opens up (Z on it still names that boss)
   private renderCursor(): void {
     if (pageOf(this.index) !== this.page) {
+      this.stage.sweep(pageOf(this.index) > this.page ? "right" : "left");
       this.page = pageOf(this.index);
       this.showPage();
     }
@@ -695,6 +720,7 @@ export class ShopUI {
     this.active = false;
     this.fx.clear();
     this.keeper.show(false);
+    this.stage.close();
     this.dim.setVisible(false);
     this.panel.setVisible(false);
     this.title.setVisible(false);
@@ -717,6 +743,7 @@ export class ShopUI {
   destroy(): void {
     this.fx.clear();
     this.keeper.destroy();
+    this.stage.destroy();
     this.dim.destroy();
     this.panel.destroy();
     this.title.destroy();

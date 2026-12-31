@@ -18,10 +18,12 @@ import { itemInfo } from "../itemInfo";
 import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { SHOP_ITEMS } from "../shopItems";
-import { PanelFx, SPARKS } from "./fieldFx";
+import { warmOwn } from "./fxKit";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
 import { panelFrame, pickBand } from "./panelFrame";
+import { PanelStage } from "./panelStage";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
+import { type PieceLook, SMITHY_FX, Smithy } from "./smithy";
 import { PanelKeeper } from "./speakerFace";
 import { isTouchDevice } from "./TouchControls";
 
@@ -107,6 +109,18 @@ const GEAR_NAME: Record<string, string> = Object.fromEntries([
   ...RECIPES.map((r) => [r.key, r.name]),
 ]);
 
+// a material's own colour, for what flies from its line to the anvil
+const MATERIAL_TINT: Record<MaterialKey, number> = {
+  slimeGel: 0x4ade80,
+  batWing: 0xa855f7,
+  wolfFang: 0xe2e8f0,
+  spiderSilk: 0xf1f5f9,
+  yetiFur: 0xdbeafe,
+  frostScale: 0x60a5fa,
+  magmaCore: 0xffa726,
+  drakeScale: 0xf87171,
+};
+
 type RefineStatus = "max" | "ready" | "short" | "none";
 function refineStatus(key: RefineKey | null): RefineStatus {
   if (!key) return "none";
@@ -151,11 +165,12 @@ export class BlacksmithUI {
   private msg: PixelText;
   private hint: PixelText;
   private msgTimer?: Phaser.Time.TimerEvent;
-  // the clang on a piece forged or refined
-  private fx: PanelFx;
   // right of the rows, under the longest REFINE status (x 896, y+152) and
   // over the hint line (y+414): x 932..1113, y+188..+406
   private keeper: PanelKeeper;
+  private stage: PanelStage;
+  // the anvil in the corner, where a piece is forged or refined
+  private smithy: Smithy;
 
   private upQueued = false;
   private downQueued = false;
@@ -167,7 +182,6 @@ export class BlacksmithUI {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     bakeCraftedGear(scene);
-    this.fx = new PanelFx(scene, SPARKS);
     this.keeper = new PanelKeeper(scene, "blacksmith", GAME_WIDTH / 2 + PANEL_W / 2 - 86, PANEL_TOP + 406);
 
     const fixed = <
@@ -201,7 +215,9 @@ export class BlacksmithUI {
       this.statuses.push(fixed(scene.add.pixelText(STATUS_X, y, "", retroStyle(6, DIM_TEXT)).setOrigin(0, 0.5)));
     });
     this.cursor = fixed(scene.add.pixelText(0, 0, ">", retroStyle(6, "#ffd166")).setOrigin(0.5));
-    pickBand(scene, () => this.cursor, { left: 20, right: 892, h: 36 });
+    const band = pickBand(scene, () => this.cursor, { left: 20, right: 892, h: 36 });
+    this.stage = new PanelStage(scene, this.panel, { dim: this.dim, band });
+    this.smithy = new Smithy(scene, this.stage);
     this.info = fixed(scene.add.pixelText(GAME_WIDTH / 2, INFO_Y, "", bodyStyle(22, "#9f9fd0")).setOrigin(0.5));
     for (let i = 0; i < MAX_NEEDS; i++) {
       this.needIcons.push(fixed(scene.add.image(NAME_X + 16, NEED_Y + i * NEED_GAP, "icon-slimeGel").setScale(0.5)));
@@ -236,7 +252,6 @@ export class BlacksmithUI {
 
   open(): void {
     this.active = true;
-    this.fx.warm();
     this.mode = "forge";
     this.index = 0;
     this.confirming = false;
@@ -247,6 +262,9 @@ export class BlacksmithUI {
     this.zQueued = false;
     this.escQueued = false;
     this.setShown(true);
+    this.stage.open();
+    this.smithy.open();
+    warmOwn(this.scene, ...SMITHY_FX);
     this.msg.setText("");
     this.refresh();
   }
@@ -273,6 +291,8 @@ export class BlacksmithUI {
     if (tabTo && tabTo !== this.mode) {
       Sfx.move();
       this.mode = tabTo;
+      this.cutWork();
+      this.stage.sweep(tabTo === "refine" ? "right" : "left");
       this.index = 0;
       if (this.confirming) this.cancel();
       this.msg.setText("");
@@ -290,6 +310,7 @@ export class BlacksmithUI {
     if (this.index !== prev) {
       Sfx.move();
       if (this.confirming) this.cancel();
+      this.cutWork();
       this.refresh();
     }
     if (this.zQueued) {
@@ -320,6 +341,7 @@ export class BlacksmithUI {
     }
     this.confirming = true;
     Sfx.move();
+    this.stage.pick();
     this.showMsg(`FORGE ${r.name} FOR ${r.fee}G? ${keyNames("Z/ESC")}`, 0);
   }
 
@@ -337,9 +359,9 @@ export class BlacksmithUI {
     GameState.inventory[r.key] += 1;
     GameState.save();
     Sfx.levelup();
-    this.clang();
     this.showMsg(`${r.name} forged!`);
     this.refresh();
+    this.work(entriesOf(r.needs));
   }
 
   private askRefine(): void {
@@ -365,6 +387,7 @@ export class BlacksmithUI {
     }
     this.confirming = true;
     Sfx.move();
+    this.stage.pick();
     this.showMsg(`${GEAR_NAME[key]}+${level + 1} FOR ${fee}G? ${keyNames("Z/ESC")}`, 0);
   }
 
@@ -385,18 +408,27 @@ export class BlacksmithUI {
     GameState.refine[key] = level + 1;
     GameState.save();
     Sfx.levelup();
-    this.clang();
     this.showMsg(`${GEAR_NAME[key]}+${level + 1} refined!`);
     this.refresh();
+    this.work(entriesOf(needs));
   }
 
-  // The hammer comes down on the piece: the sparks' star on the picked row's
-  // icon, one pixelfx pixel to a screen pixel as the icons are drawn (64px
-  // Scale2x art at half size), the ring and sparks under the rows round it.
-  // At 2px the sparks flew 160px a side, out past the panel's left edge.
-  private clang(): void {
+  // The piece is made on the anvil (smithy.ts), out of what the need lines
+  // had, and comes home to its row; the words above have it already.
+  private work(needs: Array<[MaterialKey, number]>): void {
+    this.cutWork();
     const icon = this.icons[this.index];
-    this.fx.play(SPARKS, icon.x, icon.y, 1);
+    this.smithy.work(
+      icon.texture.key,
+      needs.map((_, i) => [NAME_X + 16, NEED_Y + i * NEED_GAP]),
+      needs.map(([m]) => MATERIAL_TINT[m]),
+      icon,
+    );
+  }
+
+  private cutWork(): void {
+    this.stage.clearMoment();
+    this.smithy.stop();
   }
 
   private cancel(): void {
@@ -406,6 +438,7 @@ export class BlacksmithUI {
 
   private refuse(text: string): void {
     Sfx.error();
+    this.stage.refuse();
     this.showMsg(text);
   }
 
@@ -435,6 +468,7 @@ export class BlacksmithUI {
       this.statuses[i].setVisible(shown);
       this.icons[i].setVisible(shown && (this.mode === "forge" || wornIn(i) !== null));
     });
+    this.smithy.show(...this.shown());
     const { needs, dim } = lines;
     this.needs.forEach((t, i) => {
       const need = needs[i];
@@ -449,6 +483,16 @@ export class BlacksmithUI {
       // "SPIDER SILK  999/4": 18 x 20 = 360px (x 230..590), left of the fee
       t.setText(`${MATERIALS[m].name.padEnd(11)}  ${have}/${n}`).setColor(dim ? DIM_TEXT : have >= n ? "#4ade80" : "#ff8a8a");
     });
+  }
+
+  // the picked piece as the anvil has it
+  private shown(): [string | null, PieceLook] {
+    if (this.mode === "forge") {
+      const r = RECIPES[this.index];
+      return [`icon-${r.key}`, statusOf(r)];
+    }
+    const key = wornIn(this.index);
+    return [key && `icon-${key}`, "owned"];
   }
 
   private refreshForge(): { needs: Array<[MaterialKey, number]>; dim: boolean } {
@@ -511,14 +555,16 @@ export class BlacksmithUI {
     this.active = false;
     this.confirming = false;
     this.msgTimer?.remove();
-    this.fx.clear();
+    this.smithy.close();
+    this.stage.close();
     this.setShown(false);
   }
 
   destroy(): void {
     this.msgTimer?.remove();
-    this.fx.clear();
     this.keeper.destroy();
+    this.smithy.close();
+    this.stage.destroy();
     for (const o of [this.dim, this.panel, this.title, this.goldText, this.cursor, this.info, this.fee, this.msg, this.hint, ...this.tabs])
       o.destroy();
     for (const t of [...this.names, ...this.icons, ...this.statuses, ...this.needs, ...this.needIcons]) t.destroy();
