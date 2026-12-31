@@ -175,9 +175,35 @@ export const FEAST_FRAMES: readonly FrameArt[] = [
   ...STARS,
 ];
 
+// What lies under the trees: leaves in autumn and petals in spring, white to
+// be tinted. And the winter's clod off a roof, the summer's dragonfly.
+export const LEAVES = 3;
+const LIT = { l: 0xffffff, d: 0xa8a8a8 };
+const FLY = { k: 0x14243c, w: 0xd8f4ff, t: 0x2a90d8, b: 0x48d0f0, h: 0x2a5078 };
+export const SEASON_BITS: readonly FrameArt[] = [
+  grid("fall-0", ["ll..", "llld", ".ldd"], LIT),
+  grid("fall-1", ["..ll", "llld", "ld.."], LIT),
+  grid("fall-2", [".l.", "lll", "ldd", ".d."], LIT),
+  grid("petal-0", ["ll", ".d"], LIT),
+  grid("petal-1", [".l", "ld"], LIT),
+  grid("clod", [".ww..", "wwwso", "oswso", ".oo.."], { w: 0xffffff, s: 0xc4d4ec, o: 0x8a9cc4 }),
+  // seen from above, heading right: wings out, and swept back
+  grid(
+    "fly-0",
+    ["......kwk.kwk.", ".......kwkwk..", "kkkkkkkkkkkkk.", "ktbttbttbbbhhk", "kkkkkkkkkkkkk.", ".......kwkwk..", "......kwk.kwk."],
+    FLY,
+  ),
+  grid(
+    "fly-1",
+    ["..............", ".....kwk.kwk..", "kkkkkkwwkwwkk.", "ktbttbttbbbhhk", "kkkkkkwwkwwkk.", ".....kwk.kwk..", ".............."],
+    FLY,
+  ),
+];
+
 export const SEASON_FRAMES: readonly FrameArt[] = [
   DRIP,
   ...FEAST_FRAMES,
+  ...SEASON_BITS,
   ...(["puddle", "ice"] as const).flatMap((kind) =>
     PUDDLE_SIZES.flatMap((_, size) => Array.from({ length: PUDDLE_SHAPES }, (_, seed) => puddle(kind, size, seed))),
   ),

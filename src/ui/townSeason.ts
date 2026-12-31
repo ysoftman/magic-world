@@ -1,13 +1,14 @@
 import type Phaser from "phaser";
+import { FIELD_PROPS } from "../fieldPropSpots";
 import { dice } from "../fxPad";
-import { EDITABLE_POS, FARM_POS, FISH_POS, FISH_SIGN_POS, T_GRASS, T_PATH, T_WATER_A, T_WATER_B, TILE } from "../levels";
+import { EDITABLE_POS, FARM_POS, FISH_POS, FISH_SIGN_POS, T_GRASS, T_PATH, T_TREE, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { weatherOn } from "../weather";
 import { PROP_FEET } from "./standing";
 import { type Air, between, centre, Motes, Now, pictureOf, type TownLayers } from "./townAir";
 import type { Building } from "./townBuildings";
 import type { FolkOptions } from "./townFolk";
 import { texelsOfKey } from "./townParts";
-import { PENNANTS, PUDDLE_SHAPES, PUDDLE_SIZES, WIRE_W } from "./townSeasonArt";
+import { LEAVES, PENNANTS, PUDDLE_SHAPES, PUDDLE_SIZES, WIRE_W } from "./townSeasonArt";
 import type { Rect } from "./Villagers";
 
 // What the calendar does to the town: after the rain, on a festival's day and
@@ -84,7 +85,6 @@ export class TownPuddles {
   private lit = 0;
   private spot: Spot = { x: 0, y: 0 };
   private readonly trod = new Map<string, { x: number; y: number; next: number }>();
-  private readonly eaves = new Map<string, Spot[]>();
   private readonly falls: Now[];
 
   constructor(scene: Phaser.Scene, layers: TownLayers, o: PuddleOptions, labels: readonly Rect[]) {
@@ -201,12 +201,7 @@ export class TownPuddles {
       if (!this.falls[i].due(air.dt, air.wet ? 1 : 0.4)) continue;
       const { x, y } = building.at();
       if (!air.sees(x, y, 80)) continue;
-      const key = building.key();
-      let ends = this.eaves.get(key);
-      if (!ends) {
-        ends = eavesOf(this.scene, key);
-        this.eaves.set(key, ends);
-      }
+      const ends = eavesAt(this.scene, building.key());
       if (!ends.length) continue;
       const end = pick(ends);
       const [from, floor] = [y + end.y, y + FOOT];
@@ -248,6 +243,16 @@ const GLINT_MS = 450;
 // a building's drawing is this many px square, on its middle, and stands on its bottom edge
 const BOX = 128;
 const FOOT = BOX / 2 - 2;
+
+const eaveMemo = new Map<string, Spot[]>();
+function eavesAt(scene: Phaser.Scene, key: string): Spot[] {
+  let ends = eaveMemo.get(key);
+  if (!ends) {
+    ends = eavesOf(scene, key);
+    eaveMemo.set(key, ends);
+  }
+  return ends;
+}
 
 /** Where water runs off a building's roof, from its middle: the two ends of its widest, read off its outline. */
 function eavesOf(scene: Phaser.Scene, key: string): Spot[] {
@@ -300,7 +305,6 @@ export class TownFeast {
   private stakes: Array<{ image: Phaser.GameObjects.Image; x: number; y: number; tone: number }> = [];
   private readonly confetti: Motes;
   private readonly toss = new Now([90, 260]);
-  private readonly eaves = new Map<string, Spot[]>();
   private shop: Spot | null = null;
   private kind: Air["festival"] = null;
   private lookedAt = -9000;
@@ -347,7 +351,7 @@ export class TownFeast {
     for (const [i, name] of HUNG.entries()) {
       const string = this.strings[i];
       const building = this.kind && this.o.buildings.find((b) => nameOf(b) === name);
-      const ends = building ? this.endsOf(building) : [];
+      const ends = building ? eavesAt(this.scene, building.key()) : [];
       if (!building || ends.length < 2) {
         string.visible = false;
         continue;
@@ -373,16 +377,6 @@ export class TownFeast {
       }
     }
     for (; light < this.lights.length; light++) this.lights[light].halo.visible = this.lights[light].dot.visible = false;
-  }
-
-  private endsOf(building: Building): Spot[] {
-    const key = building.key();
-    let ends = this.eaves.get(key);
-    if (!ends) {
-      ends = eavesOf(this.scene, key);
-      this.eaves.set(key, ends);
-    }
-    return ends;
   }
 
   // the harvest: straw along the field's back rail and a sheaf at each end of it
@@ -495,4 +489,313 @@ function stakesOn(level: Level, labels: readonly Rect[]): Spot[] {
       if (out.every((q) => Math.hypot(q.x - x, q.y - y) >= STAKE_APART)) out.push({ x, y });
     }
   return out;
+}
+
+// drifts under the trees, this many of them, this many to each
+const DRIFTS = 7;
+const AUTUMN_EACH = 18;
+const SPRING_EACH = 11;
+const AUTUMN_TINTS = [0xf0a030, 0xe06820, 0xc84028, 0xf0c848];
+const SPRING_TINTS = [0xffc0d8, 0xffffff, 0xffa0c4];
+// how near a drift the hero's soles stir it
+const STIR = 30;
+// s a stirred leaf lies where it fell, and then takes to creep back
+const LIES = 2.2;
+const BACK = 3.5;
+const FLIES = 2;
+const DAY_HOURS = [6, 19] as const;
+
+interface Leaf {
+  bob: Phaser.GameObjects.Bob;
+  /** where it belongs */
+  hx: number;
+  hy: number;
+  x: number;
+  y: number;
+  /** off the ground, and how it goes */
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  /** s since it came to rest away from home; -1 at home */
+  away: number;
+  from: Spot;
+}
+interface Drift extends Spot {
+  leaves: Leaf[];
+  seen: boolean;
+}
+interface Fly {
+  body: Phaser.GameObjects.Bob;
+  shade: Phaser.GameObjects.Bob;
+  x: number;
+  y: number;
+  to: Spot;
+  rest: number;
+}
+
+/** Ground at the foot of some of the trees, the same ones every time, clear of the tags, of the bushes and stumps in a tree's place, and of where people stand. */
+function treeFeet(level: Level, labels: readonly Rect[]): Spot[] {
+  const found: Array<Spot & { rank: number }> = [];
+  const keep = Object.values(EDITABLE_POS);
+  const props = new Set(FIELD_PROPS.town.map(([, tx, ty]) => `${tx},${ty}`));
+  for (let ty = 0; ty < level.length - 1; ty++)
+    for (let tx = 1; tx < level[ty].length - 1; tx++) {
+      if (props.has(`${tx},${ty}`) || props.has(`${tx},${ty + 1}`)) continue;
+      if (level[ty][tx] !== T_TREE || (level[ty + 1][tx] !== T_GRASS && level[ty + 1][tx] !== T_PATH)) continue;
+      const x = (tx + 0.5) * TILE;
+      // out from under the crown, where the hero's body can get to it
+      const y = (ty + 1) * TILE + 14;
+      if (labels.some((r) => x + 30 > r.x && x - 30 < r.x + r.w && y + 10 > r.y && y - 10 < r.y + r.h)) continue;
+      if (keep.some((p) => Math.hypot(p.x - x, p.y - y) < CLEAR)) continue;
+      found.push({ x, y, rank: dice(ty * 64 + tx, 7) });
+    }
+  const out: Spot[] = [];
+  for (const p of found.sort((a, b) => a.rank - b.rank))
+    if (out.length < DRIFTS && out.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= TILE * 1.5)) out.push(p);
+  return out;
+}
+
+/** The seasons: leaves and petals under the trees, snow sliding off the roofs, dragonflies on the pond. */
+export class TownSeason {
+  private readonly scene: Phaser.Scene;
+  private readonly layers: TownLayers;
+  private readonly o: PuddleOptions;
+  private readonly labels: readonly Rect[];
+  private drifts: Drift[] = [];
+  private readonly spare: Phaser.GameObjects.Bob[] = [];
+  private season: Air["season"] | null = null;
+  private lookedAt = -9000;
+  private readonly gust = new Now([2600, 6000], 0.3);
+  private readonly slide = new Now([2500, 7000], 0.3);
+  private readonly snow: Motes;
+  private readonly powder: Motes;
+  private landings: Array<Spot & { at: number }> = [];
+  private readonly flies: Fly[];
+  private water: Spot[] = [];
+  private flying = false;
+
+  constructor(scene: Phaser.Scene, layers: TownLayers, o: PuddleOptions, labels: readonly Rect[]) {
+    this.scene = scene;
+    this.layers = layers;
+    this.o = o;
+    this.labels = labels;
+    this.snow = new Motes(layers, "low", 24, labels);
+    this.powder = new Motes(layers, "low", 24, labels);
+    this.flies = Array.from({ length: FLIES }, () => ({
+      body: layers.bob("air", "fly-0"),
+      shade: layers.bob("floor", "bird-shade"),
+      x: 0,
+      y: 0,
+      to: { x: 0, y: 0 },
+      rest: 0,
+    }));
+  }
+
+  look(air: Air): void {
+    if (air.season !== this.season || air.time - this.lookedAt > 2000) {
+      this.lookedAt = air.time;
+      if (air.season !== this.season) this.strew(air.season);
+      this.season = air.season;
+      this.water = [];
+      for (const [ty, row] of this.o.level.entries())
+        for (const [tx, tile] of row.entries())
+          if (tile === T_WATER_A || tile === T_WATER_B) this.water.push({ x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE });
+    }
+    for (const drift of this.drifts) {
+      drift.seen = air.sees(drift.x, drift.y, 90);
+      for (const leaf of drift.leaves) {
+        leaf.bob.visible = drift.seen;
+        this.place(leaf);
+      }
+    }
+    const [dawn, dusk] = DAY_HOURS;
+    this.flying =
+      this.season === "summer" &&
+      !air.wet &&
+      !air.still &&
+      air.hour >= dawn &&
+      air.hour < dusk &&
+      this.water.some((w) => air.sees(w.x, w.y, 40));
+    for (const fly of this.flies) {
+      fly.body.visible = fly.shade.visible = this.flying;
+      if (this.flying && !this.water.some((w) => Math.abs(w.x - fly.x) < TILE && Math.abs(w.y - fly.y) < TILE)) {
+        const at = pick(this.water);
+        Object.assign(fly, { x: at.x, y: at.y, to: at });
+      }
+    }
+  }
+
+  // the drifts of the season, or none
+  private strew(season: Air["season"]): void {
+    for (const { leaves } of this.drifts)
+      for (const { bob } of leaves) {
+        bob.visible = false;
+        this.spare.push(bob);
+      }
+    this.drifts = [];
+    if (season !== "autumn" && season !== "spring") return;
+    const autumn = season === "autumn";
+    const each = autumn ? AUTUMN_EACH : SPRING_EACH;
+    this.drifts = treeFeet(this.o.level, this.labels).map((at, d) => ({
+      ...at,
+      seen: false,
+      leaves: Array.from({ length: each }, (_, i): Leaf => {
+        const n = d * 31 + i;
+        const bob = this.spare.pop() ?? this.layers.bob("floor", "fall-0");
+        bob.setFrame(this.layers.frame(autumn ? `fall-${n % LEAVES}` : `petal-${n % 2}`));
+        bob.tint = (autumn ? AUTUMN_TINTS : SPRING_TINTS)[Math.floor(dice(n, 1) * (autumn ? 4 : 3))];
+        // thick in the middle, thinning out
+        const [r, a] = [dice(n, 2) ** 0.8, dice(n, 3) * Math.PI * 2];
+        const x = at.x + Math.cos(a) * r * (autumn ? 26 : 34);
+        const y = at.y + Math.sin(a) * r * (autumn ? 9 : 13);
+        return { bob, hx: x, hy: y, x, y, z: 0, vx: 0, vy: 0, vz: 0, away: -1, from: { x, y } };
+      }),
+    }));
+  }
+
+  private place(leaf: Leaf): void {
+    centre(leaf.bob, leaf.x, leaf.y - leaf.z);
+  }
+
+  step(air: Air): void {
+    if (!air.still) {
+      this.stir(air);
+      this.shed(air);
+      this.hover(air);
+    }
+    this.snow.step(air.dt);
+    this.powder.step(air.dt);
+  }
+
+  // the hero's feet through a drift throw it up; in spring a gust does, too
+  private stir(air: Air): void {
+    if (!this.drifts.length) return;
+    const { x, y } = this.o.folk.hero;
+    // the body stops at the tree's tile, so the reach is from the shins, not the soles
+    const foot = y + SOLES - 12;
+    const walked = Math.abs(x - this.last.x) + Math.abs(y - this.last.y) > 0.3;
+    this.last = { x, y };
+    if (walked)
+      for (const drift of this.drifts)
+        for (const leaf of drift.leaves)
+          if (leaf.z === 0 && Math.hypot(leaf.x - x, (leaf.y - foot) * 1.3) < STIR)
+            this.toss(leaf, (leaf.x - x) * 3 + between(-40, 40), between(-18, 18), between(60, 130));
+    if (this.season === "spring" && this.gust.due(air.dt)) {
+      const seen = this.drifts.filter((d) => d.seen);
+      if (seen.length)
+        for (const leaf of pick(seen).leaves)
+          if (leaf.z === 0) this.toss(leaf, air.wind * between(1.5, 3.5), between(-14, 14), between(35, 90));
+    }
+    for (const drift of this.drifts) if (drift.seen) for (const leaf of drift.leaves) this.fall(leaf, air.dt);
+  }
+  private last: Spot = { x: 0, y: 0 };
+
+  private toss(leaf: Leaf, vx: number, vy: number, vz: number): void {
+    Object.assign(leaf, { vx, vy, vz, z: 0.1, away: -1 });
+  }
+  private fall(leaf: Leaf, dt: number): void {
+    if (leaf.z > 0) {
+      // flutters down, slow
+      leaf.vz = Math.max(-42, leaf.vz - 260 * dt);
+      leaf.vx *= 1 - 1.8 * dt;
+      leaf.x += leaf.vx * dt;
+      leaf.y += leaf.vy * dt;
+      leaf.z += leaf.vz * dt;
+      if (leaf.z <= 0) Object.assign(leaf, { z: 0, away: 0, from: { x: leaf.x, y: leaf.y } });
+    } else if (leaf.away >= 0) {
+      // then creeps home
+      leaf.away += dt;
+      if (leaf.away < LIES) return;
+      const t = Math.min(1, (leaf.away - LIES) / BACK);
+      leaf.x = leaf.from.x + (leaf.hx - leaf.from.x) * t;
+      leaf.y = leaf.from.y + (leaf.hy - leaf.from.y) * t;
+      if (t >= 1) leaf.away = -1;
+    } else return;
+    this.place(leaf);
+  }
+
+  // now and then the snow on a roof lets go
+  private shed(air: Air): void {
+    for (let i = this.landings.length - 1; i >= 0; i--) {
+      const l = this.landings[i];
+      if (air.time < l.at) continue;
+      this.landings.splice(i, 1);
+      // a spray of grains, out and up and down again
+      for (let n = 0; n < 12; n++)
+        this.powder.add({
+          x: l.x + between(-10, 10),
+          y: l.y - 2,
+          vx: between(-46, 46),
+          vy: between(-70, -25),
+          ay: 220,
+          life: between(0.45, 0.8),
+          frames: [n % 3 ? "dot" : "dot-2"],
+          tints: [0xffffff, 0xd8e4f8],
+          fade: [0, 0.6],
+          floor: l.y + 4,
+        });
+    }
+    if (this.season !== "winter" || !this.slide.due(air.dt)) return;
+    const seen = this.o.buildings.filter((b) => {
+      const { x, y } = b.at();
+      return air.sees(x, y, 60);
+    });
+    if (!seen.length) return;
+    const building = pick(seen);
+    const ends = eavesAt(this.scene, building.key());
+    if (!ends.length) return;
+    const end = pick(ends);
+    const { x, y } = building.at();
+    // in from the eave's tip, and off it
+    const out = Math.sign(end.x);
+    const from = { x: x + end.x - out * 8, y: y + end.y - 6 };
+    const floor = y + FOOT;
+    const gravity = 300;
+    const flight = Math.sqrt((2 * (floor - from.y)) / gravity);
+    for (let i = 0; i < 12; i++)
+      this.snow.add({
+        x: from.x + between(-16, 16),
+        y: from.y + between(-8, 3),
+        vx: out * between(6, 20),
+        vy: between(-10, 36),
+        ay: gravity,
+        life: flight + between(0.1, 0.3),
+        frames: [i < 4 ? "clod" : i < 8 ? "dot-2" : "dot"],
+        tints: [0xffffff],
+        fade: [0, 0.15],
+        floor,
+      });
+    this.landings.push({ x: from.x + out * 14 * flight, y: floor, at: air.time + flight * 900 });
+  }
+
+  // a hover, a dart to another spot over the water, a hover
+  private hover(air: Air): void {
+    if (!this.flying) return;
+    for (const [i, fly] of this.flies.entries()) {
+      fly.rest -= air.dt;
+      const [dx, dy] = [fly.to.x - fly.x, fly.to.y - fly.y];
+      const left = Math.hypot(dx, dy);
+      if (left < 2 && fly.rest <= 0) {
+        for (let tries = 0; tries < 5; tries++) {
+          const w = pick(this.water);
+          const to = { x: w.x + between(-24, 24), y: w.y + between(-22, 18) };
+          if (Math.hypot(to.x - fly.x, to.y - fly.y) > 150) continue;
+          fly.to = to;
+          break;
+        }
+        fly.rest = between(1.2, 2.6);
+      } else if (left >= 2) {
+        const go = Math.min(1, (130 * air.dt) / left);
+        fly.x += dx * go;
+        fly.y += dy * go;
+        fly.body.setFlipX(dx < 0);
+      }
+      const bob = Math.sin(air.time / 260 + i * 2) * 2;
+      fly.body.setFrame(this.layers.frame(Math.floor(air.time / 66 + i) % 2 ? "fly-1" : "fly-0"));
+      centre(fly.body, fly.x, fly.y - 18 + bob);
+      centre(fly.shade, fly.x, fly.y + 4);
+      fly.shade.alpha = 0.35;
+    }
+  }
 }
