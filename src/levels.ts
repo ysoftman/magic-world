@@ -589,22 +589,24 @@ export const FOREST_TREASURE_POS: Array<{ id: string; x: number; y: number }> = 
 // The gap in the top wall is the way back to town (sceneCommon's
 // addTownExitSign). The road ends on the seal's plate at (17,10), "where the
 // road gives out" (seals.ts), and keeps a tile of grass from every box and
-// rim. No water is a tile wide: the shoreline art sharpens that into a spike.
+// rim. The inner walls step a tile aside from row to row: straight up a column
+// they read as planted. No water is a tile wide: the shoreline art sharpens
+// that into a spike.
 // biome-ignore format: the map as it lies, a row a line
 const FOREST_ROWS = [
   "TTTTTTTTTTTPPTTTTTTTTTTTTT",
   "TGGGGGGGGGGPPGTTTTGGGGGTTT",
   "TGGGGGGGGGGPPGGGTTGGGGGGTT",
-  "TGGGGGGTTGGPPPPGTTGGGGGGTT",
+  "TGGGGGGTTGGPPPPGGTTGGGGGTT",
   "TGGGGTTTGGGGGGPPPTGGGGGGTT",
   "TWWGGTTGGGGGGGGPPGGGGGGTTT",
-  "TWWWGGGGGGGTTGGGPPGGGGGGTT",
+  "TWWWGGGGGGGGTGGGPPGGGGGGTT",
   "TGWWGGGGGGTTTGGGPPGGGGGTTT",
-  "TGGGGGGGGGTTTGGGPPGGGGGGTT",
+  "TGGGGGGGGGTTGGGGPPGGGGGGTT",
   "TGGGGGGGGGGTTGGGPPGGGGGGGT",
-  "TGTTGGGGGGGGGGGGPPGGGGGGGT",
-  "TGTTGGGGGGTTTGGTGGGGGGGGGT",
-  "TGGTGGGGGTTGGGGGGGGGGGGGGT",
+  "TGTGGGGGGGGGGGGGPPGGGGGGGT",
+  "TGTTGGGGGGGTTGGTGGGGGGGGGT",
+  "TGGTTGGGGTTTGGGGGGGGGGGGGT",
   "TGGTGGGGGTGGGGGGGGGGWWGGGT",
   "TGTTGGGGGTTGGGGGTGGWWWWGTT",
   "TGGTGGGGGGTGGGTTGGGWWWWTTT",
