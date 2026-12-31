@@ -1,6 +1,10 @@
 import type Phaser from "phaser";
 import { battleBgKey } from "./art/tilesets";
+import abyssUrl from "./assets/scenery/bg-abyss.webp";
+import dungeonUrl from "./assets/scenery/bg-dungeon.webp";
 import forestUrl from "./assets/scenery/bg-forest.webp";
+import townUrl from "./assets/scenery/bg-town.webp";
+import volcanoUrl from "./assets/scenery/bg-volcano.webp";
 
 // Pictures for the backdrops backdrops.ts draws in code: a 1280x720 WebP each,
 // cut to the battle's ground line and toned by scripts/pack-backdrops.py. One
@@ -29,7 +33,11 @@ type BackdropKey =
   | "battle-bg-volcano";
 
 const PICTURES: Readonly<Partial<Record<BackdropKey, string>>> = {
+  "battle-bg-town": townUrl,
   "battle-bg-forest": forestUrl,
+  "battle-bg-dungeon": dungeonUrl,
+  "battle-bg-abyss": abyssUrl,
+  "battle-bg-volcano": volcanoUrl,
 };
 
 const TITLE: BackdropKey = "title-bg";

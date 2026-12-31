@@ -66,6 +66,10 @@ class Picture:
 
 PICTURES: dict[str, Picture] = {
     "forest": Picture("bg-forest.png", horizon=428, width=1168),
+    "town": Picture("bg-town.png", horizon=430, width=1168),
+    "dungeon": Picture("bg-dungeon.png", horizon=430, width=1168),
+    "volcano": Picture("bg-volcano.png", horizon=430, width=1168),
+    "abyss": Picture("bg-abyss.png", horizon=430, width=1168),
 }
 
 # The screen's lines (src/backdrops.ts): where a battle's ground starts, and
@@ -129,7 +133,10 @@ def near(shape: tuple[int, int], at: Sequence[int], feather: int) -> np.ndarray:
     """1 in the box `at`, falling smoothly to 0 `feather` px outside it."""
     x0, y0, x1, y1 = at
     ys, xs = np.mgrid[0 : shape[0], 0 : shape[1]].astype(np.float32)
-    away = np.hypot(np.maximum(np.maximum(x0 - xs, xs - x1), 0), np.maximum(np.maximum(y0 - ys, ys - y1), 0))
+    away = np.hypot(
+        np.maximum(np.maximum(x0 - xs, xs - x1), 0),
+        np.maximum(np.maximum(y0 - ys, ys - y1), 0),
+    )
     t = np.clip(1 - away / feather, 0, 1)
     return (t * t * (3 - 2 * t))[..., None]
 
@@ -145,12 +152,24 @@ def cut(name: str, raw: np.ndarray, p: Picture) -> np.ndarray:
     marked = (w, h) == (1248, 832) and top + height > MARK[1] and left + width > MARK[0]
     if top < 0 or top + height > h or left < 0 or left + width > w or marked:
         foot = MARK[1] if (w, h) == (1248, 832) else h
-        most = int(min(p.horizon / ground, (foot - p.horizon) / (H - ground), w / W) * W) // 16 * 16
+        most = (
+            int(min(p.horizon / ground, (foot - p.horizon) / (H - ground), w / W) * W)
+            // 16
+            * 16
+        )
         what = "takes in the mark" if marked else f"is not all inside {w}x{h}"
-        sys.exit(f"{name}: {width}x{height} at ({left}, {top}) {what}; width {most} is the most with the horizon at {p.horizon}")
+        sys.exit(
+            f"{name}: {width}x{height} at ({left}, {top}) {what}; width {most} is the most with the horizon at {p.horizon}"
+        )
     print(f"  cut {width}x{height} at ({left}, {top}) of {w}x{h}, x{W / width:.3f}")
     how = cv2.INTER_AREA if width > W else cv2.INTER_CUBIC
-    return np.clip(cv2.resize(raw[top : top + height, left : left + width], (W, H), interpolation=how), 0, 255)
+    return np.clip(
+        cv2.resize(
+            raw[top : top + height, left : left + width], (W, H), interpolation=how
+        ),
+        0,
+        255,
+    )
 
 
 def toned(name: str, a: np.ndarray, p: Picture) -> np.ndarray:
@@ -165,7 +184,9 @@ def toned(name: str, a: np.ndarray, p: Picture) -> np.ndarray:
         top = GROUND + 12
         ground = a[top:]
         even = cv2.GaussianBlur(ground, (0, 0), 40, borderType=cv2.BORDER_REFLECT)
-        by = np.clip((np.arange(H - top, dtype=np.float32) + top - FEET) / (MENU[0] - FEET), 0, 1)[:, None, None]
+        by = np.clip(
+            (np.arange(H - top, dtype=np.float32) + top - FEET) / (MENU[0] - FEET), 0, 1
+        )[:, None, None]
         a[top:] = (ground + (even - ground) * p.calm * by) * (1 + (p.floor - 1) * by)
     for *at, keep in p.dims:
         a = a * (1 + (keep - 1) * near((H, W), at, FEATHER))
@@ -184,7 +205,9 @@ def written(a: np.ndarray, path: Path) -> np.ndarray:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data.tobytes())
     back = cv2.imdecode(data, cv2.IMREAD_COLOR)
-    print(f"  {path} {len(data) / 1024:.0f}KB, quality {quality}, PSNR {cv2.PSNR(bgr, back):.1f}")
+    print(
+        f"  {path} {len(data) / 1024:.0f}KB, quality {quality}, PSNR {cv2.PSNR(bgr, back):.1f}"
+    )
     return back[..., ::-1].astype(np.float32)
 
 
@@ -210,31 +233,43 @@ def measured(a: np.ndarray, p: Picture) -> bool:
     for key, value in got.items():
         over = value >= LIMITS[key]
         fine = fine and not over
-        print(f"  {'!' if over else ' '} {key:10s}{value:8.3f} under {LIMITS[key]:g}{'   try ' + fix[key] if over else ''}")
+        print(
+            f"  {'!' if over else ' '} {key:10s}{value:8.3f} under {LIMITS[key]:g}{'   try ' + fix[key] if over else ''}"
+        )
     for what, at in (("note", NOTE), ("hero", HERO), ("foe", FOE)):
         there = box(light, at)
         glare = float(np.percentile(there, 99.5) - np.median(there))
         over = glare >= LIMITS["glare"]
         fine = fine and not over
-        print(f"  {'!' if over else ' '} {what:10s}{glare:8.1f} brightest over its median {np.median(there):.0f}, under {LIMITS['glare']:g}{'   try a dim there' if over else ''}")
+        print(
+            f"  {'!' if over else ' '} {what:10s}{glare:8.1f} brightest over its median {np.median(there):.0f}, under {LIMITS['glare']:g}{'   try a dim there' if over else ''}"
+        )
     return fine
 
 
 def linear(rgb: np.ndarray) -> np.ndarray:
     c = rgb / 255
-    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) @ np.array([0.2126, 0.7152, 0.0722])
+    return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4) @ np.array(
+        [0.2126, 0.7152, 0.0722]
+    )
 
 
 def read_through(a: np.ndarray) -> bool:
     """Prints the title's bare text against the picture under it; whether all of it reads."""
     fine = True
     for what, (at, colour, need) in TITLE_TEXT.items():
-        ink = float(linear(np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32)))
+        ink = float(
+            linear(
+                np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32)
+            )
+        )
         under = float(np.percentile(linear(box(a, at)), 95))
         ratio = (max(ink, under) + 0.05) / (min(ink, under) + 0.05)
         low = ratio < need or under > ink
         fine = fine and not low
-        print(f"  {'!' if low else ' '} {what:10s}{ratio:8.2f}:1, {need:g} needed{'   try a dim there' if low else ''}")
+        print(
+            f"  {'!' if low else ' '} {what:10s}{ratio:8.2f}:1, {need:g} needed{'   try a dim there' if low else ''}"
+        )
     return fine
 
 
@@ -265,7 +300,9 @@ def pack(name: str, p: Picture, source: Path, out: Path, debug: Path | None) -> 
 
 
 def main() -> None:
-    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    args = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     args.add_argument("names", nargs="*")
     args.add_argument("--from", dest="source", type=Path)
     args.add_argument("--out", type=Path, default=OUT)
@@ -278,11 +315,16 @@ def main() -> None:
         name = a.names[0]
         p = PICTURES.get(name)
         given = dict(pair.split("=", 1) for pair in a.values.split(",") if pair)
-        kinds = {f.name: int if f.name in ("horizon", "width", "left") else float for f in dataclasses.fields(Picture)}
+        kinds = {
+            f.name: int if f.name in ("horizon", "width", "left") else float
+            for f in dataclasses.fields(Picture)
+        }
         values = {k: kinds[k](v) for k, v in given.items()}
         if not p:
             if not a.source or "horizon" not in values:
-                sys.exit(f"{name} is not in PICTURES: give it --from and --set horizon=ROW")
+                sys.exit(
+                    f"{name} is not in PICTURES: give it --from and --set horizon=ROW"
+                )
             p = Picture(file=a.source.name, horizon=values["horizon"])
         p = dataclasses.replace(p, **values)
         fine = pack(name, p, a.source or SRC / p.file, a.out, a.debug)
@@ -292,7 +334,9 @@ def main() -> None:
         if unknown:
             sys.exit(f"not in PICTURES: {', '.join(unknown)}")
         # every one packed, whatever the ones before it came to
-        results = [pack(n, PICTURES[n], SRC / PICTURES[n].file, a.out, a.debug) for n in names]
+        results = [
+            pack(n, PICTURES[n], SRC / PICTURES[n].file, a.out, a.debug) for n in names
+        ]
         fine = all(results)
     if not fine:
         sys.exit(1)
