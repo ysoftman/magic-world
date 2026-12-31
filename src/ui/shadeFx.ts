@@ -8,6 +8,7 @@ import { seasonLook } from "../season";
 import { fieldStance } from "../sheetMonsters";
 import { type Region, weatherToday } from "../weather";
 import { LaidImage } from "./laidImage";
+import { castBy, type Lamp } from "./lamplight";
 import { type Cast, castAt, regionOf, sunThrough } from "./sun";
 import { type Mirrored, WaterFx } from "./waterFx";
 
@@ -254,6 +255,8 @@ const HERO_FEET = 30;
 // them (a sixth more of the outline within 40 of the ground beside it).
 const MONSTER_PATCH = 0.2;
 const MONSTER_CAST = 0.75;
+// a light itself, it throws no shadow; the patch on the ground still says how high it hangs
+const ALIGHT = "wisp";
 // how far to either side of a walker its shadow may still be in view, px: a boss's at dusk
 const REACH = 130;
 const MONSTERS: ReadonlySet<string> = new Set(Object.values(ENEMIES).map((e) => e.texture));
@@ -304,6 +307,7 @@ class GroundShade {
   private casters: Caster[] = [];
   private readonly molten = new Set<number>();
   private readonly water: WaterFx;
+  private readonly lamps: () => readonly Lamp[];
   private things = "";
   private sun: Cast = castAt(12);
   private through: number;
@@ -314,8 +318,9 @@ class GroundShade {
   private readonly walkers = new Map<Phaser.GameObjects.Sprite, Walker>();
   private fresh: Phaser.GameObjects.GameObject[] = [];
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, lamps: () => readonly Lamp[]) {
     this.scene = scene;
+    this.lamps = lamps;
     this.region = regionOf(scene.sys.settings.key);
     this.ink = seasonLook(this.region) === "winter" ? SNOW_INK : INK[this.region];
     this.floor = DIM_FLOOR[this.region] ?? 1;
@@ -471,7 +476,8 @@ class GroundShade {
   private walk(): void {
     for (const o of this.fresh) this.welcome(o);
     this.fresh.length = 0;
-    const { lean, rise, alpha } = this.sun;
+    const { sun } = this;
+    const lamps = this.lamps();
     const view = this.scene.cameras.main.worldView;
     for (const { bare, image } of this.chunks)
       image.setVisible(
@@ -485,15 +491,22 @@ class GroundShade {
         ?.setVisible(seen)
         .setPosition(sprite.x, ground - 4)
         .setAlpha(MONSTER_PATCH * this.floor * sprite.alpha);
+      if (!seen || w.cast === 0 || (sun.alpha <= 0 && lamps.length === 0)) {
+        w.shadow.setVisible(false);
+        continue;
+      }
       // in a tree's shade it casts none of its own
-      const own = seen && alpha > 0 ? alpha * w.cast * sprite.alpha * Math.max(0, 1 - this.shadeAt(sprite.x, ground - 2) / alpha) : 0;
-      w.shadow.setVisible(own > 0.02);
-      if (own <= 0.02) continue;
+      const own = sun.alpha > 0 ? Math.max(0, sun.alpha - this.shadeAt(sprite.x, ground - 2)) : 0;
+      const { lean, rise, alpha } = lamps.length
+        ? castBy(lamps, sprite.x, ground, { lean: sun.lean, rise: sun.rise, alpha: own }, this.floor)
+        : { lean: sun.lean, rise: sun.rise, alpha: own };
       const { shadow } = w;
+      shadow.setVisible(alpha > 0.02);
+      if (alpha <= 0.02) continue;
       if (shadow.frame !== sprite.frame) shadow.setTexture(sprite.texture.key, sprite.frame.name);
       shadow.setDisplayOrigin(sprite.displayOriginX, sprite.displayOriginY);
       shadow.flipX = sprite.flipX;
-      shadow.setPosition(sprite.x, sprite.y).setAlpha(own);
+      shadow.setPosition(sprite.x, sprite.y).setAlpha(alpha * w.cast * sprite.alpha);
       shadow.lay.setTransform(1, 0, -lean, rise, lean * ground, ground * (1 - rise));
     }
   }
@@ -519,7 +532,7 @@ class GroundShade {
       shadow,
       patch,
       feet: stance?.feet ?? (HERO.test(key) ? HERO_FEET : NPC_FEET),
-      cast: monster ? MONSTER_CAST : 1,
+      cast: monster === ALIGHT ? 0 : monster ? MONSTER_CAST : 1,
     });
     o.once(Phaser.GameObjects.Events.DESTROY, () => {
       this.walkers.delete(o);
@@ -534,6 +547,6 @@ class GroundShade {
  * create(): the one call for all of them (NightOverlay's, which every
  * walkable map has one of). They go with the scene.
  */
-export function addGroundShade(scene: Phaser.Scene): void {
-  scene.events.once(Phaser.Scenes.Events.CREATE, () => new GroundShade(scene));
+export function addGroundShade(scene: Phaser.Scene, lamps: () => readonly Lamp[]): void {
+  scene.events.once(Phaser.Scenes.Events.CREATE, () => new GroundShade(scene, lamps));
 }

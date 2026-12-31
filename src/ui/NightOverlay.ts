@@ -2,7 +2,11 @@ import Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState, nightFactor } from "../gameState";
 import { TILE } from "../levels";
+import { ART_PX, readableCanvas } from "../pixelart";
 import { seasonLook } from "../season";
+import { addForeground } from "./foreFx";
+import { soft } from "./fxKit";
+import { type Lamp, waver } from "./lamplight";
 import { addGroundShade } from "./shadeFx";
 import { addSkyShade } from "./skyShade";
 
@@ -193,11 +197,11 @@ function lampLevel(h: number, dark: number): number {
 // orange-brown (L* 4 by day, 16 under the glow; 5 now), and a face at the
 // hearth lost contrast it had in the plain dark (skin to eye 12.0:1 by day,
 // 6.1 at night, 5.5 in the glow; 8.5 now, with the halo below). The lightmap
-// is shown with the first lamp, so a scene without any keeps the single
-// rectangle.
+// is shown while a lamp or the night is up; a map without lamps keeps the
+// single rectangle by day.
 //
 // Its texture is one for the game (LIGHTMAP_KEY, 3.7MB, made by the first
-// scene with a lamp): each scene with lamps used to make its own
+// field scene): each scene with lamps used to make its own
 // RenderTexture, whose framebuffer Phaser checks as it makes it
 // (checkFramebufferStatus), a wait on whatever the GPU had in flight: 0.4-13ms
 // of every create of the town, the volcano and the cave. Each scene records
@@ -217,6 +221,25 @@ const HALO_RADIUS = 0.5;
 // The swell of a pulsing light: slow and shallow, a glow breathing rather
 // than anything that reads as a flicker or a flash.
 const PULSE_SWING = 0.12;
+// On top of it a flame's own waver (ui/lamplight.ts): a lantern or a window
+// barely, a torch or a hearth, whose swell is a quick one, a little more. Too
+// little to read as a flash; none with FLASHES off or less motion asked for.
+const WAVER = 0.05;
+const FLAME_WAVER = 0.1;
+const FLAME_PULSE_MS = 1000;
+
+// Two things of the lightmap's own, on every map (LightmapImage): the ground
+// round the hero comes back a little, as by a lantern at the belt, so who the
+// player is stays the clearest thing there after dark; and the dark closes in
+// from the edges of the screen. Both come up with the night, so a day outside
+// has neither, and its overlay is the one rectangle where no lamp is. The
+// hero's is a warm light and a faint one: the night's cast alone took the
+// drawn sheets' paler skin to mauve (hue 344), and under this it is 10..15,
+// while the monsters beyond it are as dark as they were.
+const HERO_GLOW = { radius: 176, color: 0xffd2a0, strength: 0.2 };
+const EDGE_DARK = 0.3;
+// where the floor is near black by day, no more than this: what walks in from the edge must still show
+const EDGE_DARK_INSIDE = 0.2;
 
 /** A soft glow in world space that comes up as the scene gets dark. */
 export interface NightLight {
@@ -267,6 +290,8 @@ export function lightsOverTiles(
 
 // the lightmap's texture, the game's (see above)
 const LIGHTMAP_KEY = "night-lightmap";
+// frames an unchanged one is shown before it's drawn again
+const LIGHTMAP_KEEP = 30;
 // the overlay whose fill and lamps the texture holds now
 let lightmapOwner: NightOverlay | null = null;
 
@@ -285,19 +310,23 @@ type RenderWebGL = (
 const imageRender = (Phaser.GameObjects.Image.prototype as unknown as { renderWebGL: RenderWebGL }).renderWebGL;
 
 // The lightmap as a scene shows it: an Image of the shared texture that
-// replays the texture's recording each time it is drawn, then draws it, as a
+// replays the texture's recording as it is drawn, if it's stale, then draws it, as a
 // RenderTexture in render mode "all" does (Phaser 4.2.1's
 // RenderTextureWebGLRenderer). Drawn there, inside the frame's render, the
 // recording's callback reads the main camera after it has scrolled for the
 // frame (followCamera). A render step, called without `this`: `src` is the image.
 class LightmapImage extends Phaser.GameObjects.Image {
+  /** whether what the texture holds has changed since it was drawn */
+  stale: () => boolean = () => true;
+
   renderWebGL(
     renderer: Phaser.Renderer.WebGL.WebGLRenderer,
     src: Phaser.GameObjects.GameObject,
     drawingContext: Phaser.Renderer.WebGL.DrawingContext,
     parentMatrix?: Phaser.GameObjects.Components.TransformMatrix,
   ): void {
-    ((src as LightmapImage).texture as Phaser.Textures.DynamicTexture).render();
+    const map = src as LightmapImage;
+    if (map.stale()) (map.texture as Phaser.Textures.DynamicTexture).render();
     imageRender(renderer, src, drawingContext, parentMatrix);
   }
 }
@@ -307,20 +336,49 @@ const fills = new WeakMap<Phaser.Scene, number>();
 /** What the dark multiplies `scene`'s map by now, away from any lamp: white by day. */
 export const nightOver = (scene: Phaser.Scene): number => fills.get(scene) ?? WHITE;
 
+const EDGE_KEY = "night-edge";
+// A quarter of the screen's dark rim, its corner at the texture's top left: the
+// steps between its shades dithered, so no ring of one shows on open grass.
+function edgeTexture(scene: Phaser.Scene): string {
+  if (scene.textures.exists(EDGE_KEY)) return EDGE_KEY;
+  const [w, h] = [GAME_WIDTH / 2 / ART_PX, GAME_HEIGHT / 2 / ART_PX];
+  const dark = (x: number, y: number): number => {
+    const r = Math.hypot((w - x) / w, (h - y) / h);
+    const t = Math.min(1, Math.max(0, (r - 0.62) / 0.72));
+    return t * t * (3 - 2 * t);
+  };
+  scene.textures.addCanvas(EDGE_KEY, dithered(w, h, dark, 0));
+  return EDGE_KEY;
+}
+
 export class NightOverlay {
-  // the overlay on its own, or the lightmap's fill once there's a lamp
+  // the overlay on its own, whenever nothing in the lightmap is lit
   private rect: Phaser.GameObjects.Rectangle;
+  // the same as the lightmap's fill, off the display list
+  private fill: Phaser.GameObjects.Rectangle | null = null;
   private lightmap?: LightmapImage;
   // the lightmap's glows, off the display list
   private lamps: Phaser.GameObjects.Image[] = [];
   private ambient: number;
   private range: number;
   private scene: Phaser.Scene;
-  private lights: Array<{ img: Phaser.GameObjects.Image; strength: number; pulseMs?: number; lamp?: boolean; phase: number }> = [];
+  private lights: Array<{
+    img: Phaser.GameObjects.Image;
+    strength: number;
+    pulseMs?: number;
+    lamp?: boolean;
+    phase: number;
+    casts: number;
+  }> = [];
+  private hero: Phaser.GameObjects.Sprite | null = null;
+  private heroGlow: Phaser.GameObjects.Image | null = null;
+  private edges: Phaser.GameObjects.Image[] = [];
+  private readonly edgeDark: number;
 
   constructor(scene: Phaser.Scene, ambient = 0, range = NIGHT_RANGE) {
     this.scene = scene;
     this.ambient = ambient;
+    this.edgeDark = /^(Dungeon|Abyss|Volcano)$/.test(scene.sys.settings.key) ? EDGE_DARK_INSIDE : EDGE_DARK;
     this.range = range + (snowy(scene.sys.settings.key) ? SNOW_EXTRA_GLOOM : 0);
     this.rect = scene.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, nightCast(ambient))
@@ -328,8 +386,10 @@ export class NightOverlay {
       .setScrollFactor(0)
       .setDepth(90);
     // and the light of the day over the same map: what it leaves on the ground
-    addGroundShade(scene);
+    addGroundShade(scene, () => this.lampsNow());
     addSkyShade(scene);
+    addForeground(scene);
+    scene.events.once(Phaser.Scenes.Events.CREATE, () => this.closeIn());
     // the shared texture must not keep this scene's objects (and the scene) once it's gone
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.releaseLightmap());
   }
@@ -341,21 +401,72 @@ export class NightOverlay {
     const h = clockHour();
     const gloom = this.ambient + darkness(h) * this.range;
     const color = overlayAt(this.scene.sys.settings.key, h, gloom, this.ambient);
-    // under a white factor a lamp has nothing to give back either
-    this.rect.setFillStyle(color);
-    fills.set(this.scene, color);
-    (this.lightmap ?? this.rect).setVisible(color !== WHITE);
     // Lights follow this overlay's own darkness, not the clock alone, and not
     // the sky: outdoors that's the night's ramp, while the always-dim cave
     // and crater keep a standing glow that grows after dark. Lamps come on a
     // little ahead of it.
     const dark = gloom / (this.ambient + this.range);
     const now = this.scene.time.now;
+    const still = this.lights.length === 0 || soft();
     for (const l of this.lights) {
-      const swell = l.pulseMs ? 1 + PULSE_SWING * Math.sin((now / l.pulseMs) * Math.PI * 2 + l.phase) : 1;
+      let swell = l.pulseMs ? 1 + PULSE_SWING * Math.sin((now / l.pulseMs) * Math.PI * 2 + l.phase) : 1;
+      const flame = l.pulseMs !== undefined && l.pulseMs < FLAME_PULSE_MS;
+      if (!still && (flame || l.lamp)) swell += (flame ? FLAME_WAVER : WAVER) * waver(now, l.phase);
       l.img.setAlpha(l.strength * (l.lamp ? lampLevel(h, dark) : dark) * swell);
     }
+    // With the lamps under a sky, all day under none. Ahead of the dark, like
+    // them: the last of the dusk's purple alone took a face to hue 2..7.
+    const close = SKY_BY_SCENE[this.scene.sys.settings.key] ? lampLevel(h, darkness(h)) : dark;
+    this.heroGlow?.setAlpha(HERO_GLOW.strength * close);
+    for (const edge of this.edges) edge.setAlpha(this.edgeDark * close);
+    this.rect.setFillStyle(color);
+    this.fill?.setFillStyle(color);
+    fills.set(this.scene, color);
+    // under a white factor a lamp has nothing to give back either; a forest by
+    // day has no lamp to draw the lightmap for
+    const mapped = !!this.lightmap && (close > 0 || this.lamps.length > (this.heroGlow ? 1 : 0));
+    this.rect.setVisible(color !== WHITE && !mapped);
+    this.lightmap?.setVisible(color !== WHITE && mapped);
     return nightFactor();
+  }
+
+  // the hero's own light and the dark at the screen's edges, once the scene has its hero
+  private closeIn(): void {
+    const { scene } = this;
+    const hero = scene.children.list.find((o) => o instanceof Phaser.GameObjects.Sprite && o.body && /^hero/.test(o.texture.key));
+    this.hero = (hero as Phaser.GameObjects.Sprite | undefined) ?? null;
+    const own = (x: number, y: number, key: string): Phaser.GameObjects.Image => new Phaser.GameObjects.Image(scene, x, y, key).setAlpha(0);
+    if (this.hero) {
+      this.heroGlow = own(0, 0, glowTexture(scene, HERO_GLOW.radius)).setTint(HERO_GLOW.color).setBlendMode(Phaser.BlendModes.ADD);
+      this.lamps.push(this.heroGlow);
+    }
+    for (const [x, y] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ])
+      this.edges.push(
+        own(x * GAME_WIDTH, y * GAME_HEIGHT, edgeTexture(scene))
+          .setOrigin(0)
+          .setScale(x ? -ART_PX : ART_PX, y ? -ART_PX : ART_PX)
+          .setScrollFactor(0),
+      );
+    this.recordLightmap();
+  }
+
+  // the lamps as they burn now, for the shadows they throw (ui/shadeFx.ts); one
+  // put out by its tint (ui/spotFx.ts SpotLamp) throws none
+  private readonly lit: Lamp[] = [];
+  private lampsNow(): readonly Lamp[] {
+    this.lit.length = 0;
+    for (const { img, casts } of this.lights) {
+      if (!casts || !img.visible) continue;
+      const tint = img.tintTopLeft;
+      const level = Math.min(1, img.alpha * 1.7) * (Math.max((tint >> 16) & 0xff, (tint >> 8) & 0xff, tint & 0xff) / 255);
+      if (level > 0.05) this.lit.push({ x: img.x, y: img.y, radius: casts, level });
+    }
+    return this.lit;
   }
 
   /**
@@ -371,14 +482,14 @@ export class NightOverlay {
       // out of step with each other, so a whole field never breathes as one;
       // a lamp and its halo in step
       const phase = Math.random() * Math.PI * 2;
-      const glow = (img: Phaser.GameObjects.Image): Phaser.GameObjects.Image => {
+      const glow = (img: Phaser.GameObjects.Image, casts = 0): Phaser.GameObjects.Image => {
         img.setTint(l.color).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
-        this.lights.push({ img, strength: l.strength, pulseMs: l.pulseMs, lamp: l.lamp, phase });
+        this.lights.push({ img, strength: l.strength, pulseMs: l.pulseMs, lamp: l.lamp, phase, casts });
         images.push(img);
         return img;
       };
       const halo = l.air ? l.radius : l.radius * HALO_RADIUS;
-      glow(this.scene.add.image(l.x, l.y, glowTexture(this.scene, halo)).setDepth(LIGHT_DEPTH));
+      glow(this.scene.add.image(l.x, l.y, glowTexture(this.scene, halo)).setDepth(LIGHT_DEPTH), l.radius);
       // the lamp's light itself, off the display list, drawn into the lightmap
       if (!l.air) this.lamps.push(glow(new Phaser.GameObjects.Image(this.scene, l.x, l.y, glowTexture(this.scene, l.radius))));
     }
@@ -401,16 +512,42 @@ export class NightOverlay {
         .setDepth(90)
         .setBlendMode(Phaser.BlendModes.MULTIPLY)
         .setVisible(this.rect.visible);
-      // the overlay's rectangle becomes the lightmap's fill
-      this.rect.removeFromDisplayList();
-      this.rect.setBlendMode(Phaser.BlendModes.NORMAL).setVisible(true);
+      this.rect.setVisible(false);
+      this.fill = new Phaser.GameObjects.Rectangle(
+        this.scene,
+        GAME_WIDTH / 2,
+        GAME_HEIGHT / 2,
+        GAME_WIDTH,
+        GAME_HEIGHT,
+        this.rect.fillColor,
+      ).setScrollFactor(0);
     }
     lightmapOwner = this;
+    this.lightmap.stale = () => this.lightmapStale();
+    this.drawn = "";
     texture.commandBuffer.length = 0;
     texture
       .preserve(true)
       .callback(() => this.followCamera())
-      .draw([this.rect, ...this.lamps]);
+      .draw([...(this.fill ? [this.fill] : []), ...this.edges, ...this.lamps]);
+  }
+
+  // Whether the lightmap must be drawn again. Lamps breathe every frame; on a
+  // map with none it's the hero's light on a dark that takes minutes to change,
+  // so a hero standing, or walking with the camera, leaves it as it was. Drawn
+  // twice a second all the same: a lost GPU context empties it, and an empty
+  // one is a black screen.
+  private drawn = "";
+  private kept = 0;
+  private lightmapStale(): boolean {
+    if (this.lights.length > 0) return true;
+    const main = this.scene.cameras.main;
+    const at = this.hero ? `${Math.round(this.hero.x - main.scrollX)},${Math.round(this.hero.y - main.scrollY)}` : "";
+    const now = `${this.fill?.fillColor} ${at} ${this.heroGlow?.alpha} ${this.edges[0]?.alpha}`;
+    if (now === this.drawn && ++this.kept < LIGHTMAP_KEEP) return false;
+    this.drawn = now;
+    this.kept = 0;
+    return true;
   }
 
   // Run by the lightmap as it's drawn, inside the frame's render: the camera
@@ -423,6 +560,7 @@ export class NightOverlay {
     const main = this.scene.cameras.main;
     own.roundPixels = main.roundPixels;
     own.setScroll(main.scrollX, main.scrollY).preRender();
+    if (this.hero?.active) this.heroGlow?.setPosition(Math.round(this.hero.x), Math.round(this.hero.y));
   }
 
   // The shared texture's recording drops this scene's fill, lamps and camera
@@ -440,35 +578,53 @@ export class NightOverlay {
     // the image only: the texture is the game's
     this.lightmap?.destroy();
     for (const l of this.lights) l.img.destroy();
+    for (const o of [this.fill, this.heroGlow, ...this.edges]) o?.destroy();
+    this.fill = null;
+    this.heroGlow = null;
     this.lights = [];
     this.lamps = [];
+    this.edges = [];
   }
 }
 
+// the order the cells of a 4x4 square step up in, for shades between two steps
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const SHADE_STEPS = 16;
+
+// `w` x `h` cells of one colour (0..255 grey) at `alpha(x, y)`, in sixteenths,
+// what lies between two of them as a weave of both: soft without a smooth
+// gradient's hundred shades, and with no edge to a step.
+function dithered(w: number, h: number, alpha: (x: number, y: number) => number, grey: number): HTMLCanvasElement {
+  const canvas = readableCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  const pixels = new ImageData(w, h);
+  const words = new Uint32Array(pixels.data.buffer);
+  const colour = grey | (grey << 8) | (grey << 16);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const step = Math.min(SHADE_STEPS, Math.floor(alpha(x + 0.5, y + 0.5) * SHADE_STEPS + (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16));
+      if (step > 0) words[y * w + x] = (Math.round((step * 255) / SHADE_STEPS) << 24) | colour;
+    }
+  ctx?.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
 // A white radial glow `radius` px in radius to the nearest art pixel, baked
-// once per size: falloff in sixteenths, one half-PIXEL (2px) square at a time, so
-// it stays stepped pixel art rather than a smooth gradient, but rounder than
-// the 4px world it lights. Steep and rounded down at the rim, so the outermost
-// step is faint enough not to read as the edge of a disc. Tinted per light.
-const GLOW_STEPS = 16;
-const GLOW_PX = PIXEL / 2;
+// once per size, 2px a cell. Steep at the rim, so it has no edge to read as a
+// disc's. Tinted per light.
 function glowTexture(scene: Phaser.Scene, radius: number): string {
   const cells = Math.max(1, Math.round(radius / PIXEL));
   const key = `night-glow-${cells}`;
   if (scene.textures.exists(key)) return key;
-  const g = scene.add.graphics();
-  const n = (cells * PIXEL) / GLOW_PX;
-  for (let y = 0; y < n * 2; y++) {
-    for (let x = 0; x < n * 2; x++) {
-      const d = Math.hypot(x + 0.5 - n, y + 0.5 - n) / n;
-      if (d >= 1) continue;
-      const a = Math.round((1 - d) ** 2.2 * GLOW_STEPS) / GLOW_STEPS;
-      if (a <= 0) continue;
-      g.fillStyle(0xffffff, a);
-      g.fillRect(x * GLOW_PX, y * GLOW_PX, GLOW_PX, GLOW_PX);
-    }
+  const n = (cells * PIXEL) / ART_PX;
+  const small = dithered(n * 2, n * 2, (x, y) => Math.max(0, 1 - Math.hypot(x - n, y - n) / n) ** 2.2, 0xff);
+  // at its size on the map, as its callers place and size it
+  const canvas = readableCanvas(n * 2 * ART_PX, n * 2 * ART_PX);
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
   }
-  g.generateTexture(key, cells * 2 * PIXEL, cells * 2 * PIXEL);
-  g.destroy();
+  scene.textures.addCanvas(key, canvas);
   return key;
 }
