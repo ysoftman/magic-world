@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { readableCanvas, texelsOf } from "../pixelart";
 import { landmarkMarks, type MarkOffset } from "../sceneryLandmarks";
+import { glassAbout, REACH } from "./townGlass";
 
 // The parts of the town's buildings that move, cut out of their own drawings
 // (sceneryLandmarks.ts) and drawn again a frame at a time, so a banner that
@@ -214,14 +215,6 @@ export function partsOf(scene: Phaser.Scene, key: string): readonly Part[] {
   return parts;
 }
 
-// Lit glass by its colour: gold to white, never the red of a roof or the
-// white of snow. Found from the lamp's mark out, stepping over the bars of a
-// window (GAP) but not the frame round it.
-const isLit = (px: Texels, x: number, y: number): boolean => {
-  const i = (y * BOX + x) * 4;
-  return px[i + 3] > 200 && px[i] >= 186 && px[i + 1] >= 118 && px[i] - px[i + 2] >= 46;
-};
-const [REACH, GAP] = [20, 4];
 // Unlit glass, dark to light: a window's is the evening blue of the houses'
 // slate, a lantern's grey
 const GLASS = { window: [0x1b2236, 0x263250, 0x34456b, 0x4c648f], lantern: [0x23222c, 0x3a3a48, 0x565868, 0x7c8092] } as const;
@@ -247,31 +240,11 @@ function putOut(scene: Phaser.Scene, key: string, at: MarkOffset, kind: "window"
   if (!px) return null;
   const [mx, my] = [BOX / 2 + at.dx, BOX / 2 + at.dy];
   const n = REACH * 2 + 1;
-  const seen = new Uint8Array(n * n);
-  const queue: Array<[number, number]> = [];
-  const take = (x: number, y: number): void => {
-    const [i, j] = [x - mx + REACH, y - my + REACH];
-    if (i < 0 || j < 0 || i >= n || j >= n || x < 0 || y < 0 || x >= BOX || y >= BOX) return;
-    if (seen[j * n + i] || !isLit(px, x, y)) return;
-    seen[j * n + i] = 1;
-    queue.push([x, y]);
-  };
-  for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) take(mx + x, my + y);
-  for (let q = 0; q < queue.length; q++) {
-    const [x, y] = queue[q];
-    for (let d = 1; d <= GAP; d++)
-      for (const [dx, dy] of [
-        [d, 0],
-        [-d, 0],
-        [0, d],
-        [0, -d],
-      ])
-        take(x + dx, y + dy);
-  }
-  if (queue.length < 12) return null;
+  const glass = glassAbout(px, BOX, mx, my);
+  if (glass.length === 0) return null;
   const p = picture(n, n);
-  const top = Math.min(...queue.map(([, y]) => y));
-  for (const [x, y] of queue) {
+  const top = Math.min(...glass.map(([, y]) => y));
+  for (const [x, y] of glass) {
     const s = (y * BOX + x) * 4;
     const luma = px[s] * 0.299 + px[s + 1] * 0.587 + px[s + 2] * 0.114;
     // the drawing's own steps of light, and the sky across it aslant

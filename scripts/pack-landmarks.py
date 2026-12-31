@@ -73,6 +73,9 @@ SETS = [WORKPLACES, HOUSES]
 # how its background is keyed out (pack-sheets.py load).
 #   scale  box px to a sheet px, less for a drawing that is wider or taller than
 #          its box
+#   outline  how far the edge goes back to the darkest px drawn under it
+#          (pack-sheets.py outlined): a line thinner than the other sheets' is
+#          washed out by the resize
 #   erase  what is not of the drawings (a generator's mark): x0, y0, x1, y1
 SHEETS: dict[str, dict] = {
     "town-buildings.png": {
@@ -90,6 +93,17 @@ SHEETS: dict[str, dict] = {
         "scale": 13 / 32,
         "despill": 1,
         "refill": 0.2,
+    },
+    "town-home.png": {
+        "cols": 4,
+        # its fourth house is town-buildings.png's, there for the others' measure
+        "keys": ["house", "house-1", "house-2", "", "sign", "abyss-gate", "farm-field"],
+        "scale": 1 / 2,
+        "despill": 1,
+        "refill": 0.2,
+        "outline": 1,
+        # the generator's star; the background in the nook of the gate's foot
+        "erase": [(1096, 680, 1160, 744), (502, 644, 506, 648)],
     },
 }
 
@@ -157,6 +171,20 @@ DRAWN: dict[str, dict] = {
         "lights": [(571, 762)],
         "roofs": [[(404, 606), (748, 606), (748, 690), (404, 690)]],
     },
+    "house": {
+        "lights": [(84, 215), (228, 215)],
+        "roofs": [[(29, 119), (284, 119), (284, 182), (29, 182)]],
+        "sills": [(56, 112, 240), (200, 256, 240)],
+    },
+    "house-1": {
+        "lights": [(396, 215), (540, 215)],
+        "roofs": [[(341, 119), (596, 119), (596, 182), (341, 182)]],
+        "sills": [(368, 424, 240), (512, 568, 240)],
+    },
+    "house-2": {
+        "lights": [(708, 215), (853, 215)],
+        "roofs": [[(653, 119), (908, 119), (908, 182), (653, 182)]],
+    },
     "house-3": {
         "lights": [(866, 722), (1058, 722), (962, 633)],
         "roofs": [[(808, 590), (1116, 590), (1128, 672), (796, 672)]],
@@ -180,6 +208,7 @@ class Placed:
         mask: np.ndarray,
         grid: np.ndarray,
         scale: float,
+        outline: float = 0,
     ):
         spec = DRAWN.get(key, {})
         self.key, self.spec, self.sheet = key, spec, rgba
@@ -195,7 +224,10 @@ class Placed:
         tw, th = (max(1, round(n * self.scale)) for n in (x1 - x0, y1 - y0))
         self.left = round((left + right - tw) / 2 + spec.get("dx", 0))
         self.top = bottom - th
-        self.picture = set_down(shrunk(cut, tw, th), self.left, bottom, (w, h))
+        small = shrunk(cut, tw, th)
+        if outline := spec.get("outline", outline):
+            small = script("pack-sheets").outlined(small, cut, outline)
+        self.picture = set_down(small, self.left, bottom, (w, h))
         self.size = (w, h)
 
     def at(self, x: float, y: float) -> tuple[float, float]:
@@ -516,7 +548,9 @@ def cut_sheet(name: str, spec: dict, src: Path, grids: dict) -> dict[str, Placed
         if not key:
             continue
         mine = keyed(src / name, spec, DRAWN.get(key))
-        out[key] = placed = Placed(key, mine, mask, grids[key], spec["scale"])
+        out[key] = placed = Placed(
+            key, mine, mask, grids[key], spec["scale"], spec.get("outline", 0)
+        )
         x0, y0, x1, y1 = bounds(placed.picture[..., 3] >= 0.5)
         rim, left = keyed_rim(placed.picture, background)
         lamps = "  ".join(
