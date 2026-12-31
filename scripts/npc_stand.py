@@ -121,7 +121,7 @@ class Stand:
         self.raw: dict[int, Pic] = {}
         ys, _ = np.where(self.idle[..., 3] > 0.5)
         self.top, self.tall = int(ys.min()), int(ys.max()) + 1 - int(ys.min())
-        # an art px of the card's, 73 to its height
+        # an art px as it was asked for, 73 to its height
         self.px = self.tall / 73
         file = SRC / f"npc-{who}-motion-1.png"
         if file.exists():

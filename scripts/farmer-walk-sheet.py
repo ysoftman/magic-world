@@ -2,7 +2,7 @@
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/farmer-walk-sheet.py [folder]
 
-reads   art-src/sheets/farmer-walk.png        7x4, the whole card's, 204 px tall
+reads   art-src/sheets/farmer-walk.png        7x4, all the ways, 204 px tall
         art-src/sheets/farmer-walk-front.png  4x2, toward the camera alone, 300
         art-src/sheets/farmer-walk-side.png   4x2, to the right alone, 300
 writes  art-src/sheets/farmer-walk-ways.png   7x3: a way a row (down, up, right),

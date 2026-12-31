@@ -8,8 +8,8 @@ reads   art-src/sheets/npc-<id>.png            4x1: idle, idle2, blink, talk
         sent, six new; HUNTER has none
         art-src/sheets/npc-<id>-walk-back.png  4x2, its fourth cell the stand
         art-src/sheets/npc-<id>-walk-side.png  4x2, by npc_stand_side.py
-writes  npc-<id>-motion.png into folder (art-src/sheets), 7x4 as the card asks
-        (docs/sprite-prompts/cards/npcs.js), on the background they came on
+writes  npc-<id>-motion.png into folder (art-src/sheets), 7x4 (pack-sheets.py
+        STAND), on the background they came on
 
 Every cell of the first three rows is the first sheet's idle at its own size,
 the feet and the head where they were, with what moves laid on it: the eyes and
@@ -27,7 +27,7 @@ What came wrong, and what there was none of:
               holds the hammer and the palm his glove of another cell.
   PEDDLER     the green behind his bottle was in its glass, now the glass's own.
   HUNTER      refused: his arm and his bow are turned out of his own four. None
-              has fingers that reach the string, so his act is not the card's:
+              has fingers that reach the string, so his act is another:
               he leans the bow over, looks at it, looks up and lets it back.
 
 The five from the side are npc_stand_side.py's. HUNTER's was refused too: cells
@@ -637,7 +637,7 @@ def hunter(s: Stand) -> dict[str, Pic]:
             body = s.sunk(body, nod, 0, HUNTER_BARE)
         return over(body, moved(bow, deg, about=(212, 460), by=(6, 0)))
 
-    # not the card's, his fingers on the string: he leans the bow, looks it over
+    # not his fingers on the string, as was asked: he leans the bow, looks it over
     # and lets it back
     return talking(s, up, first, second) | {
         "act0": tilted(idle, -10, s.px),

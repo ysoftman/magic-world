@@ -1,10 +1,8 @@
 """A foe's sheet of three movements between battle poses it has
-(refs/motion-<id>.png), the one picture its card for the drawings between
-attaches (docs/sprite-prompts/cards/foe.js motionSheet, betweens/*.js: the same
-cells): the pose a row goes from in column 1, the one it goes to in column 4 and
-the two cells between them empty, to be filled in as a battle card's are
-(fill.py). Three movements and not six on a sheet, so that a figure is as large
-as on the sheet its poses came on.
+(sprite-prompt-refs.py, motion-<id>.png): the pose a row goes from in column 1,
+the one it goes to in column 4 and the two cells between them empty, to be
+filled in as the battle sheet's are (fill.py). Three movements and not six on a
+sheet, so that a figure is as large as on the sheet its poses came on.
 
 Six of the poses are fill-<id>.png's, the others those that came back on it
 (art-src/sheets/<name>-battle.png). A cell is moved whole, so a pose keeps its
@@ -18,7 +16,7 @@ import numpy as np
 
 from .fill import CELL_W, COLS, HIGH, WIDE
 
-# the battle sheet's cells (foe.js BATTLE_FRAMES), and which of them were sent
+# the battle sheet's cells (pack-sheets.py BATTLE), and which of them were sent
 CELLS = [
     ["idle", "idle1", "idle2", "idle3"],
     ["charge", "lunge", "attack", "recover"],

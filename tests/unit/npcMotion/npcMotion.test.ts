@@ -39,7 +39,7 @@ import {
 
 const IDS: NpcId[] = ["elder", "shop", "guard", "hunter", "gambler", "arena", "blacksmith", "peddler"];
 const SIDES = ["side", "side2", "sideBlink", "sideTalk", "sideShut", "back", "back2"];
-// the 28 names a full sheet is asked for (docs/sprite-prompts/cards/npcs.js FRAMES)
+// the 28 names of a full sheet, in reading order (pack-sheets.py STAND)
 const FULL = [...BREATH_ROW, ...TALK_ROW, ...ACT_ROW, ...SIDES];
 const ALL = { breath: true, talk: true, act: true };
 

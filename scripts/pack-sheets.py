@@ -558,7 +558,7 @@ SHEETS: dict[str, dict] = {
     # The BLACKSMITH (TownScene), a row of four: a stand, its breath out, a
     # blink and a word (the gloved hand up). The stand is 408 sheet px tall,
     # the hammer's head in it, so at 4/29 it stands 56px on a map (57 with its
-    # faintest edge), its grid's 28 cells and its card's 28 art px, where
+    # faintest edge), its grid's 28 cells and the 28 art px asked for, where
     # 1/7 (the villagers' 2/7 for a sheet drawn twice as big) stands 58 and
     # 2/15 54. 4/29 leaves the feet line 28px under the middle, where the grid
     # NPCs' is, on a whole sheet px (29) at a step of 4; 3/22 and 5/36, as
@@ -607,7 +607,7 @@ SHEETS: dict[str, dict] = {
     # (idle), its breath out (idle2), a blink and a word (talk: the mouth open,
     # the free hand raised). Its stand is 379 sheet px tall, the hair's top to
     # the boots (the staff's curl 37 under it), so at 2/13 it stands 58.3px on
-    # a map, the 29 art px its card asked for and its grid's 58 (NPC_ELDER_32,
+    # a map, the 29 art px it was asked at and its grid's 58 (NPC_ELDER_32,
     # rows 1..29 at 2px); 3/20 is 56.9, 5/33 57.4. Its cells 56x64 at a step
     # of 4 (at 2 the feet line can fall half a sheet px off), the feet 28px
     # under the middle, where its grid's were (its shadow, npcSheets.ts
@@ -624,8 +624,8 @@ SHEETS: dict[str, dict] = {
     #   flat     1 1 13    1 0 13      0 0 13    (talk's hand widens its box)
     # On the head (`head`): packed, the head within 0.1 texel of the stand's,
     # the torso 0.2. idle2's breath out moves 31 of the stand's 1906 texels by
-    # over 30 of 255, most of them in the eyes' rows: the shoulders the card
-    # asked to drop do not, on a map.
+    # over 30 of 255, most of them in the eyes' rows: the shoulders, asked to
+    # drop, do not on a map.
     # `despill`: of the 17233 opaque px within two of the empty, 5682 kept the
     # sheet's green by over 0.1; none with it. 9231 move by over 4 levels of
     # 255, every one in that rim, (4, 53, 4) to (4, 5, 4) on average: none of
@@ -653,7 +653,7 @@ SHEETS: dict[str, dict] = {
     # The ARENA master (TownScene; its grid npcs.ts NPC_ARENA_32), a row of
     # four: a stand, its breath out, a blink and a word with a hand up. Its
     # stand is 413 sheet px tall, so at 8/57 it stands 58px on a map, as tall
-    # as its grid (29 cells, the 29 art px its card asked for), 39 wide for the
+    # as its grid (29 cells, the 29 art px it was asked at), 39 wide for the
     # grid's 40; 1/7 makes it 59, and 7/50 58 too in a cell of 42x84 (a step
     # of 14). Its cells 48x72 at a step of 8 (a multiple of 8 is whole sheet
     # px at 8/57, the feet line too), its feet 28px under the middle, where
@@ -696,7 +696,7 @@ SHEETS: dict[str, dict] = {
     # stand, its breath out, a blink and a word with a hand up. Its stand is
     # 379 sheet px tall, hood to boots with the bow (the breath and the blink
     # 376), so at 2/13 it stands 58.3px on a map (packed 59, 58, 58, 59), its
-    # grid's 29 cells and its card's art (29) at 2px. Its cells 52x64 at a
+    # grid's 29 cells and the art px asked for (29) at 2px. Its cells 52x64 at a
     # step of 4 (any even side is whole sheet px at 2/13, a multiple of 4
     # keeps the middle column on a whole one, 338 wide), the feet 28px under
     # the middle, where the grid NPCs' are.
@@ -738,7 +738,7 @@ SHEETS: dict[str, dict] = {
     # The SHOP girl (TownScene; its grid npcs.ts NPC_SHOP_32), a row of four: a
     # stand, its breath out, a blink and a word with a hand up. Every frame is
     # 425 sheet px tall, hairband to shoes, so at 2/15 she stands 56.7px on a
-    # map (57 packed), her grid's 28 cells and her card's art (28) at 2px, 0.8
+    # map (57 packed), her grid's 28 cells and the art px asked for (28) at 2px, 0.8
     # of the hero's 71. 7/53 packs 57 too at a step of 14, 1/8 53; 3/23 and
     # 5/38 (55 and 56) cannot leave the feet line 28px under an even cell's
     # middle on a whole sheet px. Its cells 44x64 at a step of 4: as tall as
@@ -788,7 +788,7 @@ SHEETS: dict[str, dict] = {
     # is 458 sheet px tall, the plume's top to the boots (the spear's tip 41
     # under it), so at 8/61 it stands 60px on a map (packed 60 in every
     # frame), its grid's 30 cells (crest to boots, the spear under the crest
-    # there too) and its card's art (30) at 2px; the helmet to the boots, the
+    # there too) and the art px asked for (30) at 2px; the helmet to the boots, the
     # plume left out, is 54px for the grid's 56. Its face, 15px across, is
     # the FARMER's and the TRAVELER's. 2/15 stands 61 and 4/31 59; 8/61 leaves
     # the feet line 28px under the middle, where the grid NPCs' is, on a whole
@@ -806,7 +806,7 @@ SHEETS: dict[str, dict] = {
     # place in every frame, so the face stays on the middle column (0.5px
     # off it); the word's raised hand pulls the body's box.
     # `bare: ["talk"]`: the word's yellow "!" beside the hand (46x55 sheet px,
-    # 1531 px), an effect the game does not draw (the cards' NO_EFFECTS). The
+    # 1531 px), an effect the game does not draw. The
     # hand and the spear keep every px.
     # `despill`: of the 23718 opaque px within two of the empty, 9052 kept the
     # green by over 0.1, none with it; 14621 move by over 4 levels, every one
@@ -844,7 +844,7 @@ SHEETS: dict[str, dict] = {
     # four: a stand, its breath out, a blink and a word with a hand up. Its
     # stand is 457 sheet px tall, the hat's top to the boots (the others 456),
     # so at 8/61 it stands 60px on a map (packed 60 in every frame), its
-    # grid's 30 cells and its card's art (30) at 2px: the GUARD's ratio (458
+    # grid's 30 cells and the art px asked for (30) at 2px: the GUARD's ratio (458
     # sheet px, 30 too). 2/15 stands 61, 4/31 59; 3/23 (59.6) leaves no feet
     # line 28px under an even cell's middle on a whole sheet px.
     # Its eyes sit lower under the hat than the grid's (their middle 49% of
@@ -907,7 +907,7 @@ SHEETS: dict[str, dict] = {
     # word with the right hand up. The stand is 373 sheet px tall, the
     # bandana's top to the boots (the others 369-370, the idle's head drawn
     # 3-4 sheet px higher), so at 8/53 it stands 56.3px on a map (packed 56 in
-    # every frame), its grid's 28 cells and its card's art (28) at 2px. 2/13
+    # every frame), its grid's 28 cells and the art px asked for (28) at 2px. 2/13
     # stands 57.4, 4/27 55.3; a ratio of 3 or 5 (3/20 56.0, 5/33 56.5) leaves
     # no feet line 28px under an even cell's middle on a whole sheet px. Its
     # cells 48x72 at a step of 8 (whole sheet px at 8/53, the feet line too),
@@ -1509,8 +1509,7 @@ for _monster, _feet in MONSTER_FEET.items():
 # A monster's new sheets, drawn to move: one for its battle (4x3) and one for
 # the maps (7x4), each taking the place of what the eight poses above packed
 # for it once it is here (BATTLES, MAPS). The names are the game's (foePoses.ts,
-# monsterWalk.ts) and the cards' (docs/sprite-prompts/cards/foe.js
-# BATTLE_FRAMES, MAP_FRAMES), in reading order; a side faces left.
+# monsterWalk.ts), in reading order; a side faces left.
 BATTLE = [
     "idle",
     "idle1",
@@ -1561,7 +1560,7 @@ MAP = [
     "alert",
     "alert2",
 ]
-# The first map cards' layout, 4x4 with four steps a way, which the SLIME's
+# The first map sheets' layout, 4x4 with four steps a way, which the SLIME's
 # sheet came in: its line takes this in place of MAP's (new_sheets).
 MAP_OF_FOUR = {
     "cols": 4,

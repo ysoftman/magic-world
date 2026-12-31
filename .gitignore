@@ -7,5 +7,3 @@ dist
 .playwright-mcp/
 .serena
 __pycache__/
-# made again by scripts/sprite-prompt-refs.py, none of them kept
-docs/sprite-prompts/refs/

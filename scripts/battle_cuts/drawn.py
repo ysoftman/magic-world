@@ -23,8 +23,9 @@ of several, no test to change. Several can be at it at once.
    sheet's: "-" for them, as for a cell not used (one of those drawn better
    since goes in by the packer, not here). A cell drawn again is a line of its
    own, its file with that one name in it. A cell goes by the name of the cut it
-   stands for in the game's order (PLAYS in battle-cuts.py), not by its card's:
-   the ORC's "recover", its club on the ground, is the game's `follow`.
+   stands for in the game's order (PLAYS in battle-cuts.py), not by the one it
+   was asked as: the ORC's "recover", its club on the ground, is the game's
+   `follow`.
 2. scripts/battle-cuts.py KEY --debug FOLDER, never without the KEY: the
    others' would be made anew. It writes the KEY's picture and its line of
    cuts.json. First see to what it says is out of its cell and cut off there:

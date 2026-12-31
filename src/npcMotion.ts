@@ -117,7 +117,7 @@ export function talkOn(into: number, left: number): number {
   return HAND_MS + word * MOUTH_MS + ((into - HAND_MS) % MOUTH_MS);
 }
 
-// Each one's act (the cards' `act`): its columns in the order they play, and
+// Each one's act (row 3 of its sheet): its columns in the order they play, and
 // the ms each shows. Hands on their way 110-180, what the act is for held.
 const ACTS: Readonly<Record<NpcId, ReadonlyArray<readonly [column: number, ms: number]>>> = {
   // strokes his beard down and nods

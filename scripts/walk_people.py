@@ -4,7 +4,7 @@ were handed over on the canvas of the battle's cuts (battle_cuts/rig.py), their
 points in px of a cell, and the ways a step is put together of their parts.
 
 They came two ways: a sheet of one way, 4x2 in even cells, 300 px tall (`cells`,
-its points by LARGE), and the first ones, 7x4 of the whole card, 200 px tall and
+its points by LARGE), and the first ones, 7x4 of all the ways, 200 px tall and
 not in even cells (`first`, by SMALL).
 """
 

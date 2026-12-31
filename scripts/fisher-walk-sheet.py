@@ -2,7 +2,7 @@
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/fisher-walk-sheet.py [folder]
 
-reads   art-src/sheets/fisher-walk.png       7x4, the whole card's, 196 px tall
+reads   art-src/sheets/fisher-walk.png       7x4, all the ways, 196 px tall
         art-src/sheets/fisher-walk-side.png  4x2, to the right alone, 300
 writes  art-src/sheets/fisher-walk-ways.png  7x3: a way a row (down, up, right),
         its stand and its six steps (the first 21 names of pack-sheets.py WALK)

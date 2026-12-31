@@ -2,7 +2,7 @@
 
     ~/.local/share/mise/installs/python/3.14/bin/python3 -I scripts/wolf-walk-sheet.py [folder]
 
-reads   art-src/sheets/wolf-walk-1.png     7x4, the whole card's
+reads   art-src/sheets/wolf-walk-1.png     7x4, all the ways
         art-src/sheets/wolf-walk-back.png  4x2, from behind alone
         art-src/sheets/wolf-walk-side.png  4x2, from the side alone
 writes  art-src/sheets/wolf-walk.png       8x3: a way a row, its stand, its six
@@ -24,8 +24,8 @@ the near foreleg is ahead or under the shoulder in all of the third. Asked for
 one way alone, on larger cells, both came right, a body that is one drawing over
 legs that change (BACK, SIDE). Three places are mended with the same part of
 another cell of their own sheet (MENDS): the round white eye it was startled
-with, copied from the pose guide (prompt_guides/base.py `face`), and the
-generator's star, over a haunch and beside a paw.
+with, copied from the dummy that showed it the poses, and the generator's
+star, over a haunch and beside a paw.
 """
 
 import importlib.util

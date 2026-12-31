@@ -1,12 +1,9 @@
 """A foe's battle sheet with its own poses in and the rest left empty
-(refs/fill-<id>.png), the one picture its battle card attaches (foe.js
-fillSheet: the same cells).
+(sprite-prompt-refs.py, fill-<id>.png), the one picture a generator is sent.
 
 The poses are the present sheet's, read as battle-cuts.py reads them: `idle` to
 `rage`, each in its place on the 4x3, all at one scale, the feet of a row on one
-line, or as high over it as they were drawn. A generator that is shown a grey
-dummy takes its looks too, its thin smooth line with them; between two drawings
-of the character itself it goes on drawing that one.
+line, or as high over it as they were drawn.
 """
 
 from __future__ import annotations
