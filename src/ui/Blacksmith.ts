@@ -22,6 +22,7 @@ import { PanelFx, SPARKS } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
 import { panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
+import { PanelKeeper } from "./speakerFace";
 import { isTouchDevice } from "./TouchControls";
 
 // The forged gear's overlays (art/forged.ts), once per game: BootScene bakes
@@ -152,6 +153,9 @@ export class BlacksmithUI {
   private msgTimer?: Phaser.Time.TimerEvent;
   // the clang on a piece forged or refined
   private fx: PanelFx;
+  // right of the rows, under the longest REFINE status (x 896, y+152) and
+  // over the hint line (y+414): x 932..1113, y+188..+406
+  private keeper: PanelKeeper;
 
   private upQueued = false;
   private downQueued = false;
@@ -164,6 +168,7 @@ export class BlacksmithUI {
     this.scene = scene;
     bakeCraftedGear(scene);
     this.fx = new PanelFx(scene, SPARKS);
+    this.keeper = new PanelKeeper(scene, "blacksmith", GAME_WIDTH / 2 + PANEL_W / 2 - 86, PANEL_TOP + 406);
 
     const fixed = <
       T extends Phaser.GameObjects.Components.Visible & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth,
@@ -407,6 +412,7 @@ export class BlacksmithUI {
   // 0 keeps the line up (the forge question waits for an answer)
   private showMsg(text: string, hold = 1400): void {
     this.msgTimer?.remove();
+    this.keeper.say(text);
     this.msg.setText(text);
     if (hold > 0) this.msgTimer = this.scene.time.addEvent({ delay: hold, callback: () => this.msg.setText("") });
   }
@@ -491,6 +497,7 @@ export class BlacksmithUI {
   }
 
   private setShown(shown: boolean): void {
+    this.keeper.show(shown);
     for (const o of [this.dim, this.panel, this.title, this.goldText, this.cursor, this.info, this.fee, this.msg, this.hint, ...this.tabs])
       o.setVisible(shown);
     for (const t of [...this.names, ...this.icons, ...this.statuses, ...this.needs]) t.setVisible(shown);
@@ -511,6 +518,7 @@ export class BlacksmithUI {
   destroy(): void {
     this.msgTimer?.remove();
     this.fx.clear();
+    this.keeper.destroy();
     for (const o of [this.dim, this.panel, this.title, this.goldText, this.cursor, this.info, this.fee, this.msg, this.hint, ...this.tabs])
       o.destroy();
     for (const t of [...this.names, ...this.icons, ...this.statuses, ...this.needs, ...this.needIcons]) t.destroy();

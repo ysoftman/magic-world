@@ -189,6 +189,10 @@ function dress(rect: Phaser.GameObjects.Rectangle, trim: Bands, ground?: Bands):
 export const panelFrame = <T extends Phaser.GameObjects.Rectangle>(rect: T): T =>
   dress(rect, frameBands, groundBands) ? rect : gridOutline(rect, LIGHT);
 
+/** The same trim round a picture: what lies in the rectangle shows, so it goes over the picture. */
+export const pictureFrame = <T extends Phaser.GameObjects.Rectangle>(rect: T): T =>
+  dress(rect, frameBands) ? rect : gridOutline(rect, LIGHT);
+
 /** A small window's: the fill stays its own, and the line where gridOutline's was. */
 export const plateFrame = <T extends Phaser.GameObjects.Rectangle>(rect: T): T =>
   dress(rect, plateBands) ? rect : gridOutline(rect, LIGHT);

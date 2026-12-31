@@ -26,6 +26,7 @@ import { type FieldFx, GOLD_BURST, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
 import { buttonFrame, panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
+import { PanelKeeper } from "./speakerFace";
 import { isTouchDevice } from "./TouchControls";
 
 // A tonic the hero can't drink: its attribute's tonic share (GameState
@@ -196,6 +197,9 @@ export class ShopUI {
   private pendingSell = -1;
   // a sale's coin and a buy's burst on the row's icon
   private fx: PanelFx;
+  // under a left column four rows short of the longest (the tonics'), over
+  // the info line: 124x172, her feet 18px over it
+  private keeper: PanelKeeper;
 
   private keyUp: Phaser.Input.Keyboard.Key;
   private keyDown: Phaser.Input.Keyboard.Key;
@@ -222,6 +226,7 @@ export class ShopUI {
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.fx = new PanelFx(scene, COIN, GOLD_BURST);
+    this.keeper = new PanelKeeper(scene, "shop", NAME_X + 240, INFO_Y - 18);
 
     this.dim = scene.add
       .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5)
@@ -508,6 +513,7 @@ export class ShopUI {
       t.setVisible(Math.floor(col / 2) === this.page);
     });
     this.pager.setText(`< ${this.page + 1}/${PAGES} >`);
+    this.keeper.show(COLUMNS[this.page * 2].items.length <= SHOP_ROWS - 4);
   }
 
   private buy(): void {
@@ -604,6 +610,7 @@ export class ShopUI {
 
   private showMsg(text: string, hold = 1200): void {
     this.msgTimer?.remove();
+    this.keeper.say(text);
     this.msg.setText(text);
     this.msgTimer = this.scene.time.addEvent({
       delay: hold,
@@ -687,6 +694,7 @@ export class ShopUI {
   private close(): void {
     this.active = false;
     this.fx.clear();
+    this.keeper.show(false);
     this.dim.setVisible(false);
     this.panel.setVisible(false);
     this.title.setVisible(false);
@@ -708,6 +716,7 @@ export class ShopUI {
 
   destroy(): void {
     this.fx.clear();
+    this.keeper.destroy();
     this.dim.destroy();
     this.panel.destroy();
     this.title.destroy();

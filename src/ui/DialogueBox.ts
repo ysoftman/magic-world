@@ -4,6 +4,7 @@ import { GameState } from "../gameState";
 import { ART_PX, BODY_GLYPH_W, type BodySize, bodyStyle, makeTexture, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { panelFrame, pickBand } from "./panelFrame";
+import { SpeakerFace } from "./speakerFace";
 import { hideTouchButtons, isTouchDevice } from "./TouchControls";
 import { TypedText } from "./TypedText";
 
@@ -245,6 +246,8 @@ export class DialogueBox {
   // the finished page's mark (MORE_MARK / END_MARK), blinking while shown
   private mark: Phaser.GameObjects.Image;
   private timer?: Phaser.Time.TimerEvent;
+  // who speaks, seen close
+  private face: SpeakerFace;
 
   private z: Phaser.Input.Keyboard.Key;
   private space: Phaser.Input.Keyboard.Key;
@@ -316,6 +319,7 @@ export class DialogueBox {
     this.namePlate.setVisible(false);
     this.nameText.setVisible(false);
     this.mark.setVisible(false);
+    this.face = new SpeakerFace(scene, { ...dialogueFrame(), top: lay.boxTop }, () => this.isTyping());
 
     const kb = scene.input.keyboard!;
     this.z = kb.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
@@ -429,6 +433,7 @@ export class DialogueBox {
     this.nameText.setText(this.name);
     this.namePlate.setSize(this.nameText.width + 2 * NAME_PAD_X, this.nameText.height + NAME_PAD_TOP).setVisible(this.nameText.visible);
     hideTouchButtons(this.scene, ["dpad"]);
+    this.face.show(this.name);
 
     this.typeLine();
   }
@@ -632,6 +637,7 @@ export class DialogueBox {
     this.namePlate.setVisible(false);
     this.nameText.setVisible(false);
     this.hideMark();
+    this.face.hide();
     hideTouchButtons(this.scene, []);
   }
 
@@ -658,6 +664,7 @@ export class DialogueBox {
     this.nameText.destroy();
     this.scene.tweens.killTweensOf(this.mark);
     this.mark.destroy();
+    this.face.destroy();
     for (const t of this.choiceTexts) t.destroy();
     // keys are shared instances from kb.addKey (same keycode → same object);
     // destroying them would wipe other panels' listeners. Scene shutdown
