@@ -2,13 +2,15 @@ import type Phaser from "phaser";
 import packed from "./assets/scenery/landmarks.json";
 import landmarksUrl from "./assets/scenery/landmarks.png";
 import { bakeScenery, preloadScenery } from "./scenerySheet";
+import type { seasonLook } from "./season";
 
 // The town's buildings as pictures, a texel a screen pixel like the people in
 // front of them, in the place of the grids of art/landmarks.ts (2px cells):
 // scripts/pack-landmarks.py cuts them from the drawn sheets into the grids' own
 // boxes, on their bottom row, so what stands them up knows nothing of it. Each
-// comes with its other look (a workplace's "-winter", HOME's "-snow"), so none
-// is ever drawn under the snow of the grid it replaced.
+// comes with its other looks (a workplace's "-winter", HOME's "-snow"), so none
+// is ever drawn under the snow of the grid it replaced; and in autumn with the
+// grass on its roof dried ("-autumn"), which no grid has any of.
 //
 // All of them or none: with the sheet not loaded, or with none packed yet
 // (landmarks.json empty), every building keeps its grid.
@@ -50,6 +52,18 @@ export function preloadLandmarks(scene: Phaser.Scene): void {
 export function bakeSceneryLandmarks(scene: Phaser.Scene): void {
   up = bakeScenery(scene, SHEET, PACKED);
 }
+
+type Look = ReturnType<typeof seasonLook>;
+// a drawing's autumn picture, if it has one and is up
+const autumn = (key: string): string | null => (up && PACKED[`${key}-autumn`] ? `${key}-autumn` : null);
+
+/** The texture of a workplace in the season's look. */
+export const workplaceTexture = (key: string, look: Look): string =>
+  look === "winter" ? `${key}-winter` : (look === "autumn" && autumn(key)) || key;
+
+/** What the season lays over HOME at `level` (houseLevel): its snow, its dried leaves, or null for nothing. */
+export const houseCover = (level: number, look: Look): string | null =>
+  look === "winter" ? `house-${level}-snow` : look === "autumn" ? autumn(`house-${level}`) : null;
 
 /** Where the lamps, the fire and the tag go on the drawing of `key`, or null where the grid is up. */
 export const landmarkMarks = (key: string): LandmarkMarks | null => (up ? (PACKED[key] ?? null) : null);

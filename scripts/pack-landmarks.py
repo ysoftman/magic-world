@@ -4,18 +4,19 @@
     python3 scripts/pack-landmarks.py [--src DIR] [--debug DIR] [--trial]
 
 art-src/scenery/<name>.png       the sheets as they were handed over (SHEETS), never edited
-src/assets/scenery/landmarks.png  every building of them, and its winter look, in the grids' boxes
+src/assets/scenery/landmarks.png  every building of them, and its looks in autumn and winter, in the grids' boxes
 src/assets/scenery/landmarks.json where each is on it, and where its roofline, lamps and fire are
 
 What src/sceneryLandmarks.ts puts in the place of the grids of
 src/art/landmarks.ts: a building keyed out of its sheet (pack-sheets.py
 `load`), resized once (an area filter) and set down in the box the grid had,
 on its bottom row and about its middle, so the footprint, the ground's shadow
-and the tag stay where they are. Nothing is redrawn but the snow (snowed).
+and the tag stay where they are. Nothing is redrawn but the snow (snowed) and
+the grass on a roof (turned).
 
 --src    reads the sheets from DIR instead (a new one tried before it is kept)
 --debug  a picture a building in DIR: the grid, the drawing, the drawing under
-         the grid's outline with its marks, its winter; and <key>-sheet.png, it
+         the grid's outline with its marks, its other looks; and <key>-sheet.png, it
          on its sheet with a ruler in sheet px, what the marks are read off
 --trial  a set (SETS) that is not whole is packed all the same, to look at
 
@@ -354,10 +355,45 @@ def snowed(placed: Placed) -> np.ndarray:
     return pic
 
 
-def laid_over(winter: np.ndarray, summer: np.ndarray) -> np.ndarray:
-    """What of the winter picture is not the summer's: HOME's cap, laid over it (TownScene houseSnow)."""
-    out = winter.copy()
-    out[np.abs(winter - summer).max(axis=2) < 1 / 512] = 0
+# ---- the autumn look ----
+
+# What grows on a building is green in one piece of this many texels: the turf
+# is 3149. Glass and moss stay as they are, the shop's largest bottle 74.
+GROWN = 300
+# Dry grass, OKLab's light, chroma and hue: yellower than the town's olive
+# ground, paler than its rust trees, which carry the season. And how much of its
+# own hue's strays it keeps: turned about, gold where it is lit and not greener.
+STRAW, STRAYS = (0.575, 0.092, 80), -0.8
+
+
+def turned(pic: np.ndarray) -> np.ndarray:
+    """The picture with what grows on it dried to straw, its light and shade kept."""
+    nature = script("pack-nature")
+    lab = nature.oklab(pic[..., :3])
+    green = nature.ramp(-lab[..., 1], 0.008, 0.03) * (pic[..., 3] > 0)
+    _, piece, stats, _ = cv2.connectedComponentsWithStats(
+        (green > 0.5).astype(np.uint8), connectivity=8
+    )
+    grown = np.isin(piece, np.where(stats[1:, 4] >= GROWN)[0] + 1)
+    if not grown.any():
+        return pic
+    # and the half-green texels at its edge
+    weight = green * cv2.dilate(grown.astype(np.uint8), np.ones((5, 5), np.uint8))
+    light, a, b = (nature.mean(lab[..., i], weight) for i in range(3))
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    chroma *= STRAW[1] / nature.mean(chroma, weight)
+    stray = np.arctan2(lab[..., 2], lab[..., 1]) - np.arctan2(b, a)
+    hue = np.radians(STRAW[2]) + STRAYS * np.arctan2(np.sin(stray), np.cos(stray))
+    dry = [lab[..., 0] * STRAW[0] / light, chroma * np.cos(hue), chroma * np.sin(hue)]
+    out = pic.copy()
+    out[..., :3] = nature.srgb(lab + (np.stack(dry, -1) - lab) * weight[..., None])
+    return out
+
+
+def laid_over(look: np.ndarray, summer: np.ndarray) -> np.ndarray:
+    """What of another season's picture is not the summer's: laid over HOME (TownScene houseCover)."""
+    out = look.copy()
+    out[np.abs(look - summer).max(axis=2) < 1 / 512] = 0
     return out
 
 
@@ -374,10 +410,17 @@ def with_looks(placed: Placed) -> dict[str, np.ndarray]:
     """A drawing's textures: itself and what the scenes show with it, never one without the other."""
     key, pic = placed.key, placed.picture
     if key in WORKPLACES:
-        return {key: pic, f"{key}-winter": snowed(placed)}
+        looks = {key: pic, f"{key}-winter": snowed(placed)}
+        dry = turned(pic)
+        return looks if dry is pic else {**looks, f"{key}-autumn": dry}
     if key in HOUSES:
-        cap = laid_over(snowed(placed), pic)
-        return {key: pic, f"house-{HOUSES.index(key)}-snow": cap}
+        house = f"house-{HOUSES.index(key)}"
+        # an empty one where nothing grows: HOME is one house in four levels
+        return {
+            key: pic,
+            f"{house}-snow": laid_over(snowed(placed), pic),
+            f"{house}-autumn": laid_over(turned(pic), pic),
+        }
     if key == "abyss-gate":
         return {key: pic, "abyss-gate-glow": glowing(pic)}
     return {key: pic}

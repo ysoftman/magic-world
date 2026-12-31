@@ -108,7 +108,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
-import { landmarkMarks, seenThrough } from "../sceneryLandmarks";
+import { houseCover, landmarkMarks, seenThrough, workplaceTexture } from "../sceneryLandmarks";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
 import { SHOP_ITEMS } from "../shopItems";
 import { keeperStands, type Rect, type Route, strollRoutes } from "../strollGround";
@@ -295,7 +295,7 @@ function workplaceOf(landmark: (typeof WORKPLACE_LANDMARKS)[number]) {
 }
 // ...the texture it is drawn with this season, and its art's centre, now
 const drawingOf = (landmark: (typeof WORKPLACE_LANDMARKS)[number]): string =>
-  seasonLook("town") === "winter" ? `${WORKPLACES[landmark].key}-winter` : WORKPLACES[landmark].key;
+  workplaceTexture(WORKPLACES[landmark].key, seasonLook("town"));
 const centreOf = (landmark: (typeof WORKPLACE_LANDMARKS)[number]): { x: number; y: number } => ({
   x: EDITABLE_POS[landmark].x + TILE / 2,
   y: EDITABLE_POS[landmark].y - TILE * 1.5,
@@ -363,9 +363,9 @@ export class TownScene extends Phaser.Scene {
   private blacksmith!: BlacksmithUI;
   private kitchen!: KitchenUI;
   private home!: HomeUI;
-  // the house as built so far (home.ts), and its winter snow cap
+  // the house as built so far (home.ts), and its winter snow or autumn leaves
   private houseImage!: Phaser.GameObjects.Image;
-  private houseSnow?: Phaser.GameObjects.Image;
+  private houseCover?: Phaser.GameObjects.Image;
   private cropSprites: Phaser.GameObjects.Sprite[] = [];
   private mapEditor!: MapEditor;
   // every object drawn relative to an editable landmark, with the offset it
@@ -554,11 +554,9 @@ export class TownScene extends Phaser.Scene {
         .setDepth(HOUSE_DEPTH),
     );
     // in the snow skin, snow on the roof, the chimney and the dormer
-    if (seasonLook("town") === "winter") {
-      this.houseSnow = this.track(
-        "HOUSE_POS",
-        this.add.image(HOUSE_POS.x + TILE, HOUSE_POS.y + TILE, `house-${GameState.houseLevel}-snow`).setDepth(HOUSE_DEPTH + 0.01),
-      );
+    const cover = houseCover(GameState.houseLevel, seasonLook("town"));
+    if (cover) {
+      this.houseCover = this.track("HOUSE_POS", this.add.image(HOUSE_POS.x + TILE, HOUSE_POS.y + TILE, cover).setDepth(HOUSE_DEPTH + 0.01));
     }
     this.homeLabel = this.track(
       "HOUSE_POS",
@@ -1999,10 +1997,12 @@ export class TownScene extends Phaser.Scene {
   }
 
   // a new extension (home.ts): the house redrawn as it now stands, its snow
-  // cap with it, and the dormer lit at night once there is one
+  // or leaves with it, and the dormer lit at night once there is one
   private houseBuilt(level: number): void {
     this.houseImage.setTexture(houseTexture(level));
-    this.houseSnow?.setTexture(`house-${level}-snow`);
+    // the season the town was built in: a new one's comes with the next build
+    const cover = houseCover(level, seasonLook("town", this.season));
+    if (cover) this.houseCover?.setTexture(cover);
     if (level === BEDS_LEVEL) this.lightDormer();
   }
 

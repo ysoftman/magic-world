@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type Phaser from "phaser";
 import packed from "../../../src/assets/scenery/landmarks.json";
-import { type LandmarkMarks, landmarkMarks, seenThrough } from "../../../src/sceneryLandmarks";
+import { houseCover, type LandmarkMarks, landmarkMarks, seenThrough, workplaceTexture } from "../../../src/sceneryLandmarks";
 
 // what scripts/pack-landmarks.py packed: nothing at all while no sheet is kept
 const PACKED: Record<string, LandmarkMarks & { at: number[] }> = packed;
@@ -13,7 +13,7 @@ const WORKPLACES = ["hut-elder", "stall-shop", "forge", "gate-arena", "tent-gamb
 const HOUSES = ["house", "house-1", "house-2", "house-3"];
 const SETS = [
   [...WORKPLACES, ...WORKPLACES.map((key) => `${key}-winter`)],
-  [...HOUSES, ...HOUSES.map((_, level) => `house-${level}-snow`)],
+  [...HOUSES, ...HOUSES.flatMap((_, level) => [`house-${level}-snow`, `house-${level}-autumn`])],
   ["abyss-gate", "abyss-gate-glow"],
 ];
 
@@ -28,7 +28,8 @@ describe("the packed buildings", () => {
   test("each takes the place of a grid", () => {
     const source = readFileSync(`${ROOT}/src/art/landmarks.ts`, "utf8");
     // the winter looks are baked from the workplaces' grids under their own names
-    for (const key of KEYS) expect(source).toContain(`"${key.replace(/-winter$/, "")}"`);
+    // and an autumn look is a drawing's own: no grid has any grass on it
+    for (const key of KEYS.filter((k) => !k.endsWith("-autumn"))) expect(source).toContain(`"${key.replace(/-winter$/, "")}"`);
   });
 
   test("each box is on the sheet, clear of the others", () => {
@@ -57,6 +58,12 @@ describe("the packed buildings", () => {
 
   test("the grids' places hold until the sheet is up", () => {
     for (const key of KEYS) expect(landmarkMarks(key)).toBeNull();
+    for (const key of WORKPLACES) {
+      expect(workplaceTexture(key, null)).toBe(key);
+      expect(workplaceTexture(key, "autumn")).toBe(key);
+      expect(workplaceTexture(key, "winter")).toBe(`${key}-winter`);
+    }
+    expect([null, "autumn" as const, "winter" as const].map((look) => houseCover(2, look))).toEqual([null, null, "house-2-snow"]);
   });
 });
 

@@ -1273,6 +1273,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 바위는 그림이 있을 때 네 모양이다: 제 타일과 `SCENERY_INDEXES`(28~30). 격자 타일셋에 없는 번호라 `TILE_VARIANTS` 에 넣지 않고,
   충돌은 `sceneCommon.ts` 가 건다. 빛이 모두 왼쪽 위에서 오니 나무와 바위를 뒤집지 않는다. 맵 테두리의 나무에는 폭이 좁은 셋째를
   쓰지 않는다(곁의 틈이 나가는 길로 보였다).
+- 건물에 자란 초록(한 덩어리 300텍셀 이상)은 `pack-landmarks.py` 의 `turned` 가 가을 그림(`-autumn`)으로 물들인다. 일터와 HOME 의 계절 그림은
+  `sceneryLandmarks.ts` 의 `workplaceTexture`·`houseCover` 가 고른다.
 - 두꺼운 바위벽(심연)의 틈은 `src/wallFill.ts` 가 어두운 바위 두 겹으로 메운다. 바위인 칸 안에만 놓고 충돌은 없다. 바위는 왼쪽 이웃과 다른 모양을
   고른다(`sceneCommon` 의 `putObject`).
 - 배경의 기준은 아래 "전투·타이틀 배경" 절과 같고 패커의 `LIMITS` 가 잰다(넘으면 `!`). 계절판은 같은 값(`horizon`, `width`)으로

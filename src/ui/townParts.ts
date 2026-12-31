@@ -179,7 +179,7 @@ const BARE: Readonly<Record<string, (px: Texels) => void>> = {
   },
 };
 
-const summerKey = (key: string): string => key.replace(/-winter$/, "");
+const summerKey = (key: string): string => key.replace(/-(winter|autumn)$/, "");
 const isDrawn = (key: string): boolean => landmarkMarks(summerKey(key)) !== null;
 
 /** The texture to stand a building up in: its own, or one with the parts that move off it (partsOf draws them). */
@@ -198,7 +198,7 @@ export function stillTexture(scene: Phaser.Scene, key: string): string {
 }
 
 const known = new Map<string, Part[]>();
-/** The moving parts of the building drawn as `key` ("-winter" for its snowed one), their frames baked the first time. */
+/** The moving parts of the building drawn as `key` ("-winter" and "-autumn" for its other looks), their frames baked the first time. */
 export function partsOf(scene: Phaser.Scene, key: string): readonly Part[] {
   const had = known.get(key);
   if (had) return had;
