@@ -58,7 +58,8 @@ class Picture:
     # every colour's distance from grey, and every tone's from the band's mean
     chroma: float = 1
     contrast: float = 1
-    # the ground under the battle's menu: its light, and how far its marks are evened out (0..1)
+    # the ground under the battle's menu: its light, and how much of what is
+    # brighter than it (a snow bank) is mixed into its own colour (0..1)
     floor: float = 1
     calm: float = 0
     dims: tuple[Dim, ...] = ()
@@ -69,6 +70,8 @@ PICTURES: dict[str, Picture] = {
     "town": Picture("bg-town.png", horizon=430, width=1168),
     "dungeon": Picture("bg-dungeon.png", horizon=430, width=1168),
     "volcano": Picture("bg-volcano.png", horizon=430, width=1168),
+    # its banks come down into the lists' first line at both ends
+    "snow": Picture("bg-snow.png", horizon=438, width=1120, calm=0.7),
     "abyss": Picture("bg-abyss.png", horizon=430, width=1168),
 }
 
@@ -78,6 +81,11 @@ GROUND = 440
 TITLE_GROUND = 600
 FEET = 456
 MENU = (474, 586)
+# Where the ground's own toning comes in: from under the companion's feet, the
+# lowest there are, to whole on the first line of text; and how much brighter
+# than the ground its grass and cracks may stay.
+TONED = (464, 480)
+MARKS = 14
 # What a battle's chroma and contrast are read in: the strip behind the
 # fighters, without the boxes they stand in.
 BAND = (204, 436)
@@ -180,14 +188,12 @@ def toned(name: str, a: np.ndarray, p: Picture) -> np.ndarray:
         a = a + (luma(a)[..., None] - mean) * (p.contrast - 1)
     a = np.clip(a, 0, 255)
     if name != "title" and (p.floor != 1 or p.calm):
-        # let in under the fighters' feet, whole from the menu's first row down
-        top = GROUND + 12
-        ground = a[top:]
-        even = cv2.GaussianBlur(ground, (0, 0), 40, borderType=cv2.BORDER_REFLECT)
-        by = np.clip(
-            (np.arange(H - top, dtype=np.float32) + top - FEET) / (MENU[0] - FEET), 0, 1
-        )[:, None, None]
-        a[top:] = (ground + (even - ground) * p.calm * by) * (1 + (p.floor - 1) * by)
+        by = np.interp(np.arange(H), TONED, (0, 1)).astype(np.float32)[:, None, None]
+        own = np.median(a[MENU[0] : MENU[1]].reshape(-1, 3), axis=0)
+        over = luma(a)[..., None] - luma(own)
+        more = np.maximum(over - MARKS, 0) * p.calm * by
+        a = own + (a - own) * (1 - more / np.maximum(over, 1))
+        a *= 1 + (p.floor - 1) * by
     for *at, keep in p.dims:
         a = a * (1 + (keep - 1) * near((H, W), at, FEATHER))
     return np.clip(a, 0, 255)

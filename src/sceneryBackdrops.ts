@@ -3,6 +3,7 @@ import { battleBgKey } from "./art/tilesets";
 import abyssUrl from "./assets/scenery/bg-abyss.webp";
 import dungeonUrl from "./assets/scenery/bg-dungeon.webp";
 import forestUrl from "./assets/scenery/bg-forest.webp";
+import snowUrl from "./assets/scenery/bg-snow.webp";
 import townUrl from "./assets/scenery/bg-town.webp";
 import volcanoUrl from "./assets/scenery/bg-volcano.webp";
 
@@ -37,6 +38,7 @@ const PICTURES: Readonly<Partial<Record<BackdropKey, string>>> = {
   "battle-bg-forest": forestUrl,
   "battle-bg-dungeon": dungeonUrl,
   "battle-bg-abyss": abyssUrl,
+  "battle-bg-snow": snowUrl,
   "battle-bg-volcano": volcanoUrl,
 };
 
