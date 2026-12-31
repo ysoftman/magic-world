@@ -8,6 +8,7 @@ import { addGroundShadow, FIELD_TOAST_Y, retroStyle, showToast } from "../pixela
 import { justBackFromFight } from "../sceneCommon";
 import { pacing } from "../strollGround";
 import type { DialogueBox } from "./DialogueBox";
+import { peddlerFx } from "./peddlerFx";
 import { addReachCue } from "./reachCue";
 import { stand } from "./standing";
 
@@ -56,6 +57,7 @@ export class Peddler {
   // whether he is drawn from his sheet, turned to the left unflipped (the
   // pack on his back at the right), or on his grid, turned to the right
   private onSheet: boolean;
+  private fx: { sold: () => void };
 
   /** Whether he stands in `region` today. */
   static here(region: PeddlerRegion): boolean {
@@ -89,6 +91,10 @@ export class Peddler {
     body.setSize(BODY_W, BODY_H, false);
     standBody();
     scene.physics.add.collider(hero, npc);
+    this.fx = peddlerFx(npc, hero, {
+      faces: look ? 1 : -1,
+      left: () => !peddlerSold(GameState, this.day, 0) || !peddlerSold(GameState, this.day, 1),
+    });
     // his shadow where his feet stand, as the town's keepers' (TownScene addNpc)
     const shadow = addGroundShadow(scene, at, { yOffset: NPC_FEET });
     const tag = scene.add
@@ -189,6 +195,7 @@ export class Peddler {
     this.dialogue.ask([`${o.label} for ${o.price} G?`], "PEDDLER", ["YES", "NO"], (i) => {
       if (i !== 0 || !buyFromPeddler(GameState, o, this.day, which)) return;
       Sfx.buy();
+      this.fx.sold();
       // news (the "!"); before the save, so its "SAVED" queues behind
       showToast(this.scene, `BOUGHT ${o.label}!`, FIELD_TOAST_Y);
       GameState.save();

@@ -1330,8 +1330,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 필드의 한순간(상자·압도·레벨업·`!`·러너)은 `src/ui/momentFx.ts` 이고, 날고 튀고 빨려 드는 조각(동전·반짝임·먼지·별)은 `src/ui/bits.ts` 의
   `bitsOf(scene).add(...)` 하나로 낸다(씬마다 하나, 최대 140개, 떠 있는 동안만 돈다). 새 필드 씬의 상자는 `watchChest`·`chestLoot` 두 줄이다.
 - 맵에서 영웅 머리 위에 뜨는 말(`xN`·LEVEL UP)은 깊이 94 다: 밤 그늘(90)에 어두워지지 않고 지역 제목(95) 아래다.
-- 필드 지점(제단·봉인·둥지)의 이펙트는 `spotFx.ts`(공용)와 지점별 `*Fx.ts` 다. 지금 쓸 수 없는 지점은 빛나지 않는다. 룬과 눈의 빛은 켜진 그림과
+- 필드 지점(제단·봉인·둥지·별 조각·상인·보물)의 이펙트는 `spotFx.ts`(공용)와 지점별 `*Fx.ts` 다. 지금 쓸 수 없는 지점은 빛나지 않는다. 룬과 눈의 빛은 켜진 그림과
   꺼진 그림의 차이에서 뽑으므로(`litTexture`) 소품 그림을 바꿔도 좌표를 고치지 않는다.
+  - 지점에 얹는 빛의 깊이는 `돌의 depth + STAND_STEP * 0.1` 처럼 `standing.ts` 의 간격 안에 두고, 매 프레임 바꾸는 것은 `spotFx.ts` 의 `shine`·`loopOn` 으로 한다(같은 값의 `setDepth` 도 화면의 모든 물체를
+    다시 정렬한다). 밤에 터지는 것은 `flash(scene, night, ...)` 로 둘레를 밝힌다(씬마다 등 하나). 눈 위의 반짝임은 밝은 색이 묻혀 `deep`·`brass` 색을 쓴다.
   - 봉인의 바닥 선은 `leyPath` 가 그 필드의 타일에서 길을 찾는다. 발판이나 돌을 옮기면 `tests/unit/spotFx` 가 길이 있는지 본다.
   - 꺼졌다 켜지는 밤 불빛은 `SpotLamp` 다. `NightOverlay` 가 alpha 를 매 프레임 쓰므로 tint 로 어둡게 한다.
 - 상태창·토스트·대화창·미니맵의 움직임은 `src/ui/hudFx.ts`·`toastFx.ts`·`dialogueFx.ts`·`minimapFx.ts` 다.
@@ -1611,12 +1613,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 
 ## 필드·패널 순간 이펙트 (`src/ui/fieldFx.ts`)
 
-보물 파기·낚시·마을 패널의 순간 연출은 `FieldFx`(`key`·`sheet`·`ms`·`loop`)로 적고 `playFieldFx`·`playFieldFxOnce` 로
+낚시·마을 패널의 순간 연출은 `FieldFx`(`key`·`sheet`·`ms`·`loop`)로 적고 `playFieldFx`·`playFieldFxOnce` 로
 튼다.
 
-- 굽기: 보물·낚시는 쓰는 쪽 생성자에서, 패널(`PanelFx`)은 열 때(`warm()`) `warmFieldFx` 로 굽는다. 열지 않는 패널의 시트는
-  올리지 않고(마을 create 에서 함께 넣자 첫 진입이 끊겼다), 보물 파기는 그 지역에 지도가 있을 때만 굽는다.
-- 보물 파기: `ART_PX`, 상자 10.6·흙먼지 10.7(영웅 10 위, 이름표 11 아래). 낚시: 1px·scrollFactor 0, 깊이 152.5(연못 152
+- 굽기: 낚시는 쓰는 쪽 생성자에서, 패널(`PanelFx`)은 열 때(`warm()`) `warmFieldFx` 로 굽는다. 열지 않는 패널의 시트는
+  올리지 않고(마을 create 에서 함께 넣자 첫 진입이 끊겼다), 보물 파기(`digFx.ts` 의 `warmDig`)는 그 지역에 지도가 있을 때만 굽는다.
+- 보물 파기는 직접 만든 `src/ui/digFx.ts` 다(상자 깊이 10.6: 영웅 위, 이름표 11 아래). 상자는 십자 위의 영웅 옆에, 양옆이 막혔으면 발 앞에 선다. 낚시: 1px·scrollFactor 0, 깊이 152.5(연못 152
   위, 찌·`!` 153 아래).
 - 심연 입구 rift(`abyssRift.ts`, `GATE_RIFT`·`STAIR_RIFT`): 깊이 관문 9.5·계단 3.5, 밤 그늘 아래 보통 블렌드(ADD 로 그늘
   위에 두면 영웅·이름표 위에 그려진다), 빛 0.4(1 이면 돌이 분홍으로 씻겼다).

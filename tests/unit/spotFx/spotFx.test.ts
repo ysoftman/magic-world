@@ -13,6 +13,10 @@ const ALL: OwnFx[] = [
   sheets.nestBreath("dungeon", [0x565a72, 0x7d829c, 0xa9aec6], 0xffa03c),
   sheets.starPop("p", "star", 26),
   sheets.wink("gold", 6),
+  sheets.goldDust("gold"),
+  sheets.goldDust("brass"),
+  sheets.digSoil("dungeon", [0x33323c, 0x55535f, 0x807d8a]),
+  sheets.digMound("dungeon", [0x33323c, 0x55535f, 0x807d8a]),
   ...Object.values(sheets).filter((v): v is OwnFx => typeof v === "object" && "draw" in v),
 ];
 const ink = (p: Pad): number => p.data.reduce((n, a, i) => n + (i % 4 === 3 && a ? 1 : 0), 0);

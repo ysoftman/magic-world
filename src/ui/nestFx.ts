@@ -1,9 +1,24 @@
 import type Phaser from "phaser";
 import type { NestRegion } from "../nest";
 import { ART_PX } from "../pixelart";
+import { seasonLook } from "../season";
 import { calm, type OwnFx, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
-import { bakeBits, burst, eachFrame, flow, inView, isBaked, litImage, litTexture, OVER_HERO, SpotLamp } from "./spotFx";
+import {
+  bakeBits,
+  burst,
+  eachFrame,
+  flow,
+  inView,
+  isBaked,
+  LAMP_VIEW,
+  litImage,
+  litTexture,
+  loopOn,
+  OVER_HERO,
+  SpotLamp,
+  shine,
+} from "./spotFx";
 import { NEST_DUST, nestBreath, starPop, wink } from "./spotSheets";
 import { STAND_STEP } from "./standing";
 
@@ -39,7 +54,7 @@ export class NestFx {
   private readonly scene: Phaser.Scene;
   private readonly mound: Phaser.GameObjects.Image;
   private readonly hero: { x: number; y: number };
-  private readonly region: NestRegion;
+  private readonly breath: OwnFx;
   private mood: NestMood = "still";
   private readonly lamp: SpotLamp;
 
@@ -52,11 +67,12 @@ export class NestFx {
     this.scene = scene;
     this.mound = mound;
     this.hero = hero;
-    this.region = opts.region;
+    // the wood under snow breathes frost too: its mist is lost there
+    this.breath = BREATHS[seasonLook(opts.region) === "winter" ? "snow" : opts.region];
     const [open, shut] = opts.eyes;
     const eyes = litImage(mound, litTexture(scene, "spot-eyes", open, shut, 5));
     this.lamp = new SpotLamp(opts.night, mound.x, mound.y + EYES_DOWN, 96, 0.5);
-    const breath = BREATHS[opts.region];
+    const { breath } = this;
     const still = calm();
     const x = mound.x;
     let out: Phaser.GameObjects.Sprite | null = null;
@@ -67,10 +83,15 @@ export class NestFx {
       const { mood } = this;
       const live = mood === "awake" || mood === "roused";
       level = Math.max(0, Math.min(1, level + (live ? dt / 700 : -dt / 400)));
-      const shown = inView(scene, mound.x, mound.y);
+      if (!inView(scene, mound.x, mound.y, LAMP_VIEW)) {
+        this.lamp.set(0, 0);
+        shine(eyes, false, 0, 0);
+        loopOn(out, false, 0, 0);
+        return undefined;
+      }
       if (!nextBlink || time > nextBlink + BLINK_MS) nextBlink = time + BLINK_GAPS[blinks++ % BLINK_GAPS.length];
       const blinking = !still && time >= nextBlink;
-      if (mood !== "still" && shown) {
+      if (mood !== "still") {
         const now = blinking ? shut : open;
         if (mound.texture.key !== now) mound.setTexture(now);
       }
@@ -78,23 +99,13 @@ export class NestFx {
       const k = blinking ? 0 : level * (mood === "roused" ? 0.85 : 0.42 + (still ? 0 : 0.14 * Math.sin(time / 520)));
       // (the eyes' own light is small: the lamp is wide for the gold's)
       this.lamp.set(color, k * 0.6);
-      eyes
-        ?.setVisible(shown && k > 0)
-        .setDepth(mound.depth + STAND_STEP * 0.1)
-        .setTint(color)
-        .setAlpha(k);
+      shine(eyes, k > 0, mound.depth + STAND_STEP * 0.1, k, color);
       if (!still && mood === "roused") mound.setX(x + (Math.floor(time / 60) % 3 === 0 ? ART_PX / 2 : 0));
       else if (mound.x !== x) mound.setX(x);
-      const up = shown && level > 0 && !still;
+      const up = level > 0 && !still;
       if (up && !out && isBaked(scene, breath)) out = playOwn(scene, breath, x, mound.y + SILL_DOWN);
-      if (out) {
-        out
-          .setVisible(up)
-          .setActive(up)
-          .setDepth(mound.depth + STAND_STEP * 0.2)
-          .setAlpha(level);
-        out.anims.timeScale = mood === "roused" ? 1.9 : 1;
-      }
+      loopOn(out, up, mound.depth + STAND_STEP * 0.2, level);
+      if (out) out.anims.timeScale = mood === "roused" ? 1.9 : 1;
       return undefined;
     });
   }
@@ -103,7 +114,7 @@ export class NestFx {
     this.mood = mood;
     if (mood !== "awake" && mood !== "roused") return;
     bakeBits(this.scene);
-    warmOwn(this.scene, BREATHS[this.region], NEST_DUST, ...(mood === "roused" ? [CLEARED, wink("gold", 6)] : []));
+    warmOwn(this.scene, this.breath, NEST_DUST, ...(mood === "roused" ? [CLEARED, wink("gold", 6)] : []));
   }
 
   /** The hero gone in. */

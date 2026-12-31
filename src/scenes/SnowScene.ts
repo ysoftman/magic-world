@@ -201,7 +201,11 @@ export class SnowScene extends Phaser.Scene {
 
     const shadow = addGroundShadow(this, this.player);
     this.companionFollower = new CompanionSprite(this, this.player.x, this.player.y);
-    this.treasure = new TreasureDigger(this, "snow", this.player, { toastY: FIELD_TOAST_Y, dug: () => this.holdFights() });
+    this.treasure = new TreasureDigger(this, "snow", this.player, {
+      toastY: FIELD_TOAST_Y,
+      dug: () => this.holdFights(),
+      night: () => this.night,
+    });
 
     const weapon = this.add.sprite(this.player.x, this.player.y, "equip-sword").setDepth(11).setVisible(false);
     const shield = this.add.sprite(this.player.x, this.player.y, "equip-shield").setDepth(11).setVisible(false);
@@ -242,6 +246,7 @@ export class SnowScene extends Phaser.Scene {
     new StarShards(this, "snow", this.player, {
       found: () => this.holdFights(),
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
+      night: () => this.night,
     });
 
     stand(this, this.add.image(SNOW_FISH_POS.x, SNOW_FISH_POS.y - TILE, "sign"));

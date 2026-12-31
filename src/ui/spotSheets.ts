@@ -27,6 +27,8 @@ export const RAMPS = {
   star: [0x1e2a5e, 0x3560b0, 0x5f97e6, 0x8ecbff, 0xd0ecff, 0xffffff],
   /** a star shard's on snow (StarShards.ts SNOW_MOTE_PALETTE): dark at the heart */
   deep: [0x5b8fe0, 0x3f6fc8, 0x2f55b0, 0x2f55b0, 0x1e3a8a, 0x0b1440],
+  /** gold on snow, where no light reads: as `deep`, dark at the heart */
+  brass: [0xe8a83a, 0xc98420, 0xa8640f, 0x8f520c, 0x7a430a, 0x5c3008],
   /** the PEDDLER's flask */
   lilac: [0x4a0f3c, 0x8a1f6e, 0xd43fa8, 0xf58bd2, 0xffd0f0, 0xffffff],
   green: [0x0f3a2a, 0x1c6b4a, 0x2fa574, 0x5eead4, 0xb9f7e6, 0xffffff],
@@ -390,9 +392,9 @@ export const nestBreath = (region: string, tones: readonly [number, number, numb
   },
 });
 
-/** Gold dust winking up off buried treasure: (0, 0) its X. */
-export const GOLD_DUST: OwnFx = {
-  key: "spot-gold-dust",
+/** Gold dust winking up off buried treasure: (0, 0) its X. `brass` on snow. */
+export const goldDust = (ramp: "gold" | "brass"): OwnFx => ({
+  key: `spot-dust-${ramp}`,
   w: 32,
   h: 34,
   ox: 16,
@@ -407,11 +409,11 @@ export const GOLD_DUST: OwnFx = {
       const x = Math.cos(g) * (4 + 8 * dice(i, 2)) + Math.sin((u + dice(i, 3)) * TAU) * 1.4;
       const y = Math.sin(g) * 4 - 20 * u;
       const a = Math.min(1, u * 5, (1 - u) * 2);
-      if (i % 3 === 0) twinkle(p, x, y, 2 * swell(u, 0.15, 0.8), RAMPS.gold, a);
-      p.px(x, y, rampAt([0xfff8dc, 0xffe27a, 0xf5b92c], u), a);
+      if (i % 3 === 0) twinkle(p, x, y, 2 * swell(u, 0.15, 0.8), RAMPS[ramp], a);
+      p.px(x, y, rampAt(RAMPS[ramp].slice(3).reverse(), u), a);
     }
   },
-};
+});
 
 /** One wink of light: a pack's buckle, a potion, a shard in sight. */
 export const wink = (ramp: RampName, arm = 4): OwnFx => ({
@@ -824,7 +826,7 @@ export const CHEST_LIGHT: OwnFx = {
   draw: (p, t) => {
     const c = RAMPS.gold;
     const on = seg(t, 0, 0.16) * (1 - seg(t, 0.6, 1));
-    halo(p, 0, -10, 34, c[3], 0.55 * on, 24);
+    halo(p, 0, -10, 34, c[3], 0.32 * on, 24);
     // a fan of rays off the chest's mouth, each its own width and length,
     // swaying: worked out cell by cell, so none crosses itself
     for (let y = -46; y < 0; y++)

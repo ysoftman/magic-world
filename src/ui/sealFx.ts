@@ -7,7 +7,21 @@ import { cellCentre, SEALS, type SealRegion } from "../seals";
 import { REGIONS } from "../treasure";
 import { calm, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
-import { bakeBits, burst, burstAlpha, eachFrame, flow, inView, isBaked, litImage, litTexture, SpotLamp } from "./spotFx";
+import {
+  bakeBits,
+  burst,
+  burstAlpha,
+  eachFrame,
+  flow,
+  inView,
+  isBaked,
+  LAMP_VIEW,
+  litImage,
+  litTexture,
+  loopOn,
+  SpotLamp,
+  shine,
+} from "./spotFx";
 import { motes, PLATE_REFUSE, PLATE_WAKE, RAMPS, SEAL_BREAK, SEAL_FREE, SEAL_SMOKE, wink } from "./spotSheets";
 import { STAND_STEP } from "./standing";
 
@@ -41,12 +55,24 @@ const RUN_MS_PER_DASH = 42;
 const RUN_MS = [500, 1100];
 const OUT_MS = 620;
 const REST = 0.42;
+// a dash is as hot as this at the light's head and cools over the next third of its run
+const COOL = 3.2;
 
-// one dash across and one down, whole cells both (no turned pixels)
+// one dash across and one down, whole cells both (no turned pixels), at the
+// map's scale already: a Blitter's bobs have none of their own
 function bakeLey(scene: Phaser.Scene): void {
   if (scene.textures.exists(LEY_KEY)) return;
-  const canvas = readableCanvas(DASH * 3, DASH);
+  const side = DASH * ART_PX;
+  const canvas = readableCanvas(side * 3, side);
   const ctx = canvas.getContext("2d");
+  const lay = (p: Pad, n: number): void => {
+    const out = new ImageData(side, side);
+    const [from, to] = [new Uint32Array(p.data.buffer), new Uint32Array(out.data.buffer)];
+    to.forEach((_, i) => {
+      to[i] = from[Math.floor(Math.floor(i / side) / ART_PX) * DASH + Math.floor((i % side) / ART_PX)];
+    });
+    ctx?.putImageData(out, n * side, 0);
+  };
   for (const down of [false, true]) {
     const p = new Pad(DASH, DASH, 0, DASH >> 1);
     const put = (along: number, off: number, c: number, a: number): void => {
@@ -61,7 +87,7 @@ function bakeLey(scene: Phaser.Scene): void {
       put(i, at, RAMPS.amber[4], 0.95);
       put(i, at + 1, RAMPS.amber[2], 0.8);
     }
-    ctx?.putImageData(new ImageData(p.data, DASH, DASH), down ? DASH : 0, 0);
+    lay(p, down ? 1 : 0);
   }
   // where a line turns: a small cut diamond
   const p = new Pad(DASH, DASH, DASH >> 1, DASH >> 1);
@@ -71,15 +97,19 @@ function bakeLey(scene: Phaser.Scene): void {
       if (d > 5) continue;
       p.px(x, y, RAMPS.amber[d === 3 || d === 0 ? 4 : 2], d === 3 || d === 0 ? 0.95 : 0.36);
     }
-  ctx?.putImageData(new ImageData(p.data, DASH, DASH), DASH * 2, 0);
+  lay(p, 2);
   const tex = scene.textures.addCanvas(LEY_KEY, canvas);
-  tex?.add("across", 0, 0, 0, DASH, DASH);
-  tex?.add("down", 0, DASH, 0, DASH, DASH);
-  tex?.add("turn", 0, DASH * 2, 0, DASH, DASH);
+  ["across", "down", "turn"].forEach((name, n) => {
+    tex?.add(name, 0, n * side, 0, side, side);
+  });
 }
 
 interface Line {
-  dashes: Phaser.GameObjects.Image[];
+  /** one object for all its dashes: as images of their own two lines cost 30 draws and more */
+  strip: Phaser.GameObjects.Blitter;
+  dashes: Phaser.GameObjects.Bob[];
+  /** where the view was as its dashes were last told which are in it, once it lies still */
+  still: { x: number; y: number } | null;
   run: number;
   /** when its light set out, and when it was put out; 0 not yet */
   lit: number;
@@ -127,25 +157,19 @@ export class SealFx {
       const knock = still ? 0.45 : Math.exp(-(((phase - 0.12) / 0.07) ** 2)) + 0.65 * Math.exp(-(((phase - 0.34) / 0.09) ** 2));
       const alive = this.stage === "shut" || this.stage === "open";
       level = Phaser.Math.Clamp(level + (alive ? dt / 900 : -dt / 500), 0, 1);
-      const shown = inView(scene, stone.x, stone.y, 96);
+      const shown = inView(scene, stone.x, stone.y, LAMP_VIEW);
       // broken, only what smoulders under the smoke
       const k =
         this.stage === "open"
           ? level * (still ? 0.3 : 0.26 + 0.1 * Math.sin(time / 170) * Math.sin(time / 410))
           : level * (0.22 + 0.13 * this.awake + 0.42 * Math.min(1, knock)) + (this.surge ? 0.5 : 0);
-      this.lamp.set(RED, k);
-      rune
-        ?.setVisible(shown && k > 0.01)
-        .setDepth(stone.depth + STAND_STEP * 0.1)
-        .setTint(RED)
-        .setAlpha(Math.min(1, k));
+      this.lamp.set(RED, shown ? k : 0);
+      shine(rune, shown && k > 0.01, stone.depth + STAND_STEP * 0.1, Math.min(1, k), RED);
       this.drawLines(time, still ? 0 : knock);
       glows.forEach((g, i) => {
         // as its plate is: Seal.ts show() swaps the picture
         const on = alive && plates[i].texture.key === opts.plate[0] && inView(scene, plates[i].x, plates[i].y);
-        g?.setVisible(on)
-          .setDepth(plates[i].depth + 0.01)
-          .setAlpha(level * (0.4 + 0.35 * Math.min(1, knock)));
+        shine(g, on, plates[i].depth + 0.01, level * (0.4 + 0.35 * Math.min(1, knock)));
       });
       const sheet = this.stage === "open" ? SEAL_SMOKE : EMBERS;
       if (rising && (risingOf !== this.stage || !alive)) {
@@ -157,11 +181,7 @@ export class SealFx {
         rising = playOwn(scene, sheet, stone.x, stone.y + FOOT_DOWN);
         risingOf = this.stage;
       }
-      rising
-        ?.setVisible(up)
-        .setActive(up)
-        .setDepth(stone.depth + STAND_STEP * 0.2)
-        .setAlpha(level);
+      loopOn(rising, up, stone.depth + STAND_STEP * 0.2, level);
       return undefined;
     });
   }
@@ -261,9 +281,10 @@ export class SealFx {
     bakeLey(scene);
     const def = SEALS[this.region];
     const path = leyPath(REGIONS[this.region].grid(), def.plates[i], def.at);
-    const dashes: Phaser.GameObjects.Image[] = [];
+    const strip = scene.add.blitter(0, 0, LEY_KEY).setDepth(LEY_DEPTH).setVisible(false);
+    const dashes: Phaser.GameObjects.Bob[] = [];
     const lay = (x: number, y: number, frame: string): void => {
-      dashes.push(scene.add.image(x, y, LEY_KEY, frame).setScale(ART_PX).setDepth(LEY_DEPTH).setVisible(false));
+      dashes.push(strip.create(x - TILE / 4, y - TILE / 4, frame).setAlpha(0));
     };
     for (let s = 1; s < path.length; s++) {
       const [a, b] = [cellCentre(path[s - 1]), cellCentre(path[s])];
@@ -275,39 +296,53 @@ export class SealFx {
         lay(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, across ? "across" : "down");
       }
     }
-    const line = { dashes, run: Phaser.Math.Clamp(dashes.length * RUN_MS_PER_DASH, RUN_MS[0], RUN_MS[1]), lit: 0, out: 0 };
+    const line: Line = {
+      strip,
+      dashes,
+      still: null,
+      run: Phaser.Math.Clamp(dashes.length * RUN_MS_PER_DASH, RUN_MS[0], RUN_MS[1]),
+      lit: 0,
+      out: 0,
+    };
     this.lines[i] = line;
     return line;
   }
 
   private drawLines(time: number, knock: number): void {
-    const faint = burstAlpha();
+    const v = this.scene.cameras.main.worldView;
+    const seen = (d: Phaser.GameObjects.Bob): boolean => d.x > v.x - TILE && d.x < v.right && d.y > v.y - TILE && d.y < v.bottom;
     for (const l of this.lines) {
       if (!l) continue;
+      l.strip.setVisible(l.lit > 0);
+      if (!l.lit) continue;
       const n = l.dashes.length;
+      if (!l.out && !this.surge && time - l.lit > l.run * (1 + 1 / COOL)) {
+        // lit and at rest: the heart's knock is the whole strip's
+        l.strip.setAlpha(REST + 0.12 * knock);
+        if (l.still?.x === v.x && l.still.y === v.y) continue;
+        l.still = { x: v.x, y: v.y };
+        for (const d of l.dashes) d.setTint(0xffffff).setAlpha(seen(d) ? 1 : 0);
+        continue;
+      }
+      l.still = null;
+      l.strip.setAlpha(1);
+      const faint = burstAlpha();
       l.dashes.forEach((d, i) => {
-        let a = 0;
-        let hot = 0;
-        if (l.lit) {
-          // the light's head passing, and what it leaves
-          const past = (time - l.lit) / l.run - (i + 1) / n;
-          if (past > 0) {
-            hot = Math.max(0, 1 - past * 3.2) * faint;
-            // the heart's knock goes back out along it
-            a = REST + 0.16 * knock * (1 - (0.5 * (n - i)) / n);
-          }
-          if (this.surge) hot = Math.max(hot, 0.5 + 0.5 * Math.min(1, 1 - (this.surge - time) / l.run));
+        if (!seen(d)) {
+          d.setAlpha(0);
+          return;
         }
         if (l.out) {
           // out of it from the stone back, each its own moment, red
           const u = (time - l.out) / OUT_MS - 0.35 * (1 - i / n) - 0.12 * dice(i, 31);
-          a = u < 0 ? 0.9 : Math.max(0, 0.9 * (1 - u / 0.5));
-          hot = 0;
-          d.setTint(0xff6a5a);
-        } else d.clearTint();
-        const on = a + hot > 0.01 && inView(this.scene, d.x, d.y, 32);
-        d.setVisible(on);
-        if (on) d.setAlpha(Math.min(1, a + hot));
+          d.setTint(0xff6a5a).setAlpha(u < 0 ? 0.9 : Math.max(0, 0.9 * (1 - u / 0.5)));
+          return;
+        }
+        // the light's head passing, and what it leaves
+        const past = (time - l.lit) / l.run - (i + 1) / n;
+        let hot = past > 0 ? Math.max(0, 1 - past * COOL) * faint : 0;
+        if (this.surge) hot = Math.max(hot, 0.5 + 0.5 * Math.min(1, 1 - (this.surge - time) / l.run));
+        d.setTint(0xffffff).setAlpha(Math.min(1, (past > 0 ? REST : 0) + hot));
       });
       if (l.out && time - l.out > OUT_MS * 1.2) {
         l.lit = 0;

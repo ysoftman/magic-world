@@ -302,6 +302,7 @@ export class DungeonScene extends Phaser.Scene {
       ownKey: true,
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       dug: () => this.holdFights(),
+      night: () => this.night,
     });
 
     const weapon = this.add.sprite(this.player.x, this.player.y, "equip-sword").setDepth(11).setVisible(false);
@@ -343,6 +344,7 @@ export class DungeonScene extends Phaser.Scene {
     new StarShards(this, "dungeon", this.player, {
       found: () => this.holdFights(),
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
+      night: () => this.night,
     });
 
     // the stair down to the ABYSS (abyss.ts), once the FLAME DRAKE has fallen

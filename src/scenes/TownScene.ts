@@ -748,7 +748,11 @@ export class TownScene extends Phaser.Scene {
 
     const shadow = addGroundShadow(this, this.player);
     this.companionFollower = new CompanionSprite(this, this.player.x, this.player.y);
-    this.treasure = new TreasureDigger(this, "town", this.player, { toastY: STATUS_HUD_TOAST_Y, dug: () => this.holdFights() });
+    this.treasure = new TreasureDigger(this, "town", this.player, {
+      toastY: STATUS_HUD_TOAST_Y,
+      dug: () => this.holdFights(),
+      night: () => this.night,
+    });
 
     const weapon = this.add.sprite(this.player.x, this.player.y, "equip-sword").setDepth(11).setVisible(false);
     const shield = this.add.sprite(this.player.x, this.player.y, "equip-shield").setDepth(11).setVisible(false);

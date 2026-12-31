@@ -10,9 +10,9 @@ import { drawShape, drawTwinkle, RAMPS, type RampName, SHAPES, type ShapeName } 
 // glow cut from a picture's own rune, a lamp that can go out, and light that
 // flies from one place to another. Their sheets are drawn in spotSheets.ts.
 
-/** Over the hero and the NPCs (10), under a stone the hero is behind (10.4) and every tag (11). */
+/** Over all who stand on the map (standing.ts, 10 to 10.1), under the guide arrow (10.5) and every tag (11). */
 export const OVER_HERO = 10.3;
-/** On the floor round the hero, under the stones and the chests (9). */
+/** On the floor round the hero, under all who stand on it. */
 export const FLOOR = 8.9;
 /** From the hero's middle to its feet, in px (sheets.ts: the field's frames stand 30 under it). */
 export const HERO_FEET = 28;
@@ -47,6 +47,34 @@ export function inView(scene: Phaser.Scene, x: number, y: number, pad = 72): boo
   const v = scene.cameras.main.worldView;
   return x > v.x - pad && x < v.right + pad && y > v.y - pad && y < v.bottom + pad;
 }
+
+/**
+ * `o` at `depth`, set only as it changes: any setDepth has Phaser sort the
+ * scene's whole display list that frame, and three spots setting theirs every
+ * frame kept some 500 objects sorted for nothing.
+ */
+export function atDepth(o: { depth: number; setDepth: (depth: number) => unknown }, depth: number): void {
+  if (o.depth !== depth) o.setDepth(depth);
+}
+
+/** This frame of a light laid over a spot: shown or not, and the rest only when it is. */
+export function shine(o: Phaser.GameObjects.Image | null | undefined, on: boolean, depth: number, alpha: number, tint?: number): void {
+  if (!o) return;
+  if (o.visible !== on) o.setVisible(on);
+  if (!on) return;
+  atDepth(o, depth);
+  if (tint !== undefined && o.tintTopLeft !== tint) o.setTint(tint);
+  o.setAlpha(alpha);
+}
+
+/** ...and of a loop over it, which stands still while it is not. */
+export function loopOn(o: Phaser.GameObjects.Sprite | null, on: boolean, depth: number, alpha: number): void {
+  if (o && o.active !== on) o.setActive(on);
+  shine(o, on, depth, alpha);
+}
+
+/** Past the reach of a spot's own light (its lamp's radius is 128): nothing there is worth a step. */
+export const LAMP_VIEW = 140;
 
 /** How strongly what bursts is drawn: faint with FLASHES off or less motion asked for. */
 export const burstAlpha = (): number => (soft() ? 0.55 : 1);
@@ -153,18 +181,49 @@ export class SpotLamp {
     this.flared = { from: performance.now(), ms, color };
   }
 
+  move(x: number, y: number): void {
+    for (const i of this.images) i.setPosition(x, y);
+  }
+
   set(color: number, k: number): void {
     let now = dimmed(color, k);
     if (this.flared) {
       const { from, ms, color: hot } = this.flared;
       const left = 1 - (performance.now() - from) / ms;
+      const burning = Math.max(0, left) ** 0.7 * burstAlpha();
       if (left <= 0) this.flared = null;
-      else if (left ** 0.7 > k) now = dimmed(hot, left ** 0.7);
+      else if (burning > k) now = dimmed(hot, burning);
     }
     if (now === this.was) return;
     this.was = now;
     for (const i of this.images) i.setTint(now).setVisible(now !== 0);
   }
+}
+
+const lamps = new WeakMap<Phaser.Scene, SpotLamp>();
+
+/** The one lamp of a scene for what bursts where the hero is; made ahead, its glow is not baked at the first burst. */
+export function burstLamp(scene: Phaser.Scene, night: NightOverlay | undefined): SpotLamp {
+  let lamp = lamps.get(scene);
+  if (!lamp) {
+    lamp = new SpotLamp(night, 0, 0, 128, 0.5);
+    lamp.set(0, 0);
+    lamps.set(scene, lamp);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => lamps.delete(scene));
+  }
+  return lamp;
+}
+
+/** After dark, a burst at (x, y) lights the ground round it for `ms`. */
+export function flash(scene: Phaser.Scene, night: NightOverlay | undefined, x: number, y: number, color: number, ms: number): void {
+  const lamp = burstLamp(scene, night);
+  lamp.move(Math.round(x), Math.round(y));
+  lamp.flare(color, ms);
+  const until = performance.now() + ms;
+  eachFrame(scene, () => {
+    lamp.set(0, 0);
+    return performance.now() > until;
+  });
 }
 
 // ---- light that flies

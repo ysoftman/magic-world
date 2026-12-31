@@ -9,6 +9,7 @@ import { seasonLook } from "../season";
 import {
   SHARD_REGION_NAMES,
   SHARDS_PER_REGION,
+  SHARDS_TOTAL,
   type ShardRegion,
   STAR_MATERIAL,
   STAR_MATERIALS,
@@ -18,6 +19,8 @@ import {
   shardSpots,
   takeShard,
 } from "../shards";
+import type { NightOverlay } from "./NightOverlay";
+import { StarFx } from "./starFx";
 
 const SHARD_KEY = "star-shard";
 // a shard of a fallen star: a slanted splinter, white at its core through
@@ -148,7 +151,7 @@ export class StarShards {
     scene: Phaser.Scene,
     region: ShardRegion,
     hero: { x: number; y: number },
-    opts: { found?: () => void; blocked?: () => boolean } = {},
+    opts: { found?: () => void; blocked?: () => boolean; night: () => NightOverlay | undefined },
   ) {
     if (!scene.textures.exists(SHARD_KEY)) {
       makeTexture(scene, SHARD_KEY, SHARD, SHARD_PALETTE, ART_PX);
@@ -167,6 +170,12 @@ export class StarShards {
       .filter((s) => !GameState.shards.includes(s.id))
       .map((s) => ({ ...s, image: scene.add.image(s.x, s.y, key).setDepth(SHARD_DEPTH).setVisible(false) }));
     if (left.length === 0) return;
+    const fx = new StarFx(scene, hero, {
+      shard: key,
+      snowy,
+      last: SHARDS_TOTAL - GameState.shards.length <= left.length,
+      night: opts.night,
+    });
     const mote = scene.add.image(0, 0, moteKey).setDepth(MOTE_DEPTH).setVisible(false);
     // scene time of the last ping, and the way its mote drifts; when and
     // where the hero last moved
@@ -227,6 +236,7 @@ export class StarShards {
           scene.tweens.add({ targets: s.image, y: s.y - 40, alpha: 0, duration: 500, onComplete: () => s.image.destroy() });
           if (!got) continue;
           Sfx.pickup();
+          fx.taken(s, got.whole, got.all);
           // news (the "!"); before the save, so its "SAVED" queues behind
           // the longest, "VOLCANO STAR WHOLE! MAX HP +5, 2 MAGMA CORE, CANDY", is
           // 49 glyphs, 980px of the toast's 1200
@@ -245,6 +255,7 @@ export class StarShards {
         }
         const near = Phaser.Math.Clamp((SEEN - d) / TILE, 0, 1);
         s.image.setVisible(near > 0).setAlpha(near * breath);
+        fx.seen(s.x, s.y, near, time);
       }
       hint(time);
     };

@@ -2,7 +2,23 @@ import type Phaser from "phaser";
 import type { BlessingKey } from "../shrine";
 import { calm, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
-import { bakeBits, burst, eachFrame, FLOOR, flow, follow, inView, isBaked, litImage, litTexture, OVER_HERO, SpotLamp } from "./spotFx";
+import {
+  bakeBits,
+  burst,
+  eachFrame,
+  FLOOR,
+  flow,
+  follow,
+  inView,
+  isBaked,
+  LAMP_VIEW,
+  litImage,
+  litTexture,
+  loopOn,
+  OVER_HERO,
+  SpotLamp,
+  shine,
+} from "./spotFx";
 import { BLESSED, blessFloor, blessRise, motes, RAMPS, wink } from "./spotSheets";
 import { STAND_STEP } from "./standing";
 
@@ -59,7 +75,12 @@ export class ShrineFx {
       level = Math.max(0, Math.min(1, level + (this.lit ? dt / 900 : -dt / 500)));
       const flare = this.flare ? 1 - (time - this.flare.at) / FLARE_MS : 0;
       if (flare <= 0) this.flare = null;
-      const shown = inView(scene, stone.x, stone.y, 96);
+      if (!this.flare && (level === 0 || !inView(scene, stone.x, stone.y, LAMP_VIEW))) {
+        lamp.set(0, 0);
+        shine(rune, false, 0, 0);
+        loopOn(rising, false, 0, 0);
+        return undefined;
+      }
       const near = Math.max(0, 1 - Math.max(0, Math.hypot(hero.x - stone.x, hero.y - stone.y) - NEAR) / 160);
       const breath = still ? 0.5 : 0.5 + 0.5 * Math.sin((time / BREATH_MS) * Math.PI * 2);
       const glow = level * (0.3 + 0.3 * breath + 0.3 * near);
@@ -67,19 +88,11 @@ export class ShrineFx {
       // up at once with the offering and down slowly
       const k = Math.max(glow, flare > 0 ? Math.min(1, (1 - flare) * 12) * flare ** 0.7 : 0);
       lamp.set(color, k);
-      rune
-        ?.setVisible(shown && k > 0)
-        .setDepth(stone.depth + STAND_STEP * 0.1)
-        .setTint(color)
-        .setAlpha(k);
+      shine(rune, k > 0, stone.depth + STAND_STEP * 0.1, k, color);
       // no loop under less motion asked for: the rune's steady glow says it
-      const up = shown && level > 0 && !still;
+      const up = level > 0 && !still;
       if (up && !rising && isBaked(scene, sheet)) rising = playOwn(scene, sheet, stone.x, stone.y + FOOT_DOWN);
-      rising
-        ?.setVisible(up)
-        .setActive(up)
-        .setDepth(stone.depth + STAND_STEP * 0.2)
-        .setAlpha(level * (0.65 + 0.35 * near));
+      loopOn(rising, up, stone.depth + STAND_STEP * 0.2, level * (0.65 + 0.35 * near));
       return undefined;
     });
   }
