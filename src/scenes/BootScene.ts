@@ -16,6 +16,7 @@ import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakeNpcSheets, preloadNpcSheets } from "../npcSheets";
 import { bakePixelFonts } from "../pixelText";
 import { preloadTitleBackdrop } from "../sceneryBackdrops";
+import { bakeSceneryLandmarks, preloadLandmarks } from "../sceneryLandmarks";
 import { preloadHeroLooks } from "../sheetLooks";
 import { bakeMonsterSheets, preloadMonsterSheets } from "../sheetMonsters";
 import { bakeSheets, preloadSheets } from "../sheets";
@@ -52,6 +53,7 @@ export class BootScene extends Phaser.Scene {
     preloadNpcSheets(this);
     preloadHeroLooks(this);
     preloadTitleBackdrop(this);
+    preloadLandmarks(this);
   }
 
   create(): void {
@@ -86,6 +88,8 @@ export class BootScene extends Phaser.Scene {
     bakeVolcanoDecor.call(this);
     bakeIcons.call(this);
     bakeLandmarks.call(this);
+    // the buildings that have a drawing, over their grids
+    bakeSceneryLandmarks(this);
     makeBattleBgs(this);
     // drawn where its picture did not load
     if (!this.textures.exists("title-bg")) makeTitleBg(this);

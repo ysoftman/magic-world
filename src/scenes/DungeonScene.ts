@@ -66,6 +66,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { landmarkMarks } from "../sceneryLandmarks";
 import { cellCentre, type KeeperBout, SEALS } from "../seals";
 import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
@@ -110,10 +111,12 @@ const CURSED_GOBLIN_CHANCE = 0.08;
 // face's middle column, half a loop apart so the two do not flicker as one.
 // At the mouth's 9, added after it and before the TOWN tag (also 9), so over
 // the rock and under the tag the smoke rises behind; under the hero (10).
-const EXIT_TORCHES = [
-  { x: DUNGEON_ENTRY.x - 44, y: DUNGEON_ENTRY.y + 28, phase: 0 },
-  { x: DUNGEON_ENTRY.x + 42, y: DUNGEON_ENTRY.y + 28, phase: 0.5 },
-];
+// On a drawn mouth (sceneryLandmarks.ts) where that has its faces.
+const exitTorches = () =>
+  [-44, 42].map((dx, i) => {
+    const at = landmarkMarks("cave")?.torches?.[i] ?? { dx, dy: 28 };
+    return { x: DUNGEON_ENTRY.x + at.dx, y: DUNGEON_ENTRY.y + at.dy, phase: i / 2 };
+  });
 
 type CaveKind = "slime" | "goblin" | "king" | "bat" | "cursedGoblin";
 
@@ -269,7 +272,7 @@ export class DungeonScene extends Phaser.Scene {
 
     addGroundShadow(this, DUNGEON_ENTRY, { w: 104, h: 24, yOffset: 56 });
     this.add.image(DUNGEON_ENTRY.x, DUNGEON_ENTRY.y, "cave").setDepth(9);
-    for (const t of EXIT_TORCHES) addProp(this, TORCH, t.x, t.y, 9, t.phase);
+    for (const t of exitTorches()) addProp(this, TORCH, t.x, t.y, 9, t.phase);
 
     const at = back ?? { x: DUNGEON_ENTRY.x, y: DUNGEON_ENTRY.y + TILE * 2 };
     this.player = this.physics.add.sprite(at.x, at.y, heroIdleTexture(this, "down"));
@@ -449,7 +452,7 @@ export class DungeonScene extends Phaser.Scene {
       // without before them): the mouth's grey rock and whoever stands under
       // them come back to their own colours, its doorway stays black. In the
       // air the glow washed the doorway brown and the TOWN tag orange.
-      ...EXIT_TORCHES.map((t) => ({ x: t.x, y: t.y - 60, radius: 96, color: 0xff9a3c, strength: 0.5, pulseMs: 800 })),
+      ...exitTorches().map((t) => ({ x: t.x, y: t.y - 60, radius: 96, color: 0xff9a3c, strength: 0.5, pulseMs: 800 })),
       // the dressing's crystals, faintly
       ...CAVE_DECOR.filter(([kind]) => kind === "crystal").map(([, tx, ty]) => ({
         ...CAVE_CRYSTAL_GLOW,

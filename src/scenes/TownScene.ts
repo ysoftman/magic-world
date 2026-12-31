@@ -108,6 +108,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { landmarkMarks, seenThrough } from "../sceneryLandmarks";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
 import { SHOP_ITEMS } from "../shopItems";
 import { keeperStands, type Rect, type Route, strollRoutes } from "../strollGround";
@@ -247,8 +248,8 @@ const WORKPLACES: Record<
     roof: number;
     lights: ReadonlyArray<{ dx: number; dy: number; radius: number; color?: number; pulseMs?: number }>;
     // a fire burning in its art (propFx.ts HEARTH), its anchor as an offset
-    // from the building's centre
-    hearth?: { dx: number; dy: number };
+    // from the building's centre, and in a drawing the opening it is cut to
+    hearth?: { dx: number; dy: number; opening?: readonly number[] };
   }
 > = {
   NPC_POS: {
@@ -272,6 +273,19 @@ const WORKPLACES: Record<
   GAMBLER_POS: { key: "tent-gambler", roof: 12, lights: [{ dx: -30, dy: 35, radius: 32 }] },
   HUNTER_POS: { key: "lodge-hunter", roof: 32, lights: [{ dx: -10, dy: 24, radius: 32 }] },
 };
+// A workplace as it is up: where its art is a drawing (sceneryLandmarks.ts),
+// the roofline, the lamps and the fire where the drawing has them, each lamp
+// still the table's own light.
+function workplaceOf(landmark: (typeof WORKPLACE_LANDMARKS)[number]) {
+  const place = WORKPLACES[landmark];
+  const marks = landmarkMarks(place.key);
+  return {
+    ...place,
+    roof: marks?.roof ?? place.roof,
+    lights: marks?.lights?.map((at, i) => ({ ...(place.lights[i] ?? place.lights[0]), ...at })) ?? place.lights,
+    hearth: marks?.hearth ?? place.hearth,
+  };
+}
 // half a retroStyle(5) tag's height (5 x 4 x 1.3 = 26px) plus a 2px gap
 const TAG_CLEAR = 15;
 // how near (px) the hero has to be for Z to reach a spot, a keeper or a villager
@@ -970,11 +984,13 @@ export class TownScene extends Phaser.Scene {
 
     // open ground: no ambient shade, full night range
     this.night = new NightOverlay(this);
-    // the house's two windows light up at night (36px either side of its
-    // centre, 8px below, in the 128px art) and move with it in the map editor
-    const windows = [-36, 36].map((dx) => ({
-      x: HOUSE_POS.x + TILE + dx,
-      y: HOUSE_POS.y + TILE + 8,
+    // the house's two windows light up at night and move with it in the map
+    // editor: 36px either side of its centre, 8px below, in the grids' 128px
+    // art, or where its drawing has them
+    const drawn = landmarkMarks(houseTexture(GameState.houseLevel))?.lights;
+    const windows = [-36, 36].map((dx, i) => ({
+      x: HOUSE_POS.x + TILE + (drawn?.[i]?.dx ?? dx),
+      y: HOUSE_POS.y + TILE + (drawn?.[i]?.dy ?? 8),
       radius: 36,
       color: 0xffc861,
       strength: 0.6,
@@ -1163,8 +1179,8 @@ export class TownScene extends Phaser.Scene {
   // covered what they keep. Where the row above the building is road, it
   // drops onto the building's empty top edge instead, off the road.
   private tagAt(landmark: string, pos: { x: number; y: number }): { x: number; y: number } {
-    const place = WORKPLACES[landmark as (typeof WORKPLACE_LANDMARKS)[number]];
-    if (!place) return { x: pos.x, y: this.labelY(pos.y, 48) };
+    if (!(landmark in WORKPLACES)) return { x: pos.x, y: this.labelY(pos.y, 48) };
+    const place = workplaceOf(landmark as (typeof WORKPLACE_LANDMARKS)[number]);
     const top = pos.y - TILE * 2.5;
     const tx = Math.floor(pos.x / TILE);
     const above = Math.floor(top / TILE) - 1;
@@ -1189,13 +1205,16 @@ export class TownScene extends Phaser.Scene {
   // skin, its lamps lit at night.
   private addWorkplace(landmark: (typeof WORKPLACE_LANDMARKS)[number]): void {
     const pos = EDITABLE_POS[landmark];
-    const { key, lights, hearth } = WORKPLACES[landmark];
+    const { key, lights, hearth } = workplaceOf(landmark);
     const x = pos.x + TILE / 2;
     const y = pos.y - TILE * 1.5;
     this.track(landmark, addGroundShadow(this, { x, y }, { w: 120, h: 20, yOffset: 60, depth: HOUSE_DEPTH }));
     this.track(landmark, this.add.image(x, y, seasonLook("town") === "winter" ? `${key}-winter` : key).setDepth(HOUSE_DEPTH));
     // at the art's depth, added after it so over it, under the hero (10)
-    if (hearth) this.track(landmark, addProp(this, HEARTH, x + hearth.dx, y + hearth.dy, HOUSE_DEPTH));
+    if (hearth) {
+      const fire = this.track(landmark, addProp(this, HEARTH, x + hearth.dx, y + hearth.dy, HOUSE_DEPTH));
+      if (hearth.opening) seenThrough(fire, hearth.opening);
+    }
     this.addBlocker(landmark, x, y, TILE * 2, TILE * 2);
     for (const l of lights) {
       const light = {
@@ -1932,9 +1951,11 @@ export class TownScene extends Phaser.Scene {
     if (level === BEDS_LEVEL) this.lightDormer();
   }
 
-  // the FEATHER BEDS' dormer window, 24px above the house's centre
+  // the FEATHER BEDS' dormer window, 24px above the house's centre, or where
+  // its drawing has it (the last of its lamps)
   private lightDormer(): void {
-    const dormer = { x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + TILE - 24, radius: 24, color: 0xffc861, strength: 0.5, lamp: true };
+    const { dx, dy } = landmarkMarks(houseTexture(BEDS_LEVEL))?.lights?.[2] ?? { dx: 0, dy: -24 };
+    const dormer = { x: HOUSE_POS.x + TILE + dx, y: HOUSE_POS.y + TILE + dy, radius: 24, color: 0xffc861, strength: 0.5, lamp: true };
     for (const glow of this.night.addLights([dormer])) this.track("HOUSE_POS", glow);
   }
 

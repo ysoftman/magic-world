@@ -21,7 +21,7 @@ import { ART_PX, makeTexture } from "../pixelart";
 // inside, on a dim floor where the road runs in. Each boulder's rim catches
 // the light where a gap is above or to its left, the stone has pits and
 // chips, stone teeth hang inside the arch. 128px, two tiles each way; the
-// cave's exit torches (DungeonScene EXIT_TORCHES) sit on its two rock faces.
+// cave's exit torches (DungeonScene exitTorches) sit on its two rock faces.
 const CAVE_PALETTE = {
   b: 0x1a1714,
   d: 0x3b3631,
