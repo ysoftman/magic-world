@@ -486,7 +486,8 @@ export class StepFx {
     const y = s.y + st.feet;
     if (tread.gait === "wings") {
       if (now < st.wash) return;
-      st.wash = now + WASH_MS * between(1, 1.8);
+      // over one spot (a companion at a hero stood still) far less often
+      st.wash = now + WASH_MS * between(1, 1.8) * (far < 4 ? 3 : 1);
       this.stir(s.x, y, tread);
       return;
     }
@@ -520,7 +521,9 @@ export class StepFx {
     // the foot itself, either side of the line it goes along
     const wide = giant ? 22 : heavy ? 12 : 6;
     const fx = tread.gait === "hop" ? x : x - hy * side * wide;
-    const fy = tread.gait === "hop" ? y : y + hx * side * (wide / 2);
+    // (a broad walker's feet line is its near foot's: the far one is up from it)
+    const apart = heavy ? ((hx * side - Math.abs(hx)) * wide) / 4 : (hx * side * wide) / 2;
+    const fy = tread.gait === "hop" ? y : y + apart;
     this.press(prints, tread, g, fx, fy, hx, hy, side);
     if (this.calm) return;
     if (tread.gait === "hop") {
