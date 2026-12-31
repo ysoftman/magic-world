@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { battleBgKey } from "./art/tilesets";
 import abyssUrl from "./assets/scenery/bg-abyss.webp";
 import dungeonUrl from "./assets/scenery/bg-dungeon.webp";
+import epilogueUrl from "./assets/scenery/bg-epilogue.webp";
 import forestUrl from "./assets/scenery/bg-forest.webp";
 import forestAutumnUrl from "./assets/scenery/bg-forest-autumn.webp";
 import forestWinterUrl from "./assets/scenery/bg-forest-winter.webp";
@@ -36,7 +37,9 @@ type BackdropKey =
   | "battle-bg-dungeon"
   | "battle-bg-abyss"
   | "battle-bg-snow"
-  | "battle-bg-volcano";
+  | "battle-bg-volcano"
+  // the story's end (ui/endingPicture.ts), which no code draws
+  | "epilogue-bg";
 
 const PICTURES: Readonly<Partial<Record<BackdropKey, string>>> = {
   "title-bg": titleUrl,
@@ -50,6 +53,7 @@ const PICTURES: Readonly<Partial<Record<BackdropKey, string>>> = {
   "battle-bg-abyss": abyssUrl,
   "battle-bg-snow": snowUrl,
   "battle-bg-volcano": volcanoUrl,
+  "epilogue-bg": epilogueUrl,
 };
 
 const TITLE: BackdropKey = "title-bg";
@@ -125,9 +129,6 @@ export function whenPicture(scene: Phaser.Scene, key: string, show: () => void):
     },
   });
 }
-
-/** Whether there is a picture for `key` at all. */
-export const hasPicture = (key: string): boolean => urlOf(key) !== undefined;
 
 /** Whether the backdrop now under `key` is its picture, not the drawn one. */
 export const isPicture = (key: string): boolean => asked.get(key) === "in";

@@ -6,7 +6,8 @@ import type { PixelText } from "../pixelText";
 import { type Season, seasonToday } from "../season";
 import { addCells, cellOf, glintFrame, holdsStill, lightK, SHAPES, Sparks } from "./cells";
 import { bakeDrift, DRIFT } from "./endingArt";
-import { layEndingPicture } from "./endingPicture";
+import { type EndingPicture, layEndingPicture } from "./endingPicture";
+import { wakeEvening } from "./eveningFx";
 import { dressLogo, GOLD, type Logo } from "./logoFx";
 import { type Mote, Motes } from "./motes";
 import { RISE_MS, type ShellKind, Shells } from "./shells";
@@ -15,9 +16,10 @@ import { RISE_MS, type ShellKind, Shells } from "./shells";
 // goes on after the last of them for as long as the screen is up. The forest's:
 // the golem's light goes back into the ground it was taken from, sun comes in
 // under the trees, flowers open along the ground from where it fell, and with
-// the last line snow blows in from the pass. The story's end: the drake's
-// embers turn to gold, the road is lit a land at a time, then lanterns go up
-// among the fireworks while evening turns to night. Nothing bright is put
+// the last line snow blows in from the pass. The story's end: the drake's fire
+// dies in its crater and its embers turn to gold, lamps are lit in the cottages
+// (eveningFx.ts), the road is lit a land at a time, then lanterns go up among
+// the fireworks while evening turns to night. Nothing bright is put
 // behind a word: the shells keep to the columns beside the summary, and what
 // drifts across a line gives up most of its light there.
 
@@ -34,6 +36,9 @@ const GILD_MS = 1200;
 const COLUMN = { ending: [0, 216, 278, 262], epilogue: [0, 176, 330, 316] } as const;
 // how far a shell's grains go from where it breaks, px (shells.ts KINDS reach)
 const SHELL_REACH = 92;
+// Over the epilogue's columns, in the screen's two corners, is room for a small
+// one: x 7..123 of the headline's 132, and under the version tag
+const CORNER = { x: [62, 68], y: [100, 150], size: 0.6, share: 0.35, above: 136 } as const;
 const SHELL_GAP_MS = { ending: [1900, 3600], epilogue: [900, 2000] } as const;
 
 type Two = readonly [number, number];
@@ -86,8 +91,11 @@ export function addEndingFx(scene: Phaser.Scene, epilogue: boolean, popped: () =
   const lights = new Motes(scene, 110, -6, "ADD", quiet);
   const things = new Motes(scene, 90, -5, "NORMAL", quiet);
   const sparks = new Sparks(scene, 60, 1);
-  const picture = layEndingPicture(scene, epilogue, () => {
-    if (epilogue) return;
+  const picture = layEndingPicture(scene, epilogue, (key) => {
+    if (epilogue) {
+      ticks.push(wakeEvening(scene, key, lights));
+      return;
+    }
     ticks.push(...wakeForest(scene, season));
     if (!still) lightForest(lights, season);
   });
@@ -98,7 +106,7 @@ export function addEndingFx(scene: Phaser.Scene, epilogue: boolean, popped: () =
     sparks.tick(ms);
   });
   if (!still) {
-    if (epilogue) lightEvening(lights, things, picture.skyAt);
+    if (epilogue) lightEvening(lights, things, picture);
     else blowSnow(things, season);
     ticks.push(addShells(scene, epilogue, picture, popped));
   }
@@ -378,7 +386,7 @@ function growFrost(scene: Phaser.Scene, now: () => number): (ms: number) => void
 
 // ---- the story's end --------------------------------------------------------
 
-function lightEvening(lights: Motes, things: Motes, skyAt: (x: number) => number): void {
+function lightEvening(lights: Motes, things: Motes, picture: EndingPicture): void {
   // beside the words, and thickest at the screen's own edges
   const side = (): number => {
     const x = between(0, 320) * float(0.3, 1);
@@ -425,7 +433,8 @@ function lightEvening(lights: Motes, things: Motes, skyAt: (x: number) => number
   const lantern = (n: number): Mote => {
     const x = n % 2 ? between(30, 270) : between(1010, 1250);
     const near = n % 3 === 0;
-    const from = Math.min(skyAt(x) + (near ? 130 : 50), 620);
+    // from the cottages, or from past the meadow
+    const from = Math.min(picture.landY() + (near ? 84 : -8), 620);
     const vy = near ? between(24, 34) : between(14, 22);
     // up past the words' columns and out of sight before the sub's line
     const ms = ((from - 200) / vy) * 1000;
@@ -501,23 +510,25 @@ function lightRoad(scene: Phaser.Scene, line: PixelText, at: number, sparks: Spa
 
 // ---- the shells beside the words --------------------------------------------
 
-function addShells(
-  scene: Phaser.Scene,
-  epilogue: boolean,
-  picture: { skyAt(x: number): number; here(): boolean },
-  popped: () => void,
-): (ms: number) => void {
+function addShells(scene: Phaser.Scene, epilogue: boolean, picture: EndingPicture, popped: () => void): (ms: number) => void {
   const which = epilogue ? "epilogue" : "ending";
   const [x0, y0, w, h] = COLUMN[which];
   const among = (): boolean => !epilogue && picture.here();
   // in the woods they come open before the trees, not over a skyline
   const floor = (x: number): number => (among() ? 470 : picture.skyAt(x));
-  const sides = [x0, GAME_WIDTH - x0 - w].map((x, i) => new Shells(scene, `ending-shells-${i}`, { x, y: y0, w, h }, -7, floor, popped));
+  const above = epilogue ? CORNER.above : 0;
+  const sides = [x0, GAME_WIDTH - x0 - w].map(
+    (x, i) => new Shells(scene, `ending-shells-${i}`, { x, y: y0 - above, w, h: h + above }, -7, floor, popped),
+  );
 
   let side = between(0, 1);
   let last = -1;
   const launch = (at: number, kind?: ShellKind): void => {
-    const x = between(x0 + SHELL_REACH, x0 + w - SHELL_REACH) + (at ? GAME_WIDTH - w - x0 * 2 : 0);
+    const placed = (x: number): number => (at ? GAME_WIDTH - x : x);
+    // of three, where the most of it is over the hills
+    const x = [0, 0, 0]
+      .map(() => placed(between(x0 + SHELL_REACH, x0 + w - SHELL_REACH)))
+      .reduce((best, one) => (picture.skyAt(one) > picture.skyAt(best) ? one : best));
     if (among()) {
       sides[at].launch("seed", x, between(y0 + 90, y0 + 150), pick(SEED_COLORS));
       return;
@@ -527,7 +538,11 @@ function addShells(
     if (n === last) n = (n + 1) % NIGHT_SHELLS.length;
     last = n;
     const [is, colors] = NIGHT_SHELLS.find(([k]) => k === kind) ?? NIGHT_SHELLS[n];
-    // its whole ball over the hills
+    if (epilogue && !kind && Math.random() < CORNER.share) {
+      sides[at].launch(is, placed(between(...CORNER.x)), between(...CORNER.y), colors, CORNER.size);
+      return;
+    }
+    // its whole ball over the hills, or going up from behind them
     const foot = Math.min(y0 + h, picture.skyAt(x)) - SHELL_REACH * 0.8;
     sides[at].launch(is, x, Math.max(y0 + SHELL_REACH, between(y0 + SHELL_REACH, Math.max(y0 + SHELL_REACH, foot))), colors);
   };

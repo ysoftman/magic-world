@@ -52,6 +52,7 @@ interface Rising {
   age: number;
   kind: ShellKind;
   colors: readonly [number, number];
+  size: number;
 }
 
 /** White-hot down to an ember, in sixteen steps. */
@@ -108,11 +109,11 @@ export class Shells {
     return this.ramps.length - 1;
   }
 
-  /** One to break at (x, y) of the screen, RISE_MS from now. */
-  launch(kind: ShellKind, x: number, y: number, colors: readonly [number, number]): void {
+  /** One to break at (x, y) of the screen, RISE_MS from now; `size` below 1 is one farther off. */
+  launch(kind: ShellKind, x: number, y: number, colors: readonly [number, number], size = 1): void {
     const cx = (x - this.box.x) / ART_PX;
     const from = Math.min(this.box.h, this.floorAt(x) - this.box.y) / ART_PX;
-    this.rising.push({ x: cx, y: (y - this.box.y) / ART_PX, from, age: 0, kind, colors });
+    this.rising.push({ x: cx, y: (y - this.box.y) / ART_PX, from, age: 0, kind, colors, size });
   }
 
   private mark(x: number, y: number, heat: number, ramp: number): void {
@@ -136,10 +137,11 @@ export class Shells {
     const kind = KINDS[r.kind];
     const [outer, inner] = r.colors.map((c) => this.rampFor(c, kind.cools));
     const tilt = Phaser.Math.FloatBetween(-0.5, 0.5);
-    for (let i = 0; i < kind.grains; i++) {
+    const grains = Math.round(kind.grains * r.size);
+    for (let i = 0; i < grains; i++) {
       let [dx, dy] = [0, 0];
       let ramp = outer;
-      const turn = (i / kind.grains) * Math.PI * 2;
+      const turn = (i / grains) * Math.PI * 2;
       if (r.kind === "heart") {
         dx = (16 * Math.sin(turn) ** 3) / 17;
         dy = -(13 * Math.cos(turn) - 5 * Math.cos(2 * turn) - 2 * Math.cos(3 * turn) - Math.cos(4 * turn)) / 17;
@@ -150,7 +152,7 @@ export class Shells {
         dy = hx * Math.sin(tilt) + hy * Math.cos(tilt);
       } else {
         // spread evenly over a ball, so its rim is the thickest of it
-        const z = 1 - (2 * (i + 0.5)) / kind.grains;
+        const z = 1 - (2 * (i + 0.5)) / grains;
         const flat = Math.sqrt(1 - z * z);
         const a = i * 2.39996;
         const size = r.kind === "ring" ? 0.42 : i % 3 ? 1 : 0.55;
@@ -158,7 +160,7 @@ export class Shells {
         dy = z * size;
         if (size < 1) ramp = inner;
       }
-      const v = kind.reach * kind.drag * Phaser.Math.FloatBetween(0.94, 1.04);
+      const v = kind.reach * r.size * kind.drag * Phaser.Math.FloatBetween(0.94, 1.04);
       this.grains.push({
         x: r.x,
         y: r.y,
@@ -179,7 +181,7 @@ export class Shells {
     this.glow
       .setPosition(this.box.x + r.x * ART_PX, this.box.y + r.y * ART_PX)
       .setTint(r.colors[0])
-      .setScale(r.kind === "seed" ? 3.4 : 5);
+      .setScale((r.kind === "seed" ? 3.4 : 5) * r.size);
     this.glowAge = 0;
     this.popped();
   }
