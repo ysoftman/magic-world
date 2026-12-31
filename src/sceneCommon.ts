@@ -54,6 +54,7 @@ import {
   toastShowing,
 } from "./pixelart";
 import { PixelText } from "./pixelText";
+import { askBackdrop } from "./sceneryBackdrops";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
 import { fieldStance } from "./sheetMonsters";
@@ -2122,6 +2123,8 @@ export class FieldToasts {
     // the town: no field's omen holds here (omen.ts), and the day's is told
     // once, by update()
     if (tip === "town") leaveFields();
+    // what the fights here stand before, on its way as the map opens
+    askBackdrop(scene.scene.key);
     const unsubscribe = onSaved(() => {
       if (!this.quiet && !savedHeld()) showToast(scene, "SAVED", toastY);
     });

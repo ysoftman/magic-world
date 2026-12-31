@@ -165,6 +165,7 @@ import { ART_PX, BODY_GLYPH_W, bodyStyle, DIM_TEXT, gridOutline, retroStyle, sho
 import type { PixelText } from "../pixelText";
 import { endPracticeRun, type PracticeRun, practiceEnemy, practiceHp, randomStep } from "../practice";
 import { openRelicBout, relicAtk, relicDef } from "../relics";
+import { battleBackdrop } from "../sceneryBackdrops";
 import { type KeeperBout, keeperDef } from "../seals";
 import { bakeCuts, dropCuts, heroFrame, heroSheetOn, SHEET_HERO, sheetDraws, wantCuts } from "../sheets";
 import { type BlessingDef, takeBlessingCharge } from "../shrine";
@@ -185,7 +186,6 @@ import { skyOverlay } from "../ui/NightOverlay";
 import { BAR_TRACK, barShare } from "../ui/StatusHud";
 import { isTouchDevice } from "../ui/TouchControls";
 import { TypedText } from "../ui/TypedText";
-import { battleBgKey } from "./BootScene";
 import type { EndingData } from "./EndingScene";
 
 // A strike in its beats, each in ms at BATTLE SPEED 1 and its floor at any
@@ -2258,7 +2258,7 @@ export class BattleScene extends Phaser.Scene {
     // the town's and the forest's in the season's look, as their maps are; the
     // ABYSS has its own (src/backdrops.ts) and the cave's lack of weather
     const field = this.origin === "Abyss" ? "Dungeon" : this.origin;
-    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, battleBgKey(this.origin));
+    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, battleBackdrop(this, this.origin));
     addBattleWeather(this, field);
     // The night shade covers just the backdrop and its weather: everything
     // added after it (fighters, windows, menus, numbers) draws on top at full

@@ -12,6 +12,12 @@ declare module "*.png" {
   export default url;
 }
 
+// a backdrop's picture (sceneryBackdrops.ts), the same way
+declare module "*.webp" {
+  const url: string;
+  export default url;
+}
+
 // pixelfx (github:patch-gg/pixelfx, plain JS): just what fx.ts bakes sheets
 // with, typed here rather than turning on allowJs for the whole package
 declare module "pixelfx" {
