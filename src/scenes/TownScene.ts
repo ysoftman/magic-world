@@ -142,6 +142,9 @@ import { ShopUI } from "../ui/Shop";
 import { STATUS_HUD_HEIGHT, STATUS_HUD_TOAST_Y, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
+import { TownFx } from "../ui/townFx";
+import type { LampKind } from "../ui/townHours";
+import type { TownLamp } from "../ui/townLights";
 import { Villagers } from "../ui/Villagers";
 import { WARP_IN_MS, warmWarp, warpIn } from "../ui/warpFx";
 import { bakeHero, seasonSkin } from "./BootScene";
@@ -246,6 +249,8 @@ const WORKPLACES: Record<
   {
     key: string;
     roof: number;
+    // what gives its lamps' light (townLights.ts)
+    lamp: LampKind;
     lights: ReadonlyArray<{ dx: number; dy: number; radius: number; color?: number; pulseMs?: number }>;
     // a fire burning in its art (propFx.ts HEARTH), its anchor as an offset
     // from the building's centre, and in a drawing the opening it is cut to
@@ -255,23 +260,25 @@ const WORKPLACES: Record<
   NPC_POS: {
     key: "hut-elder",
     roof: 8,
+    lamp: "window",
     lights: [
       { dx: 26, dy: 22, radius: 32 },
       { dx: 0, dy: -32, radius: 16 },
     ],
   },
-  SHOP_POS: { key: "stall-shop", roof: 20, lights: [{ dx: -46, dy: -4, radius: 32 }] },
+  SHOP_POS: { key: "stall-shop", roof: 20, lamp: "lantern", lights: [{ dx: -46, dy: -4, radius: 32 }] },
   // the hearth fire's anchor, its logs' line, 6px over the opening's foot
   // (x +4..+52, y +12..+56 of the art's centre), in the middle of it
   BLACKSMITH_POS: {
     key: "forge",
     roof: 36,
+    lamp: "hearth",
     lights: [{ dx: 28, dy: 48, radius: 44, color: 0xff8a3d, pulseMs: 900 }],
     hearth: { dx: 28, dy: 50 },
   },
-  ARENA_POS: { key: "gate-arena", roof: 24, lights: [{ dx: -2, dy: -2, radius: 32 }] },
-  GAMBLER_POS: { key: "tent-gambler", roof: 12, lights: [{ dx: -30, dy: 35, radius: 32 }] },
-  HUNTER_POS: { key: "lodge-hunter", roof: 32, lights: [{ dx: -10, dy: 24, radius: 32 }] },
+  ARENA_POS: { key: "gate-arena", roof: 24, lamp: "lantern", lights: [{ dx: -2, dy: -2, radius: 32 }] },
+  GAMBLER_POS: { key: "tent-gambler", roof: 12, lamp: "lantern", lights: [{ dx: -30, dy: 35, radius: 32 }] },
+  HUNTER_POS: { key: "lodge-hunter", roof: 32, lamp: "lantern", lights: [{ dx: -10, dy: 24, radius: 32 }] },
 };
 // A workplace as it is up: where its art is a drawing (sceneryLandmarks.ts),
 // the roofline, the lamps and the fire where the drawing has them, each lamp
@@ -286,6 +293,14 @@ function workplaceOf(landmark: (typeof WORKPLACE_LANDMARKS)[number]) {
     hearth: marks?.hearth ?? place.hearth,
   };
 }
+// ...the texture it is drawn with this season, and its art's centre, now
+const drawingOf = (landmark: (typeof WORKPLACE_LANDMARKS)[number]): string =>
+  seasonLook("town") === "winter" ? `${WORKPLACES[landmark].key}-winter` : WORKPLACES[landmark].key;
+const centreOf = (landmark: (typeof WORKPLACE_LANDMARKS)[number]): { x: number; y: number } => ({
+  x: EDITABLE_POS[landmark].x + TILE / 2,
+  y: EDITABLE_POS[landmark].y - TILE * 1.5,
+});
+const houseCentre = (): { x: number; y: number } => ({ x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + TILE });
 // half a retroStyle(5) tag's height (5 x 4 x 1.3 = 26px) plus a 2px gap
 const TAG_CLEAR = 15;
 // how near (px) the hero has to be for Z to reach a spot, a keeper or a villager
@@ -372,7 +387,12 @@ export class TownScene extends Phaser.Scene {
   // addBlocker)
   private blockers: Phaser.GameObjects.Zone[] = [];
   // the workplaces' lamps, lit once the night overlay exists
-  private workplaceLights: Array<{ landmark: string; light: NightLight }> = [];
+  private workplaceLights: Array<{ landmark: (typeof WORKPLACE_LANDMARKS)[number]; light: NightLight }> = [];
+  // smoke, lit windows, cloth in the wind (townFx.ts), and the signposts it
+  // hangs its lanterns on
+  private townFx!: TownFx;
+  private signs: Phaser.GameObjects.Image[] = [];
+  private workplaceImages = new Map<(typeof WORKPLACE_LANDMARKS)[number], Phaser.GameObjects.Image>();
   // the name tags that fade with the hero's distance (NPC_TAG_NEAR)
   private npcTags: Array<{ tag: PixelText; sprite: Phaser.GameObjects.Sprite }> = [];
   // every signpost's spot (addSign: the boards and the exits'), for the
@@ -492,6 +512,7 @@ export class TownScene extends Phaser.Scene {
     this.signSpots = [];
     this.blockers = [];
     this.workplaceLights = [];
+    this.signs = [];
     this.wasNight = isNight();
     this.eventToastPending = false;
 
@@ -996,9 +1017,44 @@ export class TownScene extends Phaser.Scene {
       strength: 0.6,
       lamp: true,
     }));
-    for (const glow of this.night.addLights(windows)) this.track("HOUSE_POS", glow);
+    const lamps: TownLamp[] = windows.map((light) => this.houseLamp(light));
+    for (const { landmark, light } of this.workplaceLights) {
+      const { x, y } = centreOf(landmark);
+      const glows = this.night.addLights([light]).map((glow) => this.track(landmark, glow));
+      lamps.push({
+        kind: WORKPLACES[landmark].lamp,
+        at: () => centreOf(landmark),
+        dx: light.x - x,
+        dy: light.y - y,
+        key: () => drawingOf(landmark),
+        glows,
+        color: light.color,
+      });
+    }
+    this.townFx = new TownFx(this, {
+      labels: this.fixedLabels,
+      buildings: [
+        { key: () => houseTexture(GameState.houseLevel), at: houseCentre, image: this.houseImage, smokes: "house" },
+        ...[...this.workplaceImages].map(([landmark, image]) => ({
+          key: () => drawingOf(landmark),
+          at: () => centreOf(landmark),
+          image,
+          smokes: landmark === "NPC_POS" ? ("house" as const) : landmark === "BLACKSMITH_POS" ? ("forge" as const) : undefined,
+        })),
+      ],
+      lamps,
+      signs: this.signs,
+      forge: {
+        hearth: () => {
+          const { dx, dy } = workplaceOf("BLACKSMITH_POS").hearth ?? { dx: 0, dy: 0 };
+          const { x, y } = centreOf("BLACKSMITH_POS");
+          return { x: x + dx, y: y + dy };
+        },
+        anvil: () => ({ x: BLACKSMITH_POS.x + TILE, y: BLACKSMITH_POS.y }),
+        smith: this.keepers.get("BLACKSMITH")?.sprite,
+      },
+    });
     if (GameState.houseLevel >= BEDS_LEVEL) this.lightDormer();
-    for (const { landmark, light } of this.workplaceLights) for (const glow of this.night.addLights([light])) this.track(landmark, glow);
 
     this.hud = new StatusHud(this);
     // on the first visit of a new season, after the arrival fade like the
@@ -1204,12 +1260,10 @@ export class TownScene extends Phaser.Scene {
   // the art. Carried with the keeper in the map editor; snowed in the winter
   // skin, its lamps lit at night.
   private addWorkplace(landmark: (typeof WORKPLACE_LANDMARKS)[number]): void {
-    const pos = EDITABLE_POS[landmark];
-    const { key, lights, hearth } = workplaceOf(landmark);
-    const x = pos.x + TILE / 2;
-    const y = pos.y - TILE * 1.5;
+    const { lights, hearth } = workplaceOf(landmark);
+    const { x, y } = centreOf(landmark);
     this.track(landmark, addGroundShadow(this, { x, y }, { w: 120, h: 20, yOffset: 60, depth: HOUSE_DEPTH }));
-    this.track(landmark, this.add.image(x, y, seasonLook("town") === "winter" ? `${key}-winter` : key).setDepth(HOUSE_DEPTH));
+    this.workplaceImages.set(landmark, this.track(landmark, this.add.image(x, y, drawingOf(landmark)).setDepth(HOUSE_DEPTH)));
     // at the art's depth, added after it so over it, under the hero (10)
     if (hearth) {
       const fire = this.track(landmark, addProp(this, HEARTH, x + hearth.dx, y + hearth.dy, HOUSE_DEPTH));
@@ -1286,6 +1340,7 @@ export class TownScene extends Phaser.Scene {
     );
     this.fixedLabels.push(rectOf(tag));
     this.signSpots.push(pos);
+    this.signs.push(sign);
   }
 
   // An exit on the map's edge, on the last tile of the road running off it:
@@ -1956,7 +2011,21 @@ export class TownScene extends Phaser.Scene {
   private lightDormer(): void {
     const { dx, dy } = landmarkMarks(houseTexture(BEDS_LEVEL))?.lights?.[2] ?? { dx: 0, dy: -24 };
     const dormer = { x: HOUSE_POS.x + TILE + dx, y: HOUSE_POS.y + TILE + dy, radius: 24, color: 0xffc861, strength: 0.5, lamp: true };
-    for (const glow of this.night.addLights([dormer])) this.track("HOUSE_POS", glow);
+    this.townFx.addLamp(this.houseLamp(dormer));
+  }
+
+  // a window of the house, its glow in the night and its light in the town's own (townFx.ts)
+  private houseLamp(light: NightLight): TownLamp {
+    const { x, y } = houseCentre();
+    return {
+      kind: "window",
+      at: houseCentre,
+      dx: light.x - x,
+      dy: light.y - y,
+      key: () => houseTexture(GameState.houseLevel),
+      glows: this.night.addLights([light]).map((glow) => this.track("HOUSE_POS", glow)),
+      color: light.color,
+    };
   }
 
   private rest(): void {

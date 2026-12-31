@@ -1329,6 +1329,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 필드의 한순간(상자·압도·레벨업·`!`·러너)은 `src/ui/momentFx.ts` 이고, 날고 튀고 빨려 드는 조각(동전·반짝임·먼지·별)은 `src/ui/bits.ts` 의
   `bitsOf(scene).add(...)` 하나로 낸다(씬마다 하나, 최대 140개, 떠 있는 동안만 돈다). 새 필드 씬의 상자는 `watchChest`·`chestLoot` 두 줄이다.
 - 맵에서 영웅 머리 위에 뜨는 말(`xN`·LEVEL UP)은 깊이 94 다: 밤 그늘(90)에 어두워지지 않고 지역 제목(95) 아래다.
+- 마을의 이펙트(`src/ui/townFx.ts`)는 Blitter 몇 장(`townAir.ts` 의 `LAYERS`)에 모아 그린다. 새 것은 아틀라스 프레임(`townFxArt.ts`)과 `Motes` 로
+  더하고 Sprite 를 하나씩 만들지 않는다. 자리는 `EDITABLE_POS`·`landmarkMarks` 를 매번 읽는다(F2 편집기).
+  - 창과 등불은 낮에 꺼져 있고 저녁에 저마다 다른 때 켜진다(`townHours.ts`. 그림은 늘 켜진 것이라 꺼진 유리를 덮는다).
+  - 건물 그림을 바꾸면 움직이는 부분의 상자(`townParts.ts` 의 `BANNERS`·`PENNANT`·`WHEEL`·`AWNING`)를 다시 읽는다. 창은 램프 표식 둘레의 색으로,
+    굴뚝은 윤곽으로 저절로 찾는다.
 
 ## 전투 이펙트 (`src/fx.ts`, `src/statusFx.ts`)
 
