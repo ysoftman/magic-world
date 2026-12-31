@@ -26,6 +26,7 @@ import {
   T_LAVA_A,
   T_LAVA_B,
   T_PATH,
+  T_ROCK,
   T_SCORCH,
   T_TALL,
   T_WATER_A,
@@ -267,7 +268,13 @@ export function paintTile(layers: TileLayers, tx: number, ty: number, index: num
 function putObject(layers: TileLayers, tx: number, ty: number, index: number): void {
   const { width, height } = layers.objects.layer;
   const border = tx === 0 || ty === 0 || tx === width - 1 || ty === height - 1;
-  const looks = picturedLooks(layers.objects.tileset[0].name, index, border) ?? renderIndexes(index);
+  const pictured = picturedLooks(layers.objects.tileset[0].name, index, border);
+  let looks = pictured ?? renderIndexes(index);
+  // two of the same boulder side by side are a stamp
+  if (pictured && index === T_ROCK) {
+    const beside = layers.objects.getTileAt(tx - 1, ty)?.index;
+    looks = looks.filter((look) => look !== beside);
+  }
   layers.objects.putTileAt(pickVariant(looks, tx, ty), tx, ty);
 }
 
@@ -649,7 +656,9 @@ export function addBorderDressing(
       }
       const front = (hash >>> 12) % 5;
       const corner = (x === 0 || x === w - 1) && (y === 0 || y === h - 1);
-      if (iy === -1 || corner || front > 2) continue;
+      // in a deep wall (the ABYSS's) it would stand on more wall, lit
+      const onWall = level[y + iy]?.[x + ix] === T_ROCK;
+      if (iy === -1 || corner || front > 2 || onWall) continue;
       const small = front > 0;
       const jitter = ((hash >>> 15) % 25) - 12;
       const reach = small ? BORDER_FRONT_REACH + 0.1 : BORDER_FRONT_REACH;

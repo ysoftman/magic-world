@@ -80,6 +80,7 @@ import { SettingsUI } from "../ui/SettingsUI";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { WARP_IN_MS, warmWarp, warpIn, warpOut } from "../ui/warpFx";
+import { fillWalls } from "../wallFill";
 import { CAVE_SKIN } from "./BootScene";
 
 const ENCOUNTER_COOLDOWN = 600;
@@ -388,6 +389,7 @@ export class AbyssScene extends Phaser.Scene {
     const layers = buildTileLayers(this, floorView, { ground: T_GRASS, skin: CAVE_SKIN });
     // the outer rock wall thickened like the cave's, clear of both stairs
     addBorderDressing(this, floorView, CAVE_SKIN, [cellCenter(floor.up), cellCenter(floor.down)]);
+    fillWalls(layers, floorView);
     this.layer = layers.terrain;
     this.objectLayer = layers.objects;
 
