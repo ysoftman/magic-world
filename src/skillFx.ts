@@ -5,9 +5,11 @@
 // each blow below) and squeezed into a play time like playFx's: a blow lands
 // on the frame it shows in, at any BATTLE SPEED.
 import Phaser from "phaser";
+import { playBlow } from "./blowLight";
 import { flash, loopFx, playFx, shake, spanOf } from "./fx";
 import { ART_PX } from "./pixelart";
 import { BEAM_REACH, ICE_SPIKES_REACH, SKILL_SHEETS } from "./skillSheets";
+import { BOLT_BURST } from "./spellFx";
 
 export type SkillName =
   | "ARCANE BEAM"
@@ -85,8 +87,8 @@ export const SKILL_SHEET_KEYS: Record<SkillName, string[]> = {
   THORNS: ["fx-sk-thorns"],
   MISSILES: ["fx-sk-missiles"],
   "FLAME PILLAR": ["fx-sk-pillar"],
-  // BOLT's own burst (fx.ts) for the surge down the chain
-  "CHAIN BOLT": ["fx-sk-chain", "fx-bolt"],
+  // and BOLT's own burst (spellFx.ts) for the surge down the chain
+  "CHAIN BOLT": ["fx-sk-chain"],
   "ICE SPIKES": ["fx-sk-spikes"],
   LASER: ["fx-sk-laser", "fx-sk-laser-hit"],
   "SOUL DRAIN": ["fx-sk-drain"],
@@ -293,7 +295,7 @@ const PLAYS: Record<SkillName, Play> = {
       [
         0.56,
         () => {
-          playFx(scene, "fx-bolt", foe.x, foe.y, anim(280), CELL);
+          playBlow(scene, BOLT_BURST, foe.x, foe.y, anim(280));
           onHit(1);
           shake(cam(scene), 100, 0.006);
         },

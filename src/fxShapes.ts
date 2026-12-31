@@ -18,13 +18,21 @@ const step = (ramp: Ramp, v: number): number => ramp[Math.min(ramp.length - 1, M
 const swell = (u: number, belly: number): number =>
   u < belly ? Math.sin(((u / belly) * Math.PI) / 2) : Math.cos((((u - belly) / (1 - belly)) * Math.PI) / 2);
 
-// a smooth 0..1 over the plane, its lumps about a unit across
-function lumps(x: number, y: number, seed: number): number {
-  const [ix, iy] = [Math.floor(x), Math.floor(y)];
-  const [fx, fy] = [x - ix, y - iy];
-  const at = (i: number, j: number): number => dice((ix + i) * 57 + (iy + j) * 131, seed);
-  const [u, v] = [fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)];
-  return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - v) + (at(0, 1) * (1 - u) + at(1, 1) * u) * v;
+/** A smooth 0..1 over the plane, its lumps about a unit across; the same again every `wrap` along x, so a loop may scroll it by that. */
+export function lumps(x: number, y: number, seed: number, wrap = 4096): number {
+  // no arrays here: a flame asks this for every cell of its box, three times
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const l = (((ix % wrap) + wrap) % wrap) * 57;
+  const r = ((((ix + 1) % wrap) + wrap) % wrap) * 57;
+  const j = iy * 131;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const top = dice(l + j, seed) * (1 - u) + dice(r + j, seed) * u;
+  const foot = dice(l + j + 131, seed) * (1 - u) + dice(r + j + 131, seed) * u;
+  return top * (1 - v) + foot * v;
 }
 
 /** 0..1 through `t`, quick then slow. */
@@ -89,6 +97,53 @@ export interface Sparks {
   seed: number;
 }
 
+/** A lump of smoke or fire. */
+export interface Round {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** A jagged stroke, `wide` at its first point and run out to nothing at its last. */
+export interface Bolt {
+  at: readonly (readonly [number, number])[];
+  wide: number;
+}
+
+/** A bolt between two points, thrown off the straight line by up to `rough` px at each bend, `bend` px apart. */
+export function jagged(x0: number, y0: number, x1: number, y1: number, wide: number, rough: number, seed: number, bend = 17): Bolt {
+  const [dx, dy] = [x1 - x0, y1 - y0];
+  const len = Math.hypot(dx, dy) || 1;
+  const n = Math.max(2, Math.round(len / bend));
+  const at = Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const u = i === 0 || i === n ? i / n : (i + (dice(i, seed + 1) - 0.5) * 0.5) / n;
+    // from side to side, never two bends the same way: a bolt, not a river
+    const off = i === 0 || i === n ? 0 : (i % 2 ? 1 : -1) * rough * (0.35 + 0.65 * dice(i, seed));
+    return [x0 + dx * u - (dy / len) * off, y0 + dy * u + (dx / len) * off];
+  });
+  return { at, wide };
+}
+
+// rounds that swell into each other where they meet: 0.2 at a lone one's own
+// edge. Read a row at a time, so the rounds a row misses are left out of it
+const mass = (live: readonly Round[]): ((x: number, y: number) => number) => {
+  let row = Number.NaN;
+  let on: { x: number; dy: number; k: number }[] = [];
+  return (x, y) => {
+    if (y !== row) {
+      row = y;
+      on = live.map((o) => ({ x: o.x, dy: (y - o.y) ** 2, k: o.r * o.r * 1.82 })).filter((o) => o.dy < o.k);
+    }
+    let f = 0;
+    for (const o of on) {
+      const d = 1 - ((x - o.x) ** 2 + o.dy) / o.k;
+      if (d > 0) f += d * d;
+    }
+    return f;
+  };
+};
+const edgeOf = (live: readonly Round[], k: "x" | "y", s: number): number => Math.max(...live.map((o) => o[k] * s + o.r * 1.4)) * s;
+
 export class Brush {
   constructor(
     readonly p: Pad,
@@ -103,6 +158,27 @@ export class Brush {
     const top = Math.max(-p.oy, Math.floor(y0 / cell));
     const foot = Math.min(p.h - p.oy - 1, Math.ceil(y1 / cell));
     for (let cy = top; cy <= foot; cy++) for (let cx = left; cx <= right; cx++) ink(cx * cell, cy * cell, cx, cy);
+  }
+
+  // something soft read at every other cell of the board and run straight
+  // between: rounds and noise are what a flame's frame costs, and neither
+  // turns within a cell or two
+  private smooth(soft: (x: number, y: number) => number): (cx: number, cy: number) => number {
+    const { p, cell } = this;
+    const row = (p.w >> 1) + 2;
+    const read = new Float32Array(row * ((p.h >> 1) + 2)).fill(-1);
+    const at = (i: number, j: number): number => {
+      const k = j * row + i;
+      if (read[k] < 0) read[k] = soft((i * 2 - p.ox) * cell, (j * 2 - p.oy) * cell);
+      return read[k];
+    };
+    return (cx, cy) => {
+      const [bx, by] = [cx + p.ox, cy + p.oy];
+      const [i, j] = [bx >> 1, by >> 1];
+      const [u, v] = [bx & 1, by & 1];
+      if (!u && !v) return at(i, j);
+      return (at(i, j) + at(i + u, j) + at(i, j + v) + at(i + u, j + v)) / 4;
+    };
   }
 
   // how much of a cell is on the shape's side of an edge `px` away
@@ -199,27 +275,158 @@ export class Brush {
    * left (`ramp` from its shade to its light), worn away in holes as `worn`
    * goes 0..1, not faded: round and see-through, each puff showed as a bubble.
    */
-  cloud(rounds: readonly { x: number; y: number; r: number }[], ramp: Ramp, worn: number, seed: number, a = 1, grain = 9): void {
+  cloud(rounds: readonly Round[], ramp: Ramp, worn: number, seed: number, a = 1, grain = 9): void {
     const live = rounds.filter((o) => o.r > this.cell);
     if (!live.length || worn >= 1) return;
-    // rounds that swell into each other where they meet: 0.2 at a lone one's own edge
-    const body = (x: number, y: number): number => {
-      let f = 0;
-      for (const o of live) f += Math.max(0, 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r * 1.82)) ** 2;
-      return f;
-    };
     const big = Math.max(...live.map((o) => o.r));
-    const reach = (k: "x" | "y", s: number): number => Math.max(...live.map((o) => o[k] * s + o.r * 1.4)) * s;
-    this.over(reach("x", -1), reach("y", -1), reach("x", 1), reach("y", 1), (x, y, cx, cy) => {
-      const f = body(x, y);
+    const body = this.smooth(mass(live));
+    const toward = mass(live);
+    const upper = this.smooth((x, y) => toward(x - big * 0.25, y - big * 0.4));
+    const rough = this.smooth(
+      (x, y) => 0.65 * lumps(x / grain + 50, y / grain + 50, seed) + 0.35 * lumps((x / grain) * 2.3 + 90, (y / grain) * 2.3 + 90, seed + 1),
+    );
+    this.over(edgeOf(live, "x", -1), edgeOf(live, "y", -1), edgeOf(live, "x", 1), edgeOf(live, "y", 1), (_x, _y, cx, cy) => {
+      const f = body(cx, cy);
       if (f < 0.04) return;
-      const n = 0.65 * lumps(x / grain + 50, y / grain + 50, seed) + 0.35 * lumps((x / grain) * 2.3 + 90, (y / grain) * 2.3 + 90, seed + 1);
+      const n = rough(cx, cy);
       const thick = f - 0.2 + (n - 0.5) * 0.3 - worn * (0.1 + 2.2 * n);
       const cover = this.cover(thick * big * 0.8);
       if (cover <= 0.02) return;
       // a slope toward the light is bright, away from it in shade
-      const lit = 0.62 + 0.9 * (f - body(x - big * 0.25, y - big * 0.4)) + (n - 0.5) * 0.5;
+      const lit = 0.62 + 0.9 * (f - upper(cx, cy)) + (n - 0.5) * 0.5;
       this.p.px(cx, cy, step(ramp, lit), a * cover);
+    });
+  }
+
+  /**
+   * Fire: rounds run together, white where they lie deepest and cooling to
+   * the ramp's rim (`ramp` from the edge in), its edge licked into tongues
+   * (`lick` how deep, `grain` px wide, times `long` along x and `tall` along
+   * y) that stream by `dx`, `dy` lumps; a loop runs dx by `wrap`. `worn` 0..1
+   * burns it out in holes, `hot` how fast it whitens inward, `sway` how many
+   * px it leans to and fro on its way up; round `head` it is not licked.
+   */
+  flame(
+    rounds: readonly Round[],
+    ramp: Ramp,
+    worn: number,
+    seed: number,
+    how: {
+      grain?: number;
+      long?: number;
+      tall?: number;
+      dx?: number;
+      dy?: number;
+      wrap?: number;
+      hot?: number;
+      lick?: number;
+      sway?: number;
+      head?: Round;
+    } = {},
+  ): void {
+    const { grain = 10, long = 1, tall = 1, dx = 0, dy = 0, wrap = 4096, hot = 1, lick = 0.9, sway = 0, head } = how;
+    const live = rounds.filter((o) => o.r > this.cell);
+    if (!live.length || worn >= 1) return;
+    const body = mass(live);
+    const big = Math.max(...live.map((o) => o.r));
+    const [gx, gy] = [1 / (grain * long), 1 / (grain * tall)];
+    // swayed out of round before it is licked: a small flame was a bead
+    const lean = (x: number, y: number): number => (sway ? (lumps(x * gx * 0.7 + 30, y * gy * 0.7 + dy, seed + 2) - 0.5) * 2 * sway : 0);
+    const heaps = this.smooth((x, y) => body(x + lean(x, y), y));
+    const tongues = this.smooth(
+      (x, y) =>
+        0.68 * lumps(x * gx + dx, y * gy + dy, seed, wrap) + 0.32 * lumps(x * gx * 2 + dx * 2, y * gy * 2 + dy * 2, seed + 1, wrap * 2),
+    );
+    this.over(edgeOf(live, "x", -1), edgeOf(live, "y", -1), edgeOf(live, "x", 1), edgeOf(live, "y", 1), (x, y, cx, cy) => {
+      // where rounds pile up it burns out only a little later than elsewhere
+      const heap = heaps(cx, cy);
+      const f = heap > 1 ? 1 + (heap - 1) * 0.4 : heap;
+      // off the rounds, or nothing there at the noise's best
+      if (f < 0.03 || (f - 0.2 + Math.max(-0.55 * lick - 0.15 * worn, 0.45 * lick - 2.05 * worn)) * big * 0.6 < -1) return;
+      const n = tongues(cx, cy);
+      const calm = head ? clamp((Math.hypot(x - head.x, y - head.y) - head.r) / head.r) : 1;
+      const thick = f - 0.2 + (n - 0.55) * lick * calm - worn * (0.15 + 1.9 * n);
+      const cover = this.cover(thick * big * 0.6);
+      if (cover > 0.02) this.p.px(cx, cy, step(ramp, thick * hot), cover);
+    });
+  }
+
+  /**
+   * A ball of light, its ramp from its depths to its heart: a lit shell, and
+   * two arms turning in it about a white middle, once round in a `spin` of 1.
+   */
+  orb(x: number, y: number, r: number, ramp: Ramp, spin: number): void {
+    this.over(x - r, y - r, x + r, y + r, (px, py, cx, cy) => {
+      const [ux, uy] = [(px - x) / r, (py - y) / r];
+      const d = Math.hypot(ux, uy);
+      const cover = this.cover((1 - d) * r);
+      if (cover <= 0.02) return;
+      const arm = 0.5 + 0.5 * Math.sin(2 * Math.atan2(uy, ux) + 5.2 * Math.log(d + 0.1) - spin * TAU);
+      // lit from the upper left, as everything on the stage is
+      const shell = clamp(1 - Math.abs(d - 0.86) / 0.08) * (0.62 - 0.3 * (ux + uy));
+      const v = Math.max(shell, arm ** 2 * (1.05 - d) ** 0.7 * 0.95, (0.4 - d) * 3.4, 0.8 - Math.hypot(ux + 0.42, uy + 0.46) * 3.4);
+      this.p.px(cx, cy, step(ramp, d > 0.95 ? 0 : v), cover);
+    });
+  }
+
+  /**
+   * Lightning: jagged strokes as one body, its colours in bands of `band` px
+   * from its edge in (`ramp`, the rim first): the rim goes round the lot, not
+   * round each stroke. `k` is how thick they still are, 1 to 0.
+   */
+  bolts(list: readonly Bolt[], ramp: Ramp, k = 1, band = 1.3): void {
+    if (k <= 0) return;
+    const { p, cell } = this;
+    const rim = band * 1.6 * Math.min(1, k * 2);
+    const best = new Map<number, number>();
+    for (const { at, wide } of list) {
+      const n = at.length - 1;
+      // drawn in at its root as well, so one that has left the body has no blunt end
+      const half = (j: number): number => ((wide * k) / 2) * (1 - (j / n) ** 1.6) * (j ? 1 : 0.3);
+      for (let i = 0; i < n; i++) {
+        const [x, y] = at[i];
+        const [dx, dy] = [at[i + 1][0] - x, at[i + 1][1] - y];
+        const [a, b] = [half(i), half(i + 1)];
+        const m = Math.max(a, b) + rim + cell;
+        const len2 = dx * dx + dy * dy || 1;
+        this.over(Math.min(x, x + dx) - m, Math.min(y, y + dy) - m, Math.max(x, x + dx) + m, Math.max(y, y + dy) + m, (px, py, cx, cy) => {
+          const u = clamp(((px - x) * dx + (py - y) * dy) / len2);
+          // the rim runs out with the stroke
+          const deep =
+            (a + (b - a) * u) * (1 + 0.2 * band) + rim * Math.min(1, (n - i - u) / 1.5) - Math.hypot(px - x - dx * u, py - y - dy * u);
+          if (deep < -cell) return;
+          const cellAt = (cy + p.oy) * p.w + cx + p.ox;
+          const was = best.get(cellAt);
+          if (was === undefined || deep > was) best.set(cellAt, deep);
+        });
+      }
+    }
+    for (const [at, deep] of best) {
+      const cover = this.cover(deep);
+      if (cover > 0.02)
+        p.px((at % p.w) - p.ox, Math.floor(at / p.w) - p.oy, ramp[Math.min(ramp.length - 1, Math.max(0, Math.floor(deep / band)))], cover);
+    }
+  }
+
+  /** A crystal lying along `an` from its root at (x, y): two facets, a lit ridge and a dark rim (`ramp`: rim, shade, face, light), widest at `belly` (0..1) and `root` of that where it broke off. */
+  shard(x: number, y: number, an: number, len: number, wide: number, ramp: Ramp, { belly = 0.26, root = 0.45, a = 1 } = {}): void {
+    if (len < 2 || wide < 1 || a <= 0) return;
+    const [cos, sin] = [Math.cos(an), Math.sin(an)];
+    const xs = [x - sin * wide, x + sin * wide, x + cos * len];
+    const ys = [y - cos * wide, y + cos * wide, y + sin * len];
+    this.over(Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1, (px, py, cx, cy) => {
+      const [dx, dy] = [px - x, py - y];
+      const u = (dx * cos + dy * sin) / len;
+      const v = dy * cos - dx * sin;
+      if (u < 0 || u > 1) return;
+      const half = (wide / 2) * (u < belly ? root + ((1 - root) * u) / belly : (1 - u) / (1 - belly));
+      const cover = this.cover(half - Math.abs(v));
+      if (cover <= 0.02) return;
+      // the light is from the upper left: the upper facet is the lit one, whichever way the crystal lies
+      const up = cos >= 0 ? -v : v;
+      const rim = half - Math.abs(v) < Math.max(1.6, wide * 0.09) || u < 0.03;
+      const ridge = Math.abs(up - half * 0.12) < Math.max(0.8, wide * 0.05) && u > 0.1;
+      this.p.px(cx, cy, ramp[rim ? 0 : ridge ? 3 : up > half * 0.12 ? (u > 0.62 ? 3 : 2) : u < 0.4 ? 1 : 2], a * cover);
     });
   }
 

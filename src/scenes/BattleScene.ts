@@ -99,8 +99,8 @@ import {
   WARD_TURNS,
   WEAKNESS_MULT,
 } from "../battleRules";
-import { BLOW_CELL, BLOWS, CRIT, CUT, DUST, GOLD_CUT, HIT, PARRY } from "../blowFx";
-import { blowLight, type Mark, moteTexture, warmBlowLight } from "../blowLight";
+import { BLOWS, CRIT, CUT, DUST, GOLD_CUT, HIT, PARRY } from "../blowFx";
+import { blowLight, type Mark, moteTexture, playBlow, shotLight, warmBlowLight } from "../blowLight";
 import {
   COMPANION_CHILL_MULT,
   COMPANION_DOT_PCT,
@@ -174,6 +174,7 @@ import { type BlessingDef, takeBlessingCharge } from "../shrine";
 import { playSkill, SKILL_HITS, SKILL_SHEET_KEYS, type SkillStage } from "../skillFx";
 import { playSkillSfx, skillSfxHits } from "../skillSfx";
 import { playSoul, warmSoul } from "../soulFx";
+import { FIRE_BURST, FIRE_SPIT, ICE_BURST, NOVA_BLAST, NOVA_LAST, SPELL_LOOKS, SPELL_SHEETS, type SpellLook } from "../spellFx";
 import { breakOf, StatusFx, type StatusKind } from "../statusFx";
 import { type BossStory, bossStory } from "../story";
 import { playTech, TECH_HITS, TECH_MELEE, TECH_SHEET_KEYS } from "../techFx";
@@ -183,7 +184,7 @@ import { BattleHelp } from "../ui/BattleHelp";
 import { addBattleWeather } from "../ui/BattleWeather";
 import { Bar, type BarLook, FOE_HP_LOOK, HP_LOOK, LIMIT_FULL_LOOK, LIMIT_LOOK, MP_LOOK } from "../ui/barArt";
 import { FoePlates } from "../ui/FoePlates";
-import { type OwnFx, playOwn, soft, warmOwn } from "../ui/fxKit";
+import { type OwnFx, soft, warmOwn } from "../ui/fxKit";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { skyOverlay } from "../ui/NightOverlay";
@@ -742,13 +743,6 @@ const POSE_MOVE_DEG = 1;
 const POSE_MOVE_SHAPE = 0.02;
 // WARD's bubble round the hero (wardRing): its radius, half the 128px hero, as it ever was
 const WARD_R = 64;
-// each attack spell's projectile and the burst where it lands (fx.ts sheets)
-const SPELL_FX: Record<string, readonly [string, string]> = {
-  FIRE: ["fx-fireball", "fx-fire"],
-  ICE: ["fx-iceshard", "fx-ice"],
-  BOLT: ["fx-spark", "fx-bolt"],
-  NOVA: ["fx-orb", "fx-nova"],
-};
 // A blow's sheet (blowFx.ts): the shape whole at the contact, out of the
 // body's way within the freeze, its sparks out by the end. Never under 300
 // (BATTLE SPEED 2): gone before the eye had it.
@@ -763,7 +757,7 @@ const HEAT_LIGHT = 0xffd27a;
 // a plain blow's: more of it and a snow slope behind goes as white as the cut
 const PLAIN_LIGHT = 0.3;
 // a spell's shot (castProjectile): its flight to the foe (8 frames of 30ms a
-// loop, fx.ts SHOT_SPAN) and the burst where it lands. At 240 and 280 the
+// loop, spellFx.ts) and the burst where it lands. At 240 and 280 the
 // shot crossed ~600px in 14 frames (7 at speed 2) and the burst was a flash.
 const SHOT_MS = 300;
 const SHOT_MIN_MS = 200;
@@ -803,11 +797,6 @@ const MOVE_FX: Record<string, { key: string; ms: number; hit: number; sfx: strin
   SWEEP: { key: "fx-bs-sweep", ms: 700, hit: 130, sfx: "move:sweep" },
   ARMOR: { key: "fx-bs-armor", ms: 1200, hit: 0, sfx: "move:armor", on: "foe" },
 };
-// NOVA's last blast's camera wash: how long and how strong (fx.ts flash),
-// short and half so the hit's number reads through
-const STRIKE_FLASH_MS = 100;
-const STRIKE_FLASH_MIN_MS = 70;
-const STRIKE_FLASH = 0.5;
 // FRENZY's blows land in this in place of the plain hit's sparks
 const CLUB_FX = "fx-bs-club";
 // a HOWL's throb and red flush before the bite it leads into
@@ -1852,7 +1841,6 @@ export class BattleScene extends Phaser.Scene {
 
   // the status and recovery effects, baked for this battle's fighters (statusFx.ts)
   private statusFx!: StatusFx;
-  private hitBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private glowBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private coinBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
   private catchBurst!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -2774,7 +2762,7 @@ export class BattleScene extends Phaser.Scene {
       .setVisible(false);
 
     // drawn once, by the first battle; later ones reuse the textures
-    warmOwn(this, ...BLOWS);
+    warmOwn(this, ...BLOWS, ...SPELL_SHEETS);
     warmBlowLight(this);
     bakeBattleFx(this);
     this.statusFx = new StatusFx(this);
@@ -2783,13 +2771,6 @@ export class BattleScene extends Phaser.Scene {
     for (const f of this.foes)
       if (f.enemy.flying) this.statusFx.hover(f.sprite, Math.round((f.groundY - f.feetY) / (ART_PX * this.enemyBaseScale)));
     this.warmStatuses();
-    this.hitBurst = this.add.particles(0, 0, "spark", {
-      speed: { min: 40, max: 120 },
-      lifespan: 300,
-      scale: { start: 1, end: 0 },
-      alpha: { start: 1, end: 0 },
-      emitting: false,
-    });
     this.glowBurst = this.add.particles(0, 0, moteTexture(this), {
       speed: { min: 60, max: 160 },
       lifespan: 400,
@@ -4759,8 +4740,7 @@ export class BattleScene extends Phaser.Scene {
   // drives (recoil). Not off a flier, nothing to kick. No holdStage: nothing
   // waits for it.
   private dust(x: number, groundY: number, under: Phaser.GameObjects.Sprite): void {
-    const puff = playOwn(this, DUST, x, groundY, { scale: BLOW_CELL, left: under !== this.playerSprite }).setTint(this.dustTint);
-    puff.anims.timeScale = DUST_MS / this.anim(DUST_MS, DUST_MIN_MS);
+    const puff = playBlow(this, DUST, x, groundY, this.anim(DUST_MS, DUST_MIN_MS), under !== this.playerSprite).setTint(this.dustTint);
     this.children.moveBelow(puff, under);
   }
 
@@ -4863,7 +4843,7 @@ export class BattleScene extends Phaser.Scene {
     else await this.castProjectile(spell);
     this.glowBurst.setParticleTint(0xffffff);
     this.poseRest();
-    const burst = spell.ultimate ? undefined : (SPELL_FX[spell.name] ?? SPELL_FX.NOVA)[1];
+    const burst = spell.ultimate ? undefined : (SPELL_LOOKS[spell.name] ?? SPELL_LOOKS.NOVA).burst;
     // the foes beside the target struck in a wave out from it (splashWave)
     const wave = this.splashWave(splash, (s) =>
       this.splashHit(
@@ -5444,12 +5424,12 @@ export class BattleScene extends Phaser.Scene {
       this.enemy.atk += this.foe.chillLost;
       this.foe.chillLost = 0;
       Sfx.freeze();
-      this.fxOn(this.enemySprite, "fx-ice", HIT_FX_MS, HIT_FX_MIN_MS);
+      this.blowOn(this.enemySprite, ICE_BURST);
     } else {
       if (kind === "detonate") Sfx.poison();
       else Sfx.spark();
       this.foe.dot = null;
-      this.fxOn(this.enemySprite, "fx-fire", HIT_FX_MS, HIT_FX_MIN_MS);
+      this.blowOn(this.enemySprite, FIRE_BURST);
     }
     this.updateEnemyStatus();
     Sfx.critical();
@@ -5952,8 +5932,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   // FIREBALL: the FIRE IMP throws one from where it stands, with a hop
-  // toward the foe, in place of a dash: FIRE's own shot at the imp's 2px
-  // cell (COMPANION_SCALE). onHit as it lands (its burst, companionSkill).
+  // toward the foe, in place of a dash: FIRE's own shot at the imp's size
+  // (FIRE_SPIT). onHit as it lands (its burst, companionSkill).
   private async companionCast(onHit: () => void): Promise<void> {
     const sprite = this.companionSprite;
     if (!sprite) return;
@@ -5967,7 +5947,7 @@ export class BattleScene extends Phaser.Scene {
     this.tail(sprite, this.tweens.add(hop), 2 * this.anim(90));
     // at the foe's place, which it may still be walking home to (homeX)
     const [toX, toY] = [this.homeX(foe), foe.y];
-    const shot = loopFx(this, "fx-fireball", x, y, this.anim(30), COMPANION_SCALE).setRotation(Math.atan2(toY - y, toX - x));
+    const shot = this.shoot(FIRE_SPIT, x, y, toX, toY, SPELL_LOOKS.FIRE);
     await this.tweenPromise(shot, { x: toX, y: toY }, this.anim(COMPANION_SHOT_MS));
     shot.destroy();
     shake(this.cameras.main, 100, 0.006);
@@ -6077,9 +6057,7 @@ export class BattleScene extends Phaser.Scene {
     const cast = skill.name === "FIREBALL";
     const skillFx = SKILL_FX[skill.name];
     // FIREBALL lands in FIRE's own burst, over a status sheet set off with it as a spell's is
-    const hitFx = cast
-      ? () => this.fxOn(this.enemySprite, "fx-fire", SPELL_BURST_MS, SPELL_BURST_MIN_MS).setDepth(SPELL_BURST_DEPTH)
-      : skillFx && (() => this.skillFxOn(skillFx));
+    const hitFx = cast ? () => this.burstOn(SPELL_LOOKS.FIRE) : skillFx && (() => this.skillFxOn(skillFx));
     const onHit = (): void => {
       const roll = rollDamage(atk, skill.pierce ? 0 : this.enemy.def);
       dmg = Math.max(1, Math.floor(roll.dmg * (skill.mult ?? 1) * (weak ? WEAKNESS_MULT : 1)));
@@ -8118,56 +8096,64 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private async castProjectile(spell: Spell): Promise<void> {
-    const [shot, burst] = SPELL_FX[spell.name] ?? SPELL_FX.NOVA;
+    const look = SPELL_LOOKS[spell.name] ?? SPELL_LOOKS.NOVA;
     const x = this.playerSprite.x + (spell.ultimate ? ORB_START_X : SHOT_START_X);
     const y = this.playerSprite.y - 20;
-    // the sheets fly rightwards, turned to aim at the foe; 8 frames of 30ms a
-    // flight (fx.ts SHOT_SPAN); at its place, which it may still be walking
-    // home to (homeX)
+    // to its place, which it may still be walking home to (homeX)
     const [toX, toY] = [this.homeX(this.enemySprite), this.enemySprite.y];
     const flight = this.anim(SHOT_MS, SHOT_MIN_MS);
     void this.clearTail(this.enemySprite, flight - 2 * TWEEN_LAG_MS);
-    const fb = loopFx(this, shot, x, y, this.anim(30)).setRotation(Math.atan2(toY - y, toX - x));
+    const fb = this.shoot(look.shot, x, y, toX, toY, look);
     await this.tweenPromise(fb, { x: toX, y: toY }, flight);
     fb.destroy();
-    this.fxOn(this.enemySprite, burst, SPELL_BURST_MS, SPELL_BURST_MIN_MS).setDepth(SPELL_BURST_DEPTH);
+    this.burstOn(look);
     this.glowBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
     this.glowBurst.explode(12);
     shake(this.cameras.main, 100, 0.008);
   }
 
-  // NOVA: light gathers on the hero, one bright bolt, then three staggered
-  // blasts across the target under a long shake and flash — castProjectile,
-  // hitBurst and the camera effects reused, just stacked. Sfx.nova() is
-  // timed so its low boom lands on the last blast. An ALL spell: the same
-  // blasts across each of a pack's `others` with the target's.
+  // A spell's shot (spellFx.ts) let go at (x, y), turned to where it is
+  // going, its light on the picture as it flies.
+  private shoot(shot: OwnFx, x: number, y: number, toX: number, toY: number, { light, stain }: SpellLook): Phaser.GameObjects.Sprite {
+    const sprite = playBlow(this, shot, x, y, this.anim(shot.ms)).setRotation(Math.atan2(toY - y, toX - x));
+    shotLight(sprite, GROUND_Y, light, stain, soft(), this.dimmer);
+    return sprite;
+  }
+
+  // Where a spell lands on the target: its burst, light and mark.
+  private burstOn(look: SpellLook): void {
+    this.blowAt(this.enemySprite.x, this.enemySprite.y, look.burst, this.anim(SPELL_BURST_MS, SPELL_BURST_MIN_MS)).setDepth(
+      SPELL_BURST_DEPTH,
+    );
+    this.lightOn(this.enemySprite, look.light, look.power, look.mark, look.stain);
+  }
+
+  // NOVA: light gathers on the hero, one small sun, then three staggered
+  // blasts across the target, the last the big one, under a long shake.
+  // Sfx.nova() is timed so its low boom lands on the last blast. An ALL
+  // spell: the same blasts across each of a pack's `others` with the target's.
   private async castNova(spell: Spell, others: readonly Phaser.GameObjects.Sprite[] = []): Promise<void> {
+    const { light, stain } = SPELL_LOOKS.NOVA;
     this.glowBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
     this.glowBurst.explode(20);
-    flash(this.cameras.main, 150, 255, 255, 255);
+    this.lightOn(this.playerSprite, light, 0.9, undefined, stain);
     await this.wait(this.anim(250));
     await this.castProjectile(spell);
-    for (const [dx, dy] of [
+    for (const [i, [dx, dy]] of [
       [-44, -32],
       [40, 28],
       [0, 0],
-    ]) {
+    ].entries()) {
+      const last = i === 2;
       for (const foe of [this.enemySprite, ...others]) {
-        const x = foe.x + dx;
-        const y = foe.y + dy;
-        // 2x, every battler's scale: at a boss's old 3x the outer blasts
-        // reached the enemy window
-        playFx(this, "fx-nova", x, y, this.anim(360)).setDepth(SPELL_BURST_DEPTH);
-        this.hitBurst.setPosition(x, y);
-        this.hitBurst.explode(14);
+        this.blowAt(foe.x + dx, foe.y + dy, last ? NOVA_LAST : NOVA_BLAST, this.anim(last ? NOVA_LAST.ms : NOVA_BLAST.ms)).setDepth(
+          SPELL_BURST_DEPTH,
+        );
+        if (last) this.lightOn(foe, light, foe === this.enemySprite ? 1.3 : 0.6, "crack", stain);
       }
-      this.holdStage(this.anim(360));
       await this.wait(this.anim(110));
     }
     shake(this.cameras.main, 380, 0.02);
-    // the last blast's wash as a wound-up strike's: short and half, the
-    // numbers readable through it (at 220ms and full it lay over them)
-    flash(this.cameras.main, this.anim(STRIKE_FLASH_MS, STRIKE_FLASH_MIN_MS), 245, 208, 254, STRIKE_FLASH);
   }
 
   // The status sheets this fight can come to show, baked over the opening's
@@ -8393,7 +8379,7 @@ export class BattleScene extends Phaser.Scene {
   private timeScale(k: number): void {
     this.tweens.timeScale = k;
     this.time.timeScale = k;
-    for (const e of [this.hitBurst, this.glowBurst, this.coinBurst, this.catchBurst]) if (e) e.timeScale = k;
+    for (const e of [this.glowBurst, this.coinBurst, this.catchBurst]) if (e) e.timeScale = k;
   }
 
   // a status or recovery effect on a battler for ms (at BATTLE SPEED), at the
@@ -8443,17 +8429,26 @@ export class BattleScene extends Phaser.Scene {
 
   private blowAt(x: number, y: number, fx: OwnFx, ms: number, left = false): Phaser.GameObjects.Sprite {
     this.holdStage(ms);
-    const shown = playOwn(this, fx, x, y, { scale: BLOW_CELL, left });
-    shown.anims.timeScale = fx.ms / ms;
-    return shown;
+    return playBlow(this, fx, x, y, ms, left);
   }
 
   // A blow's light on the picture behind `sprite` and on its ground, and the
-  // mark it leaves there (blowLight.ts): right over the backdrop's dimmer,
-  // under everything that fights.
-  private lightOn(sprite: Phaser.GameObjects.Sprite, color: number, power: number, mark?: Mark): void {
+  // mark it leaves there, a spell's in its own hue (blowLight.ts): right over
+  // the backdrop's dimmer, under everything that fights.
+  private lightOn(sprite: Phaser.GameObjects.Sprite, color: number, power: number, mark?: Mark, stain?: number): void {
     const ms = this.anim(BLOW_LIGHT_MS, BLOW_LIGHT_MIN_MS);
-    blowLight(this, { x: sprite.x, y: sprite.y, ground: this.groundOf(sprite), color, power, mark, ms, soft: soft(), over: this.dimmer });
+    blowLight(this, {
+      x: sprite.x,
+      y: sprite.y,
+      ground: this.groundOf(sprite),
+      color,
+      power,
+      stain,
+      mark,
+      ms,
+      soft: soft(),
+      over: this.dimmer,
+    });
   }
 
   // an animation's duration at the player's BATTLE SPEED, never below min

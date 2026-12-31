@@ -21,6 +21,7 @@ import { DIM_TEXT, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { holdCtrlChords } from "../sceneCommon";
 import { warmBatchShaders } from "../shaderWarm";
+import { SPELL_SHEETS } from "../spellFx";
 import { warmBattleWeather } from "../ui/BattleWeather";
 import { CRITTER_SHEETS } from "../ui/Critters";
 import { dressCards } from "../ui/cardFx";
@@ -193,7 +194,7 @@ export class TitleScene extends Phaser.Scene {
     // frame of its own once the sheets are in, and none once a game starts)
     warmEncounterOut(this.cameras.main);
     warmBatchShaders(this);
-    warmOwn(this, ...BLOWS);
+    warmOwn(this, ...BLOWS, ...SPELL_SHEETS);
     warmBlowLight(this);
     warmBattleFx(this, CRITTER_SHEETS);
     warmBattleWeather(this, () => !this.started);

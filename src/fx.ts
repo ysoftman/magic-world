@@ -1,19 +1,13 @@
 /*! pixelfx (github.com/patch-gg/pixelfx) | MIT License | Copyright (c) 2026 Patch, Copyright (c) 2026 Hugo Duprez */
 import Phaser from "phaser";
 import { clearFrame, composite, createFx, type FxFrame, type FxModule } from "pixelfx";
-import * as arcaneOrb from "pixelfx/fx/arcane/arcane-orb";
 import * as grenade from "pixelfx/fx/explosions/grenade";
-import * as smallExplosion from "pixelfx/fx/explosions/small-explosion";
 import * as fireBreath from "pixelfx/fx/fire/fire-breath";
 import * as fireRing from "pixelfx/fx/fire/fire-ring";
-import * as fireball from "pixelfx/fx/fire/fireball";
 import * as healAoe from "pixelfx/fx/holy/heal-aoe";
 import * as frostBreath from "pixelfx/fx/ice/frost-breath";
-import * as iceLance from "pixelfx/fx/ice/ice-lance";
 import * as icicleFall from "pixelfx/fx/ice/icicle-fall";
-import * as snowflakeBurst from "pixelfx/fx/ice/snowflake-burst";
 import * as shieldBlock from "pixelfx/fx/impacts/shield-block";
-import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as clawSwipe from "pixelfx/fx/melee/claw-swipe";
 import * as hammerSmash from "pixelfx/fx/melee/hammer-smash";
 import * as thrust from "pixelfx/fx/melee/thrust";
@@ -21,8 +15,6 @@ import * as acidSplash from "pixelfx/fx/nature/acid-splash";
 import * as rootSnare from "pixelfx/fx/nature/root-snare";
 import * as coinSpin from "pixelfx/fx/pickups/coin-spin";
 import * as collectBurst from "pixelfx/fx/pickups/collect-burst";
-import * as magicMissile from "pixelfx/fx/projectiles/magic-missile";
-import * as plasmaShot from "pixelfx/fx/projectiles/plasma-shot";
 import * as lifeSteal from "pixelfx/fx/shadow/life-steal";
 import * as coinDrop from "pixelfx/fx/spawn/coin-drop";
 import * as poof from "pixelfx/fx/spawn/poof";
@@ -176,17 +168,6 @@ export interface PixelSheet {
   smooth?: boolean;
 }
 
-// a projectile's sheet: its loop's first 8 frames of 1/30s, one 240ms flight
-// at castProjectile's 30ms a frame
-const SHOT_SPAN: [number, number] = [0, 8 / 30];
-// BOLT's colours as the old sheets had them: indigo edges (0x4338ca,
-// 0x6366f1) round a yellow and white core (0xfde047, 0xfef08a). The pixelfx
-// lightning blue read as ICE, and an all-yellow one sank into the foe flashed
-// BOLT's yellow.
-const BOLT_RAMP = ["#120a33", "#2a1b78", "#4338ca", "#6366f1", "#a5b4fc", "#fde047", "#fef08a", "#ffffff"];
-// NOVA's magenta to pale pink, from the old sheets' 0xc026d3, 0xf0abfc, 0xfae8ff
-const NOVA_RAMP = ["#1a0420", "#3b0a45", "#701a75", "#a21caf", "#c026d3", "#f0abfc", "#fae8ff", "#ffffff"];
-
 // A restore from the bag (BattleScene ringOn): a seed of light sinks at the
 // hero's feet and a ring rolls out, plus signs sprouting and floating up
 // (holy/heal-aoe), as the bag in the field shows it (ui/InventoryUI.ts HEALS,
@@ -206,59 +187,6 @@ const restore = (palette: string[]): PixelSheet => ({
 });
 
 const PIXEL_SHEETS: Record<string, PixelSheet> = {
-  // FIRE's shot: a white-hot head in a corona of flame, a torn tail of flame
-  // puffs cooling to smoke. Speed 60 keeps the tail to 44 cells: the default's
-  // 92 ran back past the hero at launch.
-  "fx-fireball": { fx: fireball, opts: { speed: 60 }, span: SHOT_SPAN, crop: [52, 4, 132, 52] },
-  // FIRE's burst: a white flash, a fireball in a shock ring, breaking into
-  // burning puffs and smoke; the smoke column and the debris landing after
-  // 0.4s are left off. Its ground 12 cells under the foe's middle: the ball
-  // covers the body and the debris band keeps to the feet.
-  "fx-fire": {
-    fx: smallExplosion,
-    opts: { size: 0.6 },
-    span: [0, 0.4],
-    frames: 10,
-    focus: [0, -12],
-    crop: [98, 122, 206, 224],
-  },
-  // ICE's shot: a faceted spear, a pulse down its core, rings of cold air
-  // shearing off its tip. Length 28 of 40, a little over a foe's width.
-  "fx-iceshard": { fx: iceLance, opts: { length: 28 }, span: SHOT_SPAN, crop: [40, 16, 156, 48] },
-  // ICE's burst: frost gathers and flashes white in a ring, then six-armed
-  // flakes spin out (from just before the flash; their drift down after
-  // 0.85s left off). The flakes' middle, 52 cells over its ground, on the foe's.
-  "fx-ice": { fx: snowflakeBurst, span: [0.15, 0.85], frames: 10, focus: [-2, -52], crop: [28, 8, 116, 112] },
-  // BOLT's shot: a white-hot blob, a corona crackling over it, its tail
-  // necking into droplets that tear off
-  "fx-spark": { fx: plasmaShot, opts: { palette: BOLT_RAMP }, span: SHOT_SPAN, crop: [30, 6, 130, 56] },
-  // BOLT's burst: an arc snaps in from the caster's side onto the foe's
-  // middle, which overloads into a knot of crackle and a fern of burn marks
-  "fx-bolt": {
-    fx: zapHit,
-    opts: { palette: BOLT_RAMP },
-    span: [0.03, 0.47],
-    frames: 10,
-    directional: true,
-    crop: [2, 18, 118, 94],
-  },
-  // NOVA's shot: an orb of smoky glass, a swirl round a white heart, two
-  // tilted rings round it. Its middle hangs 51 cells over its ground, which
-  // is cropped off with the light pooled there: under a shot in flight that
-  // lit line rode along the menu row.
-  "fx-orb": { fx: arcaneOrb, opts: { palette: NOVA_RAMP }, span: SHOT_SPAN, focus: [0, -51], crop: [32, 22, 106, 78] },
-  // NOVA's blasts: a magic missile's landing, a star flare, a white disc, a
-  // ring rushing out, sparkles (the missile's flight before 0.83s and the
-  // fading sparkles after 1.45s left off; its ribbon's last cells show for a
-  // frame or two). It lands at (reach 112, height 26) from its anchor.
-  "fx-nova": {
-    fx: magicMissile,
-    opts: { palette: NOVA_RAMP },
-    span: [0.83, 1.45],
-    frames: 10,
-    focus: [112, -26],
-    crop: [86, 36, 172, 110],
-  },
   // a foe going down (victory, arenaVictory): a white pop, a ring of smoke
   // balls, little stars, the cloud lifting away. Its anchor is the floor, so
   // BattleScene plays it on the ground under the foe (GROUND_Y), a flier's
