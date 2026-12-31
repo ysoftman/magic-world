@@ -99,6 +99,8 @@ import {
   WARD_TURNS,
   WEAKNESS_MULT,
 } from "../battleRules";
+import { BLOW_CELL, BLOWS, CRIT, CUT, DUST, GOLD_CUT, HIT, PARRY } from "../blowFx";
+import { blowLight, type Mark, moteTexture, warmBlowLight } from "../blowLight";
 import {
   COMPANION_CHILL_MULT,
   COMPANION_DOT_PCT,
@@ -180,6 +182,7 @@ import { AtbGauges } from "../ui/AtbGauges";
 import { BattleHelp } from "../ui/BattleHelp";
 import { addBattleWeather } from "../ui/BattleWeather";
 import { FoePlates } from "../ui/FoePlates";
+import { type OwnFx, playOwn, soft, warmOwn } from "../ui/fxKit";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { skyOverlay } from "../ui/NightOverlay";
@@ -258,10 +261,10 @@ const CRIT_STOP_MIN_MS = 100;
 // A "contact" blow's freeze on contact (foePoses blowPoses: the TROLL KING's
 // club, its attack pose only from the contact on), where a body blow's is
 // HIT_STOP_MS, and a CHG strike's (`heavy`, bossStrike) the longer for its
-// wash (STRIKE_FLASH_MS) over the first frames. The club shows down about
+// burst (CRIT) over the first frames. The club shows down about
 // 2 frames longer than the freeze, ~180ms (~200), where at HIT_STOP_MS it
 // was 133ms, its first 3-4 frames under the hit's flash on the hero and a
-// CLUB SMASH's under its wash and burst all but the last few (QA). Only the
+// CLUB SMASH's under its burst all but the last few (QA). Only the
 // foe's freeze: the hero's flinch and knock-back keep HIT_STOP_MS, the stage
 // moves on at the line's beat (say) as ever and the rest is the walk home's
 // tail; FRENZY's next blow waits out a parried one's reel, longer still.
@@ -363,21 +366,24 @@ const HERO_FLINCH_HEAVY: readonly [number, readonly [number, number]] = [-18, [1
 const HERO_BRACE: readonly [number, readonly [number, number]] = [8, [1.06, 0.94]];
 const FLINCH_IN_MS = 60;
 const FLINCH_IN_MIN_MS = 40;
-// A dash's or a knock-back's dust (dust): its sheet's play time, size (the
-// battlers' half), tint (a multiply to the earth's dull tone) and strength,
+// A dash's or a knock-back's dust (dust): its play time, its tint by the
+// backdrop's key (snow, ash or stone where the ground is that, else earth),
 // and how far behind a dashing fighter's middle it rises
 const DUST_MS = 420;
 const DUST_MIN_MS = 300;
-const DUST_SCALE = 1;
-const DUST_TINT = 0xb8ab94;
-const DUST_ALPHA = 0.7;
+const DUST_TINTS: readonly [RegExp, number][] = [
+  [/snow|winter/, 0xf2f7ff],
+  [/volcano/, 0x8c7c7c],
+  [/dungeon|abyss/, 0xa49c98],
+  [/./, 0xc4b496],
+];
 const DUST_KICK_PX = 24;
 // a struck one's screen shake: a plain hit's and a crit's (fx.ts shake keeps
 // to SCREEN SHAKE and the OS's reduced motion)
 const SHAKE_HIT: [number, number] = [90, 0.006];
 const SHAKE_CRIT: [number, number] = [160, 0.014];
 // A PARRY's clash (parryClash): its shake, short and light, its sparks'
-// sheet (fx-parry, at its own 0.6s) and where they burst, at the hero's
+// sheet (blowFx.ts PARRY, at its own 0.6s) and where they burst, at the hero's
 // front edge where the foe's blow met the blade
 const SHAKE_PARRY: [number, number] = [60, 0.004];
 const PARRY_FX_MS = 600;
@@ -742,12 +748,19 @@ const SPELL_FX: Record<string, readonly [string, string]> = {
   BOLT: ["fx-spark", "fx-bolt"],
   NOVA: ["fx-orb", "fx-nova"],
 };
-// A hit's sheet (fx-hit, fx-slash, fx-crit), at the sheets' own pace: their
-// spans are 0.45-0.6s (fx.ts), at 300ms squeezed to 1.5-2x and gone with the
-// spark burst under them, before the eye had them. Never under 300 (BATTLE
-// SPEED 2), as it was.
+// A blow's sheet (blowFx.ts): the shape whole at the contact, out of the
+// body's way within the freeze, its sparks out by the end. Never under 300
+// (BATTLE SPEED 2): gone before the eye had it.
 const HIT_FX_MS = 450;
 const HIT_FX_MIN_MS = 300;
+// its light on the backdrop (lightOn), out before the sheet is, and the light's
+// colour: a blade's cold, a crit's or a blunt hit's hot (blowFx.ts's own)
+const BLOW_LIGHT_MS = 360;
+const BLOW_LIGHT_MIN_MS = 220;
+const STEEL_LIGHT = 0xa8d8ff;
+const HEAT_LIGHT = 0xffd27a;
+// a plain blow's: more of it and a snow slope behind goes as white as the cut
+const PLAIN_LIGHT = 0.3;
 // a spell's shot (castProjectile): its flight to the foe (8 frames of 30ms a
 // loop, fx.ts SHOT_SPAN) and the burst where it lands. At 240 and 280 the
 // shot crossed ~600px in 14 frames (7 at speed 2) and the burst was a flash.
@@ -789,8 +802,8 @@ const MOVE_FX: Record<string, { key: string; ms: number; hit: number; sfx: strin
   SWEEP: { key: "fx-bs-sweep", ms: 700, hit: 130, sfx: "move:sweep" },
   ARMOR: { key: "fx-bs-armor", ms: 1200, hit: 0, sfx: "move:armor", on: "foe" },
 };
-// A wound-up strike's camera wash (bossStrike), in its colour: how long and
-// how strong (fx.ts flash), short and half so the hit's number reads through
+// NOVA's last blast's camera wash: how long and how strong (fx.ts flash),
+// short and half so the hit's number reads through
 const STRIKE_FLASH_MS = 100;
 const STRIKE_FLASH_MIN_MS = 70;
 const STRIKE_FLASH = 0.5;
@@ -803,7 +816,7 @@ const DEFEND_MS = 350;
 const THAW_MS = 450;
 
 // A companion skill's own sheet (fx.ts COMPANION_SHEETS) as its blow lands
-// (skillFxOn), in place of the plain strike's fx-hit: its ms at 1x, on the
+// (skillFxOn), in place of the plain strike's HIT: its ms at 1x, on the
 // foe's feet or, `ground`, on the ground under it (a flier's too); `back`, its
 // back half, under the foe; `fade`, the share of its ms it fades out over,
 // for one whose span ends with something still up; `drops`, more than one
@@ -820,7 +833,7 @@ interface SkillFx {
   jolt?: [number, number];
 }
 const SKILL_FX: Record<string, SkillFx> = {
-  // a bite's claw sheet at about fx-hit's 300ms, its 0.57s at 1.6x
+  // a bite's claw sheet at about HIT_FX_MIN_MS, its 0.57s at 1.6x
   "DOUBLE BITE": { key: "fx-claw", ms: 360 },
   // its orbs streaking off toward the hero fade as they go
   "BLOOD SIP": { key: "fx-sip", ms: 850, ground: true, fade: 0.35 },
@@ -1702,6 +1715,8 @@ export class BattleScene extends Phaser.Scene {
   private downText?: PixelText;
   // the backdrop's shade for a LIMIT BREAK (limitBreak)
   private dimmer!: Phaser.GameObjects.Rectangle;
+  // its ground's dust (DUST_TINTS)
+  private dustTint = 0xffffff;
   // the hero's flinch under a blow playing (heroFlinch), and where it stood
   private flinch?: { y: number; tween: Phaser.Tweens.TweenChain };
   // the damage and heal numbers still held where they popped (popNumber),
@@ -2259,7 +2274,9 @@ export class BattleScene extends Phaser.Scene {
     // the town's and the forest's in the season's look, as their maps are; the
     // ABYSS has its own (src/backdrops.ts) and the cave's lack of weather
     const field = this.origin === "Abyss" ? "Dungeon" : this.origin;
-    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, battleBackdrop(this, this.origin));
+    const place = battleBackdrop(this, this.origin);
+    this.dustTint = DUST_TINTS.find(([ground]) => ground.test(place))?.[1] ?? 0xffffff;
+    this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, place);
     addBattleWeather(this, field);
     // The night shade covers just the backdrop and its weather: everything
     // added after it (fighters, windows, menus, numbers) draws on top at full
@@ -2732,6 +2749,8 @@ export class BattleScene extends Phaser.Scene {
       .setVisible(false);
 
     // drawn once, by the first battle; later ones reuse the textures
+    warmOwn(this, ...BLOWS);
+    warmBlowLight(this);
     bakeBattleFx(this);
     this.statusFx = new StatusFx(this);
     // a flier's death lands its debris on its ground, FLY_LIFT under it (a
@@ -2746,7 +2765,7 @@ export class BattleScene extends Phaser.Scene {
       alpha: { start: 1, end: 0 },
       emitting: false,
     });
-    this.glowBurst = this.add.particles(0, 0, "glow", {
+    this.glowBurst = this.add.particles(0, 0, moteTexture(this), {
       speed: { min: 60, max: 160 },
       lifespan: 400,
       scale: { start: 1, end: 0 },
@@ -2762,7 +2781,7 @@ export class BattleScene extends Phaser.Scene {
     });
     // a caught monster's trail and its landing (catchFx); smaller than the
     // other bursts, or the trail's glows run together into one pink rope
-    this.catchBurst = this.add.particles(0, 0, "glow", {
+    this.catchBurst = this.add.particles(0, 0, moteTexture(this), {
       speed: { min: 30, max: 110 },
       lifespan: 450,
       scale: { start: 0.6, end: 0 },
@@ -4503,11 +4522,14 @@ export class BattleScene extends Phaser.Scene {
       this.updateEnemyHp();
       // white through the freeze (lunge), then its own colours as it gives
       this.flashFoe(0xffffff);
-      const cut = this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
-      if (this.perfectHit) cut.setTint(PERFECT_GOLD);
-      if (crit) this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
-      this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
-      this.hitBurst.explode(crit ? 16 : 8);
+      this.blowOn(this.enemySprite, this.perfectHit ? GOLD_CUT : CUT);
+      if (crit) this.blowOn(this.enemySprite, CRIT);
+      this.lightOn(
+        this.enemySprite,
+        crit || this.perfectHit ? HEAT_LIGHT : STEEL_LIGHT,
+        crit ? 1 : PLAIN_LIGHT,
+        crit ? "crack" : undefined,
+      );
       shake(this.cameras.main, ...(crit ? SHAKE_CRIT : SHAKE_HIT));
       this.flashDamage(this.enemySprite.x, this.enemySprite.y, total, crit);
       this.recoil(this.enemySprite, 1, crit, this.hitStop(crit));
@@ -4684,13 +4706,13 @@ export class BattleScene extends Phaser.Scene {
       this.time.delayedCall(delay, () => sprite.active && this.dust(home + dir * (sprite.displayWidth / 4), ground, sprite));
   }
 
-  // A puff of dust kicked up off the ground at (x, groundY) under `under`
-  // (drawn behind it): fx-poof at half the battlers' size, quick, faint and
-  // in the earth's dull tone (DUST_*): as a dash sets off (strikeIn,
-  // enemyLunge) and under the foot a knock-back drives (recoil). Not off a
-  // flier, nothing to kick.
+  // Dust kicked up off the ground at (x, groundY), drawn behind `under`: as a
+  // dash sets off (strikeIn, enemyLunge) and under the foot a knock-back
+  // drives (recoil). Not off a flier, nothing to kick. No holdStage: nothing
+  // waits for it.
   private dust(x: number, groundY: number, under: Phaser.GameObjects.Sprite): void {
-    const puff = playFx(this, "fx-poof", x, groundY, this.anim(DUST_MS, DUST_MIN_MS), DUST_SCALE).setTint(DUST_TINT).setAlpha(DUST_ALPHA);
+    const puff = playOwn(this, DUST, x, groundY, { scale: BLOW_CELL, left: under !== this.playerSprite }).setTint(this.dustTint);
+    puff.anims.timeScale = DUST_MS / this.anim(DUST_MS, DUST_MIN_MS);
     this.children.moveBelow(puff, under);
   }
 
@@ -4865,7 +4887,7 @@ export class BattleScene extends Phaser.Scene {
     const weak = skill.element !== undefined && this.enemy.weakness === skill.element;
     const effect = this.rollEffect(skill.effect, weak);
     const splash = this.splashFoes(skill);
-    const splashSheet = skill.style === "weapon" ? "fx-slash" : SPREADS.includes(skill.name) ? undefined : "fx-hit";
+    const splashSheet = skill.style === "weapon" ? CUT : SPREADS.includes(skill.name) ? undefined : HIT;
     const dealt: number[] = [];
     let crit = false;
     let healed = 0;
@@ -5075,7 +5097,7 @@ export class BattleScene extends Phaser.Scene {
   // where the move's own plays round it, SPREADS), a crit's sheet, its
   // number (SPLASH_POP_SIZE) and a knock-back, its HP to its plate and the
   // LIMIT gauge (updateEnemyHp). Nothing on one already down.
-  private splashHit(s: Splash, first: boolean, color: number, roll: () => { dmg: number; crit: boolean }, sheet?: string): void {
+  private splashHit(s: Splash, first: boolean, color: number, roll: () => { dmg: number; crit: boolean }, sheet?: OwnFx | string): void {
     this.withFoe(s.f, () => {
       if (this.enemy.curHp <= 0 || (first && this.dodged())) return;
       const { dmg: rolled, crit } = roll();
@@ -5086,8 +5108,9 @@ export class BattleScene extends Phaser.Scene {
       const sprite = this.enemySprite;
       sprite.setTint(color).setTintMode(Phaser.TintModes.FILL);
       this.time.delayedCall(this.anim(HIT_FLASH_MS, HIT_FLASH_MIN_MS), () => this.withFoe(s.f, () => this.restoreEnemyTint()));
-      if (crit) this.fxOn(sprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
-      else if (sheet) this.fxOn(sprite, sheet, HIT_FX_MS, HIT_FX_MIN_MS);
+      if (crit) this.blowOn(sprite, CRIT);
+      else if (typeof sheet === "string") this.fxOn(sprite, sheet, HIT_FX_MS, HIT_FX_MIN_MS);
+      else if (sheet) this.blowOn(sprite, sheet);
       if (this.tallies) this.tallyDamage(s.f, sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
       else this.flashDamage(sprite.x, sprite.y, dmg, crit, SPLASH_POP_SIZE);
       this.recoil(sprite, 1, crit);
@@ -5839,16 +5862,15 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  // `skillFx`: a skill's own sheet (skillFxOn) in place of fx-hit, a crit's
-  // starburst still over it
+  // `skillFx`: a skill's own sheet (skillFxOn) in place of HIT, a crit's
+  // star still over it
   private companionHit(dmg: number, crit: boolean, tint?: number, skillFx?: () => void): void {
     Sfx.strike();
     if (crit) Sfx.critical();
     this.enemy.curHp = Math.max(0, this.enemy.curHp - dmg);
     skillFx?.();
-    if (crit || !skillFx) this.fxOn(this.enemySprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
-    this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
-    this.hitBurst.explode(crit ? 12 : 6);
+    if (crit || !skillFx) this.blowOn(this.enemySprite, crit ? CRIT : HIT);
+    this.lightOn(this.enemySprite, tint ?? HEAT_LIGHT, crit ? 0.9 : PLAIN_LIGHT, crit ? "crack" : undefined);
     // its flash, a skill's in its colour
     this.flashFoe(tint ?? 0xffffff);
     this.flashDamage(this.enemySprite.x, this.enemySprite.y, dmg, crit);
@@ -6244,11 +6266,10 @@ export class BattleScene extends Phaser.Scene {
       if (club && !crit) {
         playFx(this, CLUB_FX, this.playerSprite.x, GROUND_Y, this.anim(450), this.enemyBaseScale, true);
         this.holdStage(this.anim(450));
-      } else this.fxOn(this.playerSprite, crit ? "fx-crit" : "fx-hit", HIT_FX_MS, HIT_FX_MIN_MS);
+      } else this.blowOn(this.playerSprite, crit ? CRIT : HIT);
+      this.lightOn(this.playerSprite, HEAT_LIGHT, crit ? 1 : PLAIN_LIGHT, crit ? "crack" : undefined);
       if (braced) this.blockOn();
       this.heroFlinch(crit, braced, this.hitStop(false));
-      this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
-      this.hitBurst.explode(crit ? 16 : 8);
       shake(this.cameras.main, ...(crit ? SHAKE_CRIT : SHAKE_HIT));
       // knocked back once the foe's freeze on it is over (enemyLunge)
       this.recoil(this.playerSprite, -1, crit, this.hitStop(false));
@@ -6259,15 +6280,16 @@ export class BattleScene extends Phaser.Scene {
 
   // A blow the hero parried (enemyBlow, bossStrike), as a clash and not a
   // hit: braced into it (HERO_BRACE), gold sparks where the edges met
-  // (fx-parry) in place of the red flash, the hurt's sparks and the
+  // (PARRY) in place of the red flash, the hurt's sparks and the
   // knock-back, and a short shake; the foe is thrown back reeling
   // (enemyLunge). With the hurt's look a PARRY read as a blow taken, its
   // small number the only tell (critic, 2026-11-27).
   private parryClash(): void {
     const hero = this.playerSprite;
     this.heroFlinch(false, true, this.anim(HIT_STOP_MS, HIT_STOP_MIN_MS));
-    playFx(this, "fx-parry", hero.x + PARRY_CLASH_DX, hero.y, this.anim(PARRY_FX_MS, PARRY_FX_MIN_MS), this.enemyBaseScale, true);
-    this.holdStage(this.anim(PARRY_FX_MS, PARRY_FX_MIN_MS));
+    // not mirrored: what is thrown goes back at the foe
+    this.blowAt(hero.x + PARRY_CLASH_DX, hero.y, PARRY, this.anim(PARRY_FX_MS, PARRY_FX_MIN_MS));
+    this.lightOn(hero, STEEL_LIGHT, 0.7);
     shake(this.cameras.main, ...SHAKE_PARRY);
   }
 
@@ -6464,15 +6486,11 @@ export class BattleScene extends Phaser.Scene {
     GameState.player.hp = Math.max(0, GameState.player.hp - dmg);
     this.updatePlayerStats();
     this.flashHero();
-    // its own sheet is the hit's picture; without one, the crit's and a flash
-    if (!fx) {
-      this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
-      flash(this.cameras.main, 120, 255, 255, 255);
-    }
+    // its own sheet is the hit's picture; without one, a crit's
+    if (!fx) this.blowOn(this.playerSprite, CRIT);
+    this.lightOn(this.playerSprite, HEAT_LIGHT, 1, "crack");
     if (braced) this.blockOn();
     this.heroFlinch(true, braced, 0);
-    this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
-    this.hitBurst.explode(20);
     shake(this.cameras.main, 240, 0.012);
     this.recoil(this.playerSprite, -1, true);
     this.flashDamage(this.playerSprite.x, this.playerSprite.y, dmg, true);
@@ -6636,22 +6654,11 @@ export class BattleScene extends Phaser.Scene {
     if (parried) this.parryClash();
     else {
       this.flashHero();
-      this.fxOn(this.playerSprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
+      this.blowOn(this.playerSprite, CRIT);
+      this.lightOn(this.playerSprite, tell.color, 1.2, "crack");
       if (braced) this.blockOn();
       this.heroFlinch(true, braced, breath ? 0 : this.hitStop(false));
-      this.hitBurst.setPosition(this.playerSprite.x, this.playerSprite.y);
-      this.hitBurst.explode(24);
       shake(this.cameras.main, 320, 0.018);
-      // A short half wash in the strike's colour (STRIKE_FLASH): at 160ms and
-      // full it lay over the hit's number for 9 frames, its first ones
-      flash(
-        this.cameras.main,
-        this.anim(STRIKE_FLASH_MS, STRIKE_FLASH_MIN_MS),
-        (tell.color >> 16) & 0xff,
-        (tell.color >> 8) & 0xff,
-        tell.color & 0xff,
-        STRIKE_FLASH,
-      );
       // knocked back as a crit's blow knocks it (a breath's too: the hero
       // stood still under the fire)
       this.recoil(this.playerSprite, -1, true, breath ? 0 : this.hitStop(false));
@@ -7133,8 +7140,6 @@ export class BattleScene extends Phaser.Scene {
     }
     if (parried) {
       Sfx.emit("parry");
-      this.glowBurst.setPosition(this.playerSprite.x + 40, this.playerSprite.y);
-      this.glowBurst.explode(12);
       this.timedNote("PARRY!");
       this.syncLimit(LIMIT_PARRY);
     } else if (press != null) this.timedNote("EARLY");
@@ -8380,6 +8385,27 @@ export class BattleScene extends Phaser.Scene {
     return playFx(this, key, sprite.x, sprite.y, played, this.enemyBaseScale, sprite === this.playerSprite);
   }
 
+  // One of the game's own blows (blowFx.ts) over a battler, on the stage as
+  // long as fxOn's sheets; mirrored on the hero, the way the foe's blows go.
+  private blowOn(sprite: Phaser.GameObjects.Sprite, fx: OwnFx): Phaser.GameObjects.Sprite {
+    return this.blowAt(sprite.x, sprite.y, fx, this.anim(HIT_FX_MS, HIT_FX_MIN_MS), sprite === this.playerSprite);
+  }
+
+  private blowAt(x: number, y: number, fx: OwnFx, ms: number, left = false): Phaser.GameObjects.Sprite {
+    this.holdStage(ms);
+    const shown = playOwn(this, fx, x, y, { scale: BLOW_CELL, left });
+    shown.anims.timeScale = fx.ms / ms;
+    return shown;
+  }
+
+  // A blow's light on the picture behind `sprite` and on its ground, and the
+  // mark it leaves there (blowLight.ts): right over the backdrop's dimmer,
+  // under everything that fights.
+  private lightOn(sprite: Phaser.GameObjects.Sprite, color: number, power: number, mark?: Mark): void {
+    const ms = this.anim(BLOW_LIGHT_MS, BLOW_LIGHT_MIN_MS);
+    blowLight(this, { x: sprite.x, y: sprite.y, ground: this.groundOf(sprite), color, power, mark, ms, soft: soft(), over: this.dimmer });
+  }
+
   // an animation's duration at the player's BATTLE SPEED, never below min
   private anim(ms: number, min = 0): number {
     return Math.max(min, Math.round(ms / GameState.battleSpeed));
@@ -8793,10 +8819,9 @@ export class BattleScene extends Phaser.Scene {
     this.limit = 0;
     this.updateEnemyHp();
     this.flashFoe(0xffffff);
-    this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
-    this.fxOn(this.enemySprite, "fx-crit", HIT_FX_MS, HIT_FX_MIN_MS);
-    this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
-    this.hitBurst.explode(24);
+    this.blowOn(this.enemySprite, CUT);
+    this.blowOn(this.enemySprite, CRIT);
+    this.lightOn(this.enemySprite, HEAT_LIGHT, 1.2, "crack");
     this.flashDamage(this.enemySprite.x, this.enemySprite.y, total, true);
     this.recoil(this.enemySprite, 1, true, this.anim(KILL_STOP_MS, KILL_STOP_MIN_MS));
     this.struck(true);
@@ -8876,9 +8901,8 @@ export class BattleScene extends Phaser.Scene {
   private limitCut(): void {
     Sfx.strike();
     this.flashFoe(0xffffff);
-    this.fxOn(this.enemySprite, "fx-slash", HIT_FX_MS, HIT_FX_MIN_MS);
-    this.hitBurst.setPosition(this.enemySprite.x, this.enemySprite.y);
-    this.hitBurst.explode(8);
+    this.blowOn(this.enemySprite, CUT);
+    this.lightOn(this.enemySprite, STEEL_LIGHT, PLAIN_LIGHT);
     shake(this.cameras.main, ...SHAKE_HIT);
     this.recoil(this.enemySprite, 1, false, this.anim(HIT_STOP_MS, HIT_STOP_MIN_MS) / 2);
   }

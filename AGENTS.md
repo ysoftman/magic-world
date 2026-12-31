@@ -1351,6 +1351,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   `Math.random` 이 아니라 `dice(i, k)` 로 정한다(프레임마다 다시 뽑으면 끓는다).
 - create 에서 `warmOwn(scene, ...)` 으로 미리 굽고(`fx.ts` 의 warm 큐를 같이 쓴다) `playOwn` 으로 튼다. 자주 나는 것은 `FxPool` 로 되쓴다.
 - `calm()`(동작 줄이기)이면 떠다니는 것과 반복을 끄고, `soft()`(FLASHES 끔 포함)면 번쩍임을 옅게 한다.
+- 전투의 타격과 주문은 `src/fxShapes.ts` 의 `Brush` 로 1px 칸(`BLOW_CELL`)에 그린다(`blowFx.ts`, BattleScene `blowOn`). 닿는 순간 모양이 다 나오고 세 번째 프레임이면 맞은 몸이
+  드러나야 한다. 테두리는 눈 위에서도 보일 만큼 어둡게 하고, 그림 위에 뿌연 빛을 얹지 않는다.
+  - 타격의 빛과 땅 자국은 카메라 번쩍임이 아니라 `blowLight.ts`(BattleScene `lightOn`)를 쓴다. 전투원 아래의 배경만 밝히고 `soft()` 면 0.3 배다.
+  - 전과 후는 같은 시드로 찍고 피해 숫자가 같은 짝끼리 견준다(시드가 같아도 굴림이 갈릴 때가 있다).
 - 필드의 한순간(상자·압도·레벨업·`!`·러너)은 `src/ui/momentFx.ts` 이고, 날고 튀고 빨려 드는 조각(동전·반짝임·먼지·별)은 `src/ui/bits.ts` 의
   `bitsOf(scene).add(...)` 하나로 낸다(씬마다 하나, 최대 140개, 떠 있는 동안만 돈다). 새 필드 씬의 상자는 `watchChest`·`chestLoot` 두 줄이다.
 - 맵에서 영웅 머리 위에 뜨는 말(`xN`·LEVEL UP)은 깊이 94 다: 밤 그늘(90)에 어두워지지 않고 지역 제목(95) 아래다.

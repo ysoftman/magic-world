@@ -1,6 +1,8 @@
 import Phaser from "phaser";
 import { sheetLookPicture } from "../art/hero";
 import { Sfx, TITLE_THEME } from "../audio";
+import { BLOWS } from "../blowFx";
+import { warmBlowLight } from "../blowLight";
 import { BUILT_AT } from "../buildInfo";
 import { GAME_HEIGHT, GAME_WIDTH, VERSION_TAG } from "../config";
 import { warmBattleFx, warmEncounterOut } from "../fx";
@@ -23,6 +25,7 @@ import { warmBattleWeather } from "../ui/BattleWeather";
 import { CRITTER_SHEETS } from "../ui/Critters";
 import { dressCards } from "../ui/cardFx";
 import { holdsStill } from "../ui/cells";
+import { warmOwn } from "../ui/fxKit";
 import { bindKeyHint, keyHint, keyNames, onInputChange, usingPad } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { LookPicker } from "../ui/LookPicker";
@@ -190,6 +193,8 @@ export class TitleScene extends Phaser.Scene {
     // frame of its own once the sheets are in, and none once a game starts)
     warmEncounterOut(this.cameras.main);
     warmBatchShaders(this);
+    warmOwn(this, ...BLOWS);
+    warmBlowLight(this);
     warmBattleFx(this, CRITTER_SHEETS);
     warmBattleWeather(this, () => !this.started);
 

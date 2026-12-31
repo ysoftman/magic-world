@@ -12,14 +12,10 @@ import * as frostBreath from "pixelfx/fx/ice/frost-breath";
 import * as iceLance from "pixelfx/fx/ice/ice-lance";
 import * as icicleFall from "pixelfx/fx/ice/icicle-fall";
 import * as snowflakeBurst from "pixelfx/fx/ice/snowflake-burst";
-import * as critHit from "pixelfx/fx/impacts/crit-hit";
-import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
-import * as parryClash from "pixelfx/fx/impacts/parry";
 import * as shieldBlock from "pixelfx/fx/impacts/shield-block";
 import * as zapHit from "pixelfx/fx/lightning/zap-hit";
 import * as clawSwipe from "pixelfx/fx/melee/claw-swipe";
 import * as hammerSmash from "pixelfx/fx/melee/hammer-smash";
-import * as swordSlash from "pixelfx/fx/melee/sword-slash";
 import * as thrust from "pixelfx/fx/melee/thrust";
 import * as acidSplash from "pixelfx/fx/nature/acid-splash";
 import * as rootSnare from "pixelfx/fx/nature/root-snare";
@@ -173,9 +169,6 @@ export interface PixelSheet {
   smooth?: boolean;
 }
 
-// a 32-cell battler's middle to its feet, in art cells: an impact this high
-// (its `height`) has its sparks bounce on the ground the battler stands on
-const FEET = 16;
 // a projectile's sheet: its loop's first 8 frames of 1/30s, one 240ms flight
 // at castProjectile's 30ms a frame
 const SHOT_SPAN: [number, number] = [0, 8 / 30];
@@ -206,24 +199,6 @@ const restore = (palette: string[]): PixelSheet => ({
 });
 
 const PIXEL_SHEETS: Record<string, PixelSheet> = {
-  // a blow landing: a lopsided cross flare round a white core, then a cone of
-  // sparks that falls and bounces
-  "fx-hit": { fx: hitSpark, opts: { height: FEET }, span: [0, 0.45], focus: [0, -FEET], directional: true },
-  // a PARRY (BattleScene enemyBlow, bossStrike): two edges flash in an X, a
-  // white four-point star rings out, a ring breaks into arcs and gold sparks
-  // spray up and rain down, in place of the hurt's sparks: a parried blow
-  // read as a hit (critic, 2026-11-27). Its clash 16 cells over its floor at
-  // the anchor, as fx-hit's; the sparks' rain after 0.6s left off.
-  "fx-parry": { fx: parryClash, opts: { height: FEET }, span: [0, 0.6], focus: [0, -FEET] },
-  // a crit: a jagged white starburst, a ring breaking into arcs, a flare,
-  // shards to the floor (they lie there past 0.6s, left off). The ring grows
-  // to 40 cells (160px).
-  "fx-crit": { fx: critHit, opts: { height: FEET }, span: [0, 0.6], focus: [0, -FEET], directional: true },
-  // FIGHT: a crescent whipped over the foe, white cooling to blue, sparks off
-  // its tip. Radius 30 of 42 fits it to a 32-cell foe, and its arc's centre
-  // (6, -26) sits 12 cells left of and 6 under the foe's middle, so the
-  // crescent cuts across the body, not round it. From 1/30s, when it shows.
-  "fx-slash": { fx: swordSlash, opts: { radius: 30 }, span: [1 / 30, 0.5], focus: [18, -32], directional: true },
   // FIRE's shot: a white-hot head in a corona of flame, a torn tail of flame
   // puffs cooling to smoke. Speed 60 keeps the tail to 44 cells: the default's
   // 92 ran back past the hero at launch.
@@ -391,7 +366,7 @@ const PIXEL_SHEETS: Record<string, PixelSheet> = {
 };
 
 // The companion skills' own sheets (companionSkills.ts, BattleScene
-// skillFxOn), in place of the plain strike's fx-hit and tint. Only one
+// skillFxOn), in place of the plain strike's HIT (blowFx.ts) and tint. Only one
 // companion fights a battle, so these are not baked on the title: the battle
 // warms its companion's (warmFx) over its opening, and the first use bakes
 // what is still missing (playFx). Each sits on the foe's feet (its anchor's
