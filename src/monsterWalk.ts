@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import packed from "./assets/sheets/sheets.json";
 import { sourceKey } from "./sheets";
+import { stepped } from "./stepWatch";
 
 // How a monster is drawn as it goes about a map: the roamers (sceneCommon
 // wanderRoamers), the runner (ui/Runner.ts) and the companion behind the hero
@@ -252,10 +253,13 @@ export function stepOn(s: Phaser.GameObjects.Sprite, look: MapLook, going: boole
   if (steps.length === 0) {
     if (!timed) look.phase = 0;
     wear(s, of.stand[way]);
+    stepped(s, -1, 0, of.monster);
     return;
   }
-  wear(s, steps[stepAt(look.phase, steps.length)]);
+  const at = stepAt(look.phase, steps.length);
+  wear(s, steps[at]);
   look.phase = nextPhase(look.phase, of.pace, px, ms);
+  stepped(s, at, steps.length, of.monster);
 }
 
 /**

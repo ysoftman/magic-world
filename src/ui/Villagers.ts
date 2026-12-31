@@ -3,6 +3,7 @@ import { GameState, nightFactor, type QuestState } from "../gameState";
 import { type MonsterZone, TILE } from "../levels";
 import { addGroundShadow, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { stepped } from "../stepWatch";
 import { LABEL_MARGIN, overTag, type Rect, standsClear } from "../strollGround";
 import {
   FIRST_STEP,
@@ -410,6 +411,7 @@ export class Villagers {
   private show(w: Walker, frame: number | "idle"): void {
     const way = w.walk.ways[wayOf(w)];
     w.sprite.setTexture(frame === "idle" ? way.stand : way.steps[frame % way.steps.length]).setFlipX(way.flip);
+    stepped(w.sprite, frame === "idle" ? -1 : frame % way.steps.length, way.steps.length, "folk");
   }
 
   // a short walk to another cell of its own area; from outside the area (just

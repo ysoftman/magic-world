@@ -40,7 +40,7 @@ const LIGHTNING_PEAK = 0.12;
 // the area title is drawn at STATUS_HUD_HEIGHT + 24; the caption sits below it
 const CAPTION_Y = STATUS_HUD_HEIGHT + 66;
 
-// the one texture every ambient, footstep and battle ashfall particle is cut from
+// the one texture every ambient and battle ashfall particle is cut from
 export const SHEET = "ambient-px";
 
 // Simulated on entry so the air is already full instead of filling up from
@@ -106,22 +106,6 @@ const SPRITES: Record<string, { rows: string[]; palette: PixelMap }> = {
   "rain-a-snow": { rows: [".b", ".b", ".b", "b.", "b.", "b."], palette: { b: 0x5b7594 } },
   "rain-b-snow": { rows: [".b", ".b", ".b", "b.", "b.", "b."], palette: { b: 0x4a6482 } },
   "rain-splash-snow": { rows: ["s.s", ".s."], palette: { s: 0x6a84a2 } },
-  // Footsteps.ts: a boot pressed into the snow, one frame per way of walking
-  // (the sheet never rotates a sprite), in the snow skin's own shadow blue,
-  // luma ~44 under its ground (0xaebfce, ~188): at the first try's ~25 it
-  // vanished once it began to fade
-  "print-v": { rows: ["dd", "dd", "dd"], palette: { d: 0x7f93a6 } },
-  "print-h": { rows: ["ddd", "ddd"], palette: { d: 0x7f93a6 } },
-  // and the puffs a step kicks up: dirt on a path (lighter than the town's and
-  // the forest's path tiles, and a kicked clod 8px wide: a 4px one was gone
-  // before the eye found it), ash in the crater, stone dust in the cave. Drawn
-  // on 2px cells as they are (bakeGrid): a rounded clod and a round mote of
-  // the area the 8x4 and 4x4 blocks had.
-  "puff-dirt": { rows: [".dd.", "dddd", ".dd."], palette: { d: 0xa08a6a } },
-  "puff-dirt-dark": { rows: [".dd.", "dddd", ".dd."], palette: { d: 0x8a6e4c } },
-  "puff-ash": { rows: [".a.", "aaa", ".a."], palette: { a: 0x8a8480 } },
-  "puff-ash-dark": { rows: [".a.", "aaa", ".a."], palette: { a: 0x5e5856 } },
-  "puff-stone": { rows: [".s.", "sss", ".s."], palette: { s: 0x6a645d } },
 };
 
 // How much of each weather look is showing, 0..1. Eased toward today's target
@@ -985,18 +969,14 @@ function wrapOnScreen(p: Particle): void {
 // fireflies, leaves, petals, haze, the big flake) keeps its size
 // and is redrawn through Scale2x, so only its edges get finer: halved, the
 // rain shrank to 4x12px streaks that all but vanished over the grass (a
-// third of the pixels it changed) and a firefly to a 10px fleck. Footsteps.ts's
-// prints go through Scale2x like the rain: still 8x12 and 12x8, only their
-// corners rounded, so they read as a boot rather than a block cut out of the
-// snow. Its puffs, which had kept 4px with the prints, fly with the rest of
-// these and are drawn on 2px cells as they are.
+// third of the pixels it changed) and a firefly to a 10px fleck.
 const FINE_PX = PIXEL / 2;
 const POINTS = new Set(["flake-s", "flake-m", "streak", "mote-a", "mote-b", "ember-a", "ember-b", "ember-c", "ash-a", "ash-b", "ash-c"]);
 
 // the grid each sprite is drawn from, and its cell size (pixelart's scale2x,
 // off the grid transparent, so a sprite never grows past its outline)
 function bakeGrid(name: string, rows: string[]): { rows: readonly string[]; px: number } {
-  return POINTS.has(name) || name.startsWith("puff-") ? { rows, px: FINE_PX } : { rows: scale2x(rows), px: FINE_PX };
+  return POINTS.has(name) ? { rows, px: FINE_PX } : { rows: scale2x(rows), px: FINE_PX };
 }
 
 // Bakes every ambient sprite into one strip with a named frame each.

@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { TILE } from "./levels";
 import { type NpcLife, type NpcWalk, reducedMotion, turnTo } from "./npcSheets";
+import { stepped } from "./stepWatch";
 import type { Offset, Route } from "./strollGround";
 import { FIRST_STEP, LAST_STEP_MS, type VillagerWay } from "./villagerSheets";
 
@@ -219,6 +220,7 @@ export class NpcStrolls {
     s.standing = false;
     this.life.walk(sprite, { texture: way.steps[s.frame % way.steps.length], originY: walk.originY });
     sprite.setFlipX(way.flip);
+    stepped(sprite, s.frame % way.steps.length, way.steps.length, "folk");
     s.frameMs += delta;
     for (; !ending && s.frameMs >= walk.frameMs; s.frameMs -= walk.frameMs) s.frame = (s.frame + 1) % way.steps.length;
   }
@@ -229,6 +231,7 @@ export class NpcStrolls {
     s.frame = FIRST_STEP;
     s.frameMs = 0;
     this.life.walk(s.sprite, null);
+    stepped(s.sprite, -1, 0, "folk");
   }
 
   private point(s: Stroller, at: Offset): { x: number; y: number } {

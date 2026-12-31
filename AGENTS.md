@@ -1348,6 +1348,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   꺼진 그림의 차이에서 뽑으므로(`litTexture`) 소품 그림을 바꿔도 좌표를 고치지 않는다.
   - 봉인의 바닥 선은 `leyPath` 가 그 필드의 타일에서 길을 찾는다. 발판이나 돌을 옮기면 `tests/unit/spotFx` 가 길이 있는지 본다.
   - 꺼졌다 켜지는 밤 불빛은 `SpotLamp` 다. `NightOverlay` 가 alpha 를 매 프레임 쓰므로 tint 로 어둡게 한다.
+- 걸음의 땅 반응은 `src/ui/stepFx.ts` 하나가 맡는다: 바닥은 `groundsOf`(타일 번호와 지역·계절), 몬스터는 `TREADS` 한 줄(무게·걸음·발자국)이고 없는 종은
+  반응이 없다. 걷는 쪽은 `stepWatch.ts` 의 `stepped` 로 알린다(몬스터는 `monsterWalk.ts` 의 `stepOn`).
+  - 조각은 층마다 Blitter 하나의 bob 을 돌려쓰고 alpha 0 으로 끈다(`visible` 을 바꾸면 목록을 다시 만든다). 회색 그림에 tint 로 바닥 색을 입힌다.
+  - 금색·주황 자국은 동전으로, 아랫단이 어두운 큰 먼지는 돌로 읽혀 쓰지 않는다. 영웅 발 앞의 풀(깊이 10.2)은 곁에 몬스터가 있으면 바닥 층으로 내린다.
 - LUCKY WHEEL 의 칸은 `LuckyWheel.ts` 의 확률 표에서 자른다(`wheelArt.ts` 의 `wedgesOf`). 표를 바꾸면 바퀴도 따라 바뀌니 칸을 따로 그리지 않는다. 새
   결과는 `LOOKS` 와 `RESULT_COLORS` 에 한 줄씩, 새 배수 숫자는 `GLYPHS` 에 넣는다. 바퀴는 스프라이트를 돌리지 않고 돌아간 각도로 매 프레임 다시
   그린다(`Disc.draw`): 돌리면 점이 기울고 빛 방향이 같이 돈다.
