@@ -257,16 +257,17 @@ def lumps(rand: np.random.Generator, n: int, step: int) -> np.ndarray:
     return points[i] * (1 - f) + points[i + 1] * f
 
 
-def snowed(placed: Placed) -> np.ndarray:
+def snowed(placed: Placed, picture: np.ndarray) -> np.ndarray:
     """
-    The picture under snow. On every column's top, under its outline, a cap 5 to
-    9 texels deep whose edge goes up and down in soft lumps, in shade along its
-    foot: the gables, the chimney, the points of the palisade. On the faces in
-    `roofs` it lies deeper, down a third to two thirds of the face, and a little
-    of it holds on the lit edges of the shingles under that, so the roof keeps
-    its colour. A thin line on `sills`. What is in `clear` stays as it is.
+    The `picture` of a drawing under snow. On every column's top, under its
+    outline, a cap 5 to 9 texels deep whose edge goes up and down in soft
+    lumps, in shade along its foot: the gables, the chimney, the points of the
+    palisade. On the faces in `roofs` it lies deeper, down a third to two
+    thirds of the face, and a little of it holds on the lit edges of the
+    shingles under that, so the roof keeps its colour. A thin line on `sills`.
+    What is in `clear` stays as it is.
     """
-    pic = placed.picture.copy()
+    pic = picture.copy()
     h, w = pic.shape[:2]
     rand = np.random.default_rng(zlib.crc32(placed.key.encode()))
     rgb, luma = pic[..., :3], pic[..., :3] @ LUMA
@@ -410,16 +411,17 @@ def with_looks(placed: Placed) -> dict[str, np.ndarray]:
     """A drawing's textures: itself and what the scenes show with it, never one without the other."""
     key, pic = placed.key, placed.picture
     if key in WORKPLACES:
-        looks = {key: pic, f"{key}-winter": snowed(placed)}
         dry = turned(pic)
+        # the snow lies on what dried in the autumn
+        looks = {key: pic, f"{key}-winter": snowed(placed, dry)}
         return looks if dry is pic else {**looks, f"{key}-autumn": dry}
     if key in HOUSES:
-        house = f"house-{HOUSES.index(key)}"
+        house, dry = f"house-{HOUSES.index(key)}", turned(pic)
         # an empty one where nothing grows: HOME is one house in four levels
         return {
             key: pic,
-            f"{house}-snow": laid_over(snowed(placed), pic),
-            f"{house}-autumn": laid_over(turned(pic), pic),
+            f"{house}-snow": laid_over(snowed(placed, dry), pic),
+            f"{house}-autumn": laid_over(dry, pic),
         }
     if key == "abyss-gate":
         return {key: pic, "abyss-gate-glow": glowing(pic)}
