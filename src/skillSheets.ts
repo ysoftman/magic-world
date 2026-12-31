@@ -5,17 +5,12 @@
 import * as arcaneBeam from "pixelfx/fx/arcane/arcane-beam";
 import * as arcaneMissiles from "pixelfx/fx/arcane/arcane-missiles";
 import * as starFall from "pixelfx/fx/arcane/star-fall";
-import * as flamePillar from "pixelfx/fx/fire/flame-pillar";
-import * as meteor from "pixelfx/fx/fire/meteor";
-import * as smite from "pixelfx/fx/holy/smite";
 import * as iceSpikes from "pixelfx/fx/ice/ice-spikes";
 import * as hitSpark from "pixelfx/fx/impacts/hit-spark";
 import * as chainLightning from "pixelfx/fx/lightning/chain-lightning";
-import * as quake from "pixelfx/fx/nature/quake";
 import * as thorns from "pixelfx/fx/nature/thorns";
 import * as laserBolt from "pixelfx/fx/projectiles/laser-bolt";
 import * as empBlast from "pixelfx/fx/scifi/emp-blast";
-import * as darkExplosion from "pixelfx/fx/shadow/dark-explosion";
 import * as soulDrain from "pixelfx/fx/shadow/soul-drain";
 import type { PixelSheet } from "./fx";
 import { soften, squeezeX } from "./sheetFx";
@@ -54,13 +49,6 @@ export const SKILL_SHEETS: Record<string, PixelSheet> = {
     focus: [15, -24],
     crop: [24, 27, 24 + 214, 93],
   },
-  "fx-sk-pillar": {
-    fx: soften(flamePillar),
-    opts: { height: 38 },
-    span: [0.2, 2.3],
-    frames: 18,
-    crop: [52, 174, 132, 240],
-  },
   "fx-sk-chain": {
     fx: chainLightning,
     opts: { palette: BOLT_RAMP, sparks: ["#ffffff", "#fef08a", "#fde047", "#6366f1"] },
@@ -85,17 +73,6 @@ export const SKILL_SHEETS: Record<string, PixelSheet> = {
     crop: [0, 0, 136, 68],
   },
   "fx-sk-drain": { fx: soften(soulDrain), span: [1.75, 3.55], frames: 20, focus: [0, -50], crop: [16, 22, 205, 88] },
-  "fx-sk-quake": { fx: soften(quake), opts: { reach: 48 }, span: [0, 1.9], frames: 18, crop: [76, 30, 212, 96] },
   "fx-sk-emp": { fx: empBlast, opts: { radius: 40 }, span: [0.1, 2.1], frames: 18, crop: [20, 26, 132, 92] },
-  "fx-sk-smite": { fx: soften(smite), opts: { light: 0.5 }, span: [0.1, 1.9], frames: 18, crop: [42, 90, 182, 156] },
-  "fx-sk-meteor": { fx: soften(meteor), opts: { light: 0.5 }, span: [0.3, 1.5], frames: 15, crop: [40, 150, 226, 216] },
   "fx-sk-stars": { fx: soften(starFall), opts: { seed: 208 }, span: [0.25, 1.8], frames: 20, crop: [34, 92, 186, 158] },
-  "fx-sk-void": {
-    fx: soften(darkExplosion),
-    opts: { light: 0.6 },
-    span: [0, 2.2],
-    frames: 20,
-    focus: [0, -54],
-    crop: [86, 114, 194, 174],
-  },
 };

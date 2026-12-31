@@ -114,15 +114,6 @@ export function hiFrame(w: number, h: number, ox: number, oy: number, k: number,
   return hires(createFrame(w, h, ox, oy), k, opts);
 }
 
-/**
- * `frame`'s own pixels seen at `k` texels to an effect pixel: a frame sharing
- * its buffers, for an effect drawn into it at another density (sheetFx.ts half).
- */
-export function hiView(frame: FxFrame, k: number): FxFrame {
-  const { w, h, ox, oy, color, light } = frame;
-  return hires({ w, h, ox, oy, color, light }, k);
-}
-
 /** How a hi-res frame meets code that walks its buffers itself. */
 export interface HiOptions {
   /**

@@ -10,7 +10,7 @@
 // an effect pixel (hiresPaint.ts densityOf, a battle sheet's res): what a
 // wrapper measures in effect pixels it measures in that many texels.
 import { clearFrame, createFx, type FxFrame, type FxModule } from "pixelfx";
-import { densityOf, finish, hiFrame, hiView, thinOf } from "./hiresPaint";
+import { densityOf, finish, hiFrame, thinOf } from "./hiresPaint";
 
 // the painter pixelfx hands an effect's draw: only its frame is read here
 interface Painting {
@@ -137,80 +137,6 @@ export function squeezeX(mod: FxModule, from: number, to: number, len: number): 
             }
           }
         },
-      };
-    },
-  } as FxModule;
-}
-
-const luma = (c: number): number => (c & 255) * 0.299 + ((c >>> 8) & 255) * 0.587 + ((c >>> 16) & 255) * 0.114;
-
-/**
- * `mod` at half its size, still a pixelfx pixel to an art cell: each 2x2 of
- * its pixels becomes one, the brightest solid one where two or more are
- * solid (or a lone bright one: a spark, a ring's thin line), the light
- * averaged. For an effect much bigger than a 32-cell foe with no size of its
- * own to turn down (a black hole's disk, 124 cells across). Into a frame of
- * an even number of texels to a cell (a battle sheet's 2) nothing is lost:
- * the effect draws straight in at half that, its own pixels whole.
- */
-export function half(mod: FxModule): FxModule {
-  const [w, h] = mod.meta.size;
-  const [ax, ay] = mod.meta.origin;
-  return {
-    meta: { ...mod.meta, size: [Math.ceil(w / 2), Math.ceil(h / 2)], origin: [Math.round(ax / 2), Math.round(ay / 2)] },
-    create(o: Record<string, unknown>) {
-      const inner = createFx(mod, o);
-      let tmp: FxFrame | undefined;
-      // the frame drawn into at half its density, by frame
-      const views = new WeakMap<FxFrame, FxFrame>();
-      const down = (dst: FxFrame, layer: "back" | "front"): void => {
-        const k = densityOf(dst);
-        if (k % 2 === 0) {
-          const view = views.get(dst) ?? hiView(dst, k / 2);
-          views.set(dst, view);
-          inner.draw(view, layer);
-          finish(view);
-          return;
-        }
-        if (!tmp || tmp.w !== dst.w * 2 || tmp.h !== dst.h * 2 || tmp.ox !== dst.ox * 2 || tmp.oy !== dst.oy * 2)
-          tmp = hiFrame(dst.w * 2, dst.h * 2, dst.ox * 2, dst.oy * 2, k);
-        clearFrame(tmp);
-        inner.draw(tmp, layer);
-        finish(tmp);
-        const { color, light } = tmp;
-        for (let r = 0; r < dst.h; r++)
-          for (let c = 0; c < dst.w; c++) {
-            const s = [2 * r * tmp.w + 2 * c, 2 * r * tmp.w + 2 * c + 1, (2 * r + 1) * tmp.w + 2 * c, (2 * r + 1) * tmp.w + 2 * c + 1];
-            let best = 0;
-            let bright = -1;
-            let solid = 0;
-            let lr = 0;
-            let lg = 0;
-            let lb = 0;
-            for (const i of s) {
-              const k = color[i];
-              if (k >>> 24) {
-                solid++;
-                const y = luma(k) * ((k >>> 24) / 255);
-                if (y > bright) {
-                  bright = y;
-                  best = k;
-                }
-              }
-              const l = light[i];
-              lr += l & 255;
-              lg += (l >>> 8) & 255;
-              lb += (l >>> 16) & 255;
-            }
-            const j = r * dst.w + c;
-            if (solid >= 2 || (solid === 1 && bright >= 128)) dst.color[j] = best;
-            if (lr || lg || lb) dst.light[j] = (255 << 24) | (Math.round(lb / 4) << 16) | (Math.round(lg / 4) << 8) | Math.round(lr / 4);
-          }
-      };
-      return {
-        update: (dt: number): void => inner.update(dt),
-        drawBack: (p: Painting): void => down(p.frame, "back"),
-        draw: (p: Painting): void => down(p.frame, "front"),
       };
     },
   } as FxModule;

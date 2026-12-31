@@ -159,6 +159,7 @@ import { BOMB_DAMAGE, ETHER_MP, HI_POTION_HP, ITEM_INFO, MPOTION_MP, POTION_HP }
 import { chargeLimit, LIMIT_MAX, LIMIT_PARRY, limitDamage, limitDealt, limitFull, limitTaken } from "../limit";
 import { ENEMIES, type EnemyDef, type EnemyMove, type EnemySpecial } from "../monsters";
 import { PACES, walkArt } from "../monsterWalk";
+import { warmMoveSheets } from "../moveSheets";
 import { nestFightOn } from "../nest";
 import { PACK_FILL_MULT, PACK_MAX, packGauges } from "../pack";
 import { settleLevels, settleWin } from "../payout";
@@ -171,13 +172,13 @@ import { battleBackdrop } from "../sceneryBackdrops";
 import { type KeeperBout, keeperDef } from "../seals";
 import { bakeCuts, dropCuts, heroFrame, heroSheetOn, SHEET_HERO, sheetDraws, wantCuts } from "../sheets";
 import { type BlessingDef, takeBlessingCharge } from "../shrine";
-import { playSkill, SKILL_HITS, SKILL_SHEET_KEYS, type SkillStage } from "../skillFx";
+import { playSkill, SKILL_HITS, type SkillStage } from "../skillFx";
 import { playSkillSfx, skillSfxHits } from "../skillSfx";
 import { playSoul, warmSoul } from "../soulFx";
 import { FIRE_BURST, FIRE_SPIT, ICE_BURST, NOVA_BLAST, NOVA_LAST, SPELL_LOOKS, SPELL_SHEETS, type SpellLook } from "../spellFx";
 import { breakOf, StatusFx, type StatusKind } from "../statusFx";
 import { type BossStory, bossStory } from "../story";
-import { playTech, TECH_HITS, TECH_MELEE, TECH_SHEET_KEYS } from "../techFx";
+import { playTech, TECH_HITS, TECH_MELEE } from "../techFx";
 import { rollTreasureMap } from "../treasure";
 import { AtbGauges } from "../ui/AtbGauges";
 import { BattleHelp } from "../ui/BattleHelp";
@@ -4999,6 +5000,8 @@ export class BattleScene extends Phaser.Scene {
       groundY: this.foe.groundY,
       foeFeetY: this.foe.feetY,
       anim: (ms) => this.anim(ms),
+      light: (sprite, color, power, mark, stain) => this.lightOn(sprite, color, power, mark, stain),
+      glow: (shot, color, stain) => shotLight(shot, this.foe.groundY, color, stain, soft(), this.dimmer),
       splash: splash.map((s) => ({ sprite: s.f.sprite, groundY: s.f.groundY })),
     };
     const play = Promise.race([
@@ -8251,19 +8254,15 @@ export class BattleScene extends Phaser.Scene {
     // one cast on the first turn baked its sheet on the spot (26-46ms).
     // lastSkill is the page's own, so a session's first battle, the one whose
     // warm bakes them all for the rest of it, goes by level alone.
-    const sheetsOf = (s: Skill): string[] => (s.style === "blow" ? SKILL_SHEET_KEYS[s.name] : TECH_SHEET_KEYS[s.name]);
     const last = skills.find((s) => s.name === lastSkill);
-    if (last) warmFx(this, sheetsOf(last));
+    if (last) warmMoveSheets(this, [last]);
     const skillFx = pal && SKILL_FX[pal.name];
     if (skillFx) warmFx(this, skillFx.back ? [skillFx.back, skillFx.key] : [skillFx.key]);
     if (pal?.kind === "pilfer") warmFx(this, ["fx-coin"]);
-    const rest = new Set(
-      skills
-        .filter((s) => s !== last)
-        .sort((a, b) => b.learnLevel - a.learnLevel)
-        .flatMap(sheetsOf),
+    warmMoveSheets(
+      this,
+      skills.filter((s) => s !== last).sort((a, b) => b.learnLevel - a.learnLevel),
     );
-    if (rest.size > 0) warmFx(this, [...rest]);
     if (!frail && !this.sheetHero) warmSoul(this, hero);
   }
 

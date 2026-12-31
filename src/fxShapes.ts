@@ -351,6 +351,91 @@ export class Brush {
     });
   }
 
+  /** A slab of ground stood up on (x, y) toward `an`, its top broken off aslant; ramp as rock's. */
+  slab(x: number, y: number, an: number, len: number, wide: number, ramp: Ramp, seed: number): void {
+    if (len < 3) return;
+    const [cos, sin] = [Math.cos(an), Math.sin(an)];
+    const m = wide / 2 + 2;
+    const [x1, y1] = [x + cos * len, y + sin * len];
+    const slant = (dice(seed, 1) - 0.5) * 0.7;
+    const split = (dice(seed, 2) - 0.5) * 0.5;
+    this.over(Math.min(x, x1) - m, Math.min(y, y1) - m, Math.max(x, x1) + m, Math.max(y, y1) + m, (px, py, cx, cy) => {
+      const [dx, dy] = [px - x, py - y];
+      const u = dx * cos + dy * sin;
+      // across it, from the upper left side to the lower right
+      const v = (dy * cos - dx * sin) / (wide / 2);
+      if (u < -8 || u > len || Math.abs(v) > 1.1) return;
+      // its sides chipped, its top a slope with a notch in it
+      const half = 1 - (0.26 * u) / len - 0.1 * lumps(u / 7 + 9, v > 0 ? 3 : 8, seed + 40);
+      const top = len * (1 - 0.16 - slant * 0.32 * v - 0.16 * lumps(v * 2.2 + 7, 4, seed + 41));
+      const deep = Math.min(((half - Math.abs(v)) * wide) / 2, top - u, u + 6);
+      const cover = this.cover(deep);
+      if (cover <= 0.02) return;
+      const cap = top - u < Math.max(4, len * 0.09);
+      const crack = Math.abs(lumps(u / 13 + 3, v * 1.6 + 5, seed + 42) - 0.5) < 0.03;
+      this.p.px(cx, cy, ramp[deep < 1.8 ? 0 : cap ? 3 : crack ? 0 : v < split ? 2 : 1], cover);
+    });
+  }
+
+  /** A stone broken off, faceted, lit from the upper left; ramp: rim, shade, face, light. `molten`: light in its cracks. */
+  rock(x: number, y: number, r: number, ramp: Ramp, seed: number, turn = 0, molten?: Ramp): void {
+    if (r < 1) return;
+    this.over(x - r, y - r, x + r, y + r, (px, py, cx, cy) => {
+      const [dx, dy] = [px - x, py - y];
+      const d = Math.hypot(dx, dy);
+      const at = (((Math.atan2(dy, dx) - turn) / TAU + 8) % 1) * 7;
+      const side = Math.floor(at);
+      const [a, b] = [dice(side, seed), dice((side + 1) % 7, seed)];
+      const edge = r * (0.7 + 0.3 * (a + (b - a) * (at - side)));
+      const cover = this.cover(edge - d);
+      if (cover <= 0.02) return;
+      const lit = 0.5 - (dx + dy) / (r * 2.4) + (dice(side, seed + 1) - 0.5) * 0.34;
+      let ink = ramp[edge - d < Math.max(1.4, r * 0.09) ? 0 : lit > 0.72 ? 3 : lit > 0.4 ? 2 : 1];
+      if (molten) {
+        // the borders of the plates round nine points of it, turned with it
+        const [c, w] = [Math.cos(turn), Math.sin(turn)];
+        const [rx, ry] = [dx * c + dy * w, dy * c - dx * w];
+        let [near, next] = [99, 99];
+        for (let i = 0; i < 9; i++) {
+          const gap = Math.hypot(
+            rx - (((i % 3) - 1) * 0.66 + dice(i, seed + 5) * 0.5 - 0.25) * r,
+            ry - ((Math.floor(i / 3) - 1) * 0.66 + dice(i, seed + 6) * 0.5 - 0.25) * r,
+          );
+          if (gap < near) [near, next] = [gap, near];
+          else if (gap < next) next = gap;
+        }
+        const vein = (next - near) * 0.8;
+        if (vein < 3) ink = step(molten, 1 - vein / 3);
+      }
+      this.p.px(cx, cy, ink, cover);
+    });
+  }
+
+  /** A ball in bands of `band` px from its rim in; the last of `ramp` fills the rest. */
+  ball(x: number, y: number, r: number, ramp: Ramp, band = 3): void {
+    if (r < 1) return;
+    this.over(x - r, y - r, x + r, y + r, (px, py, cx, cy) => {
+      const deep = r - Math.hypot(px - x, py - y);
+      const cover = this.cover(deep);
+      if (cover > 0.02) this.p.px(cx, cy, ramp[Math.min(ramp.length - 1, Math.floor(deep / band))], cover);
+    });
+  }
+
+  /** A shaft of light down to y 1, in bands from its edges in, `wide` at its foot and `top` of that at its head. */
+  shaft(x: number, y0: number, y1: number, wide: number, top: number, ramp: Ramp, t: number, a = 1): void {
+    if (wide < 1 || a <= 0) return;
+    this.over(x - wide, y0, x + wide, y1, (px, py, cx, cy) => {
+      const u = (y1 - py) / (y1 - y0);
+      const half =
+        (wide / 2) * (1 + (top - 1) * u) + 2.4 * (lumps(py / 13 + t * 20 + 40, px < x ? 3 : 9, 77) - 0.5) * Math.min(1, wide / 20);
+      const deep = half - Math.abs(px - x);
+      // a round foot, as it stands on the ground
+      if (y1 - py < half * 0.2 * (1 - Math.sqrt(Math.max(0, 1 - ((px - x) / half) ** 2)))) return;
+      const cover = this.cover(deep);
+      if (cover > 0.02) this.p.px(cx, cy, step(ramp, deep / Math.max(half, 0.01)), a * cover);
+    });
+  }
+
   /**
    * A ball of light, its ramp from its depths to its heart: a lit shell, and
    * two arms turning in it about a white middle, once round in a `spin` of 1.

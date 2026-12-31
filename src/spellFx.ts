@@ -20,9 +20,9 @@ const shot = (key: string, reach: [number, number, number, number], draw: (b: Br
 
 // from the edge in: a rim dark enough to stand on snow, to a white heart; and
 // the same burnt down to soot
-const FLAME: Ramp = [0xa8260f, 0xe8501a, 0xff8a2e, 0xffb43a, 0xffdc6a, 0xfff3b8, 0xffffff, 0xffffff];
-const DYING: Ramp = [0x3b1a1e, 0x7c2415, 0xc93418, 0xf06a22, 0xffa63a, 0xffdc6a, 0xfff3b8];
-const EMBER: Ramp = [0xfff3b0, 0xffc247, 0xff7a2a, 0xc93418];
+export const FLAME: Ramp = [0xa8260f, 0xe8501a, 0xff8a2e, 0xffb43a, 0xffdc6a, 0xfff3b8, 0xffffff, 0xffffff];
+export const DYING: Ramp = [0x3b1a1e, 0x7c2415, 0xc93418, 0xf06a22, 0xffa63a, 0xffdc6a, 0xfff3b8];
+export const EMBER: Ramp = [0xfff3b0, 0xffc247, 0xff7a2a, 0xc93418];
 
 const fireball = (key: string, k: number): OwnFx =>
   shot(key, [150 * k, 42 * k, 42 * k, 42 * k], (b, t) => {
@@ -163,7 +163,7 @@ export const ICE_BURST = blowSheet("spell-ice", [132, 148, 132, 84], 11, 420, (b
 
 // from the edge in: white in BOLT's yellow in an indigo rim (all yellow, it
 // sank into the foe flashed in its own yellow)
-const VOLT: Ramp = [0x4338ca, 0x6a6af4, 0xfde047, 0xfff7b0, 0xffffff];
+export const VOLT: Ramp = [0x4338ca, 0x6a6af4, 0xfde047, 0xfff7b0, 0xffffff];
 
 /** BOLT's shot: a javelin of lightning, thrown anew every other frame, forks swept back off its bends. */
 export const BOLT_SHOT = shot("spell-bolt-shot", [132, 50, 44, 44], (b, _t, frame) => {

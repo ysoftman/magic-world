@@ -5,8 +5,9 @@
 // each blow below) and squeezed into a play time like playFx's: a blow lands
 // on the frame it shows in, at any BATTLE SPEED.
 import Phaser from "phaser";
-import { playBlow } from "./blowLight";
-import { flash, loopFx, playFx, shake, spanOf } from "./fx";
+import { type Mark, playBlow } from "./blowLight";
+import { loopFx, playFx, shake, spanOf } from "./fx";
+import { flamePillar, meteor, quake, smite, voidStar } from "./ownMoves";
 import { ART_PX } from "./pixelart";
 import { BEAM_REACH, ICE_SPIKES_REACH, SKILL_SHEETS } from "./skillSheets";
 import { BOLT_BURST } from "./spellFx";
@@ -40,6 +41,10 @@ export interface SkillStage {
   foeFeetY: number;
   /** BATTLE SPEED applied (BattleScene.anim) */
   anim: (ms: number) => number;
+  /** throws a blow's light on the picture round `sprite`, and its mark on the ground (blowLight.ts) */
+  light: (sprite: Phaser.GameObjects.Sprite, color: number, power: number, mark?: Mark, stain?: number) => void;
+  /** a light that goes with `shot` until it is destroyed (blowLight.ts shotLight) */
+  glow: (shot: Phaser.GameObjects.Sprite, color: number, stain: number) => void;
   /**
    * An ALL move's other foes (battleRules aoe), struck at the target's beats
    * (BattleScene deals and shows their hits): none for any other move or a
@@ -81,23 +86,23 @@ export const SKILL_HITS: Record<SkillName, number> = {
   VOID: 1,
 };
 
-/** the sheets each skill plays, for the battle's create to warm (fx.ts warmFx) */
+/** the pixelfx sheets each skill plays, for moveSheets.ts to warm; none for those with their own */
 export const SKILL_SHEET_KEYS: Record<SkillName, string[]> = {
   "ARCANE BEAM": ["fx-sk-beam"],
   THORNS: ["fx-sk-thorns"],
   MISSILES: ["fx-sk-missiles"],
-  "FLAME PILLAR": ["fx-sk-pillar"],
+  "FLAME PILLAR": [],
   // and BOLT's own burst (spellFx.ts) for the surge down the chain
   "CHAIN BOLT": ["fx-sk-chain"],
   "ICE SPIKES": ["fx-sk-spikes"],
   LASER: ["fx-sk-laser", "fx-sk-laser-hit"],
   "SOUL DRAIN": ["fx-sk-drain"],
-  QUAKE: ["fx-sk-quake"],
+  QUAKE: [],
   EMP: ["fx-sk-emp"],
-  SMITE: ["fx-sk-smite"],
-  METEOR: ["fx-sk-meteor"],
+  SMITE: [],
+  METEOR: [],
   "STAR FALL": ["fx-sk-stars"],
-  VOID: ["fx-sk-void"],
+  VOID: [],
 };
 
 // Every skill sheet is drawn on the battlers' 4px cell (playFx's scale 2),
@@ -262,21 +267,8 @@ const PLAYS: Record<SkillName, Play> = {
     await done;
   },
 
-  // FLAME PILLAR: cracks glow out across the floor under the foe, then a
-  // column of fire erupts through it, roars and burns down to smoke. Its blow,
-  // as it erupts (0.55s, at full height 0.12s later).
-  "FLAME PILLAR": async (scene, stage, onHit) => {
-    const { anim, foe, groundY } = stage;
-    await sheet(scene, "fx-sk-pillar", foe.x, groundY, anim(1200), [
-      [
-        0.6,
-        () => {
-          onHit(0);
-          shake(cam(scene), 220, 0.01);
-        },
-      ],
-    ]).done;
-  },
+  // the big ones are ownMoves.ts's
+  "FLAME PILLAR": flamePillar,
 
   // CHAIN BOLT: a bolt leaps from the hand across two sparks over the floor
   // onto the foe and holds there, humming; BOLT's own burst surges down it
@@ -383,24 +375,7 @@ const PLAYS: Record<SkillName, Play> = {
     await done;
   },
 
-  // QUAKE: the ground under the foe (a pack's row) jolts three times,
-  // cracking wider each time with molten light in the cracks, rubble thrown
-  // up and dust rolling; the screen shakes with each. Its blow, the big
-  // second jolt (0.5s).
-  QUAKE: async (scene, stage, onHit) => {
-    const { anim } = stage;
-    await sheet(scene, "fx-sk-quake", ...rowSpot(stage), anim(1200), [
-      [0.06, () => shake(cam(scene), 120, 0.004)],
-      [
-        0.5,
-        () => {
-          onHit(0);
-          shake(cam(scene), 300, 0.014);
-        },
-      ],
-      [0.92, () => shake(cam(scene), 160, 0.006)],
-    ]).done;
-  },
+  QUAKE: (scene, stage, onHit) => quake(scene, stage, rowSpot(stage), onHit),
 
   // EMP: sparks crackle at the foe's feet, then a dome of blue force snaps
   // out over it (radius 40, 160px), strobes and breaks into motes. Its blow,
@@ -418,40 +393,9 @@ const PLAYS: Record<SkillName, Play> = {
     ]).done;
   },
 
-  // SMITE: a ring marks the floor under the foe, a thread of light comes
-  // down onto it, then the hammer of light falls: a white flash, a dome and
-  // a ring of light, scorch and embers. Its blow, the hammer (0.54s).
-  SMITE: async (scene, stage, onHit) => {
-    const { anim, foe, groundY } = stage;
-    await sheet(scene, "fx-sk-smite", foe.x, groundY, anim(1200), [
-      [
-        0.55,
-        () => {
-          onHit(0);
-          shake(cam(scene), 200, 0.012);
-          flash(cam(scene), 120, 255, 244, 200);
-        },
-      ],
-    ]).done;
-  },
+  SMITE: smite,
 
-  // METEOR: a burning rock streaks in from the upper left out of the sky
-  // (cut where the stat windows start) and smashes into the ground under the
-  // foe: a white flash, a fireball, rocks thrown, smoke rising. Its blow, the
-  // impact (0.62s).
-  METEOR: async (scene, stage, onHit) => {
-    const { anim, foe, groundY } = stage;
-    await sheet(scene, "fx-sk-meteor", foe.x, groundY, anim(1000), [
-      [
-        0.62,
-        () => {
-          onHit(0);
-          shake(cam(scene), 280, 0.018);
-          flash(cam(scene), 150, 255, 170, 90);
-        },
-      ],
-    ]).done;
-  },
+  METEOR: meteor,
 
   // STAR FALL: eleven stars streak down on long trails across the ground
   // round the foe (a pack's row), each landing in a flash and a ring; five
@@ -473,22 +417,7 @@ const PLAYS: Record<SkillName, Play> = {
     ).done;
   },
 
-  // VOID: motes swirl into a pulsing core on the foe, a black star cuts
-  // across a violet-white flash, and a black sphere burns there, throwing
-  // shards, then collapses in violet smoke. On the foe's middle, moved up or
-  // down as little as keeps its 38 cells over and 22 under on the screen.
-  // Its blow, the black star (0.52s).
-  VOID: async (scene, stage, onHit) => {
-    const { anim, foe } = stage;
-    await sheet(scene, "fx-sk-void", foe.x, onFoe(stage, 38, 22), anim(1300), [
-      [
-        0.56,
-        () => {
-          onHit(0);
-          shake(cam(scene), 220, 0.012);
-          flash(cam(scene), 140, 200, 150, 255);
-        },
-      ],
-    ]).done;
-  },
+  // on the foe's middle, moved up or down as little as keeps its 38 cells over
+  // and 22 under on the screen
+  VOID: (scene, stage, onHit) => voidStar(scene, stage, onFoe(stage, 38, 22), onHit),
 };

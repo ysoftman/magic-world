@@ -1322,6 +1322,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   드러나야 한다. 테두리는 눈 위에서도 보일 만큼 어둡게 하고, 그림 위에 뿌연 빛을 얹지 않는다.
   - 타격의 빛과 땅 자국은 카메라 번쩍임이 아니라 `blowLight.ts`(BattleScene `lightOn`)를 쓴다. 전투원 아래의 배경만 밝히고 `soft()` 면 0.3 배다.
   - 주문의 그림은 `src/spellFx.ts` 의 `SPELL_LOOKS` 한 줄이다(날아가는 것, 터짐, 빛, 물들임, 땅 자국). 새 원소는 여기에 넣고 시트는 `SPELL_SHEETS` 에 더한다.
+  - 큰 스킬과 무기 기술의 그림은 `skillBlows.ts`·`techBlows.ts`, 재생과 닿는 ms 는 `ownMoves.ts`, 미리 굽는 표는 `moveSheets.ts` 의 `OWN` 이다(그 기술의 `*_SHEET_KEYS` 는 빈 배열). 새 것은 이 표에도 한 줄을 넣는다.
+  - 먼지를 낱개로 늘어놓으면 구슬로 보인다: 겹치는 둥근 것 22~26개를 흩어 한 덩어리로 낸다.
   - 눈처럼 밝은 배경에서는 더하는 빛이 하얗게 날아가니 `blowLight.ts` 에 `stain`(옅은 물들임)을 같이 준다. 불꽃과 연기는 `Brush` 의 `smooth` 로 두 칸마다 재서 잇는다(1px
     마다 재면 한 프레임이 두 배 걸린다).
   - 전과 후는 같은 시드로 찍고 피해 숫자가 같은 짝끼리 견준다(시드가 같아도 굴림이 갈릴 때가 있다).
@@ -1407,7 +1409,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 바닥에 서는 이펙트는 `fxOn` 대신 `playFx(scene, key, sprite.x, GROUND_Y, ...)` 로 땅에 둔다(나는 적·BOMB 도).
 - 위쪽 금지선: 적 창(y 200 까지)·상태창으로 올라가지 않게 자른다. crop 은 `sheetFx.ts` 의 `around`(땅 위 `GROUND_UP`·적 발
   위 `FEET_UP`·아래 `DOWN` 칸), 동료 시트는 y 208(나는 적)·224(땅)부터 488 까지다. 잘린 가장자리 `EDGE_FADE` 칸은 글로우가
-  흐려지니 그림이 같아야 하면 여유를 두고 픽셀 비교한다. 래퍼 `squeezeX`·`soften`(crop 가장자리 디더)·`half` 는
+  흐려지니 그림이 같아야 하면 여유를 두고 픽셀 비교한다. 래퍼 `squeezeX`·`soften`(crop 가장자리 디더)은
   `sheetFx.ts` 에 있다.
 - depth 층: 이펙트 시트 0, 주문 폭발 `SPELL_BURST_DEPTH` 0.5, 데미지 숫자 1, 상태창 `STAT_DEPTH` 10, 힌트 30,
   STREAK/COMBO·NIGHT/ARENA/ABYSS 안내 120.

@@ -12,10 +12,9 @@ import {
   TRANSITION_DEPTH,
   tileHash,
 } from "./autotile";
-import { SKILLS, type Skill } from "./battleRules";
+import { SKILLS } from "./battleRules";
 import { GAME_WIDTH } from "./config";
 import { type EliteKind, rollElite } from "./elite";
-import { warmFx } from "./fx";
 import { econDay, GameState, onSaved } from "./gameState";
 import { keyLetter } from "./keyLetter";
 import {
@@ -35,6 +34,7 @@ import {
 } from "./levels";
 import { ENEMIES } from "./monsters";
 import { faceByHeading, type MapLook, mapLook, startled, stepOn, walksOnMap } from "./monsterWalk";
+import { warmMoveSheets } from "./moveSheets";
 import { nestSpent } from "./nest";
 import { enterField, leaveFields, OMEN_REGION_NAMES, OMENS, omenEliteExtra, omenHere, omenOn } from "./omen";
 import { meet, overrunLines, settleOverrun } from "./overrun";
@@ -64,9 +64,7 @@ import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
 import { fieldStance } from "./sheetMonsters";
 import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk, SHEET_HERO, wantCuts } from "./sheets";
 import { shrineSpent } from "./shrine";
-import { SKILL_SHEET_KEYS } from "./skillFx";
 import { TAG_DEPTH, tagInker } from "./tagInk";
-import { TECH_SHEET_KEYS } from "./techFx";
 import { TEMPER_CALM_MS, TEMPER_HAVEN, TEMPER_LEASH, TEMPER_LOSE, type Temper, temperOf } from "./temper";
 import { raiseTitle } from "./ui/areaTitle";
 import type { CompanionSprite } from "./ui/CompanionSprite";
@@ -2116,9 +2114,8 @@ const MOVES_WARM_MS = 1500;
  * the game's); one it leaves unbaked, the next scene or the battle bakes.
  */
 export function warmMoves(scene: Phaser.Scene): void {
-  const sheetsOf = (s: Skill): string[] => (s.style === "blow" ? SKILL_SHEET_KEYS[s.name] : TECH_SHEET_KEYS[s.name]);
   const known = SKILLS.filter((s) => GameState.player.level >= s.learnLevel).sort((a, b) => b.learnLevel - a.learnLevel);
-  if (known.length) warmFx(scene, known.flatMap(sheetsOf));
+  warmMoveSheets(scene, known);
 }
 
 // how often a map scene claims what it has earned (FieldToasts.update)
