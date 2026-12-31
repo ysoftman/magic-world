@@ -11,13 +11,14 @@ import { BOSS_LEVEL, type QuestStep, type QuestStepId, questSteps } from "../obj
 import { OMEN_REGION_NAMES, OMENS, omenOn } from "../omen";
 import { PEDDLER_REGION_NAMES, peddlerRegion } from "../peddler";
 import { perkDue, perkLine } from "../perks";
-import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { SEAL_REGIONS, sealsDone } from "../seals";
 import { SHARDS_TOTAL } from "../shards";
 import { tipTold } from "../unlockTips";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { addMark, setMark } from "./markArt";
+import { panelFrame } from "./panelFrame";
 import { hudRow2Cover, showHudRow2Cover } from "./StatusHud";
 import { hideTouchButtons } from "./TouchControls";
 
@@ -369,7 +370,7 @@ export class QuestLog {
         this.hudCover,
         scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5),
         // opaque: it reaches up over the HUD (y 0..88), whose lines showed through at 0.95
-        gridOutline(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff),
+        panelFrame(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)),
         this.title,
         this.hard,
         this.perks,

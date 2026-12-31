@@ -19,11 +19,12 @@ import {
 } from "../gameState";
 import { capNote } from "../itemCaps";
 import { itemInfo } from "../itemInfo";
-import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { SHOP_ITEMS, type ShopItem } from "../shopItems";
 import { type FieldFx, GOLD_BURST, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { buttonFrame, panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 
@@ -229,7 +230,7 @@ export class ShopUI {
       .setVisible(false);
     if (PANEL_TOP === PANEL_TOP_OVER_HUD) coverHudUnder(scene, this.dim);
     // opaque: it reaches up over the HUD (y 0..88), whose lines showed through at 0.95
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -287,6 +288,7 @@ export class ShopUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
+    pickBand(scene, () => this.cursor, { left: 18, right: (c) => (c.x < NAME_X + COL_W / 2 ? 510 : 588), h: 40 });
     // The pager shares the header row, right aligned at the panel's inner
     // column edge: "< 1/2 >" in retroStyle(4) (7 x 16 = 112px, x 1068..1180,
     // y 76..92 under the panel's top), 128px clear of the longest right-hand
@@ -359,6 +361,7 @@ export class ShopUI {
         .setScrollFactor(0)
         .setDepth(151.99)
         .setVisible(false);
+      buttonFrame(this.modeChipBack, 0xffd166);
       this.modeChipBack.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
         this.tabQueued = true;
       });
@@ -653,7 +656,7 @@ export class ShopUI {
       const maxed = !locked && tonicMaxed(item.invKey);
       // a consumable the bag is full of (itemCaps.ts) dims as an owned piece does
       const full = !locked && !owned && !maxed && GameState.itemRoom(item.invKey) <= 0;
-      const color = locked ? "#8b5cf6" : owned || full || maxed ? DIM_TEXT : "#ffffff";
+      const color = locked ? "#9b72f8" : owned || full || maxed ? DIM_TEXT : "#ffffff";
       this.items[i]
         .setFontSize(`${6 * PIXEL}px`)
         .setText(item.name)

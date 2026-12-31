@@ -7,11 +7,12 @@ import { MATERIAL_KEYS, MATERIALS, type MaterialKey } from "../drops";
 import { type EquipmentKey, expToNext, GameState, refinedName, TONIC_ATTR, type TonicKey } from "../gameState";
 import { capNote } from "../itemCaps";
 import { ETHER_MP, HI_POTION_HP, itemInfo, MPOTION_MP, POTION_HP } from "../itemInfo";
-import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { MAX_MAPS, REGIONS, type TreasureRegion } from "../treasure";
 import { type FieldFx, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD, STATUS_HUD_HEIGHT } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 import { drawTreasureMap } from "./TreasureDig";
@@ -379,7 +380,7 @@ export class InventoryUI {
       .setVisible(false);
     if (PANEL_TOP === PANEL_TOP_OVER_HUD) coverHudUnder(scene, this.dim);
     // opaque: it reaches up over the HUD (y 0..88), whose lines showed through at 0.95
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -438,6 +439,7 @@ export class InventoryUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
+    pickBand(scene, () => this.cursor, { left: 18, right: 538, h: 38 });
 
     const statText = (x: number, y: number, text: string, color: string): PixelText => {
       const t = scene.add.pixelText(x, y, text, retroStyle(4, color)).setOrigin(0, 0).setScrollFactor(0).setDepth(152).setVisible(false);

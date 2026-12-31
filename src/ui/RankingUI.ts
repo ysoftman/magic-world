@@ -1,11 +1,12 @@
 import Phaser from "phaser";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { GameState } from "../gameState";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { getRanks, MAX_RANKS } from "../ranking";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { addMark } from "./markArt";
+import { panelFrame } from "./panelFrame";
 import { hudRow2Cover, showHudRow2Cover } from "./StatusHud";
 import { hideTouchButtons } from "./TouchControls";
 
@@ -73,7 +74,7 @@ export class RankingUI {
       .setDepth(150)
       .setVisible(false);
     // opaque: it reaches up over the HUD (y 0..88), whose lines showed through at 0.95
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);

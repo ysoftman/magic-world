@@ -3,10 +3,11 @@ import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH, MAX_GOLD } from "../config";
 import { isEventToday } from "../events";
 import { GameState } from "../gameState";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { calm, soft } from "./fxKit";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { panelFrame, pickBand } from "./panelFrame";
 import type { Share as WheelOutcome } from "./wheelArt";
 import { COIN_GAP, COIN_MS, coinsFor, WheelView } from "./wheelView";
 
@@ -133,7 +134,7 @@ export class LuckyWheel {
       .setScrollFactor(0)
       .setDepth(150)
       .setVisible(false);
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -170,6 +171,8 @@ export class LuckyWheel {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
+    // from 18px before the cursor (x 718) past the longest row's end (1008), clear of the wheel's frame (to 512)
+    pickBand(scene, () => this.cursor, { left: 18, right: 330, h: 40 });
     this.status = scene.add
       .pixelText(COL_X, PANEL_TOP + 330, "", retroStyle(6, PLAIN))
       .setOrigin(0.5)

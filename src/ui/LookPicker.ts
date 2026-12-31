@@ -4,11 +4,12 @@ import { sheetLookPicture } from "../art/hero";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { keyLetter } from "../keyLetter";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { HERO_LOOKS } from "../scenes/BootScene";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { addMark } from "./markArt";
+import { PICK_FILL, panelFrame, pickFrame } from "./panelFrame";
 
 // Sized off Press Start 2P (chars x size x 4px). Eight looks in two rows of
 // four: 144px frames 170px apart span x 313..967 inside the 760px panel (x
@@ -85,10 +86,7 @@ export class LookPicker {
     dim.on("pointerdown", () => {
       this.cancelQueued = true;
     });
-    const panel = gridOutline(
-      scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1),
-      0xffffff,
-    ).setInteractive();
+    const panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)).setInteractive();
     this.detail = scene.add.pixelText(GAME_WIDTH / 2, DETAIL_Y, "", retroStyle(4, PICKED)).setOrigin(0.5);
     const children: Array<Phaser.GameObjects.Rectangle | PixelText | Phaser.GameObjects.Image> = [
       dim,
@@ -215,7 +213,8 @@ export class LookPicker {
       const picked = i === this.index;
       const open = lookUnlocked(i);
       // 2px on the screen's grid (the picked one was 3px): its gold says it
-      gridOutline(f, picked ? 0xffd166 : 0xffffff, picked ? 1 : 0.3);
+      // a tint over the niche behind it, not in its place
+      pickFrame(f, picked).setFillStyle(PICK_FILL, picked ? 0.45 : 0);
       if (open) this.heroes[i].clearTint();
       else this.heroes[i].setTint(SILHOUETTE).setTintMode(Phaser.TintModes.FILL);
       this.needs[i].setVisible(!open);

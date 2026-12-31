@@ -1,10 +1,11 @@
 import type Phaser from "phaser";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
-import { gridOutline, retroStyle } from "../pixelart";
+import { retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { addMark } from "./markArt";
+import { PICK_FILL, panelFrame, pickFrame } from "./panelFrame";
 
 // The hero's name at NEW GAME, in the game's own panel: window.prompt put a
 // browser (on touch an OS) dialog over the pixel screen, and a gamepad had
@@ -107,10 +108,7 @@ export class NameEntry {
     // swallows taps meant for the title under it; a tap on it backs out
     const dim = scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5).setInteractive();
     dim.on("pointerdown", () => this.queue.push({ kind: "back" }));
-    const panel = gridOutline(
-      scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1),
-      0xffffff,
-    ).setInteractive();
+    const panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)).setInteractive();
     // a tray a glyph, all twelve always there: underscores under the empty ones
     // ran into one line, how many were left not to be counted
     this.trays = Array.from({ length: NAME_MAX }, (_, i) => addMark(scene, NAME_X + i * 32 + 14, NAME_Y, "tray").setVisible(true));
@@ -267,7 +265,7 @@ export class NameEntry {
     CELLS.forEach((cell, i) => {
       const on = cell === picked;
       // 2px on the screen's grid (were 3px picked, 1px not): the gold and the dim white tell them apart
-      gridOutline(this.cellBoxes[i], on ? 0xffd166 : 0xffffff, on ? 1 : 0.25);
+      pickFrame(this.cellBoxes[i], on).setFillStyle(PICK_FILL, on ? 1 : 0);
       this.cellTexts[i].setColor(on ? PICKED : cell.act === "ok" ? "#4ade80" : "#f5f5f5");
     });
   }

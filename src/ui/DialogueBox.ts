@@ -3,6 +3,7 @@ import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState } from "../gameState";
 import { ART_PX, BODY_GLYPH_W, type BodySize, bodyStyle, makeTexture, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { panelFrame, pickBand } from "./panelFrame";
 import { hideTouchButtons, isTouchDevice } from "./TouchControls";
 import { TypedText } from "./TypedText";
 
@@ -274,11 +275,10 @@ export class DialogueBox {
     const lay = this.layout;
     const boxY = lay.boxTop + lay.boxH / 2;
     this.border = scene.add
-      .rectangle(GAME_WIDTH / 2, boxY, lay.boxW + 2 * BORDER, lay.boxH + 2 * BORDER, 0xffffff)
+      .rectangle(GAME_WIDTH / 2, boxY, lay.boxW + 2 * BORDER, lay.boxH + 2 * BORDER, 0x1a1028)
       .setScrollFactor(0)
       .setDepth(200);
-    this.box = scene.add
-      .rectangle(GAME_WIDTH / 2, boxY, lay.boxW, lay.boxH, 0x0b0b2b)
+    this.box = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, boxY, lay.boxW, lay.boxH, 0x0b0b2b))
       .setScrollFactor(0)
       .setDepth(201);
     this.text = new TypedText(scene, lay.textX, lay.textY, bodyStyle(lay.size, "#f5f5f5"), {
@@ -369,6 +369,11 @@ export class DialogueBox {
       });
       this.choiceTexts.push(t);
     }
+    const picked = (): { x: number; y: number; width: number; visible: boolean } => {
+      const t = this.choiceTexts[this.choice] ?? this.choiceTexts[0];
+      return { x: t.x, y: t.y + t.height / 2, width: t.width, visible: t.visible };
+    };
+    pickBand(scene, picked, { left: 12, right: (t) => t.width + 28, h: lay.choiceSize * PIXEL + 12, depth: 201.5 });
   }
 
   start(lines?: string[], name?: string): void {

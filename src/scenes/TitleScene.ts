@@ -15,7 +15,7 @@ import {
   SAVE_SLOTS,
 } from "../gameState";
 import { keyLetter } from "../keyLetter";
-import { DIM_TEXT, gridOutline, retroStyle, showToast } from "../pixelart";
+import { DIM_TEXT, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { holdCtrlChords } from "../sceneCommon";
 import { warmBatchShaders } from "../shaderWarm";
@@ -25,6 +25,7 @@ import { bindKeyHint, keyHint, keyNames, onInputChange, usingPad } from "../ui/G
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { LookPicker } from "../ui/LookPicker";
 import { NameEntry } from "../ui/NameEntry";
+import { pickFrame } from "../ui/panelFrame";
 import { SettingsUI } from "../ui/SettingsUI";
 import { questLabel } from "../ui/StatusHud";
 import { isTouchDevice } from "../ui/TouchControls";
@@ -303,10 +304,7 @@ export class TitleScene extends Phaser.Scene {
         shield.setVisible(!sheet && !!save?.armor).setTexture(save?.armor ?? "equip-shield");
         sword.setVisible(!sheet && !!save?.weapon).setTexture(save?.weapon ?? "equip-sword");
         // 2px on the screen's grid either way (the picked one was 3px): its gold says it
-        gridOutline(bg, picked ? 0xffd166 : 0xffffff, picked ? 1 : 0.4).setFillStyle(
-          0x0b0b2b,
-          picked ? CARD_PICKED_FILL_ALPHA : CARD_FILL_ALPHA,
-        );
+        pickFrame(bg, picked).setFillStyle(0x0b0b2b, picked ? CARD_PICKED_FILL_ALPHA : CARD_FILL_ALPHA);
       });
     };
 

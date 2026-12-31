@@ -629,7 +629,7 @@ export function stepEllipse(ellipse: Phaser.GameObjects.Ellipse): Phaser.GameObj
 const outlines = new WeakMap<Phaser.GameObjects.Rectangle, { color: number; alpha: number; width: number }>();
 
 // Phaser's FillRect render node, as RectangleWebGLRenderer runs it
-interface FillRectNode {
+export interface FillRectNode {
   run(
     drawingContext: unknown,
     matrix: unknown,
@@ -674,6 +674,19 @@ function outlineBands(rect: Phaser.GameObjects.Rectangle): FillRectNode {
   };
 }
 
+/** Moves each edge of `rect` whose line, `width` px along it, would be off the screen's 2px grid out a px. */
+export function snapToGrid<T extends Phaser.GameObjects.Rectangle>(rect: T, width = 0): T {
+  // how far an edge is past the grid, its line `width / 2` either side of it
+  const off = (edge: number): number => (((Math.round(edge - width / 2) % ART_PX) + ART_PX) % ART_PX) as number;
+  const left = rect.x - rect.originX * rect.width;
+  const top = rect.y - rect.originY * rect.height;
+  const [l, r, t, b] = [off(left), off(left + rect.width), off(top), off(top + rect.height)];
+  if (!l && !r && !t && !b) return rect;
+  const [w, h] = [rect.width + l + r, rect.height + t + b];
+  rect.setSize(w, h);
+  return rect.setPosition(left - l + rect.originX * w, top - t + rect.originY * h);
+}
+
 /**
  * Outlines `rect` `width` px thick on the screen's 2px grid, as the art's
  * cells are. Phaser strokes a rectangle along its edges, half in and half
@@ -694,13 +707,5 @@ export function gridOutline<T extends Phaser.GameObjects.Rectangle>(rect: T, col
     rect.setStrokeStyle();
     if (!rect.isFilled) rect.setFillStyle(0x000000, 0);
   } else rect.setStrokeStyle(width, color, alpha);
-  // how far an edge is past the grid, its line `width / 2` either side of it
-  const off = (edge: number): number => (((Math.round(edge - width / 2) % ART_PX) + ART_PX) % ART_PX) as number;
-  const left = rect.x - rect.originX * rect.width;
-  const top = rect.y - rect.originY * rect.height;
-  const [l, r, t, b] = [off(left), off(left + rect.width), off(top), off(top + rect.height)];
-  if (!l && !r && !t && !b) return rect;
-  const [w, h] = [rect.width + l + r, rect.height + t + b];
-  rect.setSize(w, h);
-  return rect.setPosition(left - l + rect.originX * w, top - t + rect.originY * h);
+  return snapToGrid(rect, width);
 }

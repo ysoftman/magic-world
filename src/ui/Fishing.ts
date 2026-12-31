@@ -8,11 +8,12 @@ import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { addIngredient, isRareFish } from "../cooking";
 import { DERBY_MULT, isEventToday } from "../events";
 import { ARCTIC_FISH, type FishDef, GameState, isNight, POND_FISH } from "../gameState";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { isWet, WEATHER_LABEL, weatherToday } from "../weather";
 import { type FieldFx, fieldFxSprite, playFieldFx, warmFieldFx } from "./fieldFx";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { buttonFrame, panelFrame } from "./panelFrame";
 import { isTouchDevice } from "./TouchControls";
 
 // Sized off the widest lines, all Press Start 2P at retroStyle(n) = n*4 px a
@@ -198,7 +199,7 @@ export class FishingUI {
       .setScrollFactor(0)
       .setDepth(150)
       .setVisible(false);
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -297,6 +298,7 @@ export class FishingUI {
         .setScrollFactor(0)
         .setDepth(this.pageChip.depth - 0.01)
         .setVisible(false);
+      buttonFrame(this.pageBack, 0xffd166);
       this.pageBack.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
         this.tabQueued = true;
       });

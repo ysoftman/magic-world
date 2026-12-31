@@ -9,6 +9,7 @@ import { ART_PX, gridOutline, makeTexture, type PixelMap, retroStyle } from "../
 import type { PixelText } from "../pixelText";
 import { BLESSINGS } from "../shrine";
 import { type Region, type Weather, weatherToday } from "../weather";
+import { FRAME_LINE } from "./panelFrame";
 
 export const STATUS_HUD_HEIGHT = 88;
 export const STATUS_HUD_TOAST_Y = STATUS_HUD_HEIGHT + 12;
@@ -382,7 +383,7 @@ export class StatusHud {
         .setOrigin(0.5)
         .setScrollFactor(0)
         .setDepth(110),
-      0xffffff,
+      FRAME_LINE,
     );
     this.accent = scene.add.rectangle(0, 0, GAME_WIDTH, 4, 0xfbbf24, 0.9).setOrigin(0, 0).setScrollFactor(0).setDepth(111);
 

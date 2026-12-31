@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { GAME_WIDTH } from "../config";
 import { ART_PX, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { FRAME_LINE } from "./panelFrame";
 import { BAR_TRACK, barShare } from "./StatusHud";
 
 // Where a plate goes: over the foe's head, not under its feet. Under the feet
@@ -227,7 +228,9 @@ export class FoePlates {
         .rectangle(left + PAD, y, BAR_W, h, color)
         .setOrigin(0, 0)
         .setDepth(DEPTH);
-    const back = gridOutline(this.scene.add.rectangle(left, top, PLATE_W, PLATE_H, PLATE_COLOR).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
+    const back = gridOutline(this.scene.add.rectangle(left, top, PLATE_W, PLATE_H, PLATE_COLOR).setOrigin(0, 0), FRAME_LINE).setDepth(
+      DEPTH,
+    );
     const hpY = top + PAD;
     const atbY = hpY + HP_H + BAR_GAP;
     const plate: Plate = {
@@ -359,7 +362,9 @@ export class FoePlates {
   private makeTag(plate: Plate, text: string): void {
     const { x, tagTop } = plate.layout;
     const w = text.length * TAG_GLYPH + TAG_PAD_X * 2;
-    plate.chip = gridOutline(this.scene.add.rectangle(x - w / 2, tagTop, w, TAG_H, PLATE_COLOR).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
+    plate.chip = gridOutline(this.scene.add.rectangle(x - w / 2, tagTop, w, TAG_H, PLATE_COLOR).setOrigin(0, 0), FRAME_LINE).setDepth(
+      DEPTH,
+    );
     plate.tagText = this.scene.add
       .pixelText(x, tagTop + TAG_PAD_TOP, text, retroStyle(4, TAG_COLOR))
       .setOrigin(0.5, 0)

@@ -93,6 +93,10 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 - 화면 배율: 키보드는 `main.ts` 의 `scale.snap`(320x180), 터치(`isTouchDevice()`)는 snap 없는 FIT 다. 가로 폰에서 snap
   은 배율 0.25 로 떨어져, 점 굵기가 섞이는 대신 크기를 택했다(결정, 2026-11. 기기 픽셀 snap 은 더 작아진다).
 
+- 새 패널은 `gridOutline` 대신 `ui/panelFrame.ts` 의 `panelFrame`, 목록의 커서에는 `pickBand`, 누르는 칩에는 `buttonFrame`, 전투 창처럼 자리가 빡빡한
+  창에는 `plateFrame` 을 쓴다. 틀은 바깥으로만 6px 자란다.
+- 패널 글자의 대비는 가장 밝은 바탕 `#12123a` 와 고른 줄 `#0a0a54` 에서 잰다. `DIM_TEXT` 는 4.64 와 4.60 이고, 버튼 바탕 `#1b1b4a` 에서는 4.18 이라
+  버튼 글자에 쓰지 않는다.
 - 패널의 작은 표식(메달·체크·고리·스위치·막대)은 `src/art/marks.ts` 의 격자와 도형이고 `ui/markArt.ts` 의 `addMark` 로 놓는다. 업적을 더하면
   `markArt.ts` 의 `MEDALS` 에 한 줄을 넣는다(문양과 색의 짝이 겹치면 단위 테스트가 잡는다).
 - 도감의 못 만난 종은 실루엣, 보스·거인·희귀종은 `?` 고리다(결정: 이야기의 끝을 미리 보여 주지 않고, 희귀종은 원종과 윤곽이 같다).

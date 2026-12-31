@@ -2,8 +2,9 @@ import type Phaser from "phaser";
 import { AOE_SPLASH, COMBO_CAP, COMBO_PCT, DEFEND_HEAVY_MULT, PARRY_MULT, PERFECT_MULT } from "../battleRules";
 import { GAME_WIDTH } from "../config";
 import { LIMIT_MULT } from "../limit";
-import { bodyStyle, gridOutline, retroStyle } from "../pixelart";
+import { bodyStyle, retroStyle } from "../pixelart";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { panelFrame } from "./panelFrame";
 
 // The battle's own help: what each thing on the battle screen is, a row
 // each, under the names the screen itself uses (the gauge's LIMIT, the tags'
@@ -86,7 +87,7 @@ export class BattleHelp {
         .join("\n");
     this.panel = scene.add
       .container(0, 0, [
-        gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff),
+        panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)),
         scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 36, "BATTLE HELP", retroStyle(6, "#ffd166")).setOrigin(0.5),
         bindKeyHint(scene.add.pixelText(TEXT_X, PANEL_TOP + 68, "", bodyStyle(22, "#f5f5f5")).setLineSpacing(ROW_GAP), body),
         bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 36, "", retroStyle(4, "#8ecbff")), () =>

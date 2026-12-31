@@ -3,10 +3,11 @@ import { GAUGE_STEPS, GAUGE_W, SPEED_STEPS, SWITCH_W } from "../art/marks";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { BATTLE_SPEEDS, GameState, TEXT_SPEEDS, TIME_SPEEDS } from "../gameState";
-import { DIM_TEXT, gridOutline, retroStyle, showToast } from "../pixelart";
+import { DIM_TEXT, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { addMark } from "./markArt";
+import { buttonFrame, panelFrame, pickBand } from "./panelFrame";
 import { isTouchDevice } from "./TouchControls";
 
 // Twelve retroStyle(6) rows (24px, Press Start 2P measures 1em) from
@@ -131,7 +132,7 @@ export class SettingsUI {
       .setScrollFactor(0)
       .setDepth(150)
       .setVisible(false);
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -180,7 +181,7 @@ export class SettingsUI {
     const chipText = scene.add.pixelText(0, 0, "CLOSE", retroStyle(5, "#8ecbff")).setOrigin(0.5);
     const chipW = chipText.width + CHIP_PAD * 2;
     const chipH = chipText.height + CHIP_PAD * 2;
-    const chipBox = gridOutline(scene.add.rectangle(0, 0, chipW, chipH, 0x0b0b2b), 0x8ecbff);
+    const chipBox = buttonFrame(scene.add.rectangle(0, 0, chipW, chipH), 0x8ecbff);
     this.closeChip = scene.add
       .container(CHIP_RIGHT - chipW / 2, TITLE_Y, [chipBox, chipText])
       .setScrollFactor(0)
@@ -197,7 +198,7 @@ export class SettingsUI {
       const quitText = scene.add.pixelText(0, 0, "SURE?", retroStyle(5, "#ff8a8a")).setOrigin(0.5);
       const quitW = quitText.width + CHIP_PAD * 2;
       const quitH = quitText.height + CHIP_PAD * 2;
-      const quitBox = gridOutline(scene.add.rectangle(0, 0, quitW, quitH, 0x0b0b2b), 0xff8a8a);
+      const quitBox = buttonFrame(scene.add.rectangle(0, 0, quitW, quitH), 0xff8a8a);
       this.quitText = quitText.setText("QUIT");
       this.quitChip = scene.add
         .container(CHIP_LEFT + quitW / 2, TITLE_Y, [quitBox, quitText])
@@ -217,6 +218,9 @@ export class SettingsUI {
         onQuit();
       });
     }
+
+    // under the rows' tap zone's width
+    pickBand(scene, () => this.rows[this.row], { left: 18, right: 816, h: 28 });
 
     // Every row takes a tap or click, the title's touch player's only way to
     // change one (no d-pad there). One zone over all the rows, a full pitch

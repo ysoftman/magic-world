@@ -3,10 +3,11 @@ import { ACHIEVEMENTS, earnedCount, nextLookNeeds } from "../achievements";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { GameState } from "../gameState";
-import { BODY_GLYPH_W, bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { BODY_GLYPH_W, bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
 import { Medal } from "./markArt";
+import { panelFrame } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 
 // Fixed pages of two columns x seven rows. Shrinking the row gap to fit one
@@ -99,7 +100,7 @@ export class AchievementsUI {
       .setVisible(false);
     coverHudUnder(scene, this.dim);
     // opaque: it reaches up over the HUD (y 0..88), whose lines showed through at 0.95
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);

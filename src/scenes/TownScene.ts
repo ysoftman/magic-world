@@ -134,6 +134,7 @@ import { LuckyWheel } from "../ui/LuckyWheel";
 import { MapEditor } from "../ui/MapEditor";
 import { Minimap } from "../ui/Minimap";
 import { NIGHT_ENCOUNTER_MULT, type NightLight, NightOverlay } from "../ui/NightOverlay";
+import { panelFrame } from "../ui/panelFrame";
 import { addProp, HEARTH } from "../ui/propFx";
 import { QuestLog } from "../ui/QuestLog";
 import { RankingUI } from "../ui/RankingUI";
@@ -1390,8 +1391,8 @@ export class TownScene extends Phaser.Scene {
       return o;
     };
     const frame = dialogueFrame();
-    const border = fixed(this.add.rectangle(0, 0, 0, 0, 0xffffff).setOrigin(0), 0);
-    const box = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
+    const border = fixed(this.add.rectangle(0, 0, 0, 0, 0x1a1028).setOrigin(0), 0);
+    const box = fixed(panelFrame(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0)), 1);
     const plate = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
     const plateText = fixed(this.add.pixelText(0, 0, "HOME", retroStyle(frame.nameSize, "#ffd166")), 2);
     const text = fixed(this.add.pixelText(0, 0, "", retroStyle(HOME_HINT_SIZE, "#f5f5f5")).setLineSpacing(HOME_HINT_LINE_GAP), 2);

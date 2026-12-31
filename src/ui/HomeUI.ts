@@ -5,10 +5,11 @@ import { addIngredient, INGREDIENTS, type IngredientKey, MEALS, pantryLines } fr
 import { MATERIALS, type MaterialKey } from "../drops";
 import { econDay, GameState, isNight } from "../gameState";
 import { BEDS_LEVEL, GARDEN_LEVEL, GARDEN_YIELD, gardenPick, HOUSE_STAGES, type HouseStage } from "../home";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { PanelFx, SPARKS } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 
@@ -96,10 +97,7 @@ export class HomeUI {
     this.dim = fixed(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5), 150);
     if (PANEL_TOP === PANEL_TOP_OVER_HUD) coverHudUnder(scene, this.dim);
     // opaque: on a touch screen it hangs from y 28, over the HUD, whose lines showed through at 0.95
-    this.panel = fixed(
-      gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff),
-      151,
-    );
+    this.panel = fixed(panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)), 151);
     this.title = fixed(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 40, "HOME", retroStyle(8, "#9f9fd0")).setOrigin(0.5));
     this.goldText = fixed(
       scene.add.pixelText(GAME_WIDTH / 2 + PANEL_W / 2 - 30, PANEL_TOP + 40, "", retroStyle(6, "#8ecbff")).setOrigin(1, 0.5),
@@ -111,6 +109,7 @@ export class HomeUI {
       this.statuses.push(fixed(scene.add.pixelText(STATUS_X, y, "", retroStyle(6, DIM_TEXT)).setOrigin(0, 0.5)));
     });
     this.cursor = fixed(scene.add.pixelText(0, 0, ">", retroStyle(6, "#ffd166")).setOrigin(0.5));
+    pickBand(scene, () => this.cursor, { left: 20, right: 892, h: 38 });
     this.info = fixed(scene.add.pixelText(GAME_WIDTH / 2, INFO_Y, "", retroStyle(5, "#9f9fd0")).setOrigin(0.5));
     for (let i = 0; i < 3; i++) {
       this.lines.push(fixed(scene.add.pixelText(NAME_X, LINE_Y + i * LINE_GAP, "", retroStyle(5, "#ffffff")).setOrigin(0, 0.5)));

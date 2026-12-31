@@ -17,9 +17,9 @@ import {
   TILE,
 } from "../levels";
 import { guidePoints } from "../objective";
-import { gridOutline } from "../pixelart";
 import { type Season, seasonToday } from "../season";
 import type { Region } from "../weather";
+import { plateFrame } from "./panelFrame";
 import { isTouchDevice } from "./TouchControls";
 
 /** A landmark's mark on the minimap, drawn from MARKS. */
@@ -243,7 +243,7 @@ export class Minimap {
     this.goal.setPosition(PAD, PAD);
     this.playerDot = scene.add.rectangle(0, 0, DOT, DOT, 0xf5f5f5).setOrigin(0.5);
 
-    const border = gridOutline(scene.add.rectangle(0, 0, w + PAD * 2, h + PAD * 2, 0x0b0b2b).setOrigin(0), 0xffffff);
+    const border = plateFrame(scene.add.rectangle(0, 0, w + PAD * 2, h + PAD * 2, 0x0b0b2b).setOrigin(0));
 
     const bottom = isTouchDevice() ? TOUCH_BOTTOM : GAME_HEIGHT - BOTTOM_MARGIN;
     this.container = scene.add

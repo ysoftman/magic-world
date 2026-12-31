@@ -5,11 +5,12 @@ import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { addIngredient, INGREDIENTS } from "../cooking";
 import { HARVEST_MULT, isEventToday } from "../events";
 import { CROPS, type CropDef, type CropKey, cropClock, cropLeft, cropReadyAt, FARM_PLOTS, type FarmPlot, GameState } from "../gameState";
-import { ART_PX, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { ART_PX, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { isWet, weatherToday } from "../weather";
 import { type FieldFx, GOLD_BURST, GREEN_BURST, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { panelFrame, pickBand } from "./panelFrame";
 
 // Sized off the widest lines, Press Start 2P at retroStyle(n) = n*4 px a
 // glyph: a night crop's plot row (43 x 20 = 860, "PLOT 1  MOONFLOWER  READY
@@ -117,7 +118,7 @@ export class FarmUI {
       .setScrollFactor(0)
       .setDepth(150)
       .setVisible(false);
-    this.panel = gridOutline(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff)
+    this.panel = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1))
       .setScrollFactor(0)
       .setDepth(151)
       .setVisible(false);
@@ -180,6 +181,7 @@ export class FarmUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
+    pickBand(scene, () => this.cursor, { left: 20, right: 892, h: 36 });
 
     this.msg = scene.add
       .pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 70, "", retroStyle(6, "#f5f5f5"))

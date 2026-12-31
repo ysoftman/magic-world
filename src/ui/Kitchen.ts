@@ -16,10 +16,11 @@ import {
 } from "../cooking";
 import { GameState } from "../gameState";
 import { mealBattles } from "../home";
-import { bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { bodyStyle, DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { PanelFx, WARM_BURST } from "./fieldFx";
 import { bindKeyHint, keyHint, keyNames } from "./Gamepad";
+import { panelFrame, pickBand } from "./panelFrame";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 import { isTouchDevice } from "./TouchControls";
 
@@ -130,10 +131,7 @@ export class KitchenUI {
     this.dim = fixed(scene.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.5), 150);
     if (PANEL_TOP === PANEL_TOP_OVER_HUD) coverHudUnder(scene, this.dim);
     // opaque: on a touch screen it hangs from y 28, over the HUD, whose lines showed through at 0.95
-    this.panel = fixed(
-      gridOutline(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1), 0xffffff),
-      151,
-    );
+    this.panel = fixed(panelFrame(scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1)), 151);
     this.title = fixed(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 38, "KITCHEN", retroStyle(8, "#fdba74")).setOrigin(0.5));
     const ingredient = (key: IngredientKey, x: number, y: number, size: number) => ({
       key,
@@ -151,6 +149,7 @@ export class KitchenUI {
       });
     });
     this.cursor = fixed(scene.add.pixelText(0, 0, ">", retroStyle(6, "#ffd166")).setOrigin(0.5));
+    pickBand(scene, () => this.cursor, { left: 20, right: 892, h: 30 });
     this.info = fixed(scene.add.pixelText(GAME_WIDTH / 2, INFO_Y, "", bodyStyle(22, "#9f9fd0")).setOrigin(0.5));
     for (let i = 0; i < MAX_NEEDS; i++) {
       this.needIcons.push(fixed(scene.add.image(NAME_X + 16, NEED_Y + i * NEED_GAP, "icon-corn").setScale(0.5)));

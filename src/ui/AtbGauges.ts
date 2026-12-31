@@ -1,8 +1,9 @@
 import type Phaser from "phaser";
 import type { AtbActor } from "../atb";
 import { GAME_WIDTH } from "../config";
-import { gridOutline, retroStyle } from "../pixelart";
+import { retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { plateFrame } from "./panelFrame";
 import { BAR_TRACK, barShare } from "./StatusHud";
 
 // The ATB gauges' window sits in the gap between the two stat windows (x
@@ -113,7 +114,7 @@ export class AtbGauges {
     const actors: GaugeRow[] = companion ? ["hero", "companion", "foe"] : ["hero", "foe"];
     const h = PAD_Y * 2 + ROW_H + ROW_PITCH * (actors.length - 1);
     const top = PANEL_BOTTOM - h;
-    this.panel = gridOutline(scene.add.rectangle(PANEL_X, top, PANEL_W, h, 0x0b0b2b).setOrigin(0, 0), 0xffffff).setDepth(DEPTH);
+    this.panel = plateFrame(scene.add.rectangle(PANEL_X, top, PANEL_W, h, 0x0b0b2b).setOrigin(0, 0)).setDepth(DEPTH);
     actors.forEach((actor, i) => {
       const y = top + PAD_Y + i * ROW_PITCH;
       const [name, color] = LABELS[actor];

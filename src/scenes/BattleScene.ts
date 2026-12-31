@@ -161,7 +161,7 @@ import { nestFightOn } from "../nest";
 import { PACK_FILL_MULT, PACK_MAX, packGauges } from "../pack";
 import { settleLevels, settleWin } from "../payout";
 import { perkOpened } from "../perks";
-import { ART_PX, BODY_GLYPH_W, bodyStyle, DIM_TEXT, gridOutline, retroStyle, showToast, texelsOf } from "../pixelart";
+import { ART_PX, BODY_GLYPH_W, bodyStyle, DIM_TEXT, retroStyle, showToast, texelsOf } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { endPracticeRun, type PracticeRun, practiceEnemy, practiceHp, randomStep } from "../practice";
 import { openRelicBout, relicAtk, relicDef } from "../relics";
@@ -183,6 +183,7 @@ import { FoePlates } from "../ui/FoePlates";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { skyOverlay } from "../ui/NightOverlay";
+import { plateFrame } from "../ui/panelFrame";
 import { BAR_TRACK, barShare } from "../ui/StatusHud";
 import { isTouchDevice } from "../ui/TouchControls";
 import { TypedText } from "../ui/TypedText";
@@ -2606,7 +2607,7 @@ export class BattleScene extends Phaser.Scene {
     // row across the screen, a second row's descenders ending at y=697. The
     // lines are written for 54 glyphs, so on a keyboard none wraps sooner.
     const msg = msgLayout();
-    gridOutline(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 60, msg.boxW, 112, 0x0b0b2b, 0.92), 0xffffff);
+    plateFrame(this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT - 60, msg.boxW, 112, 0x0b0b2b, 0.92));
     this.msgText = new TypedText(this, msg.x, GAME_HEIGHT - 104, bodyStyle(msg.size, "#f5f5f5"), {
       wrapWidth: msg.wrapWidth,
       lineSpacing: msg.lineSpacing,
@@ -3495,7 +3496,7 @@ export class BattleScene extends Phaser.Scene {
   // fill so far that DIM_TEXT ("WEAK:?", LIMIT's "0%") fell to 4.02:1 on the
   // snow and 4.29:1 in town. At 0.96 it holds 4.59:1 over pure white.
   private window(x: number, y: number, w: number, h: number): void {
-    gridOutline(this.add.rectangle(x, y, w, h, 0x0b0b2b, 0.96).setOrigin(0, 0), 0xffffff).setDepth(STAT_DEPTH);
+    plateFrame(this.add.rectangle(x, y, w, h, 0x0b0b2b, 0.96).setOrigin(0, 0)).setDepth(STAT_DEPTH);
   }
 
   // At Lv1 the 6 buttons (41 glyphs, 820px + 24) fit one row with 68px
