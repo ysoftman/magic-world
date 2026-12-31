@@ -1,10 +1,12 @@
 import Phaser from "phaser";
+import { GAUGE_STEPS, GAUGE_W, SPEED_STEPS, SWITCH_W } from "../art/marks";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
 import { BATTLE_SPEEDS, GameState, TEXT_SPEEDS, TIME_SPEEDS } from "../gameState";
 import { DIM_TEXT, gridOutline, retroStyle, showToast } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark } from "./markArt";
 import { isTouchDevice } from "./TouchControls";
 
 // Twelve retroStyle(6) rows (24px, Press Start 2P measures 1em) from
@@ -25,8 +27,10 @@ import { isTouchDevice } from "./TouchControls";
 // eleventh (FULLSCREEN) did again (33) and the twelfth (OVERRUN) once more:
 // 30 keeps the rows where they were (178..532, 12px above the hint and 8 under
 // the CLOSE chip) and leaves 6 between rows, each still a 30px tap.
-// A row is "> " + a name of 12 glyphs at most + 2 apart + the value: the
-// widest value "##########  100%" is 16, so 32 x 24 = 768px, x=256..1024.
+// A row is "> " + a name of 12 glyphs at most + 2 apart + the value, which
+// starts with its picture (art/marks.ts): a volume's ten blocks, 10 glyphs
+// wide, or a switch or a speed's three heads, 48px in the room of 3. The
+// widest value, the blocks and "  100%", is 16, so 32 x 24 = 768px, x=256..1024.
 // On touch a stepped row under the cursor wears "< " for "> " and " >" after
 // its value, to x=1072. A save row has no value and runs on into the value
 // column ("> IMPORT SAVE (SLOT 3)", 22 glyphs). All inside the panel's
@@ -109,6 +113,10 @@ export class SettingsUI {
   private title: PixelText;
   private rows: PixelText[] = [];
   private values: PixelText[] = [];
+  // the rows' pictures: a volume's empty blocks and, over them, its lit ones
+  // cut to size; a switch or a speed's heads
+  private pictures: Phaser.GameObjects.Image[] = [];
+  private gauges: Phaser.GameObjects.Image[] = [];
   private rowsHit: Phaser.GameObjects.Zone;
   private hint: PixelText;
   private closeChip: Phaser.GameObjects.Container;
@@ -143,6 +151,13 @@ export class SettingsUI {
           .setVisible(false);
       this.rows.push(cell(LABEL_X, "#f5f5f5"));
       this.values.push(cell(VALUE_X, VALUE_COLOR));
+      const picture = (name: string, w: number) => addMark(scene, VALUE_X + w / 2, ROW_Y + i * ROW_GAP, name);
+      if (i in SPEEDS) this.pictures[i] = picture("speed-blue-1", SWITCH_W);
+      else if (i in TOGGLES || i === FULLSCREEN_ROW) this.pictures[i] = picture("switch-off", SWITCH_W);
+      else if (i < 2) {
+        this.pictures[i] = picture("gauge-empty", GAUGE_W);
+        this.gauges[i] = picture("gauge-blue", GAUGE_W);
+      }
     });
     // The keyboard line (53 x 16 = 848px, x 216..1064, 56px inside the
     // panel's sides) runs under the touch d-pad's up arrow; the touch line is
@@ -287,7 +302,7 @@ export class SettingsUI {
     this.closeChip.setVisible(true);
     this.quitChip?.setVisible(true);
     this.quitText?.setText("QUIT");
-    for (const t of [...this.rows, ...this.values]) t.setVisible(true);
+    for (const t of this.parts()) t.setVisible(true);
     this.rowsHit.setVisible(true);
     this.refresh();
   }
@@ -300,7 +315,7 @@ export class SettingsUI {
     this.hint.setVisible(false);
     this.closeChip.setVisible(false);
     this.quitChip?.setVisible(false);
-    for (const t of [...this.rows, ...this.values]) t.setVisible(false);
+    for (const t of this.parts()) t.setVisible(false);
     // hidden, it is no hit target: the title reads a tap that hits nothing as ENTER
     this.rowsHit.setVisible(false);
   }
@@ -323,8 +338,13 @@ export class SettingsUI {
     this.hint.destroy();
     this.closeChip.destroy();
     this.quitChip?.destroy();
-    for (const t of [...this.rows, ...this.values]) t.destroy();
+    for (const t of this.parts()) t.destroy();
     this.rowsHit.destroy();
+  }
+
+  // what each row is made of (the save rows have no picture)
+  private parts(): Array<PixelText | Phaser.GameObjects.Image> {
+    return [...this.rows, ...this.values, ...this.pictures, ...this.gauges].filter((o) => o);
   }
 
   // A tap selects the row and works it in one go (a tap that only selected
@@ -469,23 +489,23 @@ export class SettingsUI {
   }
 
   private refresh(): void {
-    const bar = (v: number): string => {
-      const n = Math.round(v * 10);
-      return "#".repeat(n) + "-".repeat(10 - n);
-    };
+    // the room of a value's picture: ten glyphs for a volume's, three for the others'
+    const volume = (v: number): string => `${" ".repeat(GAUGE_STEPS)}  ${Math.round(v * 100)}%`;
+    const beside = (label: string): string => `   ${label}`;
+    const toggle = (on: boolean): string => beside(on ? "ON" : "OFF");
     const fullscreenOk = fullscreenSupported(this.scene.scale);
     const touch = isTouchDevice();
     const values = [
-      `${bar(GameState.bgmVolume)}  ${Math.round(GameState.bgmVolume * 100)}%`,
-      `${bar(GameState.sfxVolume)}  ${Math.round(GameState.sfxVolume * 100)}%`,
-      SPEED_LABELS[GameState.textSpeed] ?? "NORMAL",
-      TIME_SPEED_LABELS[GameState.timeSpeed] ?? "NORMAL",
-      BATTLE_SPEED_LABELS[GameState.battleSpeed] ?? "NORMAL",
-      GameState.screenShake ? "ON" : "OFF",
-      GameState.flashes ? "ON" : "OFF",
-      GameState.guideArrow ? "ON" : "OFF",
-      GameState.overrun ? "ON" : "OFF",
-      fullscreenOk ? (this.scene.scale.isFullscreen ? "ON" : "OFF") : "N/A",
+      volume(GameState.bgmVolume),
+      volume(GameState.sfxVolume),
+      beside(SPEED_LABELS[GameState.textSpeed] ?? "NORMAL"),
+      beside(TIME_SPEED_LABELS[GameState.timeSpeed] ?? "NORMAL"),
+      beside(BATTLE_SPEED_LABELS[GameState.battleSpeed] ?? "NORMAL"),
+      toggle(GameState.screenShake),
+      toggle(GameState.flashes),
+      toggle(GameState.guideArrow),
+      toggle(GameState.overrun),
+      fullscreenOk ? toggle(this.scene.scale.isFullscreen) : beside("N/A"),
       "",
       "",
     ];
@@ -503,6 +523,18 @@ export class SettingsUI {
       const dimmed = i === FULLSCREEN_ROW && !fullscreenOk;
       this.rows[i].setColor(dimmed ? DIM_TEXT : selected ? "#ffd166" : "#f5f5f5");
       this.values[i].setColor(dimmed ? DIM_TEXT : selected ? "#ffd166" : VALUE_COLOR);
+      const tone = selected ? "gold" : "blue";
+      if (i < 2) {
+        const lit = Math.round((i === 0 ? GameState.bgmVolume : GameState.sfxVolume) * GAUGE_STEPS);
+        const gauge = this.gauges[i].setFrame(`gauge-${tone}`);
+        gauge.setCrop(0, 0, (gauge.width / GAUGE_STEPS) * lit, gauge.height);
+      } else if (i in SPEEDS) {
+        const { key, values: speeds } = SPEEDS[i];
+        const place = Math.max(0, speeds.indexOf(GameState[key])) + 1;
+        this.pictures[i].setFrame(`speed-${tone}-${Math.min(SPEED_STEPS, place)}`);
+      } else if (i in TOGGLES) this.pictures[i].setFrame(GameState[TOGGLES[i]] ? "switch-on" : "switch-off");
+      else if (i === FULLSCREEN_ROW)
+        this.pictures[i].setFrame(!fullscreenOk ? "switch-none" : this.scene.scale.isFullscreen ? "switch-on" : "switch-off");
     });
   }
 }

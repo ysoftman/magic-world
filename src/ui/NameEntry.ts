@@ -1,9 +1,10 @@
 import type Phaser from "phaser";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
-import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
+import { gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark } from "./markArt";
 
 // The hero's name at NEW GAME, in the game's own panel: window.prompt put a
 // browser (on touch an OS) dialog over the pixel screen, and a gamepad had
@@ -17,8 +18,8 @@ const DEFAULT_NAME = "HERO";
 // (760 x 496, x 260..1020, y 112..608), the panel that follows it; at 608 it
 // also covers the title's PRESS ENTER line (576..608), which a shorter one
 // cut in half. The title at y 152 (retroStyle(8), "YOUR NAME" 288px); the
-// name at y 216 on twelve slots (retroStyle(8), 12 x 32 = 384px, x
-// 448..832), an underscore marking each one still empty; the grid's five rows
+// name at y 216 on twelve trays (retroStyle(8), 12 x 32 = 384px, x
+// 448..832; a tray 28 x 44, as wide as a glyph's ink); the grid's five rows
 // from y 308 at a 48px pitch (cells 284..524), ten 56px columns (x 360..920,
 // 100px inside each side); the key line at y 580, as the picker's (the
 // longest, the keyboard's, 45 x 16 = 720px, x 280..1000, 20px inside).
@@ -33,8 +34,6 @@ const CELL_W = 56;
 const CELL_H = 48;
 const GRID_X = GAME_WIDTH / 2 - (COLS * CELL_W) / 2;
 const PICKED = "#ffd166";
-// the plate under the untouched default, as a prompt's preselected text sat
-const SELECTED_BG = 0x3b4a75;
 
 // What a keyboard may type: printable ASCII, as the prompt took it (upper
 // cased). Anything past it (an IME's hangul, an emoji) is dropped: the
@@ -85,9 +84,8 @@ const HINT = (): string =>
 export class NameEntry {
   private root: Phaser.GameObjects.Container;
   private nameText: PixelText;
-  // the name's box, shown while the default stands selected
-  private nameBack: Phaser.GameObjects.Rectangle;
-  private slots: PixelText;
+  // a tray a glyph; the untouched default's are lit, as a prompt's preselected text was
+  private trays: Phaser.GameObjects.Image[];
   private caret: PixelText;
   private cellBoxes: Phaser.GameObjects.Rectangle[] = [];
   private cellTexts: PixelText[] = [];
@@ -113,19 +111,17 @@ export class NameEntry {
       scene.add.rectangle(GAME_WIDTH / 2, PANEL_TOP + PANEL_H / 2, PANEL_W, PANEL_H, 0x0b0b2b, 1),
       0xffffff,
     ).setInteractive();
-    // an underscore only under a slot still empty: under every glyph it read
-    // as part of it (a T over one looked like an I, a space like a "_")
-    this.slots = scene.add.pixelText(NAME_X, NAME_Y, "", retroStyle(8, DIM_TEXT)).setOrigin(0, 0.5);
+    // a tray a glyph, all twelve always there: underscores under the empty ones
+    // ran into one line, how many were left not to be counted
+    this.trays = Array.from({ length: NAME_MAX }, (_, i) => addMark(scene, NAME_X + i * 32 + 14, NAME_Y, "tray").setVisible(true));
     this.nameText = scene.add.pixelText(NAME_X, NAME_Y, "", retroStyle(8, "#f5f5f5")).setOrigin(0, 0.5);
-    this.nameBack = scene.add.rectangle(NAME_X, NAME_Y, 0, 0, SELECTED_BG).setOrigin(0, 0.5);
     this.caret = scene.add.pixelText(NAME_X, NAME_Y, "_", retroStyle(8, PICKED)).setOrigin(0, 0.5);
     scene.tweens.add({ targets: this.caret, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
-    const children: Array<Phaser.GameObjects.Rectangle | PixelText> = [
+    const children: Array<Phaser.GameObjects.Rectangle | Phaser.GameObjects.Image | PixelText> = [
       dim,
       panel,
       scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 40, "YOUR NAME", retroStyle(8, PICKED)).setOrigin(0.5),
-      this.slots,
-      this.nameBack,
+      ...this.trays,
       this.nameText,
       this.caret,
       bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 28, "", retroStyle(4, "#8ecbff")), HINT).setOrigin(0.5),
@@ -261,8 +257,9 @@ export class NameEntry {
 
   private render(): void {
     this.nameText.setText(this.name);
-    this.nameBack.setSize(this.nameText.width, this.nameText.height).setVisible(this.fresh);
-    this.slots.setText(" ".repeat(this.name.length) + "_".repeat(NAME_MAX - this.name.length));
+    this.trays.forEach((tray, i) => {
+      tray.setFrame(this.fresh && i < this.name.length ? "tray-lit" : "tray");
+    });
     // on the slot the next glyph goes to; gone while the default is selected
     // (the next glyph replaces it) and once all twelve are full
     this.caret.setX(NAME_X + this.name.length * 32).setVisible(!this.fresh && this.name.length < NAME_MAX);

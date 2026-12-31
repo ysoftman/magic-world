@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { ringStep } from "../art/marks";
 import { BOARD_PAY_STEP, boardGift, boardJobs, boardRankDue, boardRankName, nextBoardRank } from "../boardRank";
 import { DEEDS } from "../bounties";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
@@ -16,6 +17,7 @@ import { SEAL_REGIONS, sealsDone } from "../seals";
 import { SHARDS_TOTAL } from "../shards";
 import { tipTold } from "../unlockTips";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark, setMark } from "./markArt";
 import { hudRow2Cover, showHudRow2Cover } from "./StatusHud";
 import { hideTouchButtons } from "./TouchControls";
 
@@ -40,14 +42,16 @@ const DONE_ROWS = 13;
 // (x>=1222), like the other panels. Widths (Press Start 2P: chars x size x
 // 4px; the details' bodyStyle(22): 14px a glyph), against at least a 20px
 // inner margin:
+// - a row's mark (markArt.ts), 16px, at each column's left edge, x 84..100
+//   and 716..732, its text 8px after it
 // - IN PROGRESS title, retroStyle(5): "DELIVERY: 4 SPIDER SILK" 23 x 20 = 460,
-//   x 84..544, leaving 20px before the right-aligned "READY" at 564..664.
+//   x 108..568, leaving 20px before the right-aligned "READY" at 588..688.
 //   A boss step's "LV24!" is as long; its longest title, "SLAY THE GLACIER
-//   GOLEM", 22 x 20 = 440, ends at 524
+//   GOLEM", 22 x 20 = 440, ends at 548
 // - its detail, bodyStyle(22): "ONE MAGMA SLIME, FIRE IMP, SALAMANDER" 37 x
-//   14 = 518, x 84..602, 98px short of the COMPLETED column at 700
-// - COMPLETED, retroStyle(5): "* DELIVERY: 4 SPIDER SILK" 25 x 20 = 500,
-//   x 700..1200, 20px inside the panel's 1220 edge
+//   14 = 518, x 108..626, 90px short of the COMPLETED column at 716
+// - COMPLETED, retroStyle(5): "DELIVERY: 4 SPIDER SILK" 460px, x 740..1200,
+//   20px inside the panel's 1220 edge
 // Heights (Press Start 2P lines measure exactly 1em; a detail's caps sit
 // -7..+8 of its y, descenders to +11): 8 two-line rows 56px apart end at
 // PANEL_TOP+575 (the last detail line), 27px clear of the close hint's top
@@ -61,9 +65,15 @@ const PANEL_H = 640;
 const PANEL_LEFT = GAME_WIDTH / 2 - PANEL_W / 2;
 const PANEL_TOP = GAME_HEIGHT / 2 - PANEL_H / 2;
 const ACTIVE_X = PANEL_LEFT + 24;
-const PROGRESS_R = PANEL_LEFT + 604;
-const DONE_X = PANEL_LEFT + 640;
-const HEADER_Y = PANEL_TOP + 100;
+const PROGRESS_R = PANEL_LEFT + 628;
+const DONE_X = PANEL_LEFT + 656;
+// a mark's middle, and the text after it, from its column's left edge
+const MARK_DX = 8;
+const ACTIVE_TEXT_X = ACTIVE_X + 24;
+const DONE_TEXT_X = DONE_X + 24;
+// 14px under the perks' line and 18 over the first row: at +100 the header sat
+// 6px under the one and 26 over what it heads
+const HEADER_Y = PANEL_TOP + 108;
 const ROW_Y = PANEL_TOP + 150;
 const ACTIVE_GAP = 56;
 const DETAIL_DY = 22;
@@ -89,7 +99,18 @@ interface Objective {
   progressColor?: string;
   giver: string;
   hint: string; // where to go while the goal is still open
+  // what stands before an open row (markArt.ts): how far a count has come, a
+  // boss, or something new; a READY one's is a gift whatever this says
+  mark?: string;
 }
+
+// a count toward a goal, as its row's figures and its ring. Counters are
+// unbounded in GameState and clamped here, the same display-time clamp the
+// NPCs use.
+const tally = (have: number, need: number): Pick<Objective, "progress" | "mark"> => ({
+  progress: `${Math.min(have, need)}/${need}`,
+  mark: `ring-${ringStep(have, need)}`,
+});
 
 // The journal's words for each chain step; which steps show and in what state
 // is objective.ts's questSteps(), the same judgment the HUD slot and minimap
@@ -113,25 +134,28 @@ const OFFER: Objective = {
   done: false,
   ready: false,
   progress: "NEW",
+  mark: "new",
   giver: "HUNTER",
   hint: "TALK TO THE HUNTER",
 };
 
 // The chain steps come from questSteps(); the bestiary and bounty rows aren't
 // part of that chain and are judged here, mirroring the ELDER's and the
-// BOUNTY BOARD's own branches in TownScene. Counters are unbounded in
-// GameState and clamped here, the same display-time clamp the NPCs use.
+// BOUNTY BOARD's own branches in TownScene.
 function objectives(): Objective[] {
   const q = GameState.quest;
-  const count = (have: number, need: number): string => `${Math.min(have, need)}/${need}`;
   // a boss's tuned level (objective.ts BOSS_LEVEL), so an open region's lair
   // isn't walked into six levels short. HARD MODE raises the bosses and
   // keeps the hero's level, so the number means nothing there: first run only
-  const level = (s: QuestStep): Pick<Objective, "progress" | "progressColor"> => {
+  const level = (s: QuestStep): Pick<Objective, "progress" | "progressColor" | "mark"> => {
     const lv = GameState.ngPlus === 0 ? BOSS_LEVEL[s.id] : undefined;
-    if (lv === undefined) return { progress: "" };
+    if (lv === undefined) return { progress: "", mark: "boss" };
     const under = GameState.player.level < lv;
-    return { progress: `LV${lv}${under ? "!" : ""}`, progressColor: under ? UNDER_LEVEL_COLOR : undefined };
+    return {
+      progress: `LV${lv}${under ? "!" : ""}`,
+      progressColor: under ? UNDER_LEVEL_COLOR : undefined,
+      mark: under ? "boss-over" : "boss",
+    };
   };
   const row = (s: QuestStep): Objective =>
     s.state === "offered"
@@ -140,7 +164,7 @@ function objectives(): Objective[] {
           ...STEP_TEXT[s.id],
           done: s.state === "done",
           ready: s.state === "ready",
-          ...(s.need > 0 ? { progress: count(s.have, s.need) } : level(s)),
+          ...(s.need > 0 ? tally(s.have, s.need) : level(s)),
           giver: s.giver,
         };
   const steps = questSteps(q, GameState.caught).filter((s) => s.state !== "hidden");
@@ -153,7 +177,7 @@ function objectives(): Objective[] {
       title: "CATCH EVERY BEAST",
       done: q.bestiaryReward,
       ready: allSpeciesCaught(GameState.caught),
-      progress: count(caught, CATCHABLE.length),
+      ...tally(caught, CATCHABLE.length),
       giver: "ELDER",
       hint: "THROW CANDY IN BATTLE",
     });
@@ -170,6 +194,7 @@ function objectives(): Objective[] {
       done: false,
       ready: false,
       progress: "NEW",
+      mark: "new",
       giver: "BOUNTY BOARD",
       hint: "CHECK THE BOUNTY BOARD",
     });
@@ -178,7 +203,7 @@ function objectives(): Objective[] {
       title: `BOUNTY: ${b.target}`,
       done: b.claimed,
       ready: b.have >= b.need,
-      progress: count(b.have, b.need),
+      ...tally(b.have, b.need),
       giver: "BOUNTY BOARD",
       // a deed's line says how (bounties.ts), a kill bounty's that it is the day's
       hint: b.kind ? `${DEEDS[b.kind].hint} - ${b.reward}G` : `REWARD ${b.reward}G - TODAY ONLY`,
@@ -193,7 +218,7 @@ function objectives(): Objective[] {
     title: `DELIVERY: ${d.need} ${materialName(d.material)}`,
     done: d.done,
     ready: canDeliver(d),
-    progress: count(GameState.inventory[d.material], d.need),
+    ...tally(GameState.inventory[d.material], d.need),
     giver: "BOUNTY BOARD",
     hint: `PAYS ${pay.gold}G${pay.bomb ? " + BOMB" : ""} - TODAY ONLY`,
   });
@@ -206,7 +231,7 @@ function objectives(): Objective[] {
     title: `BOUNTY RANK: ${boardRankName(GameState.boardRank)}`,
     done: !rank,
     ready: boardRankDue(GameState),
-    progress: rank ? count(boardJobs(GameState), rank.jobs) : "",
+    ...(rank ? tally(boardJobs(GameState), rank.jobs) : { progress: "" }),
     giver: "BOUNTY BOARD",
     hint: rank ? `${rank.name}: ${boardGift(rank)}, BOUNTIES +${Math.round(BOARD_PAY_STEP * 100)}%` : "",
   });
@@ -221,7 +246,7 @@ function objectives(): Objective[] {
       list.push({ title: `${giver}'S FAVORS`, done: true, ready: false, progress: "", giver, hint: "" });
     } else if (step && (status === "open" || status === "ready")) {
       const { have, need } = favorProgress(key);
-      list.push({ title: step.title, done: false, ready: status === "ready", progress: count(have, need), giver, hint: step.hint });
+      list.push({ title: step.title, done: false, ready: status === "ready", ...tally(have, need), giver, hint: step.hint });
     }
   }
   const asking = FAVOR_GIVERS.filter((k) => favorStatus(k) === "offer").map((k) => k.toUpperCase());
@@ -231,6 +256,7 @@ function objectives(): Objective[] {
       done: false,
       ready: false,
       progress: "NEW",
+      mark: "new",
       giver: "",
       hint: `ASK BY DAY: ${asking.join(", ")}`,
     });
@@ -250,11 +276,13 @@ const ALL_DONE: Objective = {
   done: false,
   ready: false,
   progress: "",
+  mark: "done",
   giver: "",
   hint: "A NEW BOUNTY IS POSTED EACH DAY",
 };
 
 interface ActiveRow {
+  mark: Phaser.GameObjects.Image;
   title: PixelText;
   progress: PixelText;
   detail: PixelText;
@@ -279,6 +307,7 @@ export class QuestLog {
   private omen: PixelText;
   private activeRows: ActiveRow[] = [];
   private doneRows: PixelText[] = [];
+  private doneMarks: Phaser.GameObjects.Image[] = [];
   private closeQueued = false;
 
   constructor(scene: Phaser.Scene) {
@@ -289,29 +318,31 @@ export class QuestLog {
     for (let i = 0; i < ACTIVE_ROWS; i++) {
       const y = ROW_Y + i * ACTIVE_GAP;
       this.activeRows.push({
-        title: text(ACTIVE_X, y, 5, "#ffffff"),
+        mark: addMark(scene, ACTIVE_X + MARK_DX, y, "new"),
+        title: text(ACTIVE_TEXT_X, y, 5, "#ffffff"),
         progress: text(PROGRESS_R, y, 5, PROGRESS_COLOR).setOrigin(1, 0.5),
-        detail: scene.add.pixelText(ACTIVE_X, y + DETAIL_DY, "", bodyStyle(22, HINT_COLOR)).setOrigin(0, 0.5),
+        detail: scene.add.pixelText(ACTIVE_TEXT_X, y + DETAIL_DY, "", bodyStyle(22, HINT_COLOR)).setOrigin(0, 0.5),
       });
     }
     for (let i = 0; i < DONE_ROWS; i++) {
-      this.doneRows.push(text(DONE_X, ROW_Y + i * DONE_GAP, 5, "#7fbf7f"));
+      this.doneMarks.push(addMark(scene, DONE_X + MARK_DX, ROW_Y + i * DONE_GAP, "done"));
+      this.doneRows.push(text(DONE_TEXT_X, ROW_Y + i * DONE_GAP, 5, "#7fbf7f"));
     }
     // 5 x 32 = 160px, x=560..720. A replay's "HARD 99" is a tag after it on
     // its baseline, retroStyle(4): 112px from x=736, to 848. As part of a
     // title ("QUEST JOURNAL  HARD 9", 672px from x=304) it reached within
     // 12px of the omen's line left of it and ran under the PEDDLER's.
-    this.title = scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 44, "QUEST", retroStyle(8, "#ffd166")).setOrigin(0.5);
-    this.hard = scene.add.pixelText(GAME_WIDTH / 2 + 96, PANEL_TOP + 60, "", retroStyle(4, "#ff8a8a")).setOrigin(0, 1);
+    this.title = scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 40, "QUEST", retroStyle(8, "#ffd166")).setOrigin(0.5);
+    this.hard = scene.add.pixelText(GAME_WIDTH / 2 + 96, PANEL_TOP + 56, "", retroStyle(4, "#ff8a8a")).setOrigin(0, 1);
 
     // The perks taken (perks.ts), or that one is waiting, on a line between
-    // the title (to PANEL_TOP+60) and the column headers (from +88): y 66..82
+    // the title (to PANEL_TOP+56) and the column headers (from +96): y 66..82
     // at retroStyle(4). "PERKS: MIGHT VIGOR TRADE SURGE FLEET TAMER BREAK",
     // the longest seven, is 46 x 16 = 736px, x 272..1008.
     this.perks = scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 74, "", retroStyle(4, "#c4b5fd")).setOrigin(0.5);
 
     // Either side of the title, two rows of retroStyle(4) 26px apart (y
-    // 10..26 and 36..52; the title's glyphs run 28..60, the perks' line
+    // 10..26 and 36..52; the title's glyphs run 24..56, the perks' line
     // 66..82). Three rows a side at a 20px pitch (a "PEDDLER TODAY" heading
     // over the field's name, and each field's shards as "C3 F3 S3 V3"
     // between the two counts) read as one small block each.
@@ -347,7 +378,8 @@ export class QuestLog {
         this.omen,
         text(ACTIVE_X, HEADER_Y, 6, HINT_COLOR, "IN PROGRESS"),
         text(DONE_X, HEADER_Y, 6, HINT_COLOR, "COMPLETED"),
-        ...this.activeRows.flatMap((r) => [r.title, r.progress, r.detail]),
+        ...this.activeRows.flatMap((r) => [r.mark, r.title, r.progress, r.detail]),
+        ...this.doneMarks,
         ...this.doneRows,
         bindKeyHint(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + PANEL_H - 30, "", retroStyle(4, HINT_COLOR)), () =>
           keyHint("Q/ESC: CLOSE"),
@@ -430,10 +462,13 @@ export class QuestLog {
     const done = all.filter((o) => o.done);
     const shown =
       open.length > 0
-        ? fit(open, ACTIVE_ROWS, (n) => ({ ...ALL_DONE, title: `+${n} MORE`, hint: "FINISH ONE TO SEE THE REST" }))
+        ? fit(open, ACTIVE_ROWS, (n) => ({ ...ALL_DONE, title: `+${n} MORE`, mark: undefined, hint: "FINISH ONE TO SEE THE REST" }))
         : [ALL_DONE];
     this.activeRows.forEach((row, i) => {
       const o = shown[i];
+      const mark = o?.ready ? "ready" : o?.mark;
+      if (mark) setMark(row.mark, mark);
+      row.mark.setVisible(!!mark);
       row.title.setText(o?.title ?? "");
       row.progress
         .setText(o ? (o.ready ? "READY" : o.progress) : "")
@@ -441,13 +476,13 @@ export class QuestLog {
       row.detail.setText(o ? (o.ready ? `REPORT TO THE ${o.giver}` : o.hint) : "").setColor(o?.ready ? READY_COLOR : HINT_COLOR);
     });
     const doneText = fit(
-      // "*": a ★ isn't in the bundled (latin) font and fell back to another
-      done.map((o) => `* ${o.title}`),
+      done.map((o) => o.title),
       DONE_ROWS,
       (n) => `+${n} MORE`,
     );
     this.doneRows.forEach((row, i) => {
       const t = doneText[i];
+      this.doneMarks[i].setVisible(i < done.length && !!t);
       row.setText(t ?? (i === 0 ? "NONE YET" : "")).setColor(t ? "#7fbf7f" : DIM_TEXT);
     });
   }

@@ -5,6 +5,7 @@ import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { getRanks, MAX_RANKS } from "../ranking";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark } from "./markArt";
 import { hudRow2Cover, showHudRow2Cover } from "./StatusHud";
 import { hideTouchButtons } from "./TouchControls";
 
@@ -29,6 +30,11 @@ const COL_ARENA = PANEL_LEFT + 544;
 const COL_NG = PANEL_LEFT + 664;
 const COL_ABYSS = PANEL_LEFT + 760;
 const COL_DATE = PANEL_LEFT + 880;
+// The first three places' medals (markArt.ts, 36px) in place of their numbers,
+// and a flag (16px, x 78..94) before the hero's own rows, which were told from
+// the others by their blue alone
+const MEDAL_X = COL_RANK + 18;
+const FLAG_X = PANEL_LEFT + 26;
 
 // Top-10 level leaderboard shown by the RANK BOARD sign in the village.
 // Follows the BestiaryUI modal pattern: dim + panel, ESC (or Z, since Z is
@@ -44,6 +50,8 @@ export class RankingUI {
   private title: PixelText;
   private headers: PixelText[] = [];
   private footer: PixelText;
+  private medals: Phaser.GameObjects.Image[] = [];
+  private flags: Phaser.GameObjects.Image[] = [];
   private rankCells: PixelText[] = [];
   private nameCells: PixelText[] = [];
   private levelCells: PixelText[] = [];
@@ -76,7 +84,7 @@ export class RankingUI {
       .setDepth(152)
       .setVisible(false);
 
-    const headerY = ROWS_START - 32;
+    const headerY = ROWS_START - 38;
     const headers: Array<{ x: number; label: string }> = [
       { x: COL_RANK, label: "RK" },
       { x: COL_NAME, label: "NAME" },
@@ -107,6 +115,9 @@ export class RankingUI {
 
     for (let i = 0; i < MAX_RANKS; i++) {
       const y = ROWS_START + i * ROW_H;
+      // the disc is 4px over its picture's middle, the ribbon's tails under it
+      if (i < 3) this.medals.push(addMark(scene, MEDAL_X, y + 3, `rank-${i + 1}`));
+      this.flags.push(addMark(scene, FLAG_X, y, "me"));
       this.rankCells.push(
         scene.add
           .pixelText(COL_RANK, y, `${i + 1}.`, retroStyle(6, "#9f9fd0"))
@@ -190,6 +201,7 @@ export class RankingUI {
     this.panel.setVisible(false);
     this.title.setVisible(false);
     this.footer.setVisible(false);
+    for (const m of [...this.medals, ...this.flags]) m.setVisible(false);
     for (const t of this.headers) t.setVisible(false);
     for (const arr of this.cells()) {
       for (const t of arr) t.setVisible(false);
@@ -218,6 +230,9 @@ export class RankingUI {
     for (let i = 0; i < MAX_RANKS; i++) {
       const e = ranks[i];
       const isMe = !!e && e.name === GameState.player.name;
+      this.flags[i].setVisible(isMe);
+      this.medals[i]?.setVisible(!!e);
+      this.rankCells[i].setText(e && this.medals[i] ? "" : `${i + 1}.`);
       this.rankCells[i].setColor(i === 0 && e ? "#ffd166" : isMe ? "#8ecbff" : e ? "#9f9fd0" : DIM_TEXT);
       if (e) {
         const color = isMe ? "#8ecbff" : "#ffffff";
@@ -245,6 +260,7 @@ export class RankingUI {
     this.panel.destroy();
     this.title.destroy();
     this.footer.destroy();
+    for (const m of [...this.medals, ...this.flags]) m.destroy();
     for (const t of this.headers) t.destroy();
     for (const arr of this.cells()) {
       for (const t of arr) t.destroy();

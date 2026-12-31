@@ -8,6 +8,7 @@ import { DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { HERO_LOOKS } from "../scenes/BootScene";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark } from "./markArt";
 
 // Sized off Press Start 2P (chars x size x 4px). Eight looks in two rows of
 // four: 144px frames 170px apart span x 313..967 inside the 760px panel (x
@@ -33,10 +34,15 @@ const NAME_DY = 86;
 // made the first time the picker opens (the grid's hero-look-<i>@hd else).
 const PICTURE_W = 120;
 const PICTURE_H = 124;
+// a locked look's medal and count (32px a glyph), side by side: x -51..51 of
+// its middle. The number alone did not say what it counted.
+const NEED_DX = 19;
+const MEDAL_DX = -33;
+const NEED_DY = -6;
 const DETAIL_Y = PANEL_TOP + 438;
 const PICKED = "#ffd166";
 // a look still to earn: its hero as a flat shape, the count it opens at on it
-const SILHOUETTE = 0x2c2c4a;
+const SILHOUETTE = 0x44446f;
 const HINT = (): string => keyHint("HJKL: MOVE   Z: OK   ESC: BACK", "TAP A HERO  -  TAP OUTSIDE: BACK");
 
 const lookX = (i: number): number => GAME_WIDTH / 2 + ((i % COLS) - (COLS - 1) / 2) * SPACING;
@@ -57,6 +63,8 @@ export class LookPicker {
   private heroes: Phaser.GameObjects.Image[] = [];
   private names: PixelText[] = [];
   private needs: PixelText[] = [];
+  // a locked look's medal and padlock
+  private locks: Phaser.GameObjects.Image[][] = [];
   private detail: PixelText;
   private active = false;
   private index = 0;
@@ -101,14 +109,21 @@ export class LookPicker {
       const hero = scene.add.image(Math.floor(lookX(i) / 2) * 2, lookY(i) - 2, `hero-look-${i}@hd`).setScale(2);
       const name = scene.add.pixelText(lookX(i), lookY(i) + NAME_DY, look.name, retroStyle(5, "#f5f5f5")).setOrigin(0.5);
       const need = scene.add
-        .pixelText(lookX(i), lookY(i) - 6, String(lookNeeds(i)), retroStyle(8, PICKED))
+        .pixelText(lookX(i) + NEED_DX, lookY(i) + NEED_DY, String(lookNeeds(i)), retroStyle(8, PICKED))
         .setStroke("#0b0b2b", 4)
         .setOrigin(0.5);
       this.frames.push(frame);
       this.heroes.push(hero);
       this.names.push(name);
       this.needs.push(need);
-      children.push(frame, hero, need, name);
+      // the wall and floor it stands before; the number and the medal level, the
+      // disc 4px over its picture's middle; the padlock in the frame's top right
+      const niche = addMark(scene, lookX(i), lookY(i), "niche").setVisible(true);
+      const medal = addMark(scene, lookX(i) + MEDAL_DX, lookY(i) + NEED_DY + 4, "medal-amber");
+      const star = addMark(scene, lookX(i) + MEDAL_DX, lookY(i) + NEED_DY, "lit-star");
+      const lock = addMark(scene, lookX(i) + FRAME_W / 2 - 16, lookY(i) - FRAME_H / 2 + 16, "lock");
+      this.locks.push([medal, star, lock]);
+      children.push(niche, frame, hero, medal, star, lock, need, name);
     });
     // each child too: input hit-tests a container's children by their own
     // scroll factor, so in the scrolled town a tap would miss the frames
@@ -204,6 +219,7 @@ export class LookPicker {
       if (open) this.heroes[i].clearTint();
       else this.heroes[i].setTint(SILHOUETTE).setTintMode(Phaser.TintModes.FILL);
       this.needs[i].setVisible(!open);
+      for (const o of this.locks[i]) o.setVisible(!open);
       this.names[i].setColor(picked ? PICKED : open ? "#f5f5f5" : DIM_TEXT);
     });
     const need = lookNeeds(this.index);

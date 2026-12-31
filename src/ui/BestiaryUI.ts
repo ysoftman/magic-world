@@ -10,6 +10,7 @@ import type { PixelText } from "../pixelText";
 import { sheetIcon } from "../sheetMonsters";
 import { type FieldFx, PanelFx } from "./fieldFx";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { addMark, setMark } from "./markArt";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 
 const SPECIES = Object.values(ENEMIES);
@@ -49,21 +50,32 @@ const NAME_DX = 84;
 const NAME_W = COL_W - NAME_DX - 20;
 
 // Pinned over the HUD (statusHud.ts) like AchievementsUI and laid out top to
-// bottom: title (32px), hint (16px), the rows, the pager (20px), then the
-// counter sized for its worst case, four lines (with a companion) 8px apart:
-// y 416..536. The first three end at y=504, above the touch d-pad (y>=508)
-// and Z (y>=532); the last, the short PARTNERS line ("PARTNERS 16 (BOND+5)
-// ATK+3 DEF+3", 33 x 24 = 792px, x 244..1036), sits between them at y
-// 512..536, where the d-pad's up arrow reaches x=191 and Z starts at x=1108.
+// bottom: title (32px), the rows, the pager (20px), the counter sized for its
+// worst case, four lines (with a companion) 8px apart: y 390..510, then the
+// hint (16px, y 526..542) where the other panels have theirs. The longest
+// lines end at y=478, above the touch d-pad (y>=508) and Z (y>=532); the last,
+// the short PARTNERS line ("PARTNERS 16 (BOND+5) ATK+3 DEF+3", 33 x 24 =
+// 792px, x 244..1036), and the hint (800px at most, x 240..1040) sit between
+// them, where the d-pad's up arrow reaches x=194 and Z starts at x=1095.
 const PANEL_TOP = PANEL_TOP_OVER_HUD;
 const TITLE_Y = PANEL_TOP + 36;
-const HINT_Y = PANEL_TOP + 72;
-const ROW_Y = HINT_Y + 8 + 16 + ROW_HALF;
-const PAGER_Y = ROW_Y + (ROWS - 1) * ROW_GAP + ROW_HALF + 12 + 10;
+const ROW_Y = TITLE_Y + 16 + 16 + ROW_HALF;
+const PAGER_Y = ROW_Y + (ROWS - 1) * ROW_GAP + ROW_HALF + 14 + 10;
 const COUNTER_LINE_SPACING = 8;
 const COUNTER_H = 4 * 24 + 3 * COUNTER_LINE_SPACING;
 const COUNTER_TOP = PAGER_Y + 10 + 12;
-const PANEL_H = COUNTER_TOP + COUNTER_H + 20 - PANEL_TOP;
+const HINT_Y = COUNTER_TOP + COUNTER_H + 24;
+const PANEL_H = HINT_Y + 28 - PANEL_TOP;
+
+// A species not met yet is "???" beside its shape, flat: something to look
+// for, its name kept. Not a boss's or a rare one's: a crown or a drake's wings
+// on the first page would give the story's end away, and a rare one's shape is
+// its common twin's, so it read as that one listed twice. Those are a "?" in a
+// broken ring. 3:1 on the panel.
+const SHAPE = 0x5c5c86;
+const keptSecret = (def: EnemyDef): boolean => !!(def.boss || def.giant || def.rare);
+// the companion's heart, between its icon (36px at most: x+22..x+58) and its name
+const HEART_DX = 68;
 
 // The hint's line doubles as the panel's message line, like the shop's and
 // the forge's: a companion picked, a refusal or the all-caught news stands in
@@ -71,8 +83,8 @@ const PANEL_H = COUNTER_TOP + COUNTER_H + 20 - PANEL_TOP;
 // y 100 on the hint, the fields' at y 176 on the first rows). retroStyle(5)
 // is 20px a glyph: the longest, "ALL CAUGHT! SEE THE ELDER" (25, 500px: x
 // 390..890) and "COMPANION: " + an 11-glyph MAGMA SLIME (22, 440px), sit well
-// inside the panel (x 60..1220), and the line (y 70..90) clears the title
-// (to y 60) and the first row (from y 104).
+// inside the panel (x 60..1220), and the line (y 524..544) clears the
+// counter's last (to y 510).
 const MSG_HOLD_MS = 1400;
 const NEWS_HOLD_MS = 2600;
 
@@ -185,6 +197,7 @@ export class BestiaryUI {
   private canNotes: PixelText[] = [];
   private partnerTags: PixelText[] = [];
   private cursor: PixelText;
+  private heart: Phaser.GameObjects.Image;
   // a new companion's hearts over its icon
   private fx: PanelFx;
 
@@ -309,6 +322,7 @@ export class BestiaryUI {
       weak.setInteractive({ useHandCursor: true }).on("pointerdown", select);
       can.setInteractive({ useHandCursor: true }).on("pointerdown", select);
     }
+    this.heart = addMark(scene, 0, 0, "friend");
     this.cursor = scene.add
       .pixelText(0, 0, ">", retroStyle(6, "#ffd166"))
       .setOrigin(0.5)
@@ -429,6 +443,7 @@ export class BestiaryUI {
     this.hint.setVisible(false);
     this.pager.setVisible(false);
     this.counter.setVisible(false);
+    this.heart.setVisible(false);
     for (const s of this.icons) s.setVisible(false);
     for (const t of this.rows) t.setVisible(false);
     for (const t of [...this.weakNotes, ...this.canNotes, ...this.partnerTags]) t.setVisible(false);
@@ -527,6 +542,7 @@ export class BestiaryUI {
       this.allCaughtShown = true;
       this.showMsg("ALL CAUGHT! SEE THE ELDER", NEWS_HOLD_MS);
     }
+    this.heart.setVisible(false);
     this.pager.setText(PAGES > 1 ? `< PAGE ${this.page + 1}/${PAGES} >` : "PAGE 1/1");
     for (let s = 0; s < PER_PAGE; s++) {
       const def = SPECIES[this.page * PER_PAGE + s];
@@ -549,10 +565,12 @@ export class BestiaryUI {
       // with a sprite sheet its idle packed at the size (sheetMonsters.ts),
       // a texel a px, not its map picture shrunk here
       const packedIcon = sheetIcon(this.scene, def.texture);
-      icon
-        .setTexture(packedIcon ?? def.texture)
-        .setScale(packedIcon ? 1 : ICON_SCALE)
-        .setVisible(rowSeen);
+      if (!rowSeen && keptSecret(def)) setMark(icon, "unknown");
+      else icon.setTexture(packedIcon ?? def.texture);
+      icon.setScale(packedIcon || (!rowSeen && keptSecret(def)) ? 1 : ICON_SCALE).setVisible(true);
+      if (rowSeen || keptSecret(def)) icon.clearTint();
+      else icon.setTint(SHAPE).setTintMode(Phaser.TintModes.FILL);
+      if (isCompanion) this.heart.setPosition(slotX(s) + HEART_DX, slotY(s)).setVisible(true);
       // the tap box the picture's, not the first page's SLIME (64px) it was made with
       icon.input?.hitArea.setTo(0, 0, icon.width, icon.height);
       const partner = rowCaught > 0 && GameState.isPartner(def.name);
@@ -567,12 +585,10 @@ export class BestiaryUI {
         row.setText("???");
         continue;
       }
-      // "* CURSED GOBLIN (x1)" (20 glyphs, 480px) runs past NAME_W; the
-      // count sheds its parentheses first ("x1" fits every current name),
-      // then goes. "*", not "★": the bundled font is latin only
-      const star = isCompanion ? "* " : "";
-      const labels = rowCaught > 0 ? [`${star}${def.name} (x${rowCaught})`, `${star}${def.name} x${rowCaught}`] : [];
-      labels.push(`${star}${def.name}`);
+      // "CURSED GOBLIN (x10)" (19 glyphs, 456px) just fits NAME_W; past it the
+      // count sheds its parentheses first, then goes
+      const labels = rowCaught > 0 ? [`${def.name} (x${rowCaught})`, `${def.name} x${rowCaught}`] : [];
+      labels.push(def.name);
       for (const label of labels) {
         row.setText(label);
         if (row.width <= NAME_W) break;
@@ -595,6 +611,7 @@ export class BestiaryUI {
     for (const t of this.rows) t.destroy();
     for (const t of [...this.weakNotes, ...this.canNotes, ...this.partnerTags]) t.destroy();
     this.cursor.destroy();
+    this.heart.destroy();
     // keys are shared instances from kb.addKey (same keycode → same object);
     // destroying them would wipe other panels' listeners. Scene shutdown
     // already tears every Key down via KeyboardPlugin.removeAllKeys(true).

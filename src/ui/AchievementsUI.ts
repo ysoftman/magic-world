@@ -6,6 +6,7 @@ import { GameState } from "../gameState";
 import { BODY_GLYPH_W, bodyStyle, DIM_TEXT, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { Medal } from "./markArt";
 import { coverHudUnder, PANEL_TOP_OVER_HUD } from "./StatusHud";
 
 // Fixed pages of two columns x seven rows. Shrinking the row gap to fit one
@@ -15,29 +16,34 @@ const COLS = 2;
 const ROWS = 7;
 const PER_PAGE = COLS * ROWS;
 const PAGES = Math.max(1, Math.ceil(ACHIEVEMENTS.length / PER_PAGE));
-// a name's caps cover y-12..y+8 (its "*" too) and a desc line's (bodyStyle(22))
+// a name's caps cover y-12..y+8 and a desc line's (bodyStyle(22))
 // y+D-7..y+D+8, its descenders to y+D+11, so D=24 leaves 9px under the name
 // and 12px (9 from a descender) before the next row's name
 const ROW_GAP = 56;
 const DESC_DY = 24;
+// Its medal (markArt.ts, 36 x 42) stands left of the two lines, on their
+// middle: y-8..y+32, 14px before the next row's.
+const MEDAL_DX = 18;
+const MEDAL_DY = 12;
+const TEXT_DX = 48;
 // widest line a column has to hold, measured from the data: a desc at 14px a
-// glyph (bodyStyle(22)), or at 4px x font size a glyph a size-6 "* NAME", or a
+// glyph (bodyStyle(22)), or at 4px x font size a glyph a size-6 NAME, or a
 // locked count-up's size-6 NAME, a 16px gap and its size-4 "need/need"
 // right-aligned at the column's end ("TREASURE HUNTER" + "13/13" is the
 // widest, 456px). A longer entry widens the panel instead of running into
-// the next column; past a 39-glyph desc the panel would reach the touch menu
+// the next column; past a 35-glyph desc the panel would reach the touch menu
 // column that starts at x=1220, so shorten the text rather than the margin.
-// Today's longest (34 glyphs, 476px) puts the right edge at x=1150.
+// Today's longest (34 glyphs, 476px) puts the right edge at x=1198.
 const progressLabel = (have: number, need: number): string => `${Math.min(have, need)}/${need}`;
 const TEXT_W = Math.max(
   ...ACHIEVEMENTS.map((a) => {
     const p = a.progress?.();
     const counted = p && p.need > 1 ? a.name.length * 6 * 4 + 16 + progressLabel(p.need, p.need).length * 4 * 4 : 0;
-    return Math.max(a.desc.length * BODY_GLYPH_W[22], (a.name.length + 2) * 6 * 4, counted);
+    return Math.max(a.desc.length * BODY_GLYPH_W[22], a.name.length * 6 * 4, counted);
   }),
 );
-const COL_W = TEXT_W + 20;
-const PANEL_W = COL_W + TEXT_W + 48;
+const COL_W = TEXT_DX + TEXT_W + 20;
+const PANEL_W = COL_W + TEXT_DX + TEXT_W + 48;
 const COL_X = GAME_WIDTH / 2 - PANEL_W / 2 + 24;
 // Pinned over the HUD (statusHud.ts) instead of centered: the rows then end
 // at y=463, above the touch d-pad (y>=508) and Z button (y>=532) that would
@@ -57,8 +63,9 @@ const HINT_Y = NEXT_Y + 34;
 const HINT = (): string => keyHint("HL: PAGE   A/ESC: CLOSE", "D-PAD: PAGE   A/ESC: CLOSE");
 const PANEL_H = HINT_Y + 28 - PANEL_TOP;
 
-// Trophy board shown with A, listing every achievement as name + description,
-// gold when earned and gray when still locked. Same dim + panel modal pattern
+// Trophy board shown with A, listing every achievement as name + description
+// beside its medal: gold and on a ribbon when earned, gray and an empty ring
+// (filling as a count-up goes) when still locked. Same dim + panel modal pattern
 // as BestiaryUI; ESC or A (the opening key) closes, LEFT/RIGHT (or H/L — the
 // touch d-pad sends the arrows) turns the page.
 export class AchievementsUI {
@@ -72,7 +79,8 @@ export class AchievementsUI {
   private counter: PixelText;
   private next: PixelText;
   private hint: PixelText;
-  // one name/desc pair per slot on a page, refilled on every page turn
+  // one medal and name/desc pair per slot on a page, refilled on every page turn
+  private medals: Medal[] = [];
   private names: PixelText[] = [];
   private descs: PixelText[] = [];
   // a locked count-up's "7/10", right-aligned on its name's line
@@ -126,8 +134,10 @@ export class AchievementsUI {
       .setVisible(false);
 
     for (let i = 0; i < PER_PAGE; i++) {
-      const x = COL_X + Math.floor(i / ROWS) * COL_W;
+      const left = COL_X + Math.floor(i / ROWS) * COL_W;
+      const x = left + TEXT_DX;
       const y = ROW_Y + (i % ROWS) * ROW_GAP;
+      this.medals.push(new Medal(scene, left + MEDAL_DX, y + MEDAL_DY));
       this.names.push(
         scene.add.pixelText(x, y, "", retroStyle(6, DIM_TEXT)).setOrigin(0, 0.5).setScrollFactor(0).setDepth(152).setVisible(false),
       );
@@ -217,6 +227,8 @@ export class AchievementsUI {
     this.counter.setVisible(shown);
     this.next.setVisible(shown);
     this.hint.setVisible(shown);
+    // open() shows the ones its page has
+    if (!shown) for (const m of this.medals) m.setVisible(false);
     for (const t of this.names) t.setVisible(shown);
     for (const t of this.descs) t.setVisible(shown);
     for (const t of this.counts) t.setVisible(shown);
@@ -232,6 +244,7 @@ export class AchievementsUI {
       // the last page's unused slots are blanked, not hidden, so setShown()
       // stays the only thing that toggles visibility
       if (!a) {
+        this.medals[i].setVisible(false);
         this.names[i].setText("");
         this.descs[i].setText("");
         this.counts[i].setText("");
@@ -239,10 +252,10 @@ export class AchievementsUI {
       }
       const got = GameState.achievements.includes(a.id);
       const p = got ? undefined : a.progress?.();
-      this.counts[i].setText(p && p.need > 1 ? progressLabel(p.have, p.need) : "");
-      // "*", not "★": the bundled Press Start 2P is latin only, and a ★ came
-      // from a fallback font at its own width and height
-      this.names[i].setText(got ? `* ${a.name}` : a.name);
+      const counted = p && p.need > 1 ? p : undefined;
+      this.medals[i].show(a.id, got, counted);
+      this.counts[i].setText(counted ? progressLabel(counted.have, counted.need) : "");
+      this.names[i].setText(a.name);
       this.names[i].setColor(got ? "#ffd166" : DIM_TEXT);
       this.descs[i].setText(a.desc);
       this.descs[i].setColor(got ? "#8ecbff" : DIM_TEXT);
@@ -257,6 +270,7 @@ export class AchievementsUI {
     this.counter.destroy();
     this.next.destroy();
     this.hint.destroy();
+    for (const m of this.medals) m.destroy();
     for (const t of this.names) t.destroy();
     for (const t of this.descs) t.destroy();
     for (const t of this.counts) t.destroy();

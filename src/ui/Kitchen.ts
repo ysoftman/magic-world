@@ -13,7 +13,6 @@ import {
   type MealKey,
   mealCap,
   needsOf,
-  pantryLines,
 } from "../cooking";
 import { GameState } from "../gameState";
 import { mealBattles } from "../home";
@@ -27,15 +26,17 @@ import { isTouchDevice } from "./TouchControls";
 // HOME's kitchen (cooking.ts), laid out like the BLACKSMITH's panel. Top to
 // bottom, Press Start 2P at retroStyle(n) = n*4 px a glyph (the effect line
 // and the message in bodyStyle(22), 14px a glyph), in a 960 x 480
-// panel: the title (y+38, y+22..54); the pantry on two lines centered at y+76
-// (y+58..94), the farm's (688px) over the pond's (336px; cooking.ts
-// pantryLines); six recipe rows from y+114 at a 32px pitch (to y+286; the
-// rows' 24px glyphs keep 8px apart and the icons' art its middle 28px), the
+// panel: the title (y+38, y+22..54); the pantry on one line at y+80, each
+// ingredient's icon and how many (six 78px cells 26px apart, 598px, x
+// 341..939; their names stand by the picked recipe's below); six recipe rows
+// from y+122 at a 32px pitch (to y+294; the rows' 24px glyphs keep 8px apart
+// and the icons' art its middle 28px), the
 // dish's icon (32px, BootScene "icon-<key>", x 230..262), its name 8px after
-// (12 glyphs at most, "GRILLED FISH" = 288px from x=270) and its status
-// ("NEED FOOD" 216px from x=600); the picked recipe's effect centered at y+306 (the longest, "HALF OF
+// (12 glyphs at most, "GRILLED FISH" = 288px from x=270), its status
+// ("NEED FOOD" 216px from x=600) and what it takes, up to two icons with how
+// many (x 850..1004); the picked recipe's effect centered at y+314 (the longest, "HALF OF
 // POISON & FREEZE BLOCKED - 5 BATTLES", 43 x 14 = 602px, x 339..941); its
-// ingredients from y+342 at a 28px pitch, each the ingredient's icon and its
+// ingredients from y+346 at a 28px pitch, each the ingredient's icon and its
 // line from x=270 ("MOONFLOWER  99/1", 320px, to 590; the icons' art keeps
 // to their middle 28px, so the pitch holds) beside what's on the table
 // (from x=640, "NOW: GRILLED FISH x14", 420px, to 1060); the message at
@@ -53,12 +54,24 @@ const NAME_X = GAME_WIDTH / 2 - PANEL_W / 2 + 70;
 const ICON_DX = 40;
 const STATUS_X = NAME_X + ICON_DX + 330;
 const TABLE_X = GAME_WIDTH / 2;
-const ROW_Y = PANEL_TOP + 114;
+const PANTRY_Y = PANEL_TOP + 80;
+const PANTRY_KEYS = Object.keys(INGREDIENTS) as IngredientKey[];
+const PANTRY_CELL = 104;
+// a cell's icon (32px), then "99" at retroStyle(5) 6px after it
+const PANTRY_X = GAME_WIDTH / 2 - (PANTRY_KEYS.length * PANTRY_CELL - 26) / 2;
+const ROW_Y = PANEL_TOP + 122;
 const ROW_GAP = 32;
-const INFO_Y = PANEL_TOP + 306;
-const NEED_Y = PANEL_TOP + 342;
+// what a recipe takes, on its row: an icon and its number every TAKES_GAP
+const TAKES_X = STATUS_X + 250;
+const TAKES_GAP = 84;
+const INFO_Y = PANEL_TOP + 314;
+const NEED_Y = PANEL_TOP + 346;
 const NEED_GAP = 28;
 const MAX_NEEDS = Math.max(...MEAL_KEYS.map((k) => needsOf(MEALS[k]).length));
+const ENOUGH = "#4ade80";
+const LACKING = "#ff8a8a";
+// an ingredient short, or none of it in the pantry: its picture faded, not only its number's colour
+const LACKING_ALPHA = 0.4;
 
 type Status = "table" | "ready" | "short";
 
@@ -83,7 +96,9 @@ export class KitchenUI {
   private dim: Phaser.GameObjects.Rectangle;
   private panel: Phaser.GameObjects.Rectangle;
   private title: PixelText;
-  private pantryText: PixelText;
+  // the pantry's six, and what each recipe takes
+  private stock: Array<{ key: IngredientKey; icon: Phaser.GameObjects.Image; count: PixelText }> = [];
+  private takes: Array<{ key: IngredientKey; need: number; icon: Phaser.GameObjects.Image; count: PixelText }> = [];
   private names: PixelText[] = [];
   private icons: Phaser.GameObjects.Image[] = [];
   private statuses: PixelText[] = [];
@@ -120,18 +135,20 @@ export class KitchenUI {
       151,
     );
     this.title = fixed(scene.add.pixelText(GAME_WIDTH / 2, PANEL_TOP + 38, "KITCHEN", retroStyle(8, "#fdba74")).setOrigin(0.5));
-    this.pantryText = fixed(
-      scene.add
-        .pixelText(GAME_WIDTH / 2, PANEL_TOP + 76, "", retroStyle(4, "#a3e635"))
-        .setOrigin(0.5)
-        .setAlign("center")
-        .setLineSpacing(4),
-    );
+    const ingredient = (key: IngredientKey, x: number, y: number, size: number) => ({
+      key,
+      icon: fixed(scene.add.image(x + 16, y, `icon-${key}`).setDisplaySize(32, 32)),
+      count: fixed(scene.add.pixelText(x + 38, y, "", retroStyle(size, "#a3e635")).setOrigin(0, 0.5)),
+    });
+    this.stock = PANTRY_KEYS.map((key, i) => ingredient(key, PANTRY_X + i * PANTRY_CELL, PANTRY_Y, 5));
     MEAL_KEYS.forEach((k, i) => {
       const y = ROW_Y + i * ROW_GAP;
       this.icons.push(fixed(scene.add.image(NAME_X + 16, y, `icon-${k}`).setScale(0.5)));
       this.names.push(fixed(scene.add.pixelText(NAME_X + ICON_DX, y, MEALS[k].name, retroStyle(6, "#ffffff")).setOrigin(0, 0.5)));
       this.statuses.push(fixed(scene.add.pixelText(STATUS_X, y, "", retroStyle(6, DIM_TEXT)).setOrigin(0, 0.5)));
+      needsOf(MEALS[k]).forEach(([key, need], n) => {
+        this.takes.push({ ...ingredient(key, TAKES_X + n * TAKES_GAP, y, 4), need });
+      });
     });
     this.cursor = fixed(scene.add.pixelText(0, 0, ">", retroStyle(6, "#ffd166")).setOrigin(0.5));
     this.info = fixed(scene.add.pixelText(GAME_WIDTH / 2, INFO_Y, "", bodyStyle(22, "#9f9fd0")).setOrigin(0.5));
@@ -287,7 +304,15 @@ export class KitchenUI {
 
   private refresh(): void {
     const p = GameState.pantry;
-    this.pantryText.setText(pantryLines(p).join("\n"));
+    for (const { key, icon, count } of this.stock) {
+      icon.setAlpha(p[key] > 0 ? 1 : LACKING_ALPHA);
+      count.setText(String(p[key])).setColor(p[key] > 0 ? "#a3e635" : DIM_TEXT);
+    }
+    for (const { key, need, icon, count } of this.takes) {
+      const enough = p[key] >= need;
+      icon.setAlpha(enough ? 1 : LACKING_ALPHA);
+      count.setText(`x${need}`).setColor(enough ? ENOUGH : LACKING);
+    }
     MEAL_KEYS.forEach((k, i) => {
       const [label, color] = STATUS_LABEL[statusOf(k)];
       this.statuses[i].setText(label).setColor(color);
@@ -306,15 +331,18 @@ export class KitchenUI {
       }
       const [k, n] = need;
       this.needIcons[i].setTexture(`icon-${k}`);
-      t.setText(`${INGREDIENTS[k].padEnd(10)}  ${p[k]}/${n}`).setColor(p[k] >= n ? "#4ade80" : "#ff8a8a");
+      t.setText(`${INGREDIENTS[k].padEnd(10)}  ${p[k]}/${n}`).setColor(p[k] >= n ? ENOUGH : LACKING);
     });
     const now = GameState.meal;
     this.table.setText(now ? `NOW: ${MEALS[now.key].name} x${now.left}` : "NOTHING COOKED");
   }
 
   private setShown(shown: boolean): void {
-    for (const o of [this.dim, this.panel, this.title, this.pantryText, this.cursor, this.info, this.table, this.msg, this.hint])
-      o.setVisible(shown);
+    for (const o of [this.dim, this.panel, this.title, this.cursor, this.info, this.table, this.msg, this.hint]) o.setVisible(shown);
+    for (const { icon, count } of [...this.stock, ...this.takes]) {
+      icon.setVisible(shown);
+      count.setVisible(shown);
+    }
     for (const t of [...this.names, ...this.icons, ...this.statuses, ...this.needs]) t.setVisible(shown);
     // a need line's icon only beside a line that names something
     this.needIcons.forEach((t, i) => {
@@ -333,8 +361,11 @@ export class KitchenUI {
   destroy(): void {
     this.msgTimer?.remove();
     this.fx.clear();
-    for (const o of [this.dim, this.panel, this.title, this.pantryText, this.cursor, this.info, this.table, this.msg, this.hint])
-      o.destroy();
+    for (const o of [this.dim, this.panel, this.title, this.cursor, this.info, this.table, this.msg, this.hint]) o.destroy();
+    for (const { icon, count } of [...this.stock, ...this.takes]) {
+      icon.destroy();
+      count.destroy();
+    }
     for (const t of [...this.names, ...this.icons, ...this.statuses, ...this.needs, ...this.needIcons]) t.destroy();
     // keys are shared kb.addKey instances; scene shutdown tears them down
   }
