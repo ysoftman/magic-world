@@ -2,72 +2,11 @@ import type Phaser from "phaser";
 import { ART_PX, makeTexture } from "../pixelart";
 
 // Small objects drawn at ART_PX as they stand (no Scale2x), a cell 2px as the
-// hero's and every other sprite's: the battle's particles, the farm's crops,
+// hero's and every other sprite's: the battle's coins, the farm's crops,
 // the chest and the town's props, each in the texture size its 16-cell grid
-// baked to (64px; the spark 32px), its layout that grid's doubled, so feet,
+// baked to (64px), its layout that grid's doubled, so feet,
 // anchors and the farm's growth stages stay where they were.
 // Through Scale2x their edges were 2px and their insides 4px blocks.
-
-// The battle's hit burst (BattleScene hitBurst): a four-point glint, its arms
-// two cells wide so the cross centres exactly (cells 7-8 of 16; particles scale
-// about the texture centre, and an off-centre cross slid as it shrank), a
-// white heart and dim tips.
-const SPARK_PALETTE = { y: 0xffdd44, w: 0xfffbe6, o: 0xd9a520 };
-const SPARK_TILE = [
-  ".......oo.......",
-  ".......oo.......",
-  ".......yy.......",
-  ".......yy.......",
-  ".......yy.......",
-  ".......yy.......",
-  "......yyyy......",
-  "ooyyyyywwyyyyyoo",
-  "ooyyyyywwyyyyyoo",
-  "......yyyy......",
-  ".......yy.......",
-  ".......yy.......",
-  ".......yy.......",
-  ".......yy.......",
-  ".......oo.......",
-  ".......oo.......",
-];
-
-// the battle's glow and catch bursts: a soft disc, a pale ring inside its rim
-const GLOW_PALETTE = { g: 0x8ecbff, w: 0xffffff, G: 0xc6e6ff };
-const GLOW_TILE = [
-  "................................",
-  "................................",
-  "..............gggg..............",
-  "...........gggggggggg...........",
-  ".........ggGGGGGGGGGGgg.........",
-  ".......ggGGGwwwwwwwwGGGgg.......",
-  "......ggGGwwwwwwwwwwwwGGgg......",
-  ".....ggGGwwwwwwwwwwwwwwGGgg.....",
-  ".....gGGwwwwwwwwwwwwwwwwGGg.....",
-  "....gGGwwwwwwwwwwwwwwwwwwGGg....",
-  "....gGwwwwwwwwwwwwwwwwwwwwGg....",
-  "...gGGwwwwwwwwwwwwwwwwwwwwGGg...",
-  "...gGwwwwwwwwwwwwwwwwwwwwwwGg...",
-  "...gGwwwwwwwwwwwwwwwwwwwwwwGg...",
-  "..ggGwwwwwwwwwwwwwwwwwwwwwwGgg..",
-  "..ggGwwwwwwwwwwwwwwwwwwwwwwGgg..",
-  "..ggGwwwwwwwwwwwwwwwwwwwwwwGgg..",
-  "..ggGwwwwwwwwwwwwwwwwwwwwwwGgg..",
-  "...gGwwwwwwwwwwwwwwwwwwwwwwGg...",
-  "...gGwwwwwwwwwwwwwwwwwwwwwwGg...",
-  "...gGGwwwwwwwwwwwwwwwwwwwwGGg...",
-  "....gGwwwwwwwwwwwwwwwwwwwwGg....",
-  "....gGGwwwwwwwwwwwwwwwwwwGGg....",
-  ".....gGGwwwwwwwwwwwwwwwwGGg.....",
-  ".....ggGGwwwwwwwwwwwwwwGGgg.....",
-  "......ggGGwwwwwwwwwwwwGGgg......",
-  ".......ggGGGwwwwwwwwGGGgg.......",
-  ".........ggGGGGGGGGGGgg.........",
-  "...........gggggggggg...........",
-  "..............gggg..............",
-  "................................",
-  "................................",
-];
 
 // the battle's coin burst: a gold coin lit from the top left, its rim raised
 // (an inner ring shaded the other way), a glint
@@ -764,8 +703,6 @@ const STONES_TILE = [
 // Called with the scene as `this`, as drawHero is: the form check:art reads
 // to pair each grid with its palette.
 export function bakeProps(this: Phaser.Scene): void {
-  makeTexture(this, "spark", SPARK_TILE, SPARK_PALETTE, ART_PX);
-  makeTexture(this, "glow", GLOW_TILE, GLOW_PALETTE, ART_PX);
   makeTexture(this, "coin", COIN_TILE, COIN_PALETTE, ART_PX);
   makeTexture(this, "crop-sprout", SPROUT_TILE, SPROUT_PALETTE, ART_PX);
   makeTexture(this, "crop-corn", CORN_TILE, CORN_PALETTE, ART_PX);
