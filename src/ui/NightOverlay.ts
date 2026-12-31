@@ -300,6 +300,11 @@ class LightmapImage extends Phaser.GameObjects.Image {
   }
 }
 
+// what each scene's overlay multiplies its map by now
+const fills = new WeakMap<Phaser.Scene, number>();
+/** What the dark multiplies `scene`'s map by now, away from any lamp: white by day. */
+export const nightOver = (scene: Phaser.Scene): number => fills.get(scene) ?? WHITE;
+
 export class NightOverlay {
   // the overlay on its own, or the lightmap's fill once there's a lamp
   private rect: Phaser.GameObjects.Rectangle;
@@ -333,6 +338,7 @@ export class NightOverlay {
     const color = overlayAt(this.scene.sys.settings.key, h, gloom, this.ambient);
     // under a white factor a lamp has nothing to give back either
     this.rect.setFillStyle(color);
+    fills.set(this.scene, color);
     (this.lightmap ?? this.rect).setVisible(color !== WHITE);
     // Lights follow this overlay's own darkness, not the clock alone, and not
     // the sky: outdoors that's the night's ramp, while the always-dim cave

@@ -111,7 +111,11 @@ const PILLAR_GLOW = { radius: 96, color: 0x9d5cec, strength: 0.3, pulseMs: 1300,
 // with the error sound each time. Every 2s, the line still at full took its
 // own place, dropped to nothing and faded in again (2026-11).
 const SEALED_TEXT = "SEALED: DEFEAT THE GUARDIAN!";
-const DOWN_COLOR = "#c084fc";
+// This and SEALED_COLOR name the stair down, on a label under the hero and so
+// under the gloom, which is the same at every hour: each 4.6:1 on its outline
+// there (tagInk.ts tagContrast). SEALED's is an orange that comes out red
+// under it; a pink came out mauve.
+const DOWN_COLOR = "#c88ffc";
 // What the dive holds (relics.ts relicLine), one line under the HUD: from
 // x=24 at retroStyle(4), 16px a glyph, y 134..150, between the floor's title
 // (y 96..128) and the toasts (y 166..186). Its longest, every relic at its
@@ -121,7 +125,7 @@ const DOWN_COLOR = "#c084fc";
 const RELIC_TAG_X = 24;
 const RELIC_TAG_Y = 134;
 const RELIC_TAG_DEPTH = 96;
-const SEALED_COLOR = "#ff5555";
+const SEALED_COLOR = "#ff9a7a";
 const CURSED_TINT = 0xb388ff;
 // A chest's gold before the depth's loot scaling, and what may come with it.
 // abyss.ts's gold model counts 30 G on half the cave floors; the potions are

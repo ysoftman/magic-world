@@ -63,6 +63,7 @@ import { fieldStance } from "./sheetMonsters";
 import { fieldHeroIdle, fieldHeroOn, fieldHeroWalk, SHEET_HERO, wantCuts } from "./sheets";
 import { shrineSpent } from "./shrine";
 import { SKILL_SHEET_KEYS } from "./skillFx";
+import { TAG_DEPTH, tagInker } from "./tagInk";
 import { TECH_SHEET_KEYS } from "./techFx";
 import { TEMPER_CALM_MS, TEMPER_HAVEN, TEMPER_LEASH, TEMPER_LOSE, type Temper, temperOf } from "./temper";
 import type { CompanionSprite } from "./ui/CompanionSprite";
@@ -72,6 +73,7 @@ import { helpOpen } from "./ui/HelpPopup";
 import { placeHeroGear } from "./ui/HeroGear";
 import type { Minimap } from "./ui/Minimap";
 import { fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
+import { nightOver } from "./ui/NightOverlay";
 import { STATUS_HUD_HEIGHT, type StatusHud } from "./ui/StatusHud";
 import { wipeInNext, wipeOut } from "./ui/sceneWipe";
 import { stand } from "./ui/standing";
@@ -937,12 +939,21 @@ function tagsUnderButtons(scene: Phaser.Scene, tags: MapTag[], under: Map<PixelT
 export function whilePanelUp(scene: Phaser.Scene, up: () => boolean, shown?: () => void): void {
   holdToastsWhile(scene, up);
   let tags: MapTag[] | null = null;
+  // the name tags among them: over the dark, in the ink it leaves them
+  // (tagInk.ts). The labels kept under the hero (9, addTownExitLabel) stay.
+  const ink = tagInker();
+  let names: PixelText[] = [];
   let off = false;
   // the tags a line or a touch button dimmed last frame: the alpha each had
   // of its own then, and the alpha it was dimmed to
   let dimmed = new Map<PixelText, { own: number; set: number }>();
   const step = (): void => {
-    tags ??= scene.children.list.filter(isMapTag);
+    if (!tags) {
+      tags = scene.children.list.filter(isMapTag);
+      names = tags.filter(isText).filter((t) => t.depth === 11);
+      for (const t of names) t.setDepth(TAG_DEPTH);
+    }
+    ink(names, nightOver(scene));
     const hide = up();
     if (hide || off) {
       off = hide;
