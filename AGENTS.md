@@ -1638,7 +1638,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   읽힌다). 별과 불꽃은 능선(`skyAt`) 위에만 그린다.
   - 에필로그는 제 그림(`bg-epilogue`, 지평선 y 530)이다. 능선(`FAR_HILLS`)과 분화구·창·굴뚝(`ui/eveningFx.ts`)의 자리는 그 그림의 px 라 그림을 바꾸면 다시 읽는다. 그림이 안 불리면 별하늘로 돈다.
 - 엔딩의 움직임(`ui/endingFx.ts`)은 줄이 나타나는 때(`ENDING_AT`·`EPILOGUE_AT`)에 맞춰져 있고, 떠다니는 것은 글자 뒤에서 빛을 줄인다. 새 줄을 넣으면 `words` 에도 넣는다. 불꽃은
-  요약 줄 양옆(`COLUMN`, 모든 글자에서 10px)에만 터뜨린다.
+  요약 줄 양옆(`COLUMN`, 모든 글자에서 10px)과 에필로그의 위쪽 두 구석(`CORNER`, 작은 것)에만 터뜨린다.
+- 전투가 아닌 화면의 배경은 `pack-backdrops.py` 의 `Picture` 에 `ground`(지평선을 놓을 줄)·`light`(밝기)·`mends`(틀린 곳에 덮을 조각)를 주고 글자의 대비 표를 `TEXT` 에 넣는다.
 
 ## 효과음 키트 (`src/sfxKit.ts`)
 
