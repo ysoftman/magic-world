@@ -3,6 +3,8 @@ import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState, nightFactor } from "../gameState";
 import { TILE } from "../levels";
 import { seasonLook } from "../season";
+import { addGroundShade } from "./shadeFx";
+import { addSkyShade } from "./skyShade";
 
 // One night look shared by every scene. Before this, the overworld faded a
 // 0x1a1a4a wash in and out with the clock while the cave and the forest sat
@@ -325,6 +327,9 @@ export class NightOverlay {
       .setBlendMode(Phaser.BlendModes.MULTIPLY)
       .setScrollFactor(0)
       .setDepth(90);
+    // and the light of the day over the same map: what it leaves on the ground
+    addGroundShade(scene);
+    addSkyShade(scene);
     // the shared texture must not keep this scene's objects (and the scene) once it's gone
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.releaseLightmap());
   }
