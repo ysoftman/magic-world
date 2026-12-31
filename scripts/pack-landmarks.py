@@ -72,7 +72,7 @@ SETS = [WORKPLACES, HOUSES]
 # how its background is keyed out (pack-sheets.py load).
 #   scale  box px to a sheet px, less for a drawing that is wider or taller than
 #          its box
-#   erase  what is not of the drawings (the generator's mark): x0, y0, x1, y1
+#   erase  what is not of the drawings (a generator's mark): x0, y0, x1, y1
 SHEETS: dict[str, dict] = {
     "town-buildings.png": {
         "cols": 4,
@@ -86,15 +86,15 @@ SHEETS: dict[str, dict] = {
             "house-3",
             "cave",
         ],
-        "scale": 0.5,
+        "scale": 13 / 32,
         "despill": 1,
         "refill": 0.2,
-        "erase": [(1096, 680, 1160, 744)],
     },
 }
 
 # What is particular to a drawing, every point in px of its sheet (the ruler of
 # --debug's <key>-sheet.png). Read again when the drawing is.
+#   scale  in place of its sheet's
 #   dx     px it is moved right of the middle
 #   roof   the y its tag stands over: the apex, the eaves' ridge, not a chimney
 #          or a pennant (TownScene WORKPLACES roof)
@@ -109,56 +109,63 @@ SHEETS: dict[str, dict] = {
 # A mark left out stays the grid's.
 DRAWN: dict[str, dict] = {
     "hut-elder": {
-        "roof": 92,
-        "lights": [(207, 246), (155, 139)],
-        "roofs": [[(155, 94), (282, 199), (30, 199)]],
+        "roof": 98,
+        "lights": [(261, 322), (183, 184)],
+        "roofs": [[(183, 98), (364, 255), (24, 255)]],
         # the round window, and the chimney under its own cap
         "clear": [
-            [(147, 124), (164, 124), (172, 139), (164, 154), (147, 154), (139, 139)],
-            [(205, 122), (237, 122), (237, 157), (205, 157)],
+            [(170, 160), (197, 160), (209, 184), (197, 208), (170, 208), (157, 184)],
+            [(252, 140), (312, 140), (312, 200), (252, 200)],
         ],
-        "sills": [(173, 240, 272)],
+        "sills": [(218, 308, 362)],
     },
     "stall-shop": {
-        "roof": 117,
-        "lights": [(376, 191)],
-        "roofs": [[(350, 118), (584, 118), (594, 178), (341, 178)]],
+        # By its height, not the box's width (0.386): with road above it the
+        # tag hangs on its top edge (TownScene tagAt), 15px down the awning at
+        # that size and 7 at this.
+        "scale": 0.36,
+        "roof": 141,
+        "lights": [(461, 276)],
+        "roofs": [[(424, 142), (732, 142), (741, 232), (414, 232)]],
     },
     "forge": {
-        "roof": 147,
-        "lights": [(836, 300)],
-        "hearth": ((836, 310), (790, 226, 883, 322)),
-        "roofs": [[(654, 148), (906, 148), (906, 199), (654, 199)]],
+        "roof": 171,
+        "lights": [(1024, 384)],
+        "hearth": ((1024, 410), (962, 298, 1088, 414)),
+        "roofs": [[(820, 172), (1110, 172), (1128, 262), (795, 262)]],
+        # the chimney under its own cap
+        "clear": [[(830, 130), (896, 130), (896, 192), (830, 192)]],
     },
     "gate-arena": {
-        "roof": 124,
-        "lights": [(1087, 198)],
+        "roof": 146,
+        "lights": [(1344, 256)],
         # the shield, but for a line along its top
-        "clear": [[(1064, 126), (1119, 126), (1119, 180), (1064, 180)]],
-        "sills": [(1070, 1115, 133)],
+        "clear": [[(1306, 142), (1380, 142), (1380, 222), (1306, 222)]],
+        "sills": [(1312, 1376, 152)],
     },
     "tent-gambler": {
-        "roof": 442,
-        "lights": [(96, 613)],
-        "roofs": [[(155, 444), (281, 536), (31, 536)]],
+        "roof": 570,
+        "lights": [(129, 782)],
+        "roofs": [[(193, 570), (352, 690), (36, 690)]],
         # the pennant
-        "clear": [[(150, 410), (202, 410), (202, 440), (150, 440)]],
+        "clear": [[(184, 526), (250, 526), (250, 570), (184, 570)]],
     },
     "lodge-hunter": {
-        # the sheet's blue shows between the blades of the turf
-        "key_hue": 0.1,
         # the tips of its blades, not the turf's line under them
-        "roof": 473,
-        "lights": [(448, 589)],
-        "roofs": [[(338, 480), (598, 480), (598, 543), (338, 543)]],
+        "roof": 606,
+        "lights": [(571, 762)],
+        "roofs": [[(404, 606), (748, 606), (748, 690), (404, 690)]],
     },
     "house-3": {
-        "lights": [(710, 558), (851, 558), (780, 496)],
-        "roofs": [[(654, 467), (906, 467), (906, 523), (654, 523)]],
-        # the dormer under its own cap
-        "clear": [[(780, 472), (822, 498), (804, 527), (756, 527), (738, 498)]],
+        "lights": [(866, 722), (1058, 722), (962, 633)],
+        "roofs": [[(808, 590), (1116, 590), (1128, 672), (796, 672)]],
+        # the dormer and the chimney under their own caps
+        "clear": [
+            [(962, 584), (1012, 630), (1000, 672), (926, 672), (914, 630)],
+            [(1032, 566), (1086, 566), (1086, 604), (1032, 604)],
+        ],
     },
-    "cave": {"torches": [(1004, 599), (1182, 599)]},
+    "cave": {"torches": [(1234, 763), (1450, 763)]},
 }
 
 
@@ -179,7 +186,9 @@ class Placed:
         x0, y0, x1, y1 = self.box
         h, w = grid.shape[:2]
         left, _, right, bottom = bounds(grid[..., 3] > 0)
-        self.scale = min(scale, (right - left) / (x1 - x0), bottom / (y1 - y0))
+        self.scale = min(
+            spec.get("scale", scale), (right - left) / (x1 - x0), bottom / (y1 - y0)
+        )
         cut = rgba[y0:y1, x0:x1].copy()
         cut[..., 3] *= mask[y0:y1, x0:x1]
         tw, th = (max(1, round(n * self.scale)) for n in (x1 - x0, y1 - y0))
