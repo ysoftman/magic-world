@@ -15,7 +15,7 @@ import { glassAbout, REACH } from "./townGlass";
 const BOX = 128;
 type Texels = Uint8ClampedArray;
 
-function texelsOfKey(scene: Phaser.Scene, key: string): Texels | null {
+export function texelsOfKey(scene: Phaser.Scene, key: string): Texels | null {
   if (!scene.textures.exists(key)) return null;
   const image = scene.textures.get(key).getSourceImage() as HTMLCanvasElement | HTMLImageElement;
   return image.width === BOX && image.height === BOX ? texelsOf(image, 0, 0, BOX, BOX) : null;

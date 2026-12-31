@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { dice } from "../fxPad";
 import { ART_PX, readableCanvas } from "../pixelart";
 import { type FrameArt, grid } from "./townFrame";
+import { SEASON_FRAMES } from "./townSeasonArt";
 import { STREET_FRAMES } from "./townStreetArt";
 
 // What the town's effects are drawn with (townFx.ts): one sheet of small
@@ -145,6 +146,7 @@ const mist = (i: number): FrameArt => {
 
 const FRAMES: readonly FrameArt[] = [
   ...STREET_FRAMES,
+  ...SEASON_FRAMES,
   ...[0, 1].flatMap((seed) => Array.from({ length: SMOKE_STAGES }, (_, stage) => smoke(stage, seed))),
   halo(9),
   halo(15),

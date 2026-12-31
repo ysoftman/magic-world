@@ -8,6 +8,7 @@ import { bakeTownFx } from "./townFxArt";
 import { type TownLamp, TownLights } from "./townLights";
 import { paneOf, partsOf, stillTexture } from "./townParts";
 import { leaningTexture, TownPlants } from "./townPlants";
+import { TownPuddles } from "./townSeason";
 import { type Roads, TownBoard, TownDraughts, TownPond } from "./townStreet";
 import type { Rect } from "./Villagers";
 
@@ -122,6 +123,7 @@ export class TownFx {
       new TownPlants(scene, layers, o.crops, o.flowers),
       new TownFolk(layers, o.folk, o.labels),
       new TownBirds(layers, { level: o.level, hero: o.folk.hero, keepOff }, o.labels),
+      new TownPuddles(scene, layers, o, o.labels),
     ];
     // its own update, after the scene's: the camera and everyone have moved by then
     const tick = (_time: number, delta: number): void => this.update(delta);
