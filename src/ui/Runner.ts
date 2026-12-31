@@ -6,7 +6,7 @@ import { omenRunner } from "../omen";
 import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
 import { hopUnlessWalking, isWalkableCell } from "../sceneCommon";
 import { fieldStance } from "../sheetMonsters";
-import { bitsOf } from "./bits";
+import { bitsOf, cloud } from "./bits";
 import { calm, soft } from "./fxKit";
 import { burst, markUp, setOff } from "./momentFx";
 import { stand } from "./standing";
@@ -396,20 +396,7 @@ export class FieldRunner {
       onComplete: () => s.setVisible(false),
     });
     this.scatter(10, 130);
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      bitsOf(this.scene).add({
-        art: "dust",
-        x: s.x + Math.cos(a) * 6,
-        y: s.y + 16 + Math.sin(a) * 4,
-        vx: Math.cos(a) * 95,
-        vy: Math.sin(a) * 50,
-        vz: 24,
-        drag: 4.5,
-        ms: 520,
-        depth: 10.55,
-      });
-    }
+    cloud(bitsOf(this.scene), 7, 120, { x: s.x, y: s.y + 16, vz: 30, ms: 560, depth: 10.55 });
     showToast(this.scene, "IT GOT AWAY", FIELD_TOAST_Y);
   }
 }

@@ -1,10 +1,12 @@
 import Phaser from "phaser";
+import { warmWork } from "../fx";
 import { dice, type Pad, rampAt } from "../fxPad";
 import { ART_PX, readableCanvas, retroStyle, texelsOf } from "../pixelart";
 import type { PixelText } from "../pixelText";
-import { bitsOf } from "./bits";
+import { bitsOf, cloud, drawStar } from "./bits";
 import { calm, type OwnFx, playOwn, soft, warmOwn } from "./fxKit";
 import { ON_PROP, over, stand } from "./standing";
+import { openInto, wipeWork } from "./wipes";
 
 // What the field does as something happens in it: a chest found and opened, a
 // foe overrun, a level gained, a roamer's "!". Each is one call from where it
@@ -158,9 +160,18 @@ export const RING: OwnFx = {
   },
 };
 
+// a chest's bits and an overrun's
+function* stock(scene: Phaser.Scene): Generator<void> {
+  yield* bitsOf(scene).stock(22);
+}
+
 /** What a field's moments may show at once, drawn over its first frames instead of in the middle of one. */
 export function warmMoments(scene: Phaser.Scene): void {
   warmOwn(scene, RAYS, ...IMPACTS, NOTICES.bold, NOTICES.shy, LEVEL, RING);
+  warmWork(scene, stock(scene), () => {});
+  const wipe = wipeWork(scene);
+  if (wipe) warmWork(scene, wipe, () => {});
+  arrive(scene);
 }
 
 // `sprite` kept on `who`, `dx`, `dy` off it, for as long as it stands: the hero walks on under it
@@ -178,6 +189,74 @@ function carried<T extends Phaser.GameObjects.GameObject & { setPosition(x: numb
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
   sprite.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
   return sprite;
+}
+
+// ---- coming in ----
+
+/**
+ * `scene`, starting, opens where a fight was left: in its region's shape, a
+ * ring going out from under the hero. Nothing with FLASHES off or reduced
+ * motion, as the fade into a fight.
+ */
+export function comeBack(scene: Phaser.Scene): void {
+  if (soft()) return;
+  openInto(scene, "shape");
+  scene.time.delayedCall(180, () => {
+    const hero = (scene as { player?: Spot }).player;
+    if (hero) playOwn(scene, RING, hero.x, hero.y + 30, { depth: 3.7 }).setTint(0xdfe8ff);
+  });
+}
+
+// Stars about a head that took a blow, three on a ring seen from above its
+// front; those behind it are the darker.
+const DAZED: OwnFx = {
+  key: "moment-dazed",
+  w: 45,
+  h: 21,
+  ox: 22,
+  oy: 10,
+  frames: 18,
+  ms: 420,
+  loop: true,
+  draw: (p, t) => {
+    const at = [0, 1, 2].map((i) => ((t + i) / 3) * Math.PI * 2).sort((a, b) => Math.sin(a) - Math.sin(b));
+    for (const a of at) drawStar(p, Math.cos(a) * 16, Math.sin(a) * 5, Math.sin(a) < -0.1);
+  },
+};
+const DAZED_MS = 2100;
+
+// the frame of the game's loop in which a battle last ended, by game: a town
+// starting in that one with nothing told of where from is a defeat's
+// (BattleScene defeat; a win, a RUN and the arena say `fromBattle`)
+const fights = new WeakMap<Phaser.Game, { left: number }>();
+function fightsOf(game: Phaser.Game): { left: number } {
+  let it = fights.get(game);
+  if (!it) {
+    const made = { left: Number.NEGATIVE_INFINITY };
+    it = made;
+    fights.set(game, made);
+    game.scene.getScene("Battle")?.events.on(Phaser.Scenes.Events.SHUTDOWN, () => {
+      made.left = game.loop.frame;
+    });
+  }
+  return it;
+}
+
+// The arrivals no scene speaks of itself: a town's or an ABYSS floor's fight
+// left (the fields' is takeFightSpot's), and a hero that fell waking in the
+// town, its eyes opening, stars about its head. It can walk from the first
+// frame, as ever.
+function arrive(scene: Phaser.Scene): void {
+  const { left } = fightsOf(scene.game);
+  const { key, data } = scene.sys.settings;
+  if ((key !== "Town" && key !== "Abyss") || soft()) return;
+  if ((data as { fromBattle?: boolean }).fromBattle) comeBack(scene);
+  if (key !== "Town" || Object.keys(data).length || scene.game.loop.frame - left > 1) return;
+  openInto(scene, "wake");
+  const hero = (scene as { player?: Spot }).player;
+  if (!hero) return;
+  const stars = carried(scene, playOwn(scene, DAZED, hero.x, hero.y, { depth: 10.7 }), hero, 0, -42);
+  scene.tweens.add({ targets: stars, alpha: 0, delay: DAZED_MS, duration: 300, onComplete: () => stars.destroy() });
 }
 
 // ---- chests ----
@@ -387,8 +466,11 @@ export function chestLoot(scene: Phaser.Scene, chest: Phaser.GameObjects.Image, 
       fade: 0,
     });
   }
-  coins(scene, x, y + 8, 14, Phaser.Math.Clamp(Math.round(4 + gold / 6), 6, 12), hero, 620);
-  if (icon && scene.textures.exists(icon)) riseTo(scene, icon, x, y, hero);
+  // a frame later: this one has the sound, the words and the save in it
+  scene.time.delayedCall(1, () => {
+    coins(scene, x, y + 8, 14, Phaser.Math.Clamp(Math.round(4 + gold / 6), 6, 12), hero, 620);
+    if (icon && scene.textures.exists(icon)) riseTo(scene, icon, x, y, hero);
+  });
 }
 
 const ITEM_UP_MS = 240;
@@ -510,22 +592,7 @@ export function overrunHit(scene: Phaser.Scene, foe: Phaser.GameObjects.Image, h
     },
     onComplete: () => {
       const [ex, ey] = [x + ux * far, ground + uy * far - 6];
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + 0.3;
-        bits.add({
-          art: "dust",
-          x: ex + Math.cos(a) * 5,
-          y: ey + Math.sin(a) * 3,
-          z: 6,
-          vx: Math.cos(a) * 88,
-          vy: Math.sin(a) * 46,
-          vz: 16,
-          drag: 5,
-          ms: 400,
-          tint: i % 2 ? 0xffffff : 0xd9cdb8,
-          depth: 9.9,
-        });
-      }
+      cloud(bits, 5, 105, { x: ex, y: ey, z: 6, vz: 16, ms: 420, tint: 0xe8dfd0, depth: 9.9 });
       for (let i = 0; i < 2 + tier; i++)
         bits.add({
           art: "star",

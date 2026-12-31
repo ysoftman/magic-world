@@ -8,6 +8,7 @@ import { GameState } from "../gameState";
 import { ART_PX, texelsOf } from "../pixelart";
 import { fieldHeroIdle, fieldHeroOn } from "../sheets";
 import { GEAR_LAYOUT } from "./HeroGear";
+import { runesIn, runesOut, warmRunes } from "./warpRunes";
 
 // The ABYSS's portals taken: the hero blinks out of the field in violet light
 // and blinks in on the floor below (pixelfx's arcane/blink-out and blink-in,
@@ -15,6 +16,8 @@ import { GEAR_LAYOUT } from "./HeroGear";
 // town's gate, the cave's stair and a floor's stair down (sceneCommon's
 // askAbyssDive, AbyssScene's tryDescend), in on every floor arrived at
 // (AbyssScene's create); a plain exit keeps walkOut's fade.
+//
+// The ground under both is warpRunes.ts's.
 //
 // Both act on a body (o.actor), so each is baked from the hero's own picture,
 // not pixelfx's 24x38 stand-in, which they would draw over the hero: the idle
@@ -49,6 +52,8 @@ const LIGHT = 0.7;
 const SOFT_LIGHT = 0.35;
 
 const WARP_DEPTH = 10.6;
+// the runes' middle (warpRunes.ts) over the feet's lowest cell: under the soles
+const RUNES_UP = 6;
 const OUT_MS = 820;
 const IN_MS = 720;
 // walkOut's fade, over the out's last stretch: its sparks drift off into black
@@ -222,6 +227,7 @@ export function warmWarp(scene: Phaser.Scene): void {
     [keys[0]]: sheetOf("out", body, isSoft),
     [keys[1]]: sheetOf("in", body, isSoft),
   });
+  warmRunes(scene);
 }
 
 // Plays `way` on the hero over `ms`: its frames stepped evenly, the hero, its
@@ -255,6 +261,7 @@ function play(scene: Phaser.Scene, walker: WarpWalker, way: Way, ms: number, don
     .setDepth(WARP_DEPTH);
   const frameAt = (u: number): number => Math.min(frames - 1, Math.floor(u * frames));
   const bodyAt = (f: number): number => shown(span[0] + (f * (span[1] - span[0])) / frames);
+  (way === "out" ? runesOut : runesIn)(scene, hero.x, hero.y + body.feet - RUNES_UP);
   // the share of the out by which the hero is gone (its first hidden frame)
   let gone = 0;
   while (gone < frames && bodyAt(gone) > 0) gone++;

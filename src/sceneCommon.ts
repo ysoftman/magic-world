@@ -67,13 +67,14 @@ import { SKILL_SHEET_KEYS } from "./skillFx";
 import { TAG_DEPTH, tagInker } from "./tagInk";
 import { TECH_SHEET_KEYS } from "./techFx";
 import { TEMPER_CALM_MS, TEMPER_HAVEN, TEMPER_LEASH, TEMPER_LOSE, type Temper, temperOf } from "./temper";
+import { raiseTitle } from "./ui/areaTitle";
 import type { CompanionSprite } from "./ui/CompanionSprite";
 import type { DialogueBox } from "./ui/DialogueBox";
 import { keyNames } from "./ui/Gamepad";
 import { helpOpen } from "./ui/HelpPopup";
 import { placeHeroGear } from "./ui/HeroGear";
 import type { Minimap } from "./ui/Minimap";
-import { fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
+import { comeBack, fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
 import { nightOver } from "./ui/NightOverlay";
 import { STATUS_HUD_HEIGHT, type StatusHud } from "./ui/StatusHud";
 import { wipeInNext, wipeOut } from "./ui/sceneWipe";
@@ -1205,6 +1206,7 @@ export function boundCameraToMap(scene: Phaser.Scene, w: number, h: number, touc
  */
 export function fadeAreaTitle(scene: Phaser.Scene, title: PixelText, region?: ShardRegion): void {
   shadeTagsUnder(scene, title.setStroke("#1a1028", 4));
+  raiseTitle(scene, title, AREA_TITLE_HOLD_MS, AREA_TITLE_FADE_MS);
   scene.tweens.add({ targets: title, alpha: 0, delay: AREA_TITLE_HOLD_MS, duration: AREA_TITLE_FADE_MS });
   // the field's omen, if today's lies here (omen.ts): held from this walk in,
   // and said once in a toast as the title shows
@@ -1368,6 +1370,7 @@ export function noteFightSpot(scene: Phaser.Scene, spot: FightSpot): void {
  */
 export function takeFightSpot(scene: Phaser.Scene, data?: { fromBattle?: boolean }): FightSpot | undefined {
   const spot = data?.fromBattle ? fightSpots.get(scene) : undefined;
+  if (spot) comeBack(scene);
   if (spot) cameBack.set(scene, scene.game.loop.time);
   else cameBack.delete(scene);
   fightSpots.delete(scene);

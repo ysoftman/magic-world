@@ -34,6 +34,7 @@ import { ART_PX, readableCanvas } from "./pixelart";
 import { soften } from "./sheetFx";
 import { SKILL_SHEETS } from "./skillSheets";
 import { TECH_SHEETS } from "./techSheets";
+import { closeOver } from "./ui/wipes";
 
 // Camera shake and full-screen flash behind the SCREEN SHAKE / FLASHES
 // settings. Call these instead of camera.shake()/camera.flash() so a player
@@ -78,12 +79,15 @@ const MOSAIC_MAX = 32;
  * The fade into a battle, then `done`: the screen breaks into ever bigger
  * blocks as it goes black, so walking into a fight never looks like walking
  * through a door (those keep the plain fade). The whole frame goes, HUD too.
+ * Over it the region's own shape closes (ui/wipes.ts), and opens on the battle.
  * With FLASHES off or the OS's reduced motion on, just the plain fade. The
  * filter is never removed: `done` starts the battle, and the shutdown destroys
  * this camera with it.
  */
 export function encounterOut(camera: Phaser.Cameras.Scene2D.Camera, ms: number, done: () => void): void {
+  let uncover = (): void => {};
   if (GameState.flashes && !reducedMotion()) {
+    uncover = closeOver(camera.scene, ms);
     const mosaic = camera.filters.external.addBlocky({ size: PIXEL });
     camera.scene.tweens.addCounter({
       from: PIXEL,
@@ -97,7 +101,10 @@ export function encounterOut(camera: Phaser.Cameras.Scene2D.Camera, ms: number, 
     });
   }
   camera.fadeOut(ms, 0, 0, 0);
-  camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, done);
+  camera.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    done();
+    uncover();
+  });
 }
 
 /**

@@ -1334,7 +1334,11 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 패널의 움직임(열고 닫기, 줄의 빛, 고름·거절, 날아가는 조각)은 `src/ui/panelStage.ts` 의 `PanelStage(scene, 패널, { dim, band })` 로 낸다. 줄의 빛은 `pickBand` 가 돌려준
   사각형을 따라가니 자리를 따로 넘기지 않는다. 깊이는 바탕 151 과 글자 152 사이(`STAGE_DEPTH`)이고 글자는 움직이지 않는다. 대장간 패널의 모루 자리(x 847..911, y `PANEL_TOP`
   +272..+372)와 그 오른쪽 대장장이(x 932..1113)에는 글자를 놓지 않는다.
-- 장면 전환은 `src/ui/sceneWipe.ts` 다: `walkOut` 이 `wipeOut`·`wipeInNext` 를 부르고, 새 지역은 `LOOKS` 에 씬 키 한 줄이다. 원의 중심은 씬의 `player` 다. 여는 쪽은 새 씬
+- 전투로 들어가고 나오는 덮개와 쓰러진 뒤의 깨어남은 `src/ui/wipes.ts`(늘 멈춰 있는 씬 "Wipe" 하나, 모양은 `src/wipeMaps.ts`)이고, 걸어서 드나드는 것은 아래 줄의
+  `sceneWipe.ts` 다. 한 전환에 둘을 같이 부르지 않는다. 새 지역은 `wipes.ts` 의 `REGIONS`, 새 모양은 `LOOKS` 와 `drawWipe`, 지역 제목의 표식은 `areaTitle.ts` 의 `MARKS` 에 한 줄씩이다.
+  - `closeOver` 가 돌려준 함수는 `scene.start` 바로 뒤에 부른다. 긴 프레임이 끼면 페이드가 덮개보다 먼저 끝나니 `release()` 는 닫히는 중에도 받는다(무시하면 검은 화면이 4초 남았다).
+  - 필드의 먼지는 낱개로 뿌리지 않고 `bits.ts` 의 `cloud` 로 낸다(고르게 놓으면 구슬 고리로 보였다).
+- 걸어서 드나드는 장면 전환은 `src/ui/sceneWipe.ts` 다: `walkOut` 이 `wipeOut`·`wipeInNext` 를 부르고, 새 지역은 `LOOKS` 에 씬 키 한 줄이다. 원의 중심은 씬의 `player` 다. 여는 쪽은 새 씬
   위에 덮일 뿐 입력을 막지 않는다. `camera.fadeOut` 은 `FieldKeys.leaving()` 이 읽으니 지우지 않는다.
 - 타이틀의 움직임(`titleFx.ts`·`titleLift.ts`)은 `bg-title` 그림의 좌표에 묶여 있다: 그림을 바꾸면 다시 읽는다. 첫 프레임에는 그림을 읽거나 굽지 않고(첫 읽기만 10ms),
   글자 뒤에는 빛을 두지 않는다.

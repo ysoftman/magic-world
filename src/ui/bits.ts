@@ -82,6 +82,15 @@ const COIN_TURN = ["..ooo..", ".oywgo.", ".oywgo.", ".oygdo.", ".oyygo.", ".oygg
 const COIN_EDGE = ["...o...", "..owo..", "..oyo..", "..oyo..", "..oyo..", "..ogo..", "...o..."];
 const flip = (rows: readonly string[]): string[] => rows.map((r) => [...r].reverse().join(""));
 const STAR = ["....o....", "...owo...", "...oyo...", "ooooyoooo", "owyyyyygo", ".ooyyyoo.", "..oyyyo..", ".oygogyo.", ".ooo.ooo."];
+/** The star of the "star" bit laid on another's frame, in its shade as `far`. */
+export function drawStar(p: Pad, x: number, y: number, far = false): void {
+  STAR.forEach((row, dy) => {
+    [...row].forEach((c, dx) => {
+      if (c !== ".") p.px(x + dx - 4, y + dy - 4, COLORS[far ? (SHADED[c] ?? c) : c]);
+    });
+  });
+}
+const SHADED: Record<string, string> = { y: "g", w: "y", g: "d" };
 const DROP = ["..n..", ".nsn.", ".nbn.", "nsbbn", "nbbbn", ".nnn."];
 
 const grid =
@@ -106,14 +115,13 @@ const glint =
         p.px(x, y, 0xffffff, i > arm * 0.6 ? 0.55 : 1);
     p.disc(0, 0, core, 0xffffff);
   };
-// a puff opening into wisps: `r` cells, `hole` eaten out of it from below its middle
+// a puff of a few lumps, each [x, y, radius], lit from the upper left. It ends
+// as wisps blown apart: hollowed out instead, several together read as beads
 const puff =
-  (r: number, hole: number) =>
+  (...lumps: ReadonlyArray<readonly [number, number, number]>) =>
   (p: Pad): void => {
-    p.disc(0, 0.6, r, 0xb9b9b9);
-    p.disc(-0.4, -0.2, r - 0.7, 0xffffff);
-    if (hole > 0)
-      for (let y = -MID; y <= MID; y++) for (let x = -MID; x <= MID; x++) if (Math.hypot(x - 0.6, y - 0.8) < hole) p.erase(x, y);
+    for (const [x, y, r] of lumps) p.disc(x, y + 0.5, r, 0xb4b4b4);
+    for (const [x, y, r] of lumps) if (r > 1) p.disc(x - 0.4, y - 0.3, r - 0.6, 0xffffff);
   };
 
 const ART: Record<BitArt, Array<(p: Pad) => void>> = {
@@ -121,7 +129,14 @@ const ART: Record<BitArt, Array<(p: Pad) => void>> = {
   // in white, for a tint
   twinkle: [glint(0, 0.6), glint(1, 0.6), glint(3, 1), glint(4, 1), glint(2, 0.6), glint(1, 0.6), glint(0, 0.6)],
   mote: [glint(1, 1), glint(1, 0.6), glint(0, 0.6)],
-  dust: [puff(1.6, 0), puff(2.6, 0), puff(3.4, 0), puff(3.8, 1.6), puff(4, 2.7), puff(4.2, 3.4)],
+  dust: [
+    puff([0, 0, 1.5]),
+    puff([-0.6, 0.4, 2], [1.4, -0.4, 1.5]),
+    puff([-1.2, 0.8, 2.3], [1.6, 0.4, 2.1], [0, -1.4, 1.8]),
+    puff([-1.8, 0.6, 2], [2, 0, 1.9], [-0.2, -2, 1.6]),
+    puff([-2.6, 0.2, 1.4], [2.6, -0.6, 1.5], [-0.2, -2.8, 1.1]),
+    puff([-3.2, -0.4, 0.8], [3.2, -1.4, 1], [0, -3.6, 0.6]),
+  ],
   star: [grid(STAR)],
   drop: [grid(DROP)],
 };
@@ -158,14 +173,27 @@ export class Bits {
     bake(scene);
   }
 
+  /** Makes `n` images ahead, one a step: the first chest otherwise made all of its own in the frame it opened. */
+  *stock(n: number): Generator<void> {
+    while (this.free.length < n) {
+      this.free.push(this.make().setVisible(false));
+      yield;
+    }
+  }
+
+  private make(): Phaser.GameObjects.Image {
+    return this.scene.add.image(0, 0, KEY).setScale(ART_PX);
+  }
+
   add(spec: BitSpec): void {
     if (this.live.length >= MOST) return;
-    const img = this.free.pop() ?? this.scene.add.image(0, 0, KEY).setScale(ART_PX);
+    const img = this.free.pop() ?? this.make();
     img
       .setFrame(`${spec.art}0`)
       .setTint(spec.tint ?? 0xffffff)
       .setDepth(spec.depth ?? 10.6)
       .setAlpha(spec.alpha ?? 1)
+      .setFlipX(spec.art === "dust" && Math.random() < 0.5)
       .setVisible(false);
     this.live.push({
       ...spec,
@@ -258,6 +286,25 @@ export class Bits {
       .setAlpha((b.alpha ?? 1) * (fade > 0 ? Math.min(1, (1 - u) / fade) : 1))
       .setVisible(true);
     return true;
+  }
+}
+
+/** A cloud of `n` puffs of dust going out along the ground from `spec`'s place, about `speed` px a second, no two alike. */
+export function cloud(bits: Bits, n: number, speed: number, spec: Omit<BitSpec, "art" | "vx" | "vy">): void {
+  for (let i = 0; i < n; i++) {
+    const a = ((i + Math.random() * 0.9) / n) * Math.PI * 2;
+    const v = speed * (0.45 + Math.random() * 0.75);
+    bits.add({
+      drag: 5,
+      ...spec,
+      art: "dust",
+      x: spec.x + Math.cos(a) * 5,
+      y: spec.y + Math.sin(a) * 3,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v * 0.5,
+      vz: (spec.vz ?? 0) * (0.5 + Math.random()),
+      ms: spec.ms * (0.75 + Math.random() * 0.5),
+    });
   }
 }
 
