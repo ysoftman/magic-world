@@ -400,8 +400,6 @@ export function barShare(cur: number, max: number, width: number): number {
   if (cur >= max) return 1;
   return Math.min(all - 1, Math.max(1, Math.round((cur / max) * all))) / all;
 }
-// the dark bar a gauge fills, so how far a full one reaches shows
-export const BAR_TRACK = 0x2a2a4a;
 // as wide as "HP 999/999" over them (10 glyphs)
 const STAT_BAR_W = 10 * GLYPH;
 // the gauges' line between the rows, y 44..50 (6px, three cells: light, body

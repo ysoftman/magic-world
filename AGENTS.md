@@ -357,7 +357,8 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   행동까지로 하면 빠른 플레이어가 DEFEND 뒤 FIGHT 까지 넣어 둘 다 얻는다. COUNTER 는 게이지를 쓰지 않는다.
 - 빙결은 영웅의 다음 READY 하나를 잃는다(`loseTurn`, 메뉴가 열린 채 얼면 바로). 녹은 뒤 다음 READY 까지 PARRY 불가
   (`thawing`): 다음 행동까지로 하면 느린 플레이어만 더 벌받는다. 적의 `stuck`·`staggered` 는 적의 다음 행동 하나를 건너뛴다.
-- 전투 막대(HP·MP·LIMIT·ATB·적의 판)는 `src/ui/barArt.ts` 의 `Bar` 하나로 그린다(홈, 3단 명암, 잃은 몫의 잔상). 다른 대상의 값으로 바뀔 때는 `set(값, 최대,
+- 전투 막대(HP·MP·LIMIT·ATB·적의 판)는 `src/ui/barArt.ts` 의 `Bar` 하나로 그린다(홈, 3단 명암, 잃은 몫의 잔상). 홈·채움과 HP·MP 의 색은 `hudFx.ts` 의 것이라 상태창과 같다. HP 가
+  낮을 때의 빨강은 맵에만 있다: 전투의 빨강은 적 HP 다. 다른 대상의 값으로 바뀔 때는 `set(값, 최대,
   true)` 로 잔상 없이 바꾼다. 영웅 창의 줄은 `HERO_ROWS` 와 연승·축복 줄이 있을 때의 `HERO_ROWS_FOOT` 두 벌이고 LIMIT 탭·태그·식사가 그 행을 따라간다.
 - 전투의 고른 칸은 `src/ui/pickMark.ts` 다: 커서와 예약은 금색, 거절은 빨강 테두리이고 판의 색은 패널의 고른 줄(`PICK_FILL`)과 같다.
 - 게이지 창(`AtbGauges.ts`): x 512..768, 바닥 y 200 에서 위로 줄마다(`HERO`·`ALLY`·`FOE`, 세 줄이면 y 124 부터), 막대는

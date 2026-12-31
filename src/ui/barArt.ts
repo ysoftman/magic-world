@@ -1,37 +1,29 @@
 import Phaser from "phaser";
 import { ART_PX } from "../pixelart";
 import { soft } from "./fxKit";
-import { BAR_TRACK, barShare } from "./StatusHud";
+import { drawFill, type GaugeLook, grooveCells } from "./hudFx";
+import { barShare } from "./StatusHud";
 
-// The battle's gauges as the fine art beside them is drawn: a fill in light,
-// body and shade in a carved groove, all in the battle's 2px cells. The
-// body, and so what a colour means, is what each bar's flat fill was; the
-// light is over it and the shade under it. A loss leaves the length that
-// went standing pale for a moment and then drains it, so how much a blow
-// took is seen after the blow; a gain shows its whole length at once and
-// fills up to it. Display only: a bar's value is its owner's, never read
-// back from here.
+// The battle's gauges, in the status HUD's own groove and fill (hudFx.ts), so
+// HP is the same bar on the map and in a fight. What is the battle's own is
+// below: a bar that turns to another foe's value, one that creeps up by
+// itself, LIMIT's parts and its gleam, a pack's thin plates. A loss leaves
+// the length that went standing pale for a moment and then drains it, so how
+// much a blow took is seen after the blow; a gain shows its whole length at
+// once and fills up to it. Display only: a bar's value is its owner's, never
+// read back from here.
 
-/** A fill's light, body and shade, and the pale it leaves behind as it falls. */
-export interface BarLook {
-  fill: readonly [light: number, body: number, shade: number];
-  ghost: number;
-}
-export const HP_LOOK: BarLook = { fill: [0x86efac, 0x22c55e, 0x15803d], ghost: 0xffe4e6 };
-export const MP_LOOK: BarLook = { fill: [0xbfdbfe, 0x60a5fa, 0x2f6fd0], ghost: 0xe0e7ff };
+export { HP_LOOK, MP_LOOK } from "./hudFx";
+// (its `low` is the map's alone: red in a fight is the foe's HP)
+export type BarLook = GaugeLook;
 // a foe's pale is warm: on its plate the grey-white under it is its gauge
-export const FOE_HP_LOOK: BarLook = { fill: [0xfca5a5, 0xef4444, 0xa61b1b], ghost: 0xfde2b3 };
+export const FOE_HP_LOOK: BarLook = { fill: [0xfca5a5, 0xef4444, 0xa11d1d], ghost: 0xfde2b3 };
 export const LIMIT_LOOK: BarLook = { fill: [0xfbcfe8, 0xf472b6, 0xb83280], ghost: 0xfde8f3 };
 export const LIMIT_FULL_LOOK: BarLook = { fill: [0xfffbd6, 0xfde047, 0xca8a04], ghost: 0xfff7c2 };
 // an ATB gauge spent goes out dark, not pale: pale is its fill
 export const ATB_LOOK: BarLook = { fill: [0xffffff, 0xe2e8f0, 0x94a3b8], ghost: 0x64748b };
 export const ATB_QUEUED_LOOK: BarLook = { fill: [0xfffbd6, 0xfde047, 0xca8a04], ghost: 0x8a6a1c };
 
-// the groove: dark over the bar and left of it, light under it and right of
-// it, and its bed (BAR_TRACK) in the shadow of its upper edge
-const CUT_DARK = 0x04041a;
-const CUT_LIGHT = 0x3d3d74;
-const BED_SHADE = 0x1d1d38;
 // the windows' fill, which cuts a bar into its notches
 const WINDOW_COLOR = 0x0b0b2b;
 
@@ -40,7 +32,7 @@ const WINDOW_COLOR = 0x0b0b2b;
 // hurries the fight, not its chrome.
 const GHOST_HOLD_MS = 280;
 const DRAIN_MS = 110;
-const FILL_MS = 110;
+const FILL_MS = 130;
 // the fill's end lit after a change
 const LIT_MS = 260;
 // a full gauge's gleam (gleam()): a pass of light and the wait to the next
@@ -206,12 +198,10 @@ export class Bar {
   }
 
   private carve(): void {
-    const { w, h } = this;
-    const p = ART_PX;
     const g = this.groove;
-    if (this.options.edge !== false)
-      g.fillStyle(CUT_DARK).fillRect(0, -p, w, p).fillRect(-p, 0, p, h).fillStyle(CUT_LIGHT).fillRect(0, h, w, p).fillRect(w, 0, p, h);
-    g.fillStyle(BAR_TRACK).fillRect(0, 0, w, h).fillStyle(BED_SHADE).fillRect(0, 0, w, p);
+    // the carved edge is the first four of its cells
+    const cells = grooveCells({ x: 0, y: 0, w: this.w, h: this.h }).slice(this.options.edge === false ? 4 : 0);
+    for (const [x, y, w, h, color] of cells) g.fillStyle(color).fillRect(x, y, w, h);
     this.notch(g);
   }
 
@@ -235,21 +225,27 @@ export class Bar {
   private draw(): void {
     const g = this.ink;
     const p = ART_PX;
-    const [light, body, shade] = this.look.fill;
-    const { all, h } = this;
+    const [light, body] = this.look.fill;
+    const { h } = this;
     const fill = this.cells(this.fill);
     // the pale: what a loss took, or what a gain has still to fill
     const end = Math.max(this.cells(this.ghost), this.cells(this.share));
     g.clear();
-    if (end > fill) g.fillStyle(this.look.ghost, this.ghost > this.share ? 1 : 0.55).fillRect(fill * p, 0, (end - fill) * p, h);
+    if (end > fill) {
+      if (this.ghost > this.share) g.fillStyle(this.look.ghost);
+      else g.fillStyle(light, 0.5);
+      g.fillRect(fill * p, 0, (end - fill) * p, h);
+    }
     if (fill > 0) {
       const w = fill * p;
-      g.fillStyle(body).fillRect(0, 0, w, h);
-      g.fillStyle(light).fillRect(0, 0, w, p);
+      if (this.rows > 2) drawFill(g, { x: 0, y: 0, w: this.w, h }, w, this.look.fill);
       // two cells deep (a pack's plate): its light and its body, no shade
-      if (this.rows > 2) g.fillStyle(shade).fillRect(0, h - p, w, p);
-      // the end of it, a cell of light: where the bar stands is what is read
-      if (fill > 1 && fill < all) g.fillStyle(light).fillRect(w - p, 0, p, this.rows > 2 ? h - p : h);
+      else
+        g.fillStyle(body)
+          .fillRect(0, 0, w, h)
+          .fillStyle(light)
+          .fillRect(0, 0, w, p)
+          .fillRect(w - p, 0, p, h);
       if (this.lit > 0 && !this.soft) g.fillStyle(0xffffff, this.lit * 0.75).fillRect(Math.max(0, w - p * 3), 0, Math.min(w, p * 3), h);
       if (this.gleamAt !== null && this.gleamAt < GLEAM_MS) this.shine(g, fill);
     }
