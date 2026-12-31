@@ -324,8 +324,8 @@ const INFO_Y = PANEL_TOP + PANEL_H - 83;
 const HINT = (): string => keyHint("HJKL: MOVE   Z: USE/EQUIP   ESC: CLOSE", "D-PAD: MOVE   Z: USE/EQUIP   ESC: CLOSE");
 // The chart of the cursor's map (ui/TreasureDig.ts), in the right half of
 // the maps page: x 680..1180 under the column header (to y 94) and 16px over
-// the info line, less its 6px frame. At 16px a cell the town's 28 x 20 is
-// 448 x 320, the biggest region, centred in 488 x 333.
+// the info line, less its 6px frame. At 16px a cell the forest's 26 x 18 is
+// 416 x 288, the biggest region, centred in 488 x 333.
 const MAP_AREA = {
   x: NAME_X + COL_W + 6,
   y: PANEL_TOP + 110 + 6,

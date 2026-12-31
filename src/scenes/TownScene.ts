@@ -213,30 +213,29 @@ const HOME_HINT_TOUCH_W = 528;
 // over the night shade (90), the area title (95) and the HUD (111), under
 // the panels it gives way to
 const HOME_HINT_DEPTH = 120;
-// The meadows' dressing, as tiles: flower patches and stones in the open
-// grass between the footpath, the groves and the slime meadows. Nothing
+// The town's dressing, as tiles: flower patches and a stone in the open grass
+// of the gardens between the streets and of the meadow south of them. Nothing
 // collides with them, a spot the map editor has turned into something other
-// than grass is skipped, and the flowers sleep under the winter snow. The
-// last three: the grass between the HUNTER's lodge and the GAMBLER's tent
-// and the band north of the wolves' meadow, the two spots with nothing
-// within two tiles, and the end of the footpath east off the north-south
-// road, which stopped in plain grass. None is in a talk circle or under a
-// tag.
+// than grass is skipped, and the flowers sleep under the winter snow. None is
+// under a tag.
 const MEADOW_DECOR: ReadonlyArray<readonly ["flowers" | "stones", number, number]> = [
-  ["flowers", 11, 15],
-  ["flowers", 14, 15],
-  ["flowers", 17, 16],
-  ["flowers", 10, 19],
-  ["flowers", 21, 14],
-  ["flowers", 12, 13],
-  ["flowers", 4, 14],
-  ["stones", 18, 15],
-  ["stones", 11, 17],
-  ["stones", 16, 19],
-  ["stones", 22, 13],
-  ["stones", 12, 10],
-  ["stones", 15, 14],
-  ["flowers", 17, 1],
+  ["flowers", 1, 2],
+  ["flowers", 20, 3],
+  ["flowers", 3, 6],
+  ["flowers", 7, 6],
+  ["flowers", 12, 6],
+  ["flowers", 18, 6],
+  ["flowers", 1, 8],
+  ["flowers", 4, 8],
+  ["flowers", 20, 8],
+  ["flowers", 8, 9],
+  ["flowers", 13, 9],
+  ["flowers", 1, 11],
+  ["stones", 16, 12],
+  ["flowers", 22, 12],
+  ["flowers", 8, 13],
+  ["flowers", 1, 14],
+  ["flowers", 13, 15],
 ];
 const GOLDEN_SLIME_CHANCE = 0.08;
 // The house art and its shadow, one step above the object layer so neither the
@@ -329,16 +328,16 @@ const stepIn = (pos: { x: number; y: number }): { x: number; y: number } => {
   const { dx, dy } = inwardOf(pos);
   return { x: pos.x + dx * TILE * 2, y: pos.y + dy * TILE * 2 };
 };
-// The CAVE's, half a tile further: its tag hangs under the mouth (labelY,
-// the cave being by the top of the map), and two tiles down the hero's head
-// came up into its letters (18px). Still 132px from the ABYSS gate's talk
+// The CAVE's, half a tile further: in the middle of the map its mouth is
+// 1.5 tiles tall with the high street right under it, and this sets the hero
+// down past the street, on the road south. 205px from the ABYSS gate's talk
 // spot (levels.ts ABYSS_GATE_POS).
 const caveStepOut = (): { x: number; y: number } => ({ x: CAVE_POS.x, y: CAVE_POS.y + TILE * 2.5 });
 
 // where a hero warped home (W in a field) is set down: on the tile row under
 // the house's door, in line with it (the HOME hint and N reach from here),
 // read from HOUSE_POS each time so a map editor move carries over. Clear of
-// every talk spot by far (the nearest, the rank board, is over 130px off) and
+// every talk spot by far (the nearest, the HUNTER, is 258px off) and
 // walkable on the shipped map; create() falls back to the spawn if not.
 const homeDoor = (): { x: number; y: number } => ({ x: HOUSE_POS.x + TILE, y: HOUSE_POS.y + 2 * TILE + TILE / 2 });
 
@@ -599,9 +598,8 @@ export class TownScene extends Phaser.Scene {
     this.addSign("BOUNTY_BOARD_POS", BOUNTY_BOARD_POS, "BOUNTY BOARD", "#facc15");
     // fishing dock: signpost on the pond's bank, one tile from the cast spot
     this.addSign("FISH_SIGN_POS", FISH_SIGN_POS, "FISHING", "#38bdf8");
-    // farm field: signpost on the grass south of the plots, by the spot the
-    // hero farms from. Beside them on the north row its tag lay under the HOME
-    // bubble, which every new game and continue opens with.
+    // farm field: signpost on the grass west of the fence, by the street the
+    // hero farms from
     this.addSign("FARM_SIGN_POS", FARM_SIGN_POS, "FARM", "#a3e635");
 
     // the tilled rows and their fence over the 3x2 soil; FARM_POS is the
@@ -630,7 +628,7 @@ export class TownScene extends Phaser.Scene {
     };
     this.addNpc("FOREST_POS", this.guardPos, "GUARD", 0x67e8f9);
 
-    // the mountain pass to the snow field, off the west edge
+    // the mountain pass to the snow field, off the north edge
     this.addMapExit("SNOW_POS", SNOW_POS, "SNOW PASS");
 
     // the crater road, the last exit: marked like the others even while
@@ -666,6 +664,11 @@ export class TownScene extends Phaser.Scene {
     // alone.
     const nearCave = Math.abs(respawn.x - CAVE_POS.x) <= TILE / 2 && Math.abs(respawn.y - CAVE_POS.y) <= TILE / 2;
     const fromDungeon = !!data?.fromDungeon || nearCave;
+    // the same for an exit: another road's tile in the town the save was made
+    // in, and the hero walked straight out of this one
+    const underfoot = [FOREST_POS, SNOW_POS, VOLCANO_POS].find(
+      (p) => Math.abs(respawn.x - p.x) < TILE / 2 + 20 && Math.abs(respawn.y + 16 - p.y) < TILE / 2 + 16,
+    );
     const fromForest = !!data?.fromForest;
     const fromSnow = !!data?.fromSnow;
     const fromVolcano = !!data?.fromVolcano;
@@ -680,14 +683,23 @@ export class TownScene extends Phaser.Scene {
             ? stepIn(SNOW_POS)
             : fromVolcano
               ? stepIn(VOLCANO_POS)
-              : respawn;
+              : underfoot
+                ? stepIn(underfoot)
+                : respawn;
     // just walked out of the cave/forest/snow/volcano: hold off re-triggering
     // it in case the player is still holding the walk-in key
     if (fromDungeon || fromForest || fromSnow || fromVolcano || fromWarp)
       this.encounterCooldown = Math.max(this.encounterCooldown, ENCOUNTER_COOLDOWN);
     // the map editor can paint a tree (or water) over wherever the hero was
-    // standing — drop them back at the town spawn rather than inside a wall
-    const safeSpawn = isWalkableCell(level, Math.floor(spawn.x / TILE), Math.floor(spawn.y / TILE)) ? spawn : PLAYER_SPAWN;
+    // standing, and a town laid out anew since the save can have one there, or
+    // a building — drop them back at the town spawn rather than inside a wall.
+    // The 40x32 body, its top at the sprite's middle, less 8px a side: a hero
+    // saved hard against a wall stays there.
+    const clear =
+      [-12, 12].every((dx) =>
+        [8, 24].every((dy) => isWalkableCell(level, Math.floor((spawn.x + dx) / TILE), Math.floor((spawn.y + dy) / TILE))),
+      ) && !this.meetsBlocker(spawn.x, spawn.y, 8);
+    const safeSpawn = clear ? spawn : PLAYER_SPAWN;
     this.player = this.physics.add.sprite(safeSpawn.x, safeSpawn.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
     stand(this, this.player, HERO_FEET);
@@ -1285,6 +1297,12 @@ export class TownScene extends Phaser.Scene {
       };
       this.workplaceLights.push({ landmark, light });
     }
+  }
+
+  // whether a hero at (x, y), its 40x32 body's top at the sprite's middle,
+  // stands more than `slack` px into one of the boxes below
+  private meetsBlocker(x: number, y: number, slack = 0): boolean {
+    return this.blockers.some((b) => Math.abs(x - b.x) < b.width / 2 + 20 - slack && Math.abs(y + 16 - b.y) < b.height / 2 + 16 - slack);
   }
 
   // an invisible static box the hero collides with (create() adds the
@@ -2190,7 +2208,7 @@ export class TownScene extends Phaser.Scene {
       const gained = GameState.gainGold(30);
       Sfx.buy();
       // and the next errand with it, so the reward isn't a dead end
-      const next = q.bossDefeated ? [] : ["They came fleeing the cave.", "A KING SLIME swells there, up north!"];
+      const next = q.bossDefeated ? [] : ["They came fleeing the cave.", "A KING SLIME swells there, down the road!"];
       this.dialogue.start(["Well done, hero!", "That thins the swarm.", `Take these ${gained} gold!`, ...next], "ELDER");
       return;
     }
@@ -2202,8 +2220,8 @@ export class TownScene extends Phaser.Scene {
         GameState.ngPlus > 0 ? ["You again, hero?", "The beasts have grown fiercer since your last journey."] : ["Welcome, hero!"];
       // the slime hunt only until it's reported
       const errand = q.slimeReward
-        ? ["The cave runs warm.", "A KING SLIME feeds on it.", "Fell it, up north!"]
-        : ["The ground grows warm, and slimes swarm the grass.", "Hunt 5 of them.", "Then face the KING SLIME in the cave up north!"];
+        ? ["The cave runs warm.", "A KING SLIME feeds on it.", "Fell it, down the road!"]
+        : ["The ground grows warm, and slimes swarm the grass.", "Hunt 5 of them.", "Then face the KING SLIME in the cave down the road!"];
       this.dialogue.start([...greeting, ...errand], "ELDER");
       return;
     }
@@ -2738,10 +2756,9 @@ export class TownScene extends Phaser.Scene {
     const spots = [...this.talkSpots(), ...this.signSpots];
     const clear = (tx: number, ty: number): boolean => {
       if (!isLandingCell(this.level, tx, ty, spots)) return false;
-      // the hero's 40x32 body, its top at the sprite's middle, on the cell's
       const x = tx * TILE + TILE / 2;
       const y = ty * TILE + TILE / 2;
-      if (this.blockers.some((b) => Math.abs(x - b.x) < b.width / 2 + 20 && Math.abs(y + 16 - b.y) < b.height / 2 + 16)) return false;
+      if (this.meetsBlocker(x, y)) return false;
       // and its 64px frame under no tag
       return !this.fixedLabels.some(
         (l) => Math.min(x + 32, l.x + l.w) > Math.max(x - 32, l.x) && Math.min(y + 32, l.y + l.h) > Math.max(y - 32, l.y),

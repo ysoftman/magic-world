@@ -366,9 +366,12 @@ export function loadTreasureMaps(data: unknown): TreasureMap[] {
     // an own key only: an imported "toString" is `in` every object
     if (typeof region !== "string" || !Object.keys(REGIONS).includes(region)) continue;
     if (!Number.isInteger(tx) || !Number.isInteger(ty)) continue;
+    if ((tx as number) < 0 || (ty as number) < 0) continue;
+    // past the east or south edge: the town was 28 x 20 once. On the edge
+    // instead, for resettleTreasureMaps() to move from there
     const grid = REGIONS[region as TreasureRegion].grid();
-    if ((ty as number) < 0 || (ty as number) >= grid.length || (tx as number) < 0 || (tx as number) >= (grid[0]?.length ?? 0)) continue;
-    out.push({ region: region as TreasureRegion, tx: tx as number, ty: ty as number });
+    const edge = { tx: (grid[0]?.length ?? 1) - 1, ty: grid.length - 1 };
+    out.push({ region: region as TreasureRegion, tx: Math.min(tx as number, edge.tx), ty: Math.min(ty as number, edge.ty) });
     if (out.length === MAX_MAPS) break;
   }
   return out;

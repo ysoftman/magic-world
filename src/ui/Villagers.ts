@@ -42,9 +42,9 @@ export interface VillagerDef {
   color: string;
   // tile rect (inclusive) the villager strolls in by day
   area: { x0: number; y0: number; x1: number; y1: number };
-  // town-edge cell it walks off through at dusk and back in from at dawn.
-  // On the top or bottom row: the exclusion rings round the talk spots cut
-  // the road ends off from the rest of the town, the open edge rows don't
+  // town-edge cell it walks off through at dusk and back in from at dawn: a
+  // gap in the trees, not a road's end. The exclusion rings round the talk
+  // spots and the exits cut those off from the rest of the town
   home: { tx: number; ty: number };
   // Each hint names only places the hero can already reach: the forest's
   // poison after the KING SLIME, the snow's frost after the MOSS GOLEM, the
@@ -58,8 +58,8 @@ export const VILLAGERS: VillagerDef[] = [
     key: "farmer",
     name: "FARMER",
     color: "#a3e635",
-    area: { x0: 0, y0: 0, x1: 13, y1: 6 },
-    home: { tx: 13, ty: 0 },
+    area: { x0: 0, y0: 4, x1: 12, y1: 11 },
+    home: { tx: 0, ty: 8 },
     hints: [
       { lines: ["MOONFLOWER only grows", "at night. Plant it by", "dusk and it's ripe", "before dawn!"] },
       { lines: ["A night asleep at HOME", "still counts for the", "night crops. Handy!"] },
@@ -74,8 +74,8 @@ export const VILLAGERS: VillagerDef[] = [
     key: "fisher",
     name: "FISHER",
     color: "#38bdf8",
-    area: { x0: 10, y0: 0, x1: 22, y1: 6 },
-    home: { tx: 27, ty: 0 },
+    area: { x0: 0, y0: 11, x1: 13, y1: 16 },
+    home: { tx: 8, ty: 16 },
     hints: [
       { lines: ["Some fish only bite", "after dark. Cast at", "the pond after 20:00!"] },
       { lines: ["Hook a GOLDEN FISH and", "there's a POTION on", "the line with it."] },
@@ -87,8 +87,8 @@ export const VILLAGERS: VillagerDef[] = [
     key: "traveler",
     name: "TRAVELER",
     color: "#fbbf24",
-    area: { x0: 5, y0: 8, x1: 21, y1: 15 },
-    home: { tx: 14, ty: 19 },
+    area: { x0: 13, y0: 4, x1: 25, y1: 11 },
+    home: { tx: 25, ty: 6 },
     hints: [
       { lines: ["Lost track of a job?", "Press Q to open", "QUEST."] },
       { lines: ["The HUNTER pays well", "for side jobs. Ask him", "what he needs."] },

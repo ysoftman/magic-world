@@ -23,8 +23,8 @@ export const T_LAVA_B = 25;
 export const T_ROCK = 26;
 export const T_SCORCH = 27;
 
-export const MAP_W = 28;
-export const MAP_H = 20;
+export const MAP_W = OVERWORLD_MAP.rows[0].length;
+export const MAP_H = OVERWORLD_MAP.rows.length;
 
 export const SOLID = new Set<number>([T_WATER_A, T_WATER_B, T_TREE, T_HOUSE, T_LAVA_A, T_LAVA_B, T_ROCK]);
 /**
@@ -97,21 +97,18 @@ export function zoneSpots(zone: MonsterZone, n: number, rand: () => number = Mat
 // (TownScene passes no hunt), so a pack only meets a hero who walks into
 // it: slimes go to 5, the wolves (near twice a slime's HP and ATK) to 4.
 export const MONSTER_ZONES: MonsterZone[] = [
-  // in the west meadow under the BLACKSMITH: the box starts on row 12, the
-  // row under the one a hero talks to him from, 8px below that hero's body,
-  // and its slimes stay 22px left of the BOUNTY BOARD's tag. At (4,12) they
-  // walked into the SHOP's and the BLACKSMITH's doorsteps (0px between their
-  // bodies and a hero talking there) and under the board's tag, and the
-  // patch's grass stood in all three talk circles
-  { cx: 2 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
-  { cx: 17 * TILE, cy: 13 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
-  { cx: 10 * TILE, cy: 17 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
-  // the north-east meadow, off the main road and two tiles from the cave's
-  // spur road: it used to sit on the road itself, in front of the cave
-  { cx: 20 * TILE, cy: 4 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
-  { cx: 23 * TILE, cy: 16 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
-  // no zone right by the CAVE: its tall grass crowded the cave mouth, and
-  // three slime zones elsewhere already cover the overworld
+  // the first SLIMES of a new game: the grass off the high street's west end,
+  // on the first screen and out of the GAMBLER's talk circle
+  { cx: 1 * TILE, cy: 6 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  // the corner past the cave, wild ground no walk through the town crosses. A
+  // row down from the map's top, where a pack's heads (the TROLL KING's most
+  // of all) were up under the HUD
+  { cx: 25 * TILE, cy: 2 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
+  // the meadow south of the low street, a tile of open grass off it
+  { cx: 11 * TILE, cy: 14 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  { cx: 15 * TILE, cy: 14 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 5 },
+  // east of the volcano road, two rows under the forest lane
+  { cx: 24 * TILE, cy: 15 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wolf" },
 ];
 
 // Battle ends leave the hero standing where the fight started — inside the
@@ -192,6 +189,12 @@ export function clearMapOverride(): void {
   localStorage.removeItem(MAP_KEY);
 }
 
+/** Back to the shipped town (the editor's R), its landmarks too: the next build of the level reads only the ground anew. */
+export function resetMap(): void {
+  clearMapOverride();
+  for (const [name, pos] of Object.entries(LANDMARKS)) Object.assign(EDITABLE_POS[name], pos);
+}
+
 export function hasMapOverride(): boolean {
   return mapOverride !== null;
 }
@@ -203,6 +206,19 @@ export function loadMapOverride(): void {
     if (!raw) return;
     const data = JSON.parse(raw) as MapOverride;
     if (!Array.isArray(data.tiles)) return;
+    // drawn over a town of another size (28 x 20 up to 2026-12): nothing in it
+    // is where this one's monsters and villagers expect it. Put by under its
+    // size, not dropped: the editor's next save or R would take it with it
+    const [w, h] = [data.tiles[0]?.length ?? 0, data.tiles.length];
+    if (w !== MAP_W || h !== MAP_H) {
+      try {
+        localStorage.setItem(`${MAP_KEY}-${w}x${h}`, raw);
+        localStorage.removeItem(MAP_KEY);
+      } catch {
+        /* no room for the copy: it stays where it is, unread */
+      }
+      return;
+    }
     mapOverride = data;
     for (const [name, pos] of Object.entries(data.landmarks ?? {})) {
       const target = EDITABLE_POS[name];
@@ -335,9 +351,8 @@ function townRimClear(map: readonly (readonly number[])[]): Array<{ x: number; y
   );
 }
 
-// on the doorstep, one tile below the house — a new hero starts at home. Not
-// on the house tiles themselves: those are solid, and the walk-out would start
-// inside a wall.
+// on the high street, four tiles west of the ELDER: the first screen holds
+// him, the shops, HOME, both boards and the cave's mouth
 // mutable copies: the map editor moves these at runtime, the data file stays
 const LANDMARKS = OVERWORLD_MAP.landmarks;
 
@@ -354,32 +369,37 @@ export const SHOP_POS = { ...LANDMARKS.SHOP_POS };
 // the road's last tile at the edge, with two walkable road tiles inward of it
 // (a returning hero is set down there, off the trigger) and its signpost one
 // tile in, beside the road (TownScene.addMapExit). The CAVE is the one exit in
-// the middle of the map; its spur road ends at the mouth and a returning hero
-// steps out two and a half tiles south, clear of the CAVE tag under the mouth.
+// the middle of the map; the high street runs by its mouth and a returning
+// hero steps out two and a half tiles south of it, on the road down.
+//
+// The town is two streets joined by three roads. The high street's keepers
+// stand on its north side, the low street's on its own, each facing the
+// hero; HOME has the block between the first two roads with the square under
+// its door, the farm the one west of it with the pond over the low street, and
+// what fights (HUNTER, ARENA, GUARD, ABYSS) the east.
 export const CAVE_POS = { ...LANDMARKS.CAVE_POS };
-// hero record board, west of the ELDER on the main road's north side
+// hero record board, in the garden over the farm: its tag on the row under
+// the high street, clear of the road
 export const RANK_BOARD_POS = { ...LANDMARKS.RANK_BOARD_POS };
 
-// monster hunter offering side bounties, across the north-south road from the
-// BOUNTY BOARD and a row lower, so the two name tags clear each other
+// monster hunter offering side bounties, on the low street under the BOUNTY
+// BOARD, the hunt's two givers a block's height apart
 export const HUNTER_POS = { ...LANDMARKS.HUNTER_POS };
 
-// gambler offering the lucky wheel, on the road's south side, clear of the
-// wolf zone further east
+// gambler offering the lucky wheel, at the high street's west end
 export const GAMBLER_POS = { ...LANDMARKS.GAMBLER_POS };
 
-// bounty board, beside the town's other (north-south) road at x=7 rather than
-// on it, three tiles east of the west meadow's slime box (MONSTER_ZONES)
+// bounty board, between the BLACKSMITH and the HUNTER, on the way from the
+// shops to the cave and to every other exit
 export const BOUNTY_BOARD_POS = { ...LANDMARKS.BOUNTY_BOARD_POS };
 
-// Fishing spot on the pond's west bank, with its signpost one tile north on
-// the same bank — both tiles touch the water, and both are three tiles clear
-// of the farm so the two never fight over a Z press.
+// Fishing spot on the pond's west bank, with its signpost two tiles west and
+// one up, its tag clear of the water and of the street's end
 export const FISH_POS = { ...LANDMARKS.FISH_POS };
 export const FISH_SIGN_POS = { ...LANDMARKS.FISH_SIGN_POS };
 
-// Farm plot centre, on the tilled field itself, with the signpost on the grass
-// west of the field.
+// Farm plot centre, on the tilled field itself, open to the low street, with
+// the signpost on the grass a tile west of its fence.
 export const FARM_POS = { ...LANDMARKS.FARM_POS };
 export const FARM_SIGN_POS = { ...LANDMARKS.FARM_SIGN_POS };
 
@@ -631,38 +651,36 @@ export function buildForest(): number[][] {
 }
 
 // Snow Field: post-game area past the MOSS GOLEM, reached from a mountain
-// pass in the overworld's north-west corner
+// pass on the overworld's north edge
 export const SNOW_W = 24;
 export const SNOW_H = 16;
 export const SNOW_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
 
-// World-map position of the pass, where the south-western road runs off the
-// map's west edge.
+// World-map position of the pass, where the first of the town's three roads
+// runs off the map's north edge ("the pass is north of the village", says the
+// HUNTER).
 export const SNOW_POS = { ...LANDMARKS.SNOW_POS };
 
-// World-map position of the volcano road's end: it leaves the forest lane by
-// the GUARD and runs south off the map's bottom edge, a tile clear of the wolf
-// zone to its west. Opens once the GLACIER GOLEM falls.
+// World-map position of the volcano road's end: the cave's road, on past the
+// low street and a bend east, off the map's bottom edge, a tile clear of the
+// ragged rim of the wolf zone to its east. Opens once the GLACIER GOLEM falls.
 export const VOLCANO_POS = { ...LANDMARKS.VOLCANO_POS };
 
-// ARENA keeper, on the grass just north of the main road between the ELDER
-// and the trees: 286px from the GAMBLER, the nearest other talk spot, and its
-// name tag clear of every other label (see arena.ts for what it runs)
+// ARENA keeper, on the low street between the HUNTER and the cave's road:
+// 192px from the HUNTER, the nearest other talk spot (see arena.ts for what
+// it runs)
 export const ARENA_POS = { ...LANDMARKS.ARENA_POS };
 
-// BLACKSMITH, on the grass south-west of the SHOP: 202px from it and from the
-// RANK BOARD, the nearest other talk spots, and its name tag clear of the
-// SHOP's sprite, every other label and the map edge (ui/Blacksmith.ts forges
-// monster materials into gear)
+// BLACKSMITH, next to the SHOP on the high street, 192px from it
+// (ui/Blacksmith.ts forges monster materials into gear)
 export const BLACKSMITH_POS = { ...LANDMARKS.BLACKSMITH_POS };
 
-// The ABYSS's gate (TownScene, once the ABYSS is open), on the grass two tiles
-// east of the cave's spur road and three rows down from the mouth: 231px from
-// the CAVE and from the GUARD, and 132px from where a hero coming up out of
-// the cave or the ABYSS is set down (two and a half tiles south of the
-// mouth), so a Z there isn't taken for it. Its tag sits under the CAVE's
-// (flipped below the mouth, TownScene.labelY), not beside it: a row higher,
-// the two would share a line 30px apart and read as one, "CAVE ABYSS".
+// The ABYSS's gate (TownScene, once the ABYSS is open), two tiles east of the
+// cave's mouth at the high street's end: 128px from the CAVE and 205px from
+// where a hero coming up out of the cave or the ABYSS is set down (two and a
+// half tiles south of the mouth), so a Z there isn't taken for it. Its tag
+// is a row under the CAVE's, not beside it: on one line the two would read as
+// one, "CAVE ABYSS".
 export const ABYSS_GATE_POS = { ...LANDMARKS.ABYSS_GATE_POS };
 
 // Filled here rather than at the declaration because it needs every landmark
@@ -691,19 +709,23 @@ export const LANDMARK_TILES: Record<string, { tile: number; cells: Array<[number
       [1, 0],
     ],
   },
-  // a 3x2 pool with a lobe off its north-east corner and one south-west by
-  // the cast spot, so its shore is not a rounded rectangle
+  // a 4x3 pool short of its north-west corner, so its shore is not a rounded
+  // rectangle and the street's end stays a cell off it: a road beside water,
+  // or corner to corner with it, has no shore drawn
   FISH_POS: {
     tile: T_WATER_A,
     cells: [
-      [1, -1],
       [2, -1],
       [3, -1],
       [4, -1],
       [1, 0],
       [2, 0],
       [3, 0],
+      [4, 0],
       [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 1],
     ],
   },
 };

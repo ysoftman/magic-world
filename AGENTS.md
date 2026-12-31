@@ -145,6 +145,11 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 
 - 마을 지형과 랜드마크 위치는 **`src/overworldMap.ts` 한 파일**에 있다. 게임에서 `F2` 편집기를
   열고 `X` 를 누르면 dev 서버(`scripts/dev.ts` 의 `/__map`)가 이 파일을 **직접 덮어쓴다**.
+- 마을은 26x17 이고(2026-12-31 에 28x20 에서 다시 짰다) `MAP_W`·`MAP_H` 는 이 파일의 줄 수에서 나온다. 거리 둘을 길 셋이 잇고, 가운데 칸에 HOME, 북쪽 거리에 상점들, 동쪽에
+  싸움(HUNTER·ARENA·GUARD·ABYSS)이 있다. 배치를 바꾸면 `levels.ts` 의 `MONSTER_ZONES`, `Villagers.ts` 의 `area`·`home`, `TownScene` 의 `MEADOW_DECOR` 도 같이 옮긴다. 지점 간격·길·구역·
+  물가는 `tests/unit/town` 이 본다.
+- 길은 물에 대각선으로도 닿지 않게 하고(물가 그림이 사라져 네모나게 잘린다), 몬스터 구역은 맨 위 줄에 두지 않는다(큰 몬스터의 머리가 HUD 밑에 들어간다).
+- 크기가 다른 F2 저장분은 쓰지 않고 `magic-world-map-<폭>x<높이>` 키로 옮겨 둔다.
 - 랜드마크는 걸을 수 있는 타일 위(집 앵커 제외), 상호작용 지점끼리 120px 이상, 이름표 겹침 규칙(위 절)을 지킨다.
 - 일을 맡은 NPC(`levels.ts` 의 `WORKPLACE_LANDMARKS`)는 위 2x2 건물이 따라붙으니(`workplaceCells()`), 옮기면 그 칸들이
   풀밭인지, 길을 끊지 않는지 본다. 길 남쪽 상인은 길에서 두 줄 아래에 둔다.
@@ -1151,7 +1156,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     (`addReachCue` 는 칩 자리를 매 프레임 이름표에서 잰다).
   - 영웅 쪽으로 돌리는 것은 `npcSheets.ts` 의 `turnTo` 하나다: 시트는 왼쪽, 격자는 오른쪽을 보고 그려져 뒤집는 때가 반대다.
   - 마을에 지점·이름표·건물을 더하면 `keeperStands` 가 갈 곳을 다시 고르니, 일곱이 아직 걷는지와 마을 사람이 갈 수 있는 칸(지금
-    FARMER 19·FISHER 32·TRAVELER 45)을 본다. 필드 러너는 PEDDLER 의 제자리만 벽으로 본다(걸어 나온 동안 겹칠 수 있다).
+    FARMER 32·FISHER 24·TRAVELER 19)을 본다. 필드 러너는 PEDDLER 의 제자리만 벽으로 본다(걸어 나온 동안 겹칠 수 있다).
 - 대화창 곁의 얼굴과 패널에 서는 가게 주인(대장간, 상점 2쪽)은 `src/ui/speakerFace.ts` 가 그리고, 그림은 `scripts/pack-faces.py` 가 NPC·마을 사람 시트에서 묶는다
   (`src/assets/faces/`). 시트를 다시 조립하면 이 스크립트도 돌린다. 새로 말하는 사람은 `FACES` 와 `GROUND_OF` 에 한 줄씩이고, 말하기·눈 감기 칸이 없는
   마을 사람은 `PAINT` 에 입과 눈의 자리를 적는다. 게임 중에 늦게 받는 큰 그림은 `<img>` 를 바로 `addImage` 하지 말고 `createImageBitmap` 을 거쳐

@@ -6,6 +6,7 @@ import {
   MAP_H,
   MAP_W,
   mapToRows,
+  resetMap,
   saveMapOverride,
   T_GRASS,
   T_HOUSE,
@@ -211,7 +212,7 @@ export class MapEditor {
     });
     kb.addKey(K.R).on(DOWN, () => {
       if (!this.active) return;
-      clearMapOverride();
+      resetMap();
       this.scene.scene.restart({});
     });
   }

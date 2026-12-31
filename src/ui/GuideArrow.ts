@@ -150,7 +150,7 @@ export function addGuideArrow(scene: Phaser.Scene, hero: Phaser.GameObjects.Spri
     // the hero is standing beside.
     const b = cam.getBounds();
     const gx = goal ? Phaser.Math.Clamp(goal.x, b.x + IN_VIEW_INSET + 1, b.right - IN_VIEW_INSET - 1) : 0;
-    const gy = goal ? Math.min(goal.y, b.bottom - IN_VIEW_INSET - 1) : 0;
+    const gy = goal ? Phaser.Math.Clamp(goal.y, b.y + top - v.y + 1, b.bottom - IN_VIEW_INSET - 1) : 0;
     const inView = goal !== null && gx > v.x + IN_VIEW_INSET && gx < v.right - IN_VIEW_INSET && gy > top && gy < v.bottom - IN_VIEW_INSET;
     if (goal) angle = Math.atan2(goal.y - hero.y, goal.x - hero.x);
     shown = Phaser.Math.Clamp(shown + ((goal && !inView ? 1 : -1) * delta) / FADE_MS, 0, 1);
