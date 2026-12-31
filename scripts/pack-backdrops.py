@@ -62,6 +62,10 @@ class Picture:
     # brighter than it (a snow bank) is mixed into its own colour (0..1)
     floor: float = 1
     calm: float = 0
+    # snow in shade in place of the ground the picture has there (a dark sheet
+    # under a straight white edge is a lake): its colour, the ground's own light
+    # kept, and the lit snow's edge broken into banks that go down into it
+    shade: str | None = None
     dims: tuple[Dim, ...] = ()
 
 
@@ -78,11 +82,13 @@ PICTURES: dict[str, Picture] = {
     "town-autumn": Picture(
         "bg-town-autumn.png", horizon=430, width=1168, contrast=0.97
     ),
-    "town-winter": Picture("bg-town-winter.png", horizon=430, width=1168, calm=0.65),
+    "town-winter": Picture(
+        "bg-town-winter.png", horizon=430, width=1168, calm=0.65, shade="#202a38"
+    ),
     "dungeon": Picture("bg-dungeon.png", horizon=430, width=1168),
     "volcano": Picture("bg-volcano.png", horizon=430, width=1168),
     # its banks come down into the lists' first line at both ends
-    "snow": Picture("bg-snow.png", horizon=438, width=1120, calm=0.7),
+    "snow": Picture("bg-snow.png", horizon=438, width=1120, calm=0.7, shade="#2f3b4c"),
     "abyss": Picture("bg-abyss.png", horizon=430, width=1168),
 }
 
@@ -97,6 +103,46 @@ MENU = (474, 586)
 # than the ground its grass and cracks may stay.
 TONED = (464, 480)
 MARKS = 14
+# Snow in shade (Picture.shade) is drifts one before the other, the rim of each
+# in what light it still has: its middle and foot in px, half its width and its
+# height. BANKS stand before the lit snow and are where it ends, their hollows
+# at EDGE. Their rims keep these shares of its light, so many px deep, over by
+# the lists' first line; the DRIFTS' so much luma over the ground, under MARKS.
+Drift = tuple[int, int, int, int]
+EDGE = 476
+BANKS: tuple[Drift, ...] = (
+    (30, 482, 170, 25),
+    (262, 480, 84, 13),
+    (440, 484, 150, 27),
+    (622, 479, 60, 9),
+    (770, 483, 124, 21),
+    (948, 480, 76, 12),
+    (1096, 484, 150, 28),
+    (1262, 481, 96, 17),
+)
+RIMS = ((4, 0.6), (5, 0.34), (6, 0.15))
+DRIFTS: tuple[Drift, ...] = (
+    (612, 500, 90, 8),
+    (150, 508, 140, 13),
+    (905, 512, 160, 14),
+    (380, 545, 170, 18),
+    (1190, 552, 150, 19),
+    (745, 566, 120, 13),
+    (60, 598, 150, 20),
+    (1010, 622, 190, 23),
+    (500, 640, 200, 24),
+    (215, 688, 180, 22),
+    (1230, 696, 170, 24),
+    (800, 706, 170, 20),
+)
+CRESTS = ((2, 7), (4, 4), (6, 2))
+# The snow between light and shade is bluer than a mix of the two.
+HALF_LIT = "#66829f"
+# The ground's dark starts no higher than this, under the bushes' feet.
+BARE = 451
+# The texels the drifts are drawn in, the pictures' own size.
+CELL = 2
+
 # What a battle's chroma and contrast are read in: the strip behind the
 # fighters, without the boxes they stand in.
 BAND = (204, 436)
@@ -191,6 +237,66 @@ def cut(name: str, raw: np.ndarray, p: Picture) -> np.ndarray:
     )
 
 
+def rgb(colour: str) -> np.ndarray:
+    return np.array([int(colour[i : i + 2], 16) for i in (1, 3, 5)], np.float32)
+
+
+def crest(drift: Drift) -> np.ndarray:
+    """The row a drift's rim is on in each column of CELLs, H beside it."""
+    middle, foot, half, high = drift
+    xs = np.arange(W // CELL) * CELL
+    # steeper on the side away from the wind
+    at = (xs - middle) / np.where(xs < middle, half, half * 0.6)
+    waver = np.sin(xs / 17 + middle) * 0.8 + np.sin(xs / 7.3 + foot) * 0.6
+    return np.where(np.abs(at) < 1, foot - high * (1 - at * at) + waver, H)
+
+
+def shaded(a: np.ndarray, colour: str) -> np.ndarray:
+    """The ground as snow in shade: the light it had in `colour`'s hue, and
+    drifts for the straight edge the lit snow had and across the ground."""
+    light = luma(a)
+    own = float(np.median(light[MENU[0] : MENU[1]]))
+    lit = np.median(a[GROUND + 4 : BARE].reshape(-1, 3), axis=0)
+    dark, half = rgb(colour), rgb(HALF_LIT)
+    dark *= own / float(luma(dark))
+    at = np.array([own, float(luma(half)), float(luma(lit))])
+
+    def snow(level: np.ndarray) -> np.ndarray:
+        """Snow of this luma: lit, half lit, or in shade, black below that."""
+        stops = np.stack([dark, half, lit])
+        up = np.stack([np.interp(level, at, stops[:, c]) for c in range(3)], -1)
+        return up * np.minimum(level / own, 1)[..., None]
+
+    ys = (np.arange(H // CELL) * CELL)[:, None]
+    level = np.full((H // CELL, W // CELL), at[2])
+    xs = np.arange(W // CELL) * CELL
+    under = ys - np.minimum(np.minimum.reduce([crest(d) for d in BANKS]), EDGE)
+    level[under >= 0] = own
+    top = np.zeros(len(xs))
+    for i, (deep, share) in enumerate(RIMS):
+        # thick here and thin there, or they are the stripes of a kerb
+        foot = top + deep * (1 + 0.6 * np.sin(xs / (31 + 9 * i) + 2 * i))
+        level[(under >= top) & (under < foot)] = own + (at[2] - own) * share
+        top = foot
+    for d in DRIFTS:
+        below, top = ys - crest(d), 0
+        on = (below >= 0) & (level < own + MARKS)
+        level[on] = own
+        for deep, more in CRESTS:
+            level[on & (below >= top) & (below < top + deep)] = own + more
+            top += deep
+    level = level.repeat(CELL, 0).repeat(CELL, 1)
+
+    rows = np.arange(H)[:, None]
+    ground = (rows >= BARE) & (light < (own + at[2]) / 2)
+    shade = level < at[2]
+    # its grass and flecks stay on it, not its own banks and edge
+    broad = cv2.medianBlur(np.clip(light, 0, 255).astype(np.uint8), 31)
+    marks = np.clip(np.where(broad < own + MARKS, light - broad, 0), -8, 10)
+    level = level + np.where(shade, marks, 0)
+    return np.where((ground | shade)[..., None], snow(level), a)
+
+
 def toned(name: str, a: np.ndarray, p: Picture) -> np.ndarray:
     grey = luma(a)[..., None]
     a = grey + (a - grey) * p.chroma
@@ -198,6 +304,8 @@ def toned(name: str, a: np.ndarray, p: Picture) -> np.ndarray:
         mean = float(luma(band_of(a)).mean())
         a = a + (luma(a)[..., None] - mean) * (p.contrast - 1)
     a = np.clip(a, 0, 255)
+    if p.shade:
+        a = shaded(a, p.shade)
     if name != "title" and (p.floor != 1 or p.calm):
         by = np.interp(np.arange(H), TONED, (0, 1)).astype(np.float32)[:, None, None]
         own = np.median(a[MENU[0] : MENU[1]].reshape(-1, 3), axis=0)
@@ -333,7 +441,11 @@ def main() -> None:
         p = PICTURES.get(name)
         given = dict(pair.split("=", 1) for pair in a.values.split(",") if pair)
         kinds = {
-            f.name: int if f.name in ("horizon", "width", "left") else float
+            f.name: int
+            if f.name in ("horizon", "width", "left")
+            else str
+            if f.name == "shade"
+            else float
             for f in dataclasses.fields(Picture)
         }
         values = {k: kinds[k](v) for k, v in given.items()}
