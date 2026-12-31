@@ -616,12 +616,17 @@ export function addBorderDressing(
   const near = (x: number, y: number): boolean =>
     clear.some((p) => Math.abs(Math.floor(p.x / TILE) - x) <= 2 && Math.abs(Math.floor(p.y / TILE) - y) <= 2);
   // a wall tile, whole or at half size, its centre moved at most a pixel so
-  // its cells sit on the 2px grid
-  const dress = (tile: number, hash: number, half: boolean, x: number, y: number): Phaser.GameObjects.Image => {
-    const index = renderIndexes(tile)[hash % renderIndexes(tile).length];
+  // its cells sit on the 2px grid. A grid may be turned round for one more
+  // look; a picture has its light from the left, and looks of its own, those
+  // of the wall itself in the rank behind, which is there to fill it
+  const dress = (tile: number, hash: number, half: boolean, behind: boolean, x: number, y: number): Phaser.GameObjects.Image => {
+    const pictured = picturedLooks(skin.tiles, tile, behind);
+    const looks = pictured ?? renderIndexes(tile);
+    const index = looks[hash % looks.length];
     const { key, frame } = half ? halfTile(scene, skin.tiles, index) : { key: skin.tiles, frame: tileFrame(scene, skin.tiles, index) };
     const px = half ? TILE / 2 : TILE;
-    return scene.add.image(onGrid(x, px), onGrid(y, px), key, frame);
+    const turned = !pictured && ((hash >>> (behind ? 6 : 5)) & 1) === 1;
+    return scene.add.image(onGrid(x, px), onGrid(y, px), key, frame).setFlipX(turned);
   };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -637,9 +642,8 @@ export function addBorderDressing(
       const nx = x + ax;
       const ny = y + ay;
       if (hash % 3 !== 0 && OBJECT_TILES.has(level[ny]?.[nx] ?? -1) && !near(nx, ny)) {
-        dress(tile, hash >>> 3, false, cx + (ax * TILE) / 2 - ix * 12, cy + (ay * TILE) / 2 - iy * 12)
+        dress(tile, hash >>> 3, false, true, cx + (ax * TILE) / 2 - ix * 12, cy + (ay * TILE) / 2 - iy * 12)
           .setTint(shade(BORDER_BACK_SHADE))
-          .setFlipX(((hash >>> 9) & 1) === 1)
           .setDepth(BORDER_BACK_DEPTH);
       }
       const front = (hash >>> 12) % 5;
@@ -648,9 +652,8 @@ export function addBorderDressing(
       const small = front > 0;
       const jitter = ((hash >>> 15) % 25) - 12;
       const reach = small ? BORDER_FRONT_REACH + 0.1 : BORDER_FRONT_REACH;
-      dress(tile, hash >>> 18, small, cx + ix * TILE * reach + ax * jitter, cy + iy * TILE * reach + ay * jitter)
+      dress(tile, hash >>> 18, small, false, cx + ix * TILE * reach + ax * jitter, cy + iy * TILE * reach + ay * jitter)
         .setTint(shade(small ? 0.85 : 0.95))
-        .setFlipX(((hash >>> 23) & 1) === 1)
         .setDepth(BORDER_FRONT_DEPTH);
     }
   }
