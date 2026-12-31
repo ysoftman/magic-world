@@ -121,6 +121,7 @@ import { BlacksmithUI } from "../ui/Blacksmith";
 import { CompanionSprite } from "../ui/CompanionSprite";
 import { addCritters } from "../ui/Critters";
 import { DialogueBox, dialogueFrame } from "../ui/DialogueBox";
+import { drawTalkPlate } from "../ui/dialogueFx";
 import { FarmUI } from "../ui/Farm";
 import { FishingUI } from "../ui/Fishing";
 import { addFootsteps } from "../ui/Footsteps";
@@ -423,6 +424,7 @@ export class TownScene extends Phaser.Scene {
     border: Phaser.GameObjects.Rectangle;
     box: Phaser.GameObjects.Rectangle;
     plate: Phaser.GameObjects.Rectangle;
+    trim: Phaser.GameObjects.Graphics;
     plateText: PixelText;
     text: PixelText;
   };
@@ -1396,6 +1398,11 @@ export class TownScene extends Phaser.Scene {
     const border = fixed(this.add.rectangle(0, 0, 0, 0, 0x1a1028).setOrigin(0), 0);
     const box = fixed(panelFrame(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0)), 1);
     const plate = fixed(this.add.rectangle(0, 0, 0, 0, 0x0b0b2b).setOrigin(0), 1);
+    const trim = this.add
+      .graphics()
+      .setScrollFactor(0)
+      .setDepth(HOME_HINT_DEPTH + 1)
+      .setVisible(false);
     const plateText = fixed(this.add.pixelText(0, 0, "HOME", retroStyle(frame.nameSize, "#ffd166")), 2);
     const text = fixed(this.add.pixelText(0, 0, "", retroStyle(HOME_HINT_SIZE, "#f5f5f5")).setLineSpacing(HOME_HINT_LINE_GAP), 2);
     // a tap on it is touch's N (nearHouse: the hint is only up there), and
@@ -1413,7 +1420,7 @@ export class TownScene extends Phaser.Scene {
     // a map tag the lines come over steps back, as under the toast
     shadeTagsUnder(this, text);
     shadeTagsUnder(this, plateText);
-    this.homeHint = { border, box, plate, plateText, text };
+    this.homeHint = { border, box, plate, trim, plateText, text };
     // Phaser reuses the scene: a restart by the door (a season's turn, back
     // from the title) kept the last town's "up" and left this one hidden
     this.homeHintShown = false;
@@ -1424,7 +1431,7 @@ export class TownScene extends Phaser.Scene {
   // the box sized to its lines (two; three on touch with no pad in use), its
   // foot on the dialogue box's, the plate on its top edge
   private layoutHomeHint(): void {
-    const { border, box, plate, plateText, text } = this.homeHint;
+    const { border, box, plate, trim, plateText, text } = this.homeHint;
     const frame = dialogueFrame();
     const b = frame.border;
     const w = isTouchDevice() ? HOME_HINT_TOUCH_W : frame.right - frame.left;
@@ -1439,6 +1446,8 @@ export class TownScene extends Phaser.Scene {
     const plateY = top - b - frame.nameSize * PIXEL - frame.namePadTop;
     plate.setPosition(textX - frame.namePadX, plateY).setSize(plateText.width + 2 * frame.namePadX, plateText.height + frame.namePadTop);
     plateText.setPosition(textX, plateY + frame.namePadTop);
+    trim.clear();
+    drawTalkPlate(trim, plate.x, plate.y, plate.width, plate.height);
     this.homeHintLaid = text.text;
   }
 

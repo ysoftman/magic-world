@@ -59,7 +59,7 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   body, 제목·HUD·메뉴·이름표·선택지·토스트·키 안내 줄은 retro 다(retro 는 행간이 없어 여러 줄이 뭉친다).
 - 아틀라스에는 출력 가능한 ASCII 와 `—` 만 있다(`pixelText.ts` 의 `CHARS`). 그 밖의 글자(★ 등)는 그려지지 않는다.
 - 대화창(`ui/DialogueBox.ts`) 문구 폭은 **터치 한 줄 42글자**로 잰다. 터치 선택지 탭 띠(y 604..680, `fitChoiceHits`)와
-  쪽 넘김 표시 자리(키보드 (1072, 672), 터치 (1226, 668) 둘레)에는 새 글자나 버튼을 놓지 않는다.
+  쪽 넘김 표시 자리(키보드 (1072, 662), 터치 (1226, 660) 둘레)에는 새 글자나 버튼을 놓지 않는다.
 - 확인 순서
   1. 그릴 수 있는 **가장 긴 문자열**로 계산한다(이름, `12H00M`, 골드 `9999` 같은 동적 값은 최대 길이).
   2. `setOrigin` 을 반영해 좌/우 끝 좌표를 구한다 (0 = x부터, 0.5 = x ± w/2, 1 = x까지).
@@ -1355,6 +1355,12 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   꺼진 그림의 차이에서 뽑으므로(`litTexture`) 소품 그림을 바꿔도 좌표를 고치지 않는다.
   - 봉인의 바닥 선은 `leyPath` 가 그 필드의 타일에서 길을 찾는다. 발판이나 돌을 옮기면 `tests/unit/spotFx` 가 길이 있는지 본다.
   - 꺼졌다 켜지는 밤 불빛은 `SpotLamp` 다. `NightOverlay` 가 alpha 를 매 프레임 쓰므로 tint 로 어둡게 한다.
+- 상태창·토스트·대화창·미니맵의 움직임은 `src/ui/hudFx.ts`·`toastFx.ts`·`dialogueFx.ts`·`minimapFx.ts` 다.
+  - 상태창은 `StatusHud.follow` 가 직전에 보인 값(`seen`, 씬이 바뀌어도 남음)과 견줘 바뀔 때만 다시 그린다. 패널이 덮은 동안의 변화는 닫힌 뒤에 보이니, HUD 를 덮는 새
+    패널은 `hudRow2Cover`·`coverHudUnder` 를 쓴다. HP·MP·EXP 막대를 다른 곳에 그릴 때는 `drawGauge` 와 `*_LOOK` 을 쓴다.
+  - 토스트의 뒤 그림은 `toastFx.ts` 의 `kindOf` 가 문구로 고른다. 새 종류의 소식을 넣으면 그 정규식을 본다.
+  - 대화창의 연출은 입력을 막지 않는다: 펼치는 중에도 글이 찍히고 Z 를 받는다. 창 안 구석에 새로 두는 것은 `panelFrame` 의 모서리 징(안쪽 10px)에 닿지 않게 한다.
+  - 미니맵 그림은 `minimapFx.ts` 의 `paintMap` 이 처음 열 때 칠한다. 새 타일은 `TILE_COLORS` 에 색을, 솟은 것·물·용암이면 그 파일의 집합에도 넣는다.
 - 장면 전환은 `src/ui/sceneWipe.ts` 다: `walkOut` 이 `wipeOut`·`wipeInNext` 를 부르고, 새 지역은 `LOOKS` 에 씬 키 한 줄이다. 원의 중심은 씬의 `player` 다. 여는 쪽은 새 씬
   위에 덮일 뿐 입력을 막지 않는다. `camera.fadeOut` 은 `FieldKeys.leaving()` 이 읽으니 지우지 않는다.
 - 타이틀의 움직임(`titleFx.ts`·`titleLift.ts`)은 `bg-title` 그림의 좌표에 묶여 있다: 그림을 바꾸면 다시 읽는다. 첫 프레임에는 그림을 읽거나 굽지 않고(첫 읽기만 10ms),

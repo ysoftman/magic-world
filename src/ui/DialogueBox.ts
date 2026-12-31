@@ -3,7 +3,8 @@ import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState } from "../gameState";
 import { ART_PX, BODY_GLYPH_W, type BodySize, bodyStyle, makeTexture, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
-import { panelFrame, pickBand } from "./panelFrame";
+import { TalkFx } from "./dialogueFx";
+import { panelFrame } from "./panelFrame";
 import { SpeakerFace } from "./speakerFace";
 import { hideTouchButtons, isTouchDevice } from "./TouchControls";
 import { TypedText } from "./TypedText";
@@ -58,10 +59,10 @@ const BORDER = 8;
 // 2 x 280 + 9 x 24 = 996, short of the text's right end at 1060.
 // The mark of a finished page sits in the corner the text leaves: centred in
 // the 24px between the text's right end (1060) and the box's inner edge
-// (1084), and in the 16px between the fourth row's descenders (664) and the
-// box's foot (680): the triangle x 1066..1078, y 669..675, the square x
-// 1068..1076, y 668..676. It never shows with the choices (they replace it),
-// so it can't meet one.
+// (1084), and over the frame's corner stud (from x 1074, y 670; touching it,
+// the triangle read as a broken piece): the triangle x 1066..1078, y
+// 659..665 and 2px lower as it dips, the square x 1068..1076, y 658..666. It
+// never shows with the choices (they replace it), so it can't meet one.
 const KEYBOARD: Layout = {
   size: 22,
   lineSpacing: 8,
@@ -79,7 +80,7 @@ const KEYBOARD: Layout = {
   choiceHit: null,
   nameSize: 4,
   markX: GAME_WIDTH / 2 + 30 * BODY_GLYPH_W[22] + 12,
-  markY: GAME_HEIGHT - 48,
+  markY: GAME_HEIGHT - 58,
   markScale: 1,
 };
 // Touch keeps bodyStyle(33), 21px a glyph and a 39px line, 5px apart, across
@@ -102,10 +103,10 @@ const KEYBOARD: Layout = {
 // The mark of a finished page goes in the box's bottom-right corner, past the
 // buttons over it, at twice the keyboard's size (as the type is half as big
 // again; at 12x6 it was a speck beside 21px glyphs and the Z button): the
-// triangle x 1214..1238, y 662..674, the square x 1218..1234, y 660..676;
+// triangle x 1214..1238, y 654..666, the square x 1218..1234, y 652..668;
 // right of Z (x 1076..1180, y 532..636) and ESC (x 960..1040), under the MENU
 // column (which ends at y 474), 10px or more in from the box's inner edge
-// (1248) and 4px or more over its foot (680).
+// (1248) and clear of the frame's corner stud (from x 1238, y 670).
 const TOUCH: Layout = {
   size: 33,
   lineSpacing: 5,
@@ -134,7 +135,7 @@ const TOUCH: Layout = {
   choiceHit: { top: GAME_HEIGHT - 116, bottom: GAME_HEIGHT - 40, maxRight: 944 },
   nameSize: 6,
   markX: GAME_WIDTH - 54,
-  markY: GAME_HEIGHT - 52,
+  markY: GAME_HEIGHT - 60,
   markScale: 2,
 };
 // A confirm (Z/ENTER/SPACE, or a tap on a choice) within this long of the
@@ -163,26 +164,27 @@ const NAME_PAD_TOP = 4;
 // with ANY KEY:CONTINUE. A question's last page shows its choices instead.
 // In the choices' gold, on ART_PX cells as the guide arrow's: the triangle
 // 12x6px (45-degree sides), the square 8x8 (at 6x6 it read as a speck), both
-// doubled on touch.
+// doubled on touch, light on their upper left.
 const MARK_MORE = "dialogue-mark-more";
 const MARK_END = "dialogue-mark-end";
 // biome-ignore format: kept one row per line so the art reads as a grid
 const MORE_MARK = [
-  "ffffff",
-  ".ffff.",
-  "..ff..",
+  "hhfffs",
+  ".hffs.",
+  "..fs..",
 ];
 // biome-ignore format: as above
 const END_MARK = [
-  "ffff",
-  "ffff",
-  "ffff",
-  "ffff",
+  "hhhf",
+  "hffs",
+  "hffs",
+  "fsss",
 ];
 // fades to this and back, 500ms each way (the title's PRESS ENTER pace), so
-// it reads as waiting; never quite gone, so it is there at any glance. Held
-// still at full under the OS's reduced-motion setting, as fx.ts reads it.
-const MARK_ALPHA_LOW = 0.15;
+// it reads as waiting; never near gone, so it is there at any glance. The
+// triangle dips a cell with it, pointing on to the next page. Held still at
+// full under the OS's reduced-motion setting, as fx.ts reads it.
+const MARK_ALPHA_LOW = 0.45;
 const MARK_BLINK_MS = 500;
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -243,8 +245,12 @@ export class DialogueBox {
   private text: TypedText;
   private namePlate: Phaser.GameObjects.Rectangle;
   private nameText: PixelText;
-  // the finished page's mark (MORE_MARK / END_MARK), blinking while shown
+  // the finished page's mark (MORE_MARK / END_MARK), blinking while shown,
+  // and when it came up
   private mark: Phaser.GameObjects.Image;
+  private markSince = 0;
+  // the frame over the two rectangles, and what moves on it
+  private fx: TalkFx;
   private timer?: Phaser.Time.TimerEvent;
   // who speaks, seen close
   private face: SpeakerFace;
@@ -276,12 +282,12 @@ export class DialogueBox {
     this.lines = lines;
 
     const lay = this.layout;
-    const boxY = lay.boxTop + lay.boxH / 2;
     this.border = scene.add
-      .rectangle(GAME_WIDTH / 2, boxY, lay.boxW + 2 * BORDER, lay.boxH + 2 * BORDER, 0x1a1028)
+      .rectangle(GAME_WIDTH / 2, lay.boxTop - BORDER, lay.boxW + 2 * BORDER, lay.boxH + 2 * BORDER, 0x1a1028)
+      .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(200);
-    this.box = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, boxY, lay.boxW, lay.boxH, 0x0b0b2b))
+    this.box = panelFrame(scene.add.rectangle(GAME_WIDTH / 2, lay.boxTop, lay.boxW, lay.boxH, 0x0b0b2b).setOrigin(0.5, 0))
       .setScrollFactor(0)
       .setDepth(201);
     this.text = new TypedText(scene, lay.textX, lay.textY, bodyStyle(lay.size, "#f5f5f5"), {
@@ -302,13 +308,21 @@ export class DialogueBox {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(202);
+    this.fx = new TalkFx(
+      scene,
+      this.border,
+      this.box,
+      { x: GAME_WIDTH / 2 - lay.boxW / 2, y: lay.boxTop, w: lay.boxW, h: lay.boxH },
+      BORDER,
+      lay.choiceSize * PIXEL,
+    );
     this.nameText = scene.add
       .pixelText(lay.textX, plateY + NAME_PAD_TOP, "", retroStyle(lay.nameSize, "#ffd166"))
       .setScrollFactor(0)
       .setDepth(202);
 
     // textures are the game's, shared by every scene's box: baked once
-    const markPalette = { f: Number.parseInt(PICKED_COLOR.slice(1), 16) };
+    const markPalette = { f: Number.parseInt(PICKED_COLOR.slice(1), 16), h: 0xfff1c2, s: 0xd99a16 };
     if (!scene.textures.exists(MARK_MORE)) makeTexture(scene, MARK_MORE, MORE_MARK, markPalette, ART_PX);
     if (!scene.textures.exists(MARK_END)) makeTexture(scene, MARK_END, END_MARK, markPalette, ART_PX);
     this.mark = scene.add.image(lay.markX, lay.markY, MARK_MORE).setScale(lay.markScale).setScrollFactor(0).setDepth(202);
@@ -373,11 +387,6 @@ export class DialogueBox {
       });
       this.choiceTexts.push(t);
     }
-    const picked = (): { x: number; y: number; width: number; visible: boolean } => {
-      const t = this.choiceTexts[this.choice] ?? this.choiceTexts[0];
-      return { x: t.x, y: t.y + t.height / 2, width: t.width, visible: t.visible };
-    };
-    pickBand(scene, picked, { left: 12, right: (t) => t.width + 28, h: lay.choiceSize * PIXEL + 12, depth: 201.5 });
   }
 
   start(lines?: string[], name?: string): void {
@@ -425,13 +434,13 @@ export class DialogueBox {
     this.advanceQueued = false;
     this.escQueued = false;
 
-    this.border.setVisible(true);
-    this.box.setVisible(true);
     this.text.setVisible(true);
     this.nameText.setVisible(Boolean(name));
     this.name = name ?? "";
     this.nameText.setText(this.name);
     this.namePlate.setSize(this.nameText.width + 2 * NAME_PAD_X, this.nameText.height + NAME_PAD_TOP).setVisible(this.nameText.visible);
+    const plate = this.namePlate;
+    this.fx.show(name ? { x: plate.x, y: plate.y, w: plate.width, h: plate.height } : null);
     hideTouchButtons(this.scene, ["dpad"]);
     this.face.show(this.name);
 
@@ -501,6 +510,7 @@ export class DialogueBox {
     const last = this.index + this.pageSize >= this.lines.length;
     this.hideMark();
     this.mark.setTexture(last ? MARK_END : MARK_MORE).setVisible(true);
+    this.markSince = this.scene.time.now;
     if (!reducedMotion()) {
       this.scene.tweens.add({ targets: this.mark, alpha: MARK_ALPHA_LOW, duration: MARK_BLINK_MS, yoyo: true, repeat: -1 });
     }
@@ -508,11 +518,16 @@ export class DialogueBox {
 
   private hideMark(): void {
     this.scene.tweens.killTweensOf(this.mark);
-    this.mark.setAlpha(1).setVisible(false);
+    this.mark.setAlpha(1).setY(this.layout.markY).setVisible(false);
   }
 
   update(): void {
     if (!this.active) return;
+    this.fx.step(this.typing);
+    if (this.mark.visible && this.mark.texture.key === MARK_MORE && !reducedMotion()) {
+      const low = (this.scene.time.now - this.markSince) % (2 * MARK_BLINK_MS) >= MARK_BLINK_MS;
+      this.mark.setY(this.layout.markY + (low ? ART_PX : 0));
+    }
     if (this.escQueued) {
       this.escQueued = false;
       if (this.choices.length > 0) this.pick(this.escPick);
@@ -557,6 +572,7 @@ export class DialogueBox {
     }
     this.index += this.pageSize;
     if (this.index < this.lines.length) {
+      this.fx.turned(this.layout.markX, this.layout.markY);
       this.typeLine();
     } else {
       this.close();
@@ -605,12 +621,16 @@ export class DialogueBox {
     });
   }
 
+  // the marker is drawn (TalkFx), in the first of the two spaces each label
+  // starts with
   private renderChoices(): void {
     this.choiceTexts.forEach((t, i) => {
       const label = this.choices[i];
       const picked = i === this.choice;
       t.setVisible(label !== undefined);
-      if (label !== undefined) t.setText(`${picked ? ">" : " "} ${label}`).setColor(picked ? PICKED_COLOR : "#f5f5f5");
+      if (label === undefined) return;
+      t.setText(`  ${label}`).setColor(picked ? PICKED_COLOR : "#f5f5f5");
+      if (picked) this.fx.mark({ x: t.x, y: t.y, w: t.width, h: this.layout.choiceSize * PIXEL }, CHOICE_GUARD_MS);
     });
   }
 
@@ -631,11 +651,10 @@ export class DialogueBox {
     this.choices = [];
     this.onPick = null;
     for (const t of this.choiceTexts) t.setVisible(false);
-    this.border.setVisible(false);
-    this.box.setVisible(false);
     this.text.setVisible(false);
     this.namePlate.setVisible(false);
     this.nameText.setVisible(false);
+    this.fx.hide();
     this.hideMark();
     this.face.hide();
     hideTouchButtons(this.scene, []);
@@ -657,6 +676,7 @@ export class DialogueBox {
 
   destroy(): void {
     this.timer?.remove();
+    this.fx.destroy();
     this.border.destroy();
     this.box.destroy();
     this.text.destroy();

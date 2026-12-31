@@ -12,6 +12,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from "./config";
 import { GameState } from "./gameState";
 import { installKeyboardQueueFix } from "./keyboardQueueFix";
 import { loadMapOverride } from "./levels";
+import { setToastLook } from "./pixelart";
 import { installRenderTextureLeakFix } from "./renderTextureLeakFix";
 import { AbyssScene } from "./scenes/AbyssScene";
 import { BattleScene } from "./scenes/BattleScene";
@@ -25,6 +26,7 @@ import { TownScene } from "./scenes/TownScene";
 import { VolcanoScene } from "./scenes/VolcanoScene";
 import { startGamepad } from "./ui/Gamepad";
 import { isTouchDevice } from "./ui/TouchControls";
+import { ToastLook } from "./ui/toastFx";
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) Sfx.suspendBgmForHiddenTab();
@@ -89,6 +91,7 @@ Promise.race([fontReady, timeout]).finally(() => {
   loadMapOverride();
   installKeyboardQueueFix();
   installRenderTextureLeakFix();
+  setToastLook((scene) => new ToastLook(scene));
   const game = new Phaser.Game(config);
   startGamepad(game);
 });

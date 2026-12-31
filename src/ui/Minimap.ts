@@ -17,8 +17,12 @@ import {
   TILE,
 } from "../levels";
 import { guidePoints } from "../objective";
+import { readableCanvas } from "../pixelart";
 import { type Season, seasonToday } from "../season";
 import type { Region } from "../weather";
+import { calm, soft } from "./fxKit";
+import { easeOut, LiveCells } from "./hudFx";
+import { paintMap, pixelGlint, pixelRing } from "./minimapFx";
 import { plateFrame } from "./panelFrame";
 import { isTouchDevice } from "./TouchControls";
 
@@ -66,19 +70,27 @@ const MARKS: Record<MarkerShape, readonly string[]> = {
 };
 const MARK_RIM = 0x0b0b2b;
 
-// a mark's runs of one character as rects, centred on (x, y)
-function drawMark(g: Phaser.GameObjects.Graphics, x: number, y: number, color: number, shape: MarkerShape): void {
+const css = (color: number): string => `#${color.toString(16).padStart(6, "0")}`;
+
+// a mark centred on (x, y), over a thin dark rim of its own shape: on the
+// painted ground a bare 4px square was one more speck
+function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, color: number, shape: MarkerShape): void {
   const rows = MARKS[shape];
   const left = Math.round(x - rows[0].length / 2);
   const top = Math.round(y - rows.length / 2);
-  rows.forEach((row, dy) => {
-    for (let start = 0; start < row.length; ) {
-      const ch = row[start];
-      let end = start + 1;
-      while (end < row.length && row[end] === ch) end++;
-      if (ch !== ".") g.fillStyle(ch === "o" ? MARK_RIM : color, 1).fillRect(left + start, top + dy, end - start, 1);
-      start = end;
-    }
+  const each = (put: (px: number, py: number, ch: string) => void): void => {
+    rows.forEach((row, dy) => {
+      for (let dx = 0; dx < row.length; dx++) if (row[dx] !== ".") put(left + dx, top + dy, row[dx]);
+    });
+  };
+  ctx.fillStyle = css(MARK_RIM);
+  each((px, py) => {
+    ctx.fillRect(px - 1, py, 3, 1);
+    ctx.fillRect(px, py - 1, 1, 3);
+  });
+  each((px, py, ch) => {
+    ctx.fillStyle = css(ch === "o" ? MARK_RIM : color);
+    ctx.fillRect(px, py, 1, 1);
   });
 }
 
@@ -166,7 +178,9 @@ const SEASON_COLORS: Partial<Record<Region, Partial<Record<Season, Record<number
 const MAX_W = 160;
 const MAX_H = 120;
 const PAD = 2;
+// the hero's dot, and its dark rim a px round it, the corners off both
 const DOT = 5;
+const HERO_COLOR = 0xf5f5f5;
 // clears the two-line key hint every scene draws along the bottom edge
 const BOTTOM_MARGIN = 68;
 // On touch the bottom-left corner is the d-pad's (y>=508), so the map sits
@@ -179,27 +193,62 @@ const TOUCH_BOTTOM = 450;
 // round, from every mark (MARKS),
 // breathing slowly between full and faint rather than blinking.
 const GOAL_COLOR = 0xff4fd8;
-const GOAL_RADIUS = 6;
+const GOAL_OUTER = 7;
+const GOAL_INNER = 5;
 const GOAL_PULSE_MS = 900;
+// where it goes when it moves, or as the map comes up: a wide ring that
+// closes on the spot
+const GOAL_CALL_MS = 620;
+const GOAL_CALL_FROM = 26;
+// a ring let go of the hero's dot, and again after a rest
+const HERO_PULSE_MS = 1100;
+const HERO_PULSE_EVERY_MS = 1900;
+const HERO_PULSE_TO = 11;
+// the map rolls out from its left edge and back
+const ROLL_OUT_MS = 150;
+const ROLL_IN_MS = 100;
+// a mark not on this map the last time it was looked at (the PEDDLER, a seal
+// woken) rings in its own colour once the map is up
+const FRESH_RINGS = 3;
+const FRESH_RING_MS = 700;
+
+// each map's marks as they were last looked at, this session: the first time
+// there is nothing to tell apart
+const seenMarks = new Map<string, Set<string>>();
+const markId = (m: MinimapMarker): string => `${m.shape ?? "square"}:${m.x},${m.y},${m.color}`;
 
 // which region's map each roaming scene is, for guidePoints()
 const SCENE_REGION: Record<string, Region> = { Town: "town", Forest: "forest", Snow: "snow", Dungeon: "dungeon", Volcano: "volcano" };
 
-// Small fixed-screen minimap overlay: the scene's tilemap 2D array is drawn
-// once into a Graphics as colored blocks, the player is a moving dot on top,
-// and landmarks are passed in as world-space markers. Scroll-locked and
+// Small fixed-screen minimap overlay: the scene's tilemap 2D array is painted
+// once into a picture (minimapFx.ts), landmarks passed in as world-space
+// markers on it, and the player is a moving dot on top. Scroll-locked and
 // anchored to the bottom-left corner so it clears the top HUD and the
 // bottom-right hint text. Hidden until the scene toggles it (T key).
 export class Minimap {
+  private scene: Phaser.Scene;
   private container: Phaser.GameObjects.Container;
-  private playerDot: Phaser.GameObjects.Rectangle;
+  private border: Phaser.GameObjects.Rectangle;
+  private map: Phaser.GameObjects.Image;
+  // one picture a scene, painted the first time its map is opened (its marks,
+  // the season and an ABYSS floor change with each visit)
+  private paint: (() => void) | null;
+  private hero: Phaser.GameObjects.Graphics;
+  private live: LiveCells;
+  // the picture's size: the rings on it are cut off at its edges
+  readonly w: number;
+  readonly h: number;
   private cell: number;
-  private dotX: number;
-  private dotY: number;
   private player: Phaser.GameObjects.Sprite;
   private goal: Phaser.GameObjects.Graphics;
   private goalKey: string | null = null;
+  private goalSpots: { x: number; y: number }[] = [];
   private region: Region | undefined;
+  private markers: MinimapMarker[];
+  // up or down as asked for; `out` is how far it has rolled out by now
+  private up = false;
+  private out = 0;
+  private sincePulse = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -208,66 +257,168 @@ export class Minimap {
     markers: MinimapMarker[] = [],
     tileColors: Record<number, number> = {},
   ) {
+    this.scene = scene;
     this.player = player;
+    this.markers = markers;
     const mapW = mapData.length > 0 ? mapData[0].length : 0;
     const mapH = mapData.length;
     const cell = mapW > 0 && mapH > 0 ? Math.min(MAX_W / mapW, MAX_H / mapH) : 1;
     this.cell = cell;
-    const w = Math.floor(mapW * cell);
-    const h = Math.floor(mapH * cell);
-    this.dotX = PAD;
-    this.dotY = PAD;
-    this.region = SCENE_REGION[scene.sys.settings.key];
+    this.w = Math.floor(mapW * cell);
+    this.h = Math.floor(mapH * cell);
+    const sceneKey = scene.sys.settings.key;
+    this.region = SCENE_REGION[sceneKey];
     // the season's colours, read when the map is drawn as the scene's skin is
     const colors = (this.region && SEASON_COLORS[this.region]?.[seasonToday()]) || tileColors;
 
-    const mapG = scene.add.graphics();
-    mapG.fillStyle(0x0b0b2b, 1);
-    mapG.fillRect(0, 0, w, h);
-    for (let ty = 0; ty < mapH; ty++) {
-      for (let tx = 0; tx < mapW; tx++) {
-        const tile = mapData[ty][tx];
-        mapG.fillStyle(colors[tile] ?? TILE_COLORS[tile] ?? 0x334155, 1);
-        // +0.5 so adjacent cells overlap instead of showing hairline seams
-        mapG.fillRect(tx * cell, ty * cell, cell + 0.5, cell + 0.5);
+    this.paint = () => {
+      const key = `minimap-${sceneKey}`;
+      const canvas = readableCanvas(Math.max(1, this.w), Math.max(1, this.h));
+      const ctx = canvas.getContext("2d");
+      if (ctx && this.w > 0 && this.h > 0) {
+        paintMap(ctx, mapData, (tile) => colors[tile] ?? TILE_COLORS[tile] ?? 0x334155, this.w, this.h, cell);
+        for (const m of markers) drawMark(ctx, (m.x / TILE) * cell, (m.y / TILE) * cell, m.color, m.shape ?? "square");
       }
-    }
-    for (const m of markers) drawMark(mapG, (m.x / TILE) * cell, (m.y / TILE) * cell, m.color, m.shape ?? "square");
-
-    this.goal = scene.add.graphics();
-    scene.tweens.add({ targets: this.goal, alpha: 0.3, duration: GOAL_PULSE_MS, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+      if (scene.textures.exists(key)) scene.textures.remove(key);
+      scene.textures.addCanvas(key, canvas);
+      this.map.setTexture(key).setOrigin(0);
+    };
 
     // inside the border's PAD, where the dot is drawn: at the container's
     // corner the map and its markers sat 2px up and left of the hero's dot
-    mapG.setPosition(PAD, PAD);
-    this.goal.setPosition(PAD, PAD);
-    this.playerDot = scene.add.rectangle(0, 0, DOT, DOT, 0xf5f5f5).setOrigin(0.5);
+    this.map = scene.add.image(PAD, PAD, "__WHITE").setOrigin(0);
+    this.goal = scene.add.graphics().setPosition(PAD, PAD);
+    if (!calm()) {
+      scene.tweens.add({ targets: this.goal, alpha: 0.3, duration: GOAL_PULSE_MS, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    }
+    this.live = new LiveCells(scene, 0);
+    this.live.layer.setPosition(PAD, PAD);
+    const r = (DOT - 1) / 2;
+    this.hero = scene.add.graphics();
+    this.hero
+      .fillStyle(MARK_RIM, 1)
+      .fillRect(-r - 1, -r, DOT + 2, DOT)
+      .fillRect(-r, -r - 1, DOT, DOT + 2);
+    this.hero
+      .fillStyle(HERO_COLOR, 1)
+      .fillRect(-r, -r + 1, DOT, DOT - 2)
+      .fillRect(-r + 1, -r, DOT - 2, DOT);
 
-    const border = plateFrame(scene.add.rectangle(0, 0, w + PAD * 2, h + PAD * 2, 0x0b0b2b).setOrigin(0));
+    this.border = plateFrame(scene.add.rectangle(0, 0, this.w + PAD * 2, this.h + PAD * 2, 0x0b0b2b).setOrigin(0));
 
     const bottom = isTouchDevice() ? TOUCH_BOTTOM : GAME_HEIGHT - BOTTOM_MARGIN;
     this.container = scene.add
-      .container(12, bottom - (h + PAD * 2), [border, mapG, this.goal, this.playerDot])
+      .container(12, bottom - (this.h + PAD * 2), [this.border, this.map, this.goal, this.live.layer, this.hero])
       .setScrollFactor(0)
       .setDepth(96)
       .setVisible(false);
   }
 
   toggle(): void {
-    this.container.setVisible(!this.container.visible);
+    this.up = !this.up;
+    this.scene.tweens.killTweensOf(this);
+    if (this.up) {
+      this.paint?.();
+      this.paint = null;
+      this.container.setVisible(true);
+    }
+    this.live.clear();
+    this.roll();
     this.update();
+    if (calm()) {
+      this.out = this.up ? 1 : 0;
+      this.rolled();
+      return;
+    }
+    this.scene.tweens.add({
+      targets: this,
+      out: this.up ? 1 : 0,
+      duration: this.up ? ROLL_OUT_MS : ROLL_IN_MS,
+      ease: this.up ? "Cubic.easeOut" : "Quad.easeIn",
+      onUpdate: () => this.roll(),
+      onComplete: () => this.rolled(),
+    });
   }
 
   isVisible(): boolean {
-    return this.container.visible;
+    return this.up;
   }
 
-  // Called every frame by the owning scene; cheap — just repositions the dot,
-  // and redraws the quest marker only when the step or its spot has moved.
+  // as far out as `out`: the picture cut there, the frame closed round it
+  private roll(): void {
+    const w = Math.round((this.w * Math.max(0.04, this.out)) / 2) * 2;
+    this.map.setCrop(0, 0, w, this.h);
+    this.border.setSize(w + PAD * 2, this.h + PAD * 2);
+    // what lies on it waits for all of it
+    const all = this.out >= 1;
+    this.goal.setVisible(all);
+    this.hero.setVisible(all);
+  }
+
+  private rolled(): void {
+    this.roll();
+    if (!this.up) {
+      this.container.setVisible(false);
+      return;
+    }
+    this.sincePulse = HERO_PULSE_EVERY_MS;
+    // an ABYSS floor (no region) is a new map each time
+    const known = this.region && seenMarks.get(this.region);
+    const isFresh = (m: MinimapMarker): boolean => !!known && !known.has(markId(m));
+    const fresh = new Set(this.markers.filter(isFresh));
+    if (this.region) seenMarks.set(this.region, new Set(this.markers.map(markId)));
+    if (calm()) return;
+    this.callGoal();
+    // the marks light one after another, and one that is new here rings
+    const strong = soft() ? 0.5 : 0.95;
+    this.markers.forEach((m, i) => {
+      const [x, y] = [(m.x / TILE) * this.cell, (m.y / TILE) * this.cell];
+      const wait = 40 + i * 35;
+      this.live.play(
+        260,
+        (g, t) => pixelGlint(g.fillStyle(0xffffff, strong * (1 - t * 0.5)), x, y, 7 * Math.sin(Math.PI * t)),
+        undefined,
+        wait,
+      );
+      if (!fresh.has(m)) return;
+      for (let n = 0; n < FRESH_RINGS; n++) {
+        const ring = (g: Phaser.GameObjects.Graphics, t: number): void => {
+          const at = 5 + 12 * easeOut(t);
+          pixelRing(g.fillStyle(m.color, strong * (1 - t)), x, y, at, at - 2, this);
+        };
+        this.live.play(FRESH_RING_MS, ring, undefined, wait + 200 + n * FRESH_RING_MS * 0.8);
+      }
+    });
+  }
+
+  // Called every frame by the owning scene; cheap — repositions the dot, runs
+  // the rings that are out, and redraws the quest marker only when the step
+  // or its spot has moved.
   update(): void {
     if (!this.container.visible) return;
-    this.playerDot.setPosition(this.dotX + (this.player.x / TILE) * this.cell, this.dotY + (this.player.y / TILE) * this.cell);
+    const x = (this.player.x / TILE) * this.cell;
+    const y = (this.player.y / TILE) * this.cell;
+    this.hero.setPosition(Math.round(PAD + x), Math.round(PAD + y));
     this.drawGoal();
+    if (this.out < 1 || calm()) return;
+    const dt = Math.min(50, this.scene.game.loop.delta);
+    this.sincePulse += dt;
+    if (this.sincePulse >= HERO_PULSE_EVERY_MS) {
+      this.sincePulse = 0;
+      this.live.play(HERO_PULSE_MS, (g, t) => {
+        // about the dot, where it is by now
+        const at = 3.5 + (HERO_PULSE_TO - 3.5) * easeOut(t);
+        pixelRing(
+          g.fillStyle(0xffffff, (soft() ? 0.5 : 0.85) * (1 - t)),
+          this.hero.x - PAD + 0.5,
+          this.hero.y - PAD + 0.5,
+          at,
+          at - 1.2,
+          this,
+        );
+      });
+    }
+    this.live.step(dt);
   }
 
   // Rings the quest's current goal: the spot itself on this map, or this map's
@@ -278,17 +429,32 @@ export class Minimap {
     const key = points.map((p) => `${p.x},${p.y}`).join("|");
     if (key === this.goalKey) return;
     this.goalKey = key;
-    this.goal.clear();
+    this.goal.clear().fillStyle(GOAL_COLOR, 1);
     for (const p of points) {
       // on the same spot the landmark dots are drawn at
-      const x = (p.x / TILE) * this.cell;
-      const y = (p.y / TILE) * this.cell;
-      this.goal.lineStyle(2, GOAL_COLOR, 1).strokeCircle(x, y, GOAL_RADIUS);
-      this.goal.fillStyle(GOAL_COLOR, 1).fillRect(x - 1, y - 1, 2, 2);
+      const x = Math.round((p.x / TILE) * this.cell);
+      const y = Math.round((p.y / TILE) * this.cell);
+      pixelRing(this.goal, x, y, GOAL_OUTER, GOAL_INNER);
+      this.goal.fillRect(x - 1, y - 1, 2, 2);
+    }
+    this.goalSpots = points.map((p) => ({ x: (p.x / TILE) * this.cell, y: (p.y / TILE) * this.cell }));
+    if (this.up && this.out >= 1) this.callGoal();
+  }
+
+  // a wide ring closing on each spot the goal is at
+  private callGoal(): void {
+    if (calm()) return;
+    for (const { x, y } of this.goalSpots) {
+      this.live.play(GOAL_CALL_MS, (g, t) => {
+        const at = GOAL_CALL_FROM + (GOAL_OUTER - GOAL_CALL_FROM) * easeOut(t);
+        pixelRing(g.fillStyle(GOAL_COLOR, (soft() ? 0.5 : 0.9) * Math.min(1, t * 3)), x, y, at, at - 2, this);
+      });
     }
   }
 
   destroy(): void {
+    this.scene.tweens.killTweensOf(this);
+    this.scene.tweens.killTweensOf(this.goal);
     this.container.destroy();
   }
 }

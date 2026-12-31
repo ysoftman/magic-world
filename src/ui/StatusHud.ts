@@ -5,11 +5,12 @@ import { GAME_WIDTH } from "../config";
 import { MEALS } from "../cooking";
 import { clock, expToNext, GameState, isNight, type QuestState } from "../gameState";
 import { currentObjective } from "../objective";
-import { ART_PX, gridOutline, makeTexture, type PixelMap, retroStyle } from "../pixelart";
+import { ART_PX, makeTexture, type PixelMap, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { BLESSINGS } from "../shrine";
 import { type Region, type Weather, weatherToday } from "../weather";
-import { FRAME_LINE } from "./panelFrame";
+import { calm, soft } from "./fxKit";
+import { EXP_LOOK, easeOut, Gauge, type Groove, HP_LOOK, HudFx, hudBezel, MP_LOOK } from "./hudFx";
 
 export const STATUS_HUD_HEIGHT = 88;
 export const STATUS_HUD_TOAST_Y = STATUS_HUD_HEIGHT + 12;
@@ -20,10 +21,31 @@ export const STATUS_HUD_TOAST_Y = STATUS_HUD_HEIGHT + 12;
 export const PANEL_TOP_OVER_HUD = 8;
 export const PANEL_TOP_UNDER_HUD_ROW1 = 40;
 
+// each scene's covers over the HUD (the two below): while one shows, what
+// changes waits for the panel to close to move (StatusHud.follow), an arrow
+// for a sword put on in the bag among it
+const covers = new WeakMap<Phaser.Scene, Set<Phaser.GameObjects.Rectangle>>();
+function noteCover(scene: Phaser.Scene, cover: Phaser.GameObjects.Rectangle): Phaser.GameObjects.Rectangle {
+  let set = covers.get(scene);
+  if (!set) {
+    set = new Set();
+    covers.set(scene, set);
+  }
+  const all = set;
+  all.add(cover);
+  cover.once("destroy", () => all.delete(cover));
+  return cover;
+}
+const covered = (scene: Phaser.Scene): boolean => {
+  // (the journal's is in its panel's container, hidden with it)
+  for (const c of covers.get(scene) ?? []) if (c.visible && c.parentContainer?.visible !== false) return true;
+  return false;
+};
+
 /**
  * For a panel whose top is PANEL_TOP_UNDER_HUD_ROW1 and which is narrower
  * than the HUD (1160 of its 1232): the HUD's own ground over its second row
- * (y 40..86, inside its outline), to go under the panel's dim. Without it
+ * (y 40..84, inside its trim), to go under the panel's dim. Without it
  * the row's two ends stood out beside the panel as cut words, "SL" of
  * SLIMES 0/5 on the left and the "6" of a blessing's GREED 6 on the right.
  * Shown and hidden with the panel, by showHudRow2Cover (not while the HUD is
@@ -31,12 +53,15 @@ export const PANEL_TOP_UNDER_HUD_ROW1 = 40;
  */
 export function hudRow2Cover(scene: Phaser.Scene): Phaser.GameObjects.Rectangle {
   const top = PANEL_TOP_UNDER_HUD_ROW1;
-  const h = STATUS_HUD_HEIGHT - 2 - top;
-  return scene.add
-    .rectangle(GAME_WIDTH / 2, top + h / 2, GAME_WIDTH - 4, h, 0x0b0b2b, 1)
-    .setScrollFactor(0)
-    .setDepth(149.9)
-    .setVisible(false);
+  const h = STATUS_HUD_HEIGHT - 4 - top;
+  return noteCover(
+    scene,
+    scene.add
+      .rectangle(GAME_WIDTH / 2, top + h / 2, GAME_WIDTH - 8, h, 0x0b0b2b, 1)
+      .setScrollFactor(0)
+      .setDepth(149.9)
+      .setVisible(false),
+  );
 }
 export const showHudRow2Cover = (cover: Phaser.GameObjects.Rectangle): void => {
   cover.setVisible(GameState.hudVisible);
@@ -44,20 +69,23 @@ export const showHudRow2Cover = (cover: Phaser.GameObjects.Rectangle): void => {
 
 /**
  * For a panel whose top is PANEL_TOP_OVER_HUD and which is narrower than the
- * HUD: the HUD's own ground over both its rows (y 4..86, under the accent
- * line), under the panel's `dim` and shown whenever that is. Without it the
+ * HUD: the HUD's own ground over both its rows (y 4..84, inside its
+ * trim), under the panel's `dim` and shown whenever that is. Without it the
  * rows' ends stood out either side of the panel as cut words: the hero's
  * name and "SEE E" of SEE ELDER on the left, the clock's last digits and the
  * sun on the right.
  */
 export function coverHudUnder(scene: Phaser.Scene, dim: Phaser.GameObjects.Rectangle): void {
   const top = 4;
-  const h = STATUS_HUD_HEIGHT - 2 - top;
-  const cover = scene.add
-    .rectangle(GAME_WIDTH / 2, top + h / 2, GAME_WIDTH - 4, h, 0x0b0b2b, 1)
-    .setScrollFactor(0)
-    .setDepth(149.9)
-    .setVisible(false);
+  const h = STATUS_HUD_HEIGHT - 4 - top;
+  const cover = noteCover(
+    scene,
+    scene.add
+      .rectangle(GAME_WIDTH / 2, top + h / 2, GAME_WIDTH - 8, h, 0x0b0b2b, 1)
+      .setScrollFactor(0)
+      .setDepth(149.9)
+      .setVisible(false),
+  );
   const follow = (): void => {
     cover.setVisible(dim.visible && GameState.hudVisible);
   };
@@ -99,6 +127,7 @@ const HUD_FONT = 4;
 const GLYPH = HUD_FONT * 4;
 const ROW1_Y = 16;
 const ROW2_Y = 60;
+const SKY_Y = ROW1_Y + GLYPH / 2;
 // Two halves at their widest, 32px apart, from 24px side margins. The hero's
 // half, x 24..712:
 //   row 1  name (12 glyphs, 24..216), LV (right at 328, "LV 30" from 248),
@@ -308,6 +337,55 @@ const SCENE_REGION: Record<string, Region> = {
   Volcano: "volcano",
 };
 
+// Each icon's second picture, its cells moved, so the sky's slot is never
+// quite still: rain and its kin a step further down, the sun's rays drawn in,
+// the moon's star small, the flake's points dimmed, the storm's bolt out.
+const SUN_NEXT = [
+  "................",
+  "................",
+  ".......RR.......",
+  "...R........R...",
+  "......yyYY......",
+  ".....yyYYYY.....",
+  "....yyYYYYYY....",
+  "..R.yYYYYYYY.R..",
+  "..R.YYYYYYYO.R..",
+  "....YYYYYYOO....",
+  ".....YYYYOO.....",
+  "......YOOO......",
+  "...R........R...",
+  ".......RR.......",
+  "................",
+  "................",
+];
+const nextRows = (key: string, rows: readonly string[]): string[] => {
+  switch (key) {
+    case "sun":
+      return SUN_NEXT;
+    case "moon":
+      return rows.map((row, y) => row.replace(/S/g, (ch, x: number) => (x === 11 && y === 7 ? ch : ".")));
+    case "wx-rain":
+      return [...rows.slice(0, 10), rows[13], rows[14], rows[12], rows[10], rows[11], rows[15]];
+    case "wx-storm":
+      return rows.map((row, y) => (y < 9 ? row : y === 11 ? "..B..........B.." : y === 12 ? ".B..........B..." : ".".repeat(16)));
+    case "wx-snow":
+      return rows.map((row) => row.replace(/[cC]/g, (ch) => (ch === "c" ? "C" : "c")));
+    case "wx-blizzard":
+      return rows.map((row, y) => (y < 10 ? row : `${row.slice(1)}.`));
+    default:
+      // the ash and its embers, a row down
+      return [...rows.slice(0, 10), rows[15], ...rows.slice(10, 15)];
+  }
+};
+const NEXT = "-b";
+// how long the first picture shows and the second. The storm's bolt is out
+// for a moment, and stays lit with FLASHES off
+const SKY_MS: readonly [number, number] = [620, 620];
+const STORM_MS: readonly [number, number] = [1700, 260];
+// the old icon sinks out, the new one comes up in its place
+const SKY_SWAP_MS = 170;
+const SKY_SWAP_PX = 10;
+
 function skyIcon(weather: Weather | null, night: boolean): string {
   return (weather && WEATHER_ICONS[weather]?.key) ?? (night ? "moon" : "sun");
 }
@@ -326,10 +404,49 @@ export function barShare(cur: number, max: number, width: number): number {
 export const BAR_TRACK = 0x2a2a4a;
 // as wide as "HP 999/999" over them (10 glyphs)
 const STAT_BAR_W = 10 * GLYPH;
-// the gauges' line between the rows, y 44..50: 6px, as a 5px bar was half an
-// art cell off the 2px grid
-const BAR_Y = 47;
+// the gauges' line between the rows, y 44..50 (6px, three cells: light, body
+// and shade), each in a groove a cell out from it, y 42..52
+const BAR_TOP = 44;
 const BAR_H = 6;
+const EXP_BOX: Groove = { x: EXP_BAR_X, y: BAR_TOP, w: EXP_BAR_W, h: BAR_H };
+const HP_BOX: Groove = { x: HP_X, y: BAR_TOP, w: STAT_BAR_W, h: BAR_H };
+const MP_BOX: Groove = { x: MP_X, y: BAR_TOP, w: STAT_BAR_W, h: BAR_H };
+// between the hero's half (to 712) and the world's (from 744)
+const RULE_X = 728;
+
+// how the HUD says a change (all of it in hudFx.ts): the figures of gold and
+// the EXP bar run from what was last seen to what is, over these times
+const GOLD_RUN_MS: readonly [number, number] = [240, 760];
+const LEVEL_RUN_MS: readonly [number, number] = [420, 1500];
+// a HUD just made (back from a fight) lets the map be seen before it moves
+const ENTRY_WAIT_MS = 260;
+// this near a level, a glint runs along the EXP bar now and then
+const NEAR_LEVEL = 0.85;
+const NEAR_LEVEL_MS = 3200;
+// under row 2's words, over the HUD's foot
+const GLINT_Y = 80;
+
+/**
+ * What the HUD last showed, kept past its scene: a fight is another scene,
+ * and its field's HUD, made again, runs on from here to what the fight left
+ * (gold counted up, EXP run in, the HP lost draining) instead of starting on
+ * it. Only for the same hero: another slot's, or a new game, starts still.
+ */
+interface Seen {
+  slot: number;
+  name: string;
+  gold: number;
+  /** the level and the share of the way to the next, as one number */
+  level: number;
+  hp: number;
+  mp: number;
+  stats: Record<StatKey, number>;
+  quest: string;
+  caught: number;
+  meal: string;
+  blessing: string;
+}
+let seen: Seen | null = null;
 
 // The HUD's text lines, each a PixelText at a fixed place (see the layout
 // above); the stats' labels and values follow as STAT_SLOTS pairs.
@@ -355,11 +472,13 @@ const LINES: Array<[Line, x: number, y: number, color: string, originX: number]>
 export class StatusHud {
   private scene: Phaser.Scene;
   private panel!: Phaser.GameObjects.Rectangle;
-  private accent!: Phaser.GameObjects.Rectangle;
-  private hpBar!: Phaser.GameObjects.Rectangle;
-  private mpBar!: Phaser.GameObjects.Rectangle;
-  private expBar!: Phaser.GameObjects.Rectangle;
-  private barTracks: Phaser.GameObjects.Rectangle[] = [];
+  private bezel!: Phaser.GameObjects.Image;
+  // the three gauges' fills, drawn into one Graphics when one of them moves
+  private fills!: Phaser.GameObjects.Graphics;
+  private hp = new Gauge(HP_BOX, HP_LOOK);
+  private mp = new Gauge(MP_BOX, MP_LOOK);
+  private exp = new Gauge(EXP_BOX, EXP_LOOK);
+  private fx: HudFx;
   private dayNightIcon!: Phaser.GameObjects.Image;
   private region: Region | null;
   private lastIcon = "";
@@ -368,30 +487,32 @@ export class StatusHud {
   private texts: PixelText[] = [];
   private lastTexts = new Map<PixelText, string>();
   private lastColors = new Map<PixelText, string>();
+  // the runs under way: from, to, and how far along
+  private goldRun: Run | null = null;
+  private levelRun: Run | null = null;
+  private wait = ENTRY_WAIT_MS;
+  private nearLevel = 0;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.region = SCENE_REGION[scene.scene.key] ?? null;
     // opaque: at 0.6 the map's name tags under it ("HOME", "FARM",
     // "FISHING") read as part of the HUD — "QA HOME" beside the hero's name —
-    // and even at 0.92 they still showed through. Its outline 2px on the
-    // screen's 2px grid as the art's cells (was 1px): the band still y 0..88,
-    // its edges at x 1, 1279 and y -1, 87, the line along the foot y 86..88
-    this.panel = gridOutline(
-      scene.add
-        .rectangle(GAME_WIDTH / 2, STATUS_HUD_HEIGHT / 2 - 1, GAME_WIDTH - 2, STATUS_HUD_HEIGHT, 0x0b0b2b, 1)
-        .setOrigin(0.5)
-        .setScrollFactor(0)
-        .setDepth(110),
-      FRAME_LINE,
-    );
-    this.accent = scene.add.rectangle(0, 0, GAME_WIDTH, 4, 0xfbbf24, 0.9).setOrigin(0, 0).setScrollFactor(0).setDepth(111);
+    // and even at 0.92 they still showed through. Its picture (hudBezel) lies
+    // over it with the outline, the grooves and the gold line at the top
+    this.panel = scene.add
+      .rectangle(GAME_WIDTH / 2, STATUS_HUD_HEIGHT / 2, GAME_WIDTH, STATUS_HUD_HEIGHT, 0x0b0b2b, 1)
+      .setScrollFactor(0)
+      .setDepth(110);
+    this.bezel = hudBezel(scene, STATUS_HUD_HEIGHT, RULE_X, [EXP_BOX, HP_BOX, MP_BOX]);
+    this.fills = scene.add.graphics().setScrollFactor(0).setDepth(110.2);
+    this.fx = new HudFx(scene);
 
     this.makeDayNightTextures();
     // centred on row 1's glyphs (y 24): 32px, y 8..40, so neither
     // PANEL_TOP_* edge cuts it either
     this.dayNightIcon = scene.add
-      .image(GAME_WIDTH - 24, ROW1_Y + GLYPH / 2, "sun")
+      .image(GAME_WIDTH - 24, SKY_Y, "sun")
       .setOrigin(1, 0.5)
       .setScale(0.5)
       .setScrollFactor(0)
@@ -403,16 +524,12 @@ export class StatusHud {
       this.statValues[slot.key] = this.addText(slot.valueX, ROW2_Y, COLORS.statValue);
     }
 
-    // Each gauge on a dark track as long as a full one, so how far it has to
-    // go shows: bare and short, a full bar under "HP 900/900" read as not full.
-    const bar = (x: number, w: number, color: number): Phaser.GameObjects.Rectangle =>
-      scene.add.rectangle(x, BAR_Y, w, BAR_H, color, 1).setOrigin(0, 0.5).setScrollFactor(0).setDepth(110);
-    this.barTracks = [bar(EXP_BAR_X, EXP_BAR_W, BAR_TRACK), bar(HP_X, STAT_BAR_W, BAR_TRACK), bar(MP_X, STAT_BAR_W, BAR_TRACK)];
-    // EXP in the LV's gold: under the level it fills toward, and not the HP
-    // bar's green beside it
-    this.expBar = bar(EXP_BAR_X, EXP_BAR_W, 0xfbbf24);
-    this.hpBar = bar(HP_X, STAT_BAR_W, 0x4ade80);
-    this.mpBar = bar(MP_X, STAT_BAR_W, 0x60a5fa);
+    const now = seeNow();
+    if (!seen || seen.slot !== now.slot || seen.name !== now.name || seen.level > now.level + 1) seen = now;
+    this.showLevel(seen.level);
+    this.hp.set(barShare(seen.hp, GameState.effMaxHp(), STAT_BAR_W), true);
+    this.mp.set(barShare(seen.mp, GameState.player.maxMp, STAT_BAR_W), true);
+    this.set(this.lines.gold, `G ${seen.gold}`);
 
     this.setVisible(GameState.hudVisible);
     this.update();
@@ -421,15 +538,13 @@ export class StatusHud {
   private makeDayNightTextures(): void {
     // Town and Dungeon scenes both construct a StatusHud, so generate the
     // icon textures only once per game.
-    if (!this.scene.textures.exists("sun")) {
-      makeTexture(this.scene, "sun", SUN_ROWS, SUN_PALETTE);
-    }
-    if (!this.scene.textures.exists("moon")) {
-      makeTexture(this.scene, "moon", MOON_ROWS, MOON_PALETTE);
-    }
-    for (const icon of Object.values(WEATHER_ICONS)) {
-      if (!this.scene.textures.exists(icon.key)) makeTexture(this.scene, icon.key, icon.rows, icon.palette);
-    }
+    const icon = (key: string, rows: string[], palette: PixelMap): void => {
+      if (!this.scene.textures.exists(key)) makeTexture(this.scene, key, rows, palette);
+      if (!this.scene.textures.exists(key + NEXT)) makeTexture(this.scene, key + NEXT, nextRows(key, rows), palette);
+    };
+    icon("sun", SUN_ROWS, SUN_PALETTE);
+    icon("moon", MOON_ROWS, MOON_PALETTE);
+    for (const { key, rows, palette } of Object.values(WEATHER_ICONS)) icon(key, rows, palette);
   }
 
   private addText(x: number, y: number, color: string, originX = 0): PixelText {
@@ -440,13 +555,11 @@ export class StatusHud {
 
   setVisible(visible: boolean): void {
     this.panel.setVisible(visible);
-    this.accent.setVisible(visible);
-    for (const t of this.barTracks) t.setVisible(visible);
-    this.hpBar.setVisible(visible);
-    this.mpBar.setVisible(visible);
-    this.expBar.setVisible(visible);
+    this.bezel.setVisible(visible);
+    this.fills.setVisible(visible);
     this.dayNightIcon.setVisible(visible);
     for (const t of this.texts) t.setVisible(visible);
+    if (!visible) this.fx.clear();
   }
 
   isVisible(): boolean {
@@ -464,40 +577,215 @@ export class StatusHud {
     const maxHp = GameState.effMaxHp();
     const hpRatio = maxHp > 0 ? p.hp / maxHp : 0;
     const hpColor = hpRatio < 0.25 ? "#ef4444" : hpRatio < 0.5 ? "#fbbf24" : COLORS.hp;
+    // a tab back from the background hands over seconds at once
+    const dt = Math.min(50, this.scene.game.loop.delta);
 
     this.set(this.lines.name, p.name);
-    this.set(this.lines.lv, `LV ${p.level}`);
     this.set(this.lines.hp, `HP ${p.hp}/${maxHp}`, hpColor);
     this.set(this.lines.mp, `MP ${p.mp}/${p.maxMp}`);
-    this.set(this.lines.gold, `G ${GameState.gold}`);
     // species caught, counted as the bestiary's "CAUGHT n/13" counts them —
     // the number of catches (repeats and rare ones too) read 15 beside its
     // 12/13. No "/13": the count alone is the bestiary's to spell out
-    this.set(this.lines.caught, `CAUGHT ${GameState.caughtSpecies()}`);
+    const caught = GameState.caughtSpecies();
+    this.set(this.lines.caught, `CAUGHT ${caught}`);
     this.set(this.lines.clock, clock());
-    this.set(this.lines.quest, questLabel(q));
+    const quest = questLabel(q);
+    this.set(this.lines.quest, quest);
     const meal = GameState.meal;
     this.set(this.lines.meal, meal ? `${MEALS[meal.key].tag} ${meal.left}` : "");
     const blessing = GameState.blessing;
     this.set(this.lines.blessing, blessing ? `${BLESSINGS[blessing.key].name} ${blessing.left}` : "");
     this.lines.blessing.setX(MEAL_TAG_RIGHT - (meal ? MEAL_TAG_W + TAG_GAP : 0));
-    const figures = statFigures(GameState.effAtk(), GameState.effDef(), GameState.attrs());
+    const stats = { atk: GameState.effAtk(), def: GameState.effDef(), ...GameState.attrs() };
+    const figures = statFigures(stats.atk, stats.def, stats);
     for (const slot of STAT_SLOTS) this.set(this.statValues[slot.key], figures[slot.key]);
 
-    // Re-read every frame, swapped only on a change: weatherToday() is a hash
-    // of the day number, so the icon follows the weather over midnight (and
-    // a rest() that jumps to the next dawn) with nothing to subscribe to.
+    this.stepSky();
+    this.follow(
+      {
+        slot: GameState.saveSlot,
+        name: p.name,
+        gold: GameState.gold,
+        level: levelNow(),
+        hp: p.hp,
+        mp: p.mp,
+        stats: { atk: stats.atk, def: stats.def, spd: stats.spd, crit: stats.crit, regen: stats.regen },
+        quest,
+        caught,
+        meal: meal?.key ?? "",
+        blessing: blessing?.key ?? "",
+      },
+      hpRatio < 0.25,
+      dt,
+    );
+  }
+
+  // Re-read every frame, swapped only on a change: weatherToday() is a hash
+  // of the day number, so the icon follows the weather over midnight (and
+  // a rest() that jumps to the next dawn) with nothing to subscribe to.
+  private stepSky(): void {
     const icon = skyIcon(this.region ? weatherToday(this.region) : null, isNight());
+    const image = this.dayNightIcon;
     if (icon !== this.lastIcon) {
+      const first = this.lastIcon === "";
       this.lastIcon = icon;
-      this.dayNightIcon.setTexture(icon);
+      if (first || calm() || !image.visible) {
+        this.scene.tweens.killTweensOf(image);
+        image.setTexture(icon).setY(SKY_Y).setAlpha(1);
+        return;
+      }
+      const old = image.texture.key;
+      this.scene.tweens.killTweensOf(image);
+      this.scene.tweens.add({
+        targets: image,
+        y: SKY_Y + SKY_SWAP_PX,
+        alpha: 0,
+        duration: SKY_SWAP_MS,
+        ease: "Quad.easeIn",
+        onComplete: () => {
+          if (image.texture.key === old) image.setTexture(this.lastIcon);
+          image.setY(SKY_Y - SKY_SWAP_PX);
+          this.scene.tweens.add({ targets: image, y: SKY_Y, alpha: 1, duration: SKY_SWAP_MS, ease: "Quad.easeOut" });
+        },
+      });
+      return;
+    }
+    if (image.alpha < 1) return;
+    const storm = icon === "wx-storm";
+    const [on, off] = storm ? STORM_MS : SKY_MS;
+    const second = !calm() && !(storm && soft()) && this.scene.time.now % (on + off) >= on;
+    const key = second ? icon + NEXT : icon;
+    if (image.texture.key !== key) image.setTexture(key);
+  }
+
+  // Moves what `now` has changed since the HUD last showed it (`seen`): not
+  // while a panel covers the HUD, whose changes play as it closes, and with
+  // nothing to see while it is hidden.
+  private follow(now: Seen, low: boolean, dt: number): void {
+    const was = seen ?? now;
+    if (!this.panel.visible) {
+      this.goldRun = this.levelRun = null;
+      seen = now;
+      this.settle(now, low);
+      return;
+    }
+    if (covered(this.scene)) return;
+    if (this.wait > 0) {
+      this.wait -= dt;
+      // the bars' colour and what they stood at, in place from the first frame
+      this.hp.set(barShare(was.hp, GameState.effMaxHp(), STAT_BAR_W), true, low);
+      this.redraw(dt);
+      return;
+    }
+    seen = now;
+
+    const maxHp = GameState.effMaxHp();
+    this.hp.set(barShare(now.hp, maxHp, STAT_BAR_W), calm(), low);
+    this.mp.set(barShare(now.mp, GameState.player.maxMp, STAT_BAR_W), calm());
+
+    if (now.gold !== was.gold) {
+      const from = this.goldRun ? runAt(this.goldRun) : was.gold;
+      this.goldRun = startRun(from, now.gold, Math.log10(Math.abs(now.gold - from) + 1) / 3, GOLD_RUN_MS);
+      if (now.gold > was.gold) {
+        const w = `${now.gold}`.length * GLYPH;
+        this.fx.gold(now.gold - was.gold, GOLD_X, BAR_TOP + BAR_H / 2);
+        this.fx.glint("gold", GOLD_X, w + 2 * GLYPH, ROW1_Y + GLYPH + 2, 0xfde047);
+      }
+    }
+    if (this.goldRun) {
+      const v = stepRun(this.goldRun, dt);
+      if (this.goldRun.t >= 1) this.goldRun = null;
+      this.set(this.lines.gold, `G ${Math.round(v)}`);
+    } else this.set(this.lines.gold, `G ${now.gold}`);
+
+    if (now.level !== was.level) {
+      const from = this.levelRun ? runAt(this.levelRun) : was.level;
+      this.levelRun = now.level > from ? startRun(from, now.level, (now.level - from) / 2, LEVEL_RUN_MS) : null;
+    }
+    if (this.levelRun) {
+      const before = Math.floor(runAt(this.levelRun));
+      const v = stepRun(this.levelRun, dt);
+      if (this.levelRun.t >= 1) this.levelRun = null;
+      this.showLevel(v);
+      this.exp.light();
+      if (Math.floor(v) > before) this.fx.level(LV_RIGHT - 2.5 * GLYPH, ROW1_Y + GLYPH / 2);
+      else if (this.scene.game.loop.frame % 4 === 0) this.fx.spark(this.exp.endX(), BAR_TOP + BAR_H / 2, 7);
+    } else {
+      this.showLevel(now.level);
+      const share = now.level % 1;
+      this.nearLevel = share >= NEAR_LEVEL && !calm() ? this.nearLevel + dt : 0;
+      if (this.nearLevel > NEAR_LEVEL_MS) {
+        this.nearLevel = 0;
+        this.runGlint(share);
+      }
     }
 
-    this.hpBar.setScale(barShare(p.hp, maxHp, STAT_BAR_W), 1);
-    this.mpBar.setScale(barShare(p.mp, p.maxMp, STAT_BAR_W), 1);
+    for (const slot of STAT_SLOTS) {
+      const [a, b] = [was.stats[slot.key], now.stats[slot.key]];
+      if (a === b) continue;
+      const w = this.statValues[slot.key].width;
+      this.fx.arrow(`${slot.key}-arrow`, slot.valueX + w + 2, ROW2_Y, b > a);
+      if (b > a) this.fx.glint(slot.key, slot.x, slot.valueX + w - slot.x, GLINT_Y, 0x4ade80);
+    }
+    if (now.quest !== was.quest) this.underline("quest", 0xfb923c);
+    if (now.caught > was.caught) {
+      const t = this.lines.caught;
+      this.fx.glint("caught", CAUGHT_X, t.width, ROW1_Y + GLYPH + 4, 0x67e8f9);
+      for (let i = 0; i < 3; i++) this.fx.spark(CAUGHT_X + t.width - GLYPH / 2, ROW1_Y + GLYPH + 6, 14);
+    }
+    if (now.meal && now.meal !== was.meal) this.underline("meal", 0xfdba74);
+    if (now.blessing && now.blessing !== was.blessing) this.underline("blessing", 0xc4b5fd);
+    this.redraw(dt);
+  }
+
+  private redraw(dt: number): void {
+    this.fx.step(dt);
+    // each steps, whichever moved
+    const moved = [this.hp.step(dt), this.mp.step(dt), this.exp.step(dt)];
+    if (!moved.includes(true)) return;
+    this.fills.clear();
+    for (const gauge of [this.exp, this.hp, this.mp]) gauge.draw(this.fills);
+  }
+
+  // straight to `now`, nothing trailing
+  private settle(now: Seen, low: boolean): void {
+    this.hp.set(barShare(now.hp, GameState.effMaxHp(), STAT_BAR_W), true, low);
+    this.mp.set(barShare(now.mp, GameState.player.maxMp, STAT_BAR_W), true);
+    this.set(this.lines.gold, `G ${now.gold}`);
+    this.showLevel(now.level);
+    this.redraw(0);
+  }
+
+  // LV and the EXP bar at `level`, its fraction the bar's share
+  private showLevel(level: number): void {
+    this.set(this.lines.lv, `LV ${Math.floor(level)}`);
     // its end on the 2px grid: a share of it in whole art cells
-    const exp = Math.min(1, Math.max(0, p.exp / expToNext(p.level)));
-    this.expBar.setScale(Math.round((exp * EXP_BAR_W) / ART_PX) / (EXP_BAR_W / ART_PX), 1);
+    this.exp.set(Math.round(((level % 1) * EXP_BAR_W) / ART_PX) / (EXP_BAR_W / ART_PX), true);
+  }
+
+  // the light run under row 2's line, with a glint at its end
+  private underline(line: "quest" | "meal" | "blessing", color: number): void {
+    const t = this.lines[line];
+    const left = t.x - t.originX * t.width;
+    this.fx.glint(line, left, t.width, GLINT_Y, color);
+    this.fx.spark(left + t.width, GLINT_Y - 2, 4);
+  }
+
+  // a level close by: a soft light along what is filled
+  private runGlint(share: number): void {
+    const w = share * EXP_BAR_W;
+    this.fx.live.play(
+      900,
+      (g, t) => {
+        const at = EXP_BAR_X + Math.round((easeOut(t) * (w + 24) - 24) / ART_PX) * ART_PX;
+        for (let i = 0; i < 3; i++) {
+          const x = Math.max(EXP_BAR_X, at + i * 8);
+          const end = Math.min(EXP_BAR_X + w, at + (i + 1) * 8);
+          if (end > x) g.fillStyle(0xffffff, [0.25, 0.7, 0.35][i]).fillRect(x, BAR_TOP, end - x, BAR_H);
+        }
+      },
+      "near",
+    );
   }
 
   // a line's text and colour, swapped only on a change
@@ -510,4 +798,47 @@ export class StatusHud {
       t.setColor(color);
     }
   }
+}
+
+// a figure on its way from one value to another
+interface Run {
+  from: number;
+  to: number;
+  ms: number;
+  t: number;
+}
+const startRun = (from: number, to: number, size: number, [least, most]: readonly [number, number]): Run => ({
+  from,
+  to,
+  ms: calm() ? 1 : least + (most - least) * Math.min(1, size),
+  t: 0,
+});
+const runAt = (r: Run): number => (r.t >= 1 ? r.to : r.from + (r.to - r.from) * easeOut(r.t));
+const stepRun = (r: Run, dt: number): number => {
+  r.t = Math.min(1, r.t + dt / r.ms);
+  return runAt(r);
+};
+
+// the hero's level and the share of the way to the next as one number: 12.4
+const levelNow = (): number => {
+  const p = GameState.player;
+  return p.level + Math.min(0.999, Math.max(0, p.exp / expToNext(p.level)));
+};
+
+function seeNow(): Seen {
+  const p = GameState.player;
+  const { spd, crit, regen } = GameState.attrs();
+  return {
+    slot: GameState.saveSlot,
+    name: p.name,
+    gold: GameState.gold,
+    level: levelNow(),
+    hp: p.hp,
+    mp: p.mp,
+    stats: { atk: GameState.effAtk(), def: GameState.effDef(), spd, crit, regen },
+    quest: questLabel(GameState.quest),
+    caught: GameState.caughtSpecies(),
+    meal: GameState.meal?.key ?? "",
+    blessing: GameState.blessing?.key ?? "",
+  };
 }

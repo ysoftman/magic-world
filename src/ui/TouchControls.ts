@@ -2,6 +2,8 @@ import Phaser from "phaser";
 import { GAME_WIDTH } from "../config";
 import { ART_PX, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { calm, soft } from "./fxKit";
+import { easeOut, LiveCells } from "./hudFx";
 
 // Virtual gamepad for coarse-pointer (touch) devices. Buttons replay real key
 // events into the window so every scene keeps its existing keyboard handling:
@@ -73,8 +75,19 @@ const inBand = (band: Phaser.Geom.Rectangle, x: number, y: number): boolean =>
 // map still shows. Pressed, it lightens as before.
 const DISC_ALPHA = 0.5;
 const DISC_PRESSED_ALPHA = 0.2;
-// The disc's rim, one 2px cell of white at the old stroke's alpha.
+// The disc's rim, one 2px cell of white at the old stroke's alpha, stronger
+// over its top and fainter under its foot, and lit all round while pressed.
 const RIM_ALPHA = 0.45;
+const RIM_TOP_ALPHA = 0.7;
+const RIM_FOOT_ALPHA = 0.3;
+const RIM_PRESSED_ALPHA = 0.95;
+// A press: the disc fills with a pale light, its glyph sinks a cell, and a
+// ring runs out from the rim, under the discs (a map tag or a neighbour's
+// glyph is never crossed for longer than this).
+const PRESSED_GLOW_ALPHA = 0.16;
+const PRESS_RING_MS = 280;
+const PRESS_RING_REACH = 14;
+const PRESS_DEPTH = 249.9;
 
 // A disc of radius `r` round (x, y) drawn into `g` (placed at x, y) in rows of
 // ART_PX, each row's ends on whole ART_PX steps, as the art's 2px cells are:
@@ -82,18 +95,30 @@ const RIM_ALPHA = 0.45;
 // had 1px edges. Its rows sit on even px when x and the disc's top (y - r) are
 // even, as every button's are: the d-pad, Z and ESC on even centres and radii,
 // the menu column at x 1246 with r 24 from y 150 or r 21 from y 131.
-function drawDisc(g: Phaser.GameObjects.Graphics, r: number, fill: number): void {
-  const span = (radius: number, top: number): number => {
-    const mid = (top + ART_PX / 2) / radius;
-    return Math.abs(mid) >= 1 ? 0 : Math.round((radius * Math.sqrt(1 - mid * mid)) / ART_PX) * ART_PX;
-  };
+function drawDisc(g: Phaser.GameObjects.Graphics, r: number, pressed: boolean): void {
   g.clear();
   for (let top = -r; top < r; top += ART_PX) {
     const [outer, inner] = [span(r, top), span(r - ART_PX, top)];
-    g.fillStyle(0xffffff, RIM_ALPHA)
+    const rim = pressed ? RIM_PRESSED_ALPHA : top < -r * 0.45 ? RIM_TOP_ALPHA : top > r * 0.45 ? RIM_FOOT_ALPHA : RIM_ALPHA;
+    g.fillStyle(0xffffff, rim)
       .fillRect(-outer, top, outer - inner, ART_PX)
       .fillRect(inner, top, outer - inner, ART_PX);
-    if (inner > 0) g.fillStyle(0x000000, fill).fillRect(-inner, top, inner * 2, ART_PX);
+    if (inner <= 0) continue;
+    g.fillStyle(0x000000, pressed ? DISC_PRESSED_ALPHA : DISC_ALPHA).fillRect(-inner, top, inner * 2, ART_PX);
+    if (pressed) g.fillStyle(0xdbeafe, PRESSED_GLOW_ALPHA).fillRect(-inner, top, inner * 2, ART_PX);
+  }
+}
+// half the width of a circle's row at `top`, on the 2px grid
+function span(radius: number, top: number): number {
+  const mid = (top + ART_PX / 2) / radius;
+  return Math.abs(mid) >= 1 ? 0 : Math.round((radius * Math.sqrt(1 - mid * mid)) / ART_PX) * ART_PX;
+}
+// the ring a press lets go, a cell thick
+function drawPressRing(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, a: number): void {
+  g.fillStyle(0xdbeafe, a);
+  for (let top = -r; top < r; top += ART_PX) {
+    const [outer, inner] = [span(r, top), span(r - ART_PX, top)];
+    g.fillRect(x - outer, y + top, outer - inner, ART_PX).fillRect(x + inner, y + top, outer - inner, ART_PX);
   }
 }
 
@@ -186,9 +211,11 @@ export function sendKey(type: "keydown" | "keyup", code: string): void {
 export class TouchControls {
   private scene: Phaser.Scene;
   private buttons: TouchButton[] = [];
+  private live: LiveCells;
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
+    this.live = new LiveCells(scene, PRESS_DEPTH);
     // the d-pad held with one finger while Z is tapped with another needs
     // more than one touch pointer: main.ts sets input.activePointers
     this.dpad(scene);
@@ -196,17 +223,24 @@ export class TouchControls {
     this.button(scene, 1000, 668, 40, "ESC", "Escape");
     this.menu(scene);
     scene.events.on(HIDE_EVENT, this.hide, this);
+    scene.events.on(Phaser.Scenes.Events.UPDATE, this.step, this);
     sceneButtons.set(scene, this.buttons);
   }
 
   destroy(): void {
     this.scene.events.off(HIDE_EVENT, this.hide, this);
+    this.scene.events.off(Phaser.Scenes.Events.UPDATE, this.step, this);
+    this.live.destroy();
     sceneButtons.delete(this.scene);
     for (const b of this.buttons) {
       b.ring.destroy();
       b.text.destroy();
     }
     this.buttons = [];
+  }
+
+  private step(_time: number, delta: number): void {
+    this.live.step(Math.min(50, delta));
   }
 
   private hide(groups: TouchGroup[]): void {
@@ -273,7 +307,7 @@ export class TouchControls {
     band?: Phaser.Geom.Rectangle,
   ): TouchButton {
     const ring = scene.add.graphics({ x, y }).setScrollFactor(0).setDepth(250);
-    drawDisc(ring, r, DISC_ALPHA);
+    drawDisc(ring, r, false);
     // the drawn disc's radius, for the playtest audit (harness.py), which
     // weighs text against the disc and not against a band's hit area
     ring.setData("discR", r);
@@ -285,14 +319,23 @@ export class TouchControls {
     let held = false;
     ring.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
       held = true;
-      drawDisc(ring, r, DISC_PRESSED_ALPHA);
+      drawDisc(ring, r, true);
+      text.setY(y + ART_PX);
+      if (!calm()) {
+        const strong = soft() ? 0.45 : 0.9;
+        this.live.play(PRESS_RING_MS, (g, t) => {
+          const at = r + Math.round((PRESS_RING_REACH * easeOut(t)) / ART_PX) * ART_PX;
+          drawPressRing(g, x, y, at, strong * (1 - t));
+        });
+      }
       sendKey("keydown", code);
     });
     // only a press gets a keyup, so hide() can call this on every button
     const release = (): void => {
       if (!held) return;
       held = false;
-      drawDisc(ring, r, DISC_ALPHA);
+      drawDisc(ring, r, false);
+      text.setY(y);
       sendKey("keyup", code);
     };
     ring.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, release);

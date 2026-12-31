@@ -110,6 +110,21 @@ const TOAST_SEEN_SHARE = 2 / 3;
 // per toast Text, so a scene restart (which destroys the Text) starts clean
 const toastStates = new WeakMap<PixelText, ToastState>();
 
+/** What is drawn behind a scene's toast, by what the toast says (ui/toastFx.ts). */
+export interface ToastBacking {
+  /** `text` goes up in this box on the screen: `fade` ms in, `hold` at full, `fade` out. */
+  show(text: string, x: number, y: number, w: number, h: number, fade: number, hold: number): void;
+  /** Taken down with the toast, at once. */
+  hide(): void;
+}
+// Put in by main.ts: toastFx.ts needs Phaser, which this file only knows the
+// types of (check-art.mjs reads the art under Bun)
+let makeBacking: ((scene: Phaser.Scene) => ToastBacking) | null = null;
+export function setToastLook(make: (scene: Phaser.Scene) => ToastBacking): void {
+  makeBacking = make;
+}
+const toastBackings = new WeakMap<PixelText, ToastBacking>();
+
 // News waits while a scene's panel, help or talk is up (holdToastsWhile).
 // An unlock tip or an achievement printed over a panel's title covered it
 // and was unreadable itself ("THE FOREST GATE IS OPEN!" on ITEMS). News (a
@@ -150,6 +165,7 @@ export function pumpToasts(scene: Phaser.Scene): void {
     if (state.showing && !state.current?.pinned) {
       scene.tweens.killTweensOf(t);
       t.setAlpha(0);
+      toastBackings.get(t)?.hide();
       state.showing = false;
       state.waiting = state.waiting.filter((e) => e.pinned || isNews(e.text));
       const seenMs = TOAST_FADE_MS + state.hold * TOAST_SEEN_SHARE;
@@ -253,6 +269,7 @@ export function showToast(scene: Phaser.Scene, text: string, y?: number, shown?:
   if (!state) {
     state = { showing: false, current: null, since: 0, hold: TOAST_HOLD_MS, waiting: [] };
     toastStates.set(t, state);
+    if (makeBacking) toastBackings.set(t, makeBacking(scene));
   }
   const held = toastsHeld(scene);
   const entry: ToastEntry = { text, y, pinned: held && !isNews(text), shown };
@@ -295,6 +312,7 @@ function playToast(scene: Phaser.Scene, t: PixelText, state: ToastState, entry: 
   if (entry.y !== undefined) t.setY(entry.y);
   entry.shown?.();
   t.setText(entry.text).setAlpha(0);
+  toastBackings.get(t)?.show(entry.text, t.x - t.width / 2, t.y, t.width, t.height, TOAST_FADE_MS, state.hold);
   scene.tweens.add({
     targets: t,
     alpha: 1,
