@@ -13,7 +13,8 @@ const PANE = 12;
  * The texels of lit glass about (mx, my) in `px` (RGBA, `size` square), found
  * from there out. By its colour, gold to white: never the red of a roof or the
  * white of snow, which is the bluer. A glint, all but white, only where it
- * touches the gold: an awning's cream is as pale.
+ * touches the gold: an awning's cream is as pale. And the bars' edges in its
+ * light, a texel round each pane: left, they are gold round dark glass.
  */
 export function glassAbout(px: ArrayLike<number>, size: number, mx: number, my: number): Array<[number, number]> {
   const isLit = (x: number, y: number, glint: boolean): boolean => {
@@ -22,12 +23,19 @@ export function glassAbout(px: ArrayLike<number>, size: number, mx: number, my: 
     if (px[i + 3] <= 200) return false;
     return (r >= 186 && g >= 118 && r - b >= 46) || (glint && r >= 236 && g >= 226 && r - b >= 6);
   };
+  const isNear = (x: number, y: number): boolean =>
+    Math.abs(x - mx) <= REACH && Math.abs(y - my) <= REACH && x >= 0 && y >= 0 && x < size && y < size;
+  const isEdge = (x: number, y: number): boolean => {
+    const i = (y * size + x) * 4;
+    const [r, g, b] = [px[i], px[i + 1], px[i + 2]];
+    // more of the gold in it than wood has (its blue), and than a red flower (its green)
+    return isNear(x, y) && px[i + 3] > 200 && r >= 156 && b <= r * 0.36 && g >= r * 0.59;
+  };
   // texels not yet in a piece, by their place in the drawing
   const loose = new Set<number>();
   const found: Array<[number, number]> = [];
   const take = (x: number, y: number, glint: boolean): void => {
-    if (Math.abs(x - mx) > REACH || Math.abs(y - my) > REACH || x < 0 || y < 0 || x >= size || y >= size) return;
-    if (loose.has(y * size + x) || !isLit(x, y, glint)) return;
+    if (!isNear(x, y) || loose.has(y * size + x) || !isLit(x, y, glint)) return;
     loose.add(y * size + x);
     found.push([x, y]);
   };
@@ -48,6 +56,13 @@ export function glassAbout(px: ArrayLike<number>, size: number, mx: number, my: 
     };
     add(from);
     for (const at of piece) for (const next of about(at, 1)) add(next);
-    return piece.length < PANE ? [] : piece;
+    if (piece.length < PANE) return [];
+    const taken = new Set(piece.map(([x, y]) => y * size + x));
+    for (const [x, y] of piece.flatMap((at) => about(at, 1))) {
+      if (!isEdge(x, y) || taken.has(y * size + x)) continue;
+      taken.add(y * size + x);
+      piece.push([x, y]);
+    }
+    return piece;
   });
 }

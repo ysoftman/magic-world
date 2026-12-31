@@ -1254,6 +1254,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   바꾸면 `tests/unit/fieldProps` 가 어긋난 자리를 알려 준다.
 - 건물에 자란 초록(한 덩어리 300텍셀 이상)은 `pack-landmarks.py` 의 `turned` 가 가을 그림(`-autumn`)으로 물들인다. 일터와 HOME 의 계절 그림은
   `sceneryLandmarks.ts` 의 `workplaceTexture`·`houseCover` 가 고른다.
+- HOME 넷째 단계의 그림에만 있는 문 옆 등은 `pack-landmarks.py` 의 `lanterns` 이고 `TownScene.lightBeds` 가 켠다.
 - 두꺼운 바위벽(심연)의 틈은 `src/wallFill.ts` 가 어두운 바위 두 겹으로 메운다. 바위인 칸 안에만 놓고 충돌은 없다. 바위는 왼쪽 이웃과 다른 모양을
   고른다(`sceneCommon` 의 `putObject`).
 - 맵의 물은 밝기만 묶고 지역마다 색을 입힌다. 물 그림을 바꾸면 `pack-ground.py` 의 `STEPS` 를 다시 맞춘다(넓고 밝은 얼룩이 물결의 색으로 올라온다). 둔덕의 폭은 `BANK_REACH` 이고, 물

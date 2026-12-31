@@ -120,6 +120,7 @@ SHEETS: dict[str, dict] = {
 #   roofs  the faces that lie under snow in winter, a polygon each
 #   clear  what snow does not lie on (a window in a roof), a polygon each
 #   sills  what catches a line of it: [x0, x1, y]
+#   lanterns the two by HOME's door, which no grid has (TownScene lightBeds)
 #   torches the feet of the cave's two torches on its rock (DungeonScene)
 # A mark left out stays the grid's.
 DRAWN: dict[str, dict] = {
@@ -187,6 +188,7 @@ DRAWN: dict[str, dict] = {
     },
     "house-3": {
         "lights": [(866, 722), (1058, 722), (962, 633)],
+        "lanterns": [(903, 791), (1015, 791)],
         "roofs": [[(808, 590), (1116, 590), (1128, 672), (796, 672)]],
         # the dormer and the chimney under their own caps
         "clear": [
@@ -248,7 +250,7 @@ class Placed:
         out: dict[str, object] = {}
         if "roof" in spec:
             out["roof"] = round(self.at(0, spec["roof"])[1])
-        for name in ("lights", "torches"):
+        for name in ("lights", "lanterns", "torches"):
             if name in spec:
                 out[name] = [
                     dict(zip(("dx", "dy"), self.off(*point))) for point in spec[name]
@@ -508,7 +510,11 @@ def debug_picture(
             (255, 0, 0),
             1,
         )
-    for name, colour in (("lights", (255, 60, 60)), ("torches", (255, 140, 0))):
+    for name, colour in (
+        ("lights", (255, 60, 60)),
+        ("lanterns", (255, 60, 200)),
+        ("torches", (255, 140, 0)),
+    ):
         for m in marks.get(name, []):
             at = (mx + m["dx"] * ZOOM, my + m["dy"] * ZOOM)
             cv2.circle(over, at, 10, colour, 2)

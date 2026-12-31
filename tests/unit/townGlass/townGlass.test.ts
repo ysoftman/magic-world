@@ -37,6 +37,18 @@ test("a glint in a pane is glass, the snow on its sill and the cream beside its 
   expect(count(wall([GOLD, 26, 26, 12, 12], [GLINT, 28, 28, 4, 3], [SNOW, 26, 38, 12, 2], [CREAM, 40, 20, 12, 20]))).toBe(12 * 12);
 });
 
+test("the edge of a bar in its light goes with it, wood and a red flower do not", () => {
+  const [lit, wood, flower] = [
+    [178, 108, 27],
+    [180, 139, 84],
+    [219, 116, 75],
+  ];
+  const pane = [GOLD, 26, 26, 12, 12] as [number[], number, number, number, number];
+  expect(count(wall([lit, 25, 26, 14, 12], pane))).toBe(14 * 12);
+  expect(count(wall([wood, 25, 26, 14, 12], pane))).toBe(12 * 12);
+  expect(count(wall([flower, 26, 38, 12, 1], pane))).toBe(12 * 12);
+});
+
 test("a wall has none", () => {
   expect(count(wall())).toBe(0);
 });

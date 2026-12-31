@@ -29,6 +29,8 @@ export interface LandmarkMarks {
   roof?: number;
   /** its lamps, in the order the scene has them for the grid */
   lights?: readonly MarkOffset[];
+  /** the lanterns by HOME's door, on its last drawing alone */
+  lanterns?: readonly MarkOffset[];
   /** its fire's foot, and the opening the fire is seen through: left, top, right and bottom from that foot */
   hearth?: MarkOffset & { opening: readonly number[] };
   /** the feet of the cave's two torches */

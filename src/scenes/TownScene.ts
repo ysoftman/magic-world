@@ -1096,7 +1096,7 @@ export class TownScene extends Phaser.Scene {
         quiet: () => this.uiBlocking() || this.fieldKeys.leaving(),
       },
     });
-    if (GameState.houseLevel >= BEDS_LEVEL) this.lightDormer();
+    if (GameState.houseLevel >= BEDS_LEVEL) this.lightBeds();
 
     this.hud = new StatusHud(this);
     // on the first visit of a new season, after the arrival fade like the
@@ -2062,22 +2062,27 @@ export class TownScene extends Phaser.Scene {
     // the season the town was built in: a new one's comes with the next build
     const cover = houseCover(level, seasonLook("town", this.season));
     if (cover) this.houseCover?.setTexture(cover);
-    if (level === BEDS_LEVEL) this.lightDormer();
+    if (level === BEDS_LEVEL) this.lightBeds();
   }
 
-  // the FEATHER BEDS' dormer window, 24px above the house's centre, or where
-  // its drawing has it (the last of its lamps)
-  private lightDormer(): void {
-    const { dx, dy } = landmarkMarks(houseTexture(BEDS_LEVEL))?.lights?.[2] ?? { dx: 0, dy: -24 };
-    const dormer = { x: HOUSE_POS.x + TILE + dx, y: HOUSE_POS.y + TILE + dy, radius: 24, color: 0xffc861, strength: 0.5, lamp: true };
-    this.townFx.addLamp(this.houseLamp(dormer));
+  // what the FEATHER BEDS' house has more to light: its dormer window, 24px
+  // above the house's centre or where its drawing has it (the last of its
+  // lamps), and the lanterns by the door, which only the drawing has
+  private lightBeds(): void {
+    const { lights, lanterns = [] } = landmarkMarks(houseTexture(BEDS_LEVEL)) ?? {};
+    const { x, y } = houseCentre();
+    const light = { color: 0xffc861, lamp: true };
+    const { dx, dy } = lights?.[2] ?? { dx: 0, dy: -24 };
+    this.townFx.addLamp(this.houseLamp({ x: x + dx, y: y + dy, radius: 24, strength: 0.5, ...light }));
+    for (const at of lanterns)
+      this.townFx.addLamp(this.houseLamp({ x: x + at.dx, y: y + at.dy, radius: 20, strength: 0.45, ...light }, "lantern"));
   }
 
-  // a window of the house, its glow in the night and its light in the town's own (townFx.ts)
-  private houseLamp(light: NightLight): TownLamp {
+  // a lamp of the house, its glow in the night and its light in the town's own (townFx.ts)
+  private houseLamp(light: NightLight, kind: LampKind = "window"): TownLamp {
     const { x, y } = houseCentre();
     return {
-      kind: "window",
+      kind,
       at: houseCentre,
       dx: light.x - x,
       dy: light.y - y,

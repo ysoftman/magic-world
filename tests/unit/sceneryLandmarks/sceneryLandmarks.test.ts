@@ -46,10 +46,10 @@ describe("the packed buildings", () => {
   });
 
   test("the marks are on their buildings", () => {
-    for (const { at, roof, lights = [], torches = [], hearth } of Object.values(PACKED)) {
+    for (const { at, roof, lights = [], lanterns = [], torches = [], hearth } of Object.values(PACKED)) {
       const [, , w, h] = at;
       if (roof !== undefined) expect(roof).toBeWithin(0, h);
-      for (const { dx, dy } of [...lights, ...torches, ...(hearth ? [hearth] : [])]) {
+      for (const { dx, dy } of [...lights, ...lanterns, ...torches, ...(hearth ? [hearth] : [])]) {
         expect(Math.abs(dx)).toBeLessThan(w / 2);
         expect(Math.abs(dy)).toBeLessThan(h / 2);
       }
