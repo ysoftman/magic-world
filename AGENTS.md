@@ -1332,6 +1332,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 필드의 한순간(상자·압도·레벨업·`!`·러너)은 `src/ui/momentFx.ts` 이고, 날고 튀고 빨려 드는 조각(동전·반짝임·먼지·별)은 `src/ui/bits.ts` 의
   `bitsOf(scene).add(...)` 하나로 낸다(씬마다 하나, 최대 140개, 떠 있는 동안만 돈다). 새 필드 씬의 상자는 `watchChest`·`chestLoot` 두 줄이다.
 - 맵에서 영웅 머리 위에 뜨는 말(`xN`·LEVEL UP)은 깊이 94 다: 밤 그늘(90)에 어두워지지 않고 지역 제목(95) 아래다.
+- 필드 지점(제단·봉인·둥지)의 이펙트는 `spotFx.ts`(공용)와 지점별 `*Fx.ts` 다. 지금 쓸 수 없는 지점은 빛나지 않는다. 룬과 눈의 빛은 켜진 그림과
+  꺼진 그림의 차이에서 뽑으므로(`litTexture`) 소품 그림을 바꿔도 좌표를 고치지 않는다.
+  - 봉인의 바닥 선은 `leyPath` 가 그 필드의 타일에서 길을 찾는다. 발판이나 돌을 옮기면 `tests/unit/spotFx` 가 길이 있는지 본다.
+  - 꺼졌다 켜지는 밤 불빛은 `SpotLamp` 다. `NightOverlay` 가 alpha 를 매 프레임 쓰므로 tint 로 어둡게 한다.
 - 마을의 이펙트(`src/ui/townFx.ts`)는 Blitter 몇 장(`townAir.ts` 의 `LAYERS`)에 모아 그린다. 새 것은 아틀라스 프레임(`townFxArt.ts`)과 `Motes` 로
   더하고 Sprite 를 하나씩 만들지 않는다. 자리는 `EDITABLE_POS`·`landmarkMarks` 를 매번 읽는다(F2 편집기).
   - 창과 등불은 낮에 꺼져 있고 저녁에 저마다 다른 때 켜진다(`townHours.ts`. 그림은 늘 켜진 것이라 꺼진 유리를 덮는다).

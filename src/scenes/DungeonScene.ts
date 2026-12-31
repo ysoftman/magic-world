@@ -474,6 +474,7 @@ export class DungeonScene extends Phaser.Scene {
       ownKey: true,
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       prayed: () => this.holdFights(),
+      night: this.night,
     });
     // the cave's seal (seals.ts): its stone, its three rune plates, its keeper
     new Seal(this, "dungeon", this.player, this.dialogue, {
@@ -486,6 +487,7 @@ export class DungeonScene extends Phaser.Scene {
       },
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       found: () => this.holdFights(),
+      night: this.night,
     });
     // the cave's nest (nest.ts): three fights back to back, once a day
     new Nest(this, "dungeon", this.player, this.dialogue, {
@@ -497,6 +499,7 @@ export class DungeonScene extends Phaser.Scene {
       },
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       found: () => this.holdFights(),
+      night: this.night,
     });
     // the PEDDLER, on the days this field is his (peddler.ts)
     if (Peddler.here("dungeon")) {

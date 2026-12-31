@@ -7,7 +7,9 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { BLESSING_BATTLES, BLESSINGS, type BlessingKey, pray, SHRINES, type ShrineRegion, shrineCost, shrineSpent } from "../shrine";
 import type { DialogueBox } from "./DialogueBox";
+import type { NightOverlay } from "./NightOverlay";
 import { addReachCue } from "./reachCue";
+import { ShrineFx } from "./shrineFx";
 import { isTouchDevice } from "./TouchControls";
 
 // how close (px, centre to centre) the hero has to stand for Z to reach the
@@ -41,7 +43,8 @@ const TAG_SPENT = "#808096";
  * stops if it prayed; one where Z does nothing else passes `ownKey` and this
  * listens itself, held off while `blocked()` says a panel is up or the scene
  * is leaving. `prayed` runs after an offering, for the scene to hold off its
- * fights while the toast is read.
+ * fights while the toast is read. `night` lights the stone after dark
+ * (shrineFx.ts, all it does besides).
  */
 export class Shrine {
   private scene: Phaser.Scene;
@@ -53,6 +56,7 @@ export class Shrine {
   private stone: Phaser.Physics.Arcade.Image;
   private tag: PixelText;
   private spent: boolean | null = null;
+  private fx: ShrineFx;
   private zQueued = false;
 
   constructor(
@@ -61,7 +65,7 @@ export class Shrine {
     at: { x: number; y: number },
     hero: Phaser.Physics.Arcade.Sprite,
     dialogue: DialogueBox,
-    opts: { ownKey?: boolean; blocked?: () => boolean; prayed?: () => void } = {},
+    opts: { ownKey?: boolean; blocked?: () => boolean; prayed?: () => void; night?: NightOverlay } = {},
   ) {
     this.scene = scene;
     this.region = region;
@@ -80,6 +84,12 @@ export class Shrine {
       .setOrigin(0.5, 1)
       .setStroke("#1a1028", 4)
       .setDepth(11);
+    this.fx = new ShrineFx(this.stone, hero, {
+      offers: SHRINES[region].offers,
+      holy: omenHere() === "holy",
+      lit: !shrineSpent(GameState, region, econDay()),
+      night: opts.night,
+    });
     this.light();
     const onUpdate = (): void => {
       this.light();
@@ -113,6 +123,7 @@ export class Shrine {
     this.spent = spent;
     this.stone.setTexture(spent ? "shrine-spent" : "shrine");
     this.tag.setColor(spent ? TAG_SPENT : TAG_LIT);
+    this.fx.light(!spent);
   }
 
   /** Starts the shrine's talk if the hero stands by it; false when not. */
@@ -181,6 +192,7 @@ export class Shrine {
       // the BOUNTY BOARD's SHRINE PRAYER counts these (bounties.ts)
       GameState.prayers += 1;
       Sfx.ward();
+      this.fx.bless(key);
       this.light();
       // news (the "!"): it waits for the box to close; before the save, so
       // its "SAVED" queues behind

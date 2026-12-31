@@ -9,6 +9,8 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { cellCentre } from "../seals";
 import type { DialogueBox } from "./DialogueBox";
+import type { NightOverlay } from "./NightOverlay";
+import { NestFx } from "./nestFx";
 import { addReachCue } from "./reachCue";
 
 const TALK_RADIUS = 96;
@@ -63,7 +65,8 @@ let run: { region: NestRegion; wins: number; battles: number; caught: number } |
  * hero. Z beside it is the way in (YES/NO), once a day; `fight(f)` is the
  * scene's own battle start with that fight's foe and bout. Built on a
  * fight's return (`back`) it counts the win and asks whether to fight on, or
- * pays the run out. `blocked` and `found` are as ui/Seal.ts's.
+ * pays the run out. `blocked`, `found` and `night` are as ui/Seal.ts's
+ * (nestFx.ts, all it does besides).
  */
 export class Nest {
   private scene: Phaser.Scene;
@@ -76,6 +79,7 @@ export class Nest {
   private startFight: (fight: NestFight) => void;
   private found?: () => void;
   private zQueued = false;
+  private fx: NestFx;
   // fights won in a run whose next question is still to be asked
   private asking: number | null = null;
 
@@ -84,7 +88,7 @@ export class Nest {
     region: NestRegion,
     hero: Phaser.Physics.Arcade.Sprite,
     dialogue: DialogueBox,
-    opts: { back: boolean; fight: (fight: NestFight) => void; blocked: () => boolean; found?: () => void },
+    opts: { back: boolean; fight: (fight: NestFight) => void; blocked: () => boolean; found?: () => void; night?: NightOverlay },
   ) {
     this.scene = scene;
     this.region = region;
@@ -108,6 +112,8 @@ export class Nest {
       .setStroke("#1a1028", 4)
       .setDepth(11);
 
+    this.fx = new NestFx(this.mound, hero, { region, eyes: [NEST_KEY, NEST_STILL_KEY], night: opts.night });
+
     // a run's fight just ended: won (or caught), the next is asked for or
     // the run is paid; fled, the run ends with what was banked
     const was = opts.back && run?.region === region ? run : null;
@@ -119,7 +125,7 @@ export class Nest {
       const won = GameState.battles > was.battles || GameState.caught.length > was.caught;
       const wins = was.wins + (won ? 1 : 0);
       if (won && wins < NEST_FIGHTS) this.asking = wins;
-      else this.end(wins);
+      else this.end(wins, true);
     }
     this.show();
 
@@ -149,6 +155,7 @@ export class Nest {
     const still = nestSpent(GameState, this.region, econDay()) && this.asking === null;
     this.mound.setTexture(still ? NEST_STILL_KEY : NEST_KEY);
     this.tag.setColor(still ? TAG_STILL : TAG_LIVE);
+    this.fx.stand(still ? "still" : this.asking !== null ? "roused" : fieldOpen("nest") ? "awake" : "shut");
   }
 
   // the next fight out, the run noted for its return
@@ -158,6 +165,7 @@ export class Nest {
     // battle shuts down, however it ends: back to this field, or a fall's
     // walk to town, which builds no nest to clear it
     setNestFight(true);
+    this.fx.entered();
     this.scene.scene.get("Battle").events.once(Phaser.Scenes.Events.SHUTDOWN, () => setNestFight(false));
     this.startFight(NESTS[this.region].fights[wins]);
   }
@@ -188,7 +196,7 @@ export class Nest {
 
   // The run over: paid by its wins (nest.ts payNest), said in a toast.
   // "NEST CLEARED! +450 G, 3 FROST SCALE" is 35 glyphs, 700px.
-  private end(wins: number): void {
+  private end(wins: number, back = false): void {
     const def = NESTS[this.region];
     const paid = payNest(GameState, this.region, wins);
     if (wins >= NEST_FIGHTS) {
@@ -200,6 +208,7 @@ export class Nest {
     } else {
       showToast(this.scene, "THE NEST DRIVES YOU OUT!", FIELD_TOAST_Y);
     }
+    this.fx.over(wins, wins >= NEST_FIGHTS, back);
     GameState.save();
     this.found?.();
     this.show();

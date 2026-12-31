@@ -347,6 +347,7 @@ export class SnowScene extends Phaser.Scene {
     this.shrine = new Shrine(this, "snow", SNOW_SHRINE_POS, this.player, this.dialogue, {
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       prayed: () => this.holdFights(),
+      night: this.night,
     });
     // the field's seal (seals.ts): its stone, its three rune plates, its keeper
     new Seal(this, "snow", this.player, this.dialogue, {
@@ -359,6 +360,7 @@ export class SnowScene extends Phaser.Scene {
       },
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       found: () => this.holdFights(),
+      night: this.night,
     });
     // the field's nest (nest.ts): three fights back to back, once a day
     new Nest(this, "snow", this.player, this.dialogue, {
@@ -370,6 +372,7 @@ export class SnowScene extends Phaser.Scene {
       },
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
       found: () => this.holdFights(),
+      night: this.night,
     });
     // the PEDDLER, on the days this field is his (peddler.ts)
     this.peddler = Peddler.here("snow")

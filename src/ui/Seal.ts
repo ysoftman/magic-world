@@ -8,7 +8,9 @@ import type { PixelText } from "../pixelText";
 import { justBackFromFight } from "../sceneCommon";
 import { ALL_SEALS_MP, cellCentre, fellKeeper, SEAL_MP, SEALS, type SealRegion, stepPlate } from "../seals";
 import type { DialogueBox } from "./DialogueBox";
+import type { NightOverlay } from "./NightOverlay";
 import { addReachCue } from "./reachCue";
+import { SealFx } from "./sealFx";
 
 // the stone is the shrine's (art/props.ts), in its place on its tile the
 // same way (ui/Shrine.ts): 14px up, its tag 70 over the tile's middle, its
@@ -95,7 +97,8 @@ function purseRoom(): string {
  * `back`: the field is being built on a fight's return, which is when a
  * felled keeper pays out. `dialogue`, `ownKey` and `blocked` are as
  * ui/Shrine.ts's. `found` runs after the seal breaks or pays, for the scene
- * to hold off its fights while the toast is read.
+ * to hold off its fights while the toast is read. `night` lights the stone
+ * after dark (sealFx.ts, all it does besides).
  */
 export class Seal {
   private scene: Phaser.Scene;
@@ -110,13 +113,16 @@ export class Seal {
   private startFight: () => void;
   private found?: () => void;
   private zQueued = false;
+  private fx: SealFx;
+  // broken, and its stone not yet burst: the third plate's light is on its way
+  private bursting = false;
 
   constructor(
     scene: Phaser.Scene,
     region: SealRegion,
     hero: Phaser.Physics.Arcade.Sprite,
     dialogue: DialogueBox,
-    opts: { back: boolean; fight: () => void; blocked: () => boolean; found?: () => void },
+    opts: { back: boolean; fight: () => void; blocked: () => boolean; found?: () => void; night?: NightOverlay },
   ) {
     this.scene = scene;
     this.region = region;
@@ -143,6 +149,13 @@ export class Seal {
       .setStroke("#1a1028", 4)
       .setDepth(11);
 
+    this.fx = new SealFx(
+      this.stone,
+      this.plates.map((p) => p.image),
+      hero,
+      { region, plate: [PLATE_LIT_KEY, PLATE_KEY], night: opts.night },
+    );
+
     // (kept still, for the fight after this one)
     if (opts.back && litKept?.region === region && this.stage() === "shut") this.lit = litKept.lit;
     else litKept = null;
@@ -153,6 +166,7 @@ export class Seal {
       const paid = fellKeeper(GameState, region);
       if (paid) {
         Sfx.levelup();
+        this.fx.freed();
         // "GRUK THE HEXED FALLS! MAX MP +3, +150 G" is 39 glyphs, 780px
         // (the longest, MOLG THE GILDED's, 40); the fourth's MP is in the next.
         // The gold is what landed under MAX_GOLD (the call warned of it, see
@@ -194,8 +208,9 @@ export class Seal {
   // the stone, its tag and the plates as the seal stands
   private show(): void {
     const stage = this.stage();
-    this.stone.setTexture(stage === "shut" ? "seal" : "shrine-spent");
-    this.tag.setColor(stage === "done" ? TAG_DONE : TAG_SHUT).setText(stage === "open" ? "BROKEN SEAL" : "SEAL");
+    this.stone.setTexture(stage === "shut" || this.bursting ? "seal" : "shrine-spent");
+    this.tag.setColor(stage === "done" ? TAG_DONE : TAG_SHUT).setText(stage === "open" && !this.bursting ? "BROKEN SEAL" : "SEAL");
+    this.fx.stand(this.bursting || (stage === "shut" && fieldOpen("seal")) ? "shut" : stage === "shut" ? "asleep" : stage, this.lit);
     const order = SEALS[this.region].order;
     this.plates.forEach((p, i) => {
       p.image.setTexture(stage !== "shut" || order.indexOf(i) < this.lit ? PLATE_LIT_KEY : PLATE_KEY);
@@ -221,14 +236,22 @@ export class Seal {
       if (this.lit === 0) {
         Sfx.error();
         this.refuse(p.image);
+        this.fx.refused(i);
       } else if (this.lit < this.plates.length) {
         Sfx.pickup();
+        this.fx.woke(i);
       } else {
         GameState.seals[this.region] = "open";
         Sfx.ward();
         showToast(this.scene, "THE SEAL BREAKS! SOMETHING STIRS IN THE STONE", FIELD_TOAST_Y);
         GameState.save();
         this.found?.();
+        this.bursting = true;
+        this.fx.woke(i);
+        this.fx.broke(() => {
+          this.bursting = false;
+          this.show();
+        });
       }
       this.show();
     });
