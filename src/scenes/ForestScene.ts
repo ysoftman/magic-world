@@ -55,6 +55,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { addFieldProps } from "../sceneryField";
 import { cellCentre, type KeeperBout, SEALS } from "../seals";
 import { type Season, seasonLook, seasonToday } from "../season";
 import { AchievementsUI } from "../ui/AchievementsUI";
@@ -168,6 +169,7 @@ export class ForestScene extends Phaser.Scene {
     addBorderDressing(this, level, seasonSkin("forest"), [FOREST_ENTRY, { x: FOREST_ENTRY.x - 2 * TILE, y: FOREST_ENTRY.y }]);
     this.layer = layers.terrain;
     this.objectLayer = layers.objects;
+    addFieldProps(this, "forest", level, layers.objects);
 
     this.physics.world.setBounds(0, 0, FOREST_W * TILE, FOREST_H * TILE);
 

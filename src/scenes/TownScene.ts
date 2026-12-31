@@ -108,6 +108,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { addFieldProps } from "../sceneryField";
 import { houseCover, landmarkMarks, seenThrough, workplaceTexture } from "../sceneryLandmarks";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
 import { fieldStance } from "../sheetMonsters";
@@ -657,6 +658,8 @@ export class TownScene extends Phaser.Scene {
         .setFlipX(i % 2 === 1);
       if (key === "flowers") this.flowers.push(image);
     });
+
+    addFieldProps(this, "town", level, this.layers.objects);
 
     const respawn = GameState.pos ?? PLAYER_SPAWN;
     // Position-based fallback for old saves / any other path that lands here

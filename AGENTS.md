@@ -1231,6 +1231,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 | 마을 건물·동굴 입구 | `pack-landmarks.py` | `sceneryLandmarks.ts` | `SHEETS` 의 칸 이름과 `DRAWN` 의 지붕 선·등불·화덕 자리 |
 | 나무·바위 | `pack-nature.py` | `sceneryNature.ts` | `LOOKS` 한 줄(계절과 지역은 한 그림에서 색만 옮긴다) |
 | 소품 | `pack-props.py` | `sceneryProps.ts` | `SHEETS` 의 칸 이름, 색만 다른 것은 `LOOKS` |
+| 필드 소품(통나무·덤불·고사리·눈더미) | `pack-field-props.py` | `sceneryField.ts` | `LOOKS` 한 줄(`<종류>-<계절 모습>`)과 `fieldPropSpots.ts` 의 자리. 격자가 없어 그림이 없으면 놓지 않는다 |
 | 낚시 화면의 연못·호수·찌 | `pack-fishing.py` | `sceneryFishing.ts` | `PLACES` 의 자리. 찌 둘레의 물은 물 이펙트의 색(`#1A3594`)으로 고르게 칠한다 |
 | 맵의 물·용암과 그 둔덕 | `pack-ground.py` | `sceneryGround.ts` | `PANELS` 의 장과 칸, 물의 색은 지역마다 `LOOKS` 의 다섯 색 |
 | 아이템 아이콘 | `pack-icons.py` | `sceneryIcons.ts` | `SHEETS` 의 칸 이름. 두 장이 다 있을 때만 바뀐다. 새 아이템은 격자(`art/icons.ts`)와 그림을 같이 넣는다 |
@@ -1249,6 +1250,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 바위는 그림이 있을 때 네 모양이다: 제 타일과 `SCENERY_INDEXES`(28~30). 격자 타일셋에 없는 번호라 `TILE_VARIANTS` 에 넣지 않고,
   충돌은 `sceneCommon.ts` 가 건다. 빛이 모두 왼쪽 위에서 오니 나무와 바위를 뒤집지 않는다. 맵 테두리의 나무에는 폭이 좁은 셋째를
   쓰지 않는다(곁의 틈이 나가는 길로 보였다).
+- 막는 필드 소품은 맵 안쪽의 나무 칸에만 놓는다: 나무 타일은 `setVisible(false)` 로 남아 충돌과 미니맵을 맡는다(나무 칸을 찾는 이펙트는 `tile.visible` 도 본다). 마을이나 필드의 배치를
+  바꾸면 `tests/unit/fieldProps` 가 어긋난 자리를 알려 준다.
 - 건물에 자란 초록(한 덩어리 300텍셀 이상)은 `pack-landmarks.py` 의 `turned` 가 가을 그림(`-autumn`)으로 물들인다. 일터와 HOME 의 계절 그림은
   `sceneryLandmarks.ts` 의 `workplaceTexture`·`houseCover` 가 고른다.
 - 두꺼운 바위벽(심연)의 틈은 `src/wallFill.ts` 가 어두운 바위 두 겹으로 메운다. 바위인 칸 안에만 놓고 충돌은 없다. 바위는 왼쪽 이웃과 다른 모양을

@@ -57,6 +57,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { addFieldProps } from "../sceneryField";
 import { cellCentre, type KeeperBout, SEALS } from "../seals";
 import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
@@ -172,6 +173,7 @@ export class SnowScene extends Phaser.Scene {
     addBorderDressing(this, level, SNOW_SKIN, [SNOW_ENTRY, { x: SNOW_ENTRY.x - 2 * TILE, y: SNOW_ENTRY.y }]);
     this.layer = layers.terrain;
     this.objectLayer = layers.objects;
+    addFieldProps(this, "snow", level, layers.objects);
 
     this.physics.world.setBounds(0, 0, SNOW_W * TILE, SNOW_H * TILE);
 

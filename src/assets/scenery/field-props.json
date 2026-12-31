@@ -1,0 +1,83 @@
+{
+  "field-log": {
+    "at": [160, 0, 100, 40]
+  },
+  "field-log-winter": {
+    "at": [260, 0, 100, 40]
+  },
+  "field-stump": {
+    "at": [60, 0, 50, 42]
+  },
+  "field-stump-winter": {
+    "at": [110, 0, 50, 42]
+  },
+  "field-mushrooms": {
+    "at": [64, 48, 30, 24]
+  },
+  "field-fern-forest": {
+    "at": [652, 0, 44, 34]
+  },
+  "field-fern-forestautumn": {
+    "at": [696, 0, 44, 34]
+  },
+  "field-fern-winter": {
+    "at": [94, 48, 32, 22]
+  },
+  "field-bush-town": {
+    "at": [360, 0, 52, 37]
+  },
+  "field-bush-forest": {
+    "at": [412, 0, 52, 37]
+  },
+  "field-bush-autumn": {
+    "at": [464, 0, 52, 37]
+  },
+  "field-bush-forestautumn": {
+    "at": [516, 0, 52, 37]
+  },
+  "field-bush-winter": {
+    "at": [602, 0, 50, 36]
+  },
+  "field-hedge-town": {
+    "at": [740, 0, 64, 26]
+  },
+  "field-hedge-forest": {
+    "at": [804, 0, 64, 26]
+  },
+  "field-hedge-autumn": {
+    "at": [868, 0, 64, 26]
+  },
+  "field-hedge-forestautumn": {
+    "at": [932, 0, 64, 26]
+  },
+  "field-hedge-winter": {
+    "at": [0, 48, 64, 26]
+  },
+  "field-tuft-town": {
+    "at": [126, 48, 32, 22]
+  },
+  "field-tuft-forest": {
+    "at": [158, 48, 32, 22]
+  },
+  "field-tuft-autumn": {
+    "at": [190, 48, 32, 22]
+  },
+  "field-tuft-forestautumn": {
+    "at": [222, 48, 32, 22]
+  },
+  "field-tuft-winter": {
+    "at": [254, 48, 32, 22]
+  },
+  "field-reeds": {
+    "at": [568, 0, 34, 37]
+  },
+  "field-reeds-winter": {
+    "at": [286, 48, 32, 22]
+  },
+  "field-rock-winter": {
+    "at": [0, 0, 60, 48]
+  },
+  "field-drift-winter": {
+    "at": [318, 48, 60, 22]
+  }
+}

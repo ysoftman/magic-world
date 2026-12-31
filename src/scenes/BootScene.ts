@@ -16,6 +16,7 @@ import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakeNpcSheets, preloadNpcSheets } from "../npcSheets";
 import { bakePixelFonts } from "../pixelText";
 import { preloadTitleBackdrop } from "../sceneryBackdrops";
+import { bakeFieldProps, preloadFieldProps } from "../sceneryField";
 import { bakeFishing, preloadFishing } from "../sceneryFishing";
 import { bakeGround, preloadGround } from "../sceneryGround";
 import { bakeSceneryIcons, preloadIcons } from "../sceneryIcons";
@@ -62,6 +63,7 @@ export class BootScene extends Phaser.Scene {
     preloadTitleBackdrop(this);
     preloadLandmarks(this);
     preloadProps(this);
+    preloadFieldProps(this);
     preloadFishing(this);
     preloadIcons(this);
   }
@@ -107,6 +109,8 @@ export class BootScene extends Phaser.Scene {
     bakeSceneryLandmarks(this);
     // and the props, over theirs
     bakeSceneryProps(this);
+    // and what lies about in the fields, which has no grid
+    bakeFieldProps(this);
     // the FISHING panel's views, which have no grid
     bakeFishing(this);
     makeBattleBgs(this);

@@ -96,6 +96,7 @@ const KINDS: readonly Kind[] = [
   { key: /^(house|hut|stall|forge|gate|tent|lodge)(-\w+)*$/, tall: 0.62, patch: false },
   { key: /^cave$/, tall: 0.55, patch: false },
   { key: /^(anvil|produce-crate|abyss-gate|chest|chest-open)$/, tall: 0.85, patch: false },
+  { key: /^field-(log|stump|bush|hedge|rock|fern|mushrooms|reeds)(-\w+)?$/ },
   { key: /^(sign|stones|shrine|shrine-spent|seal|nest|nest-still|cave-stalagmite|cave-crystal|cave-bones)$/ },
 ];
 // of a tile's: a tree's crown is over its foot all round, and shades it
@@ -428,7 +429,8 @@ class GroundShade {
         const texture = set?.image;
         if (!texture) continue;
         o.forEachTile((tile) => {
-          if (tile.index < 0) return;
+          // unseen, one a log or a bush lies in the place of (sceneryField.ts)
+          if (tile.index < 0 || !tile.visible) return;
           const name = `${texture.key}#${tile.index}`;
           if (!texture.has(name)) texture.add(name, 0, tile.index * TILE, 0, TILE, TILE);
           add(texture.get(name), name, tile.pixelX, tile.pixelY, null);
