@@ -64,11 +64,14 @@ import {
 } from "../sceneCommon";
 import { AchievementsUI } from "../ui/AchievementsUI";
 import { addAmbient } from "../ui/Ambient";
+import { addAbyssRift, STAIR_RIFT } from "../ui/abyssRift";
 import { BestiaryUI } from "../ui/BestiaryUI";
 import { CompanionSprite } from "../ui/CompanionSprite";
 import { addCritters } from "../ui/Critters";
 import { DialogueBox } from "../ui/DialogueBox";
+import { addAbyssFx } from "../ui/deepFx";
 import { addFootsteps } from "../ui/Footsteps";
+import { warmFieldFx } from "../ui/fieldFx";
 import { addHelpPopup } from "../ui/HelpPopup";
 import { InventoryUI } from "../ui/InventoryUI";
 import { CAVE_TILE_COLORS, Minimap } from "../ui/Minimap";
@@ -432,7 +435,13 @@ export class AbyssScene extends Phaser.Scene {
             ),
           )
         : [];
-    for (const [i, c] of pillarFires.entries()) addProp(this, PILLAR_FIRE, c.x, c.y + PILLAR_FIRE_DY, PILLAR_FIRE_DEPTH, (i * 0.618) % 1);
+    const lightPillar = (i: number): void => {
+      const c = pillarFires[i];
+      addProp(this, PILLAR_FIRE, c.x, c.y + PILLAR_FIRE_DY, PILLAR_FIRE_DEPTH, (i * 0.618) % 1);
+    };
+    // on arrival they leap up in turn (addAbyssFx); back from a fight they burn on
+    if (fromBattle) for (const i of pillarFires.keys()) lightPillar(i);
+    else if (pillarFires.length) warmFieldFx(this, PILLAR_FIRE);
 
     const start = back ?? cellCenter(floor.spawn);
     this.player = this.physics.add.sprite(start.x, start.y, heroIdleTexture(this, "down"));
@@ -460,6 +469,15 @@ export class AbyssScene extends Phaser.Scene {
     addAmbient(this, "dungeon", { level });
     // and the wisps the cave above has none of
     addCritters(this, "abyss");
+    const sealed = !!floor.guardian && !r.guardianDown;
+    if (!sealed) addAbyssRift(this, STAIR_RIFT, down.x, down.y + 16, 3.5);
+    addAbyssFx(this, level, {
+      floor: r.floor,
+      down,
+      sealed,
+      pillars: fromBattle ? [] : pillarFires.map((c) => ({ x: c.x, y: c.y + PILLAR_FIRE_DY })),
+      light: lightPillar,
+    });
 
     this.spawnMonsters();
 

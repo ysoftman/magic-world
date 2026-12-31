@@ -2,7 +2,10 @@ import type Phaser from "phaser";
 import * as portal from "pixelfx/fx/arcane/portal";
 import { warmSheets } from "../fx";
 import { ART_PX } from "../pixelart";
+import { whenIn } from "./deepFx";
+import { INFLOW } from "./deepSheets";
 import { type FieldFx, fieldFxSheets, fieldFxSprite, playFieldFx } from "./fieldFx";
+import { calm, playOwn } from "./fxKit";
 
 // The ABYSS's two ways in, each with pixelfx's portal (arcane/portal, MIT)
 // turning in it, so it reads as a way in: standing up in the town gate's ring
@@ -57,10 +60,23 @@ export const STAIR_RIFT = rift("abyss-rift-stair", 8.5, 3, [-14, -16, 14, -3]);
 /**
  * `fx` turning with its middle on (x, y) at `depth`, at ART_PX, from when its
  * sheet is in: baked a slice of each frame (warmSheets), so the scene's first
- * frame does not bake it. Gone with the scene.
+ * frame does not bake it; and, just under it, motes drawn round and in from
+ * the floor about it (not with less motion asked for). Gone with the scene.
  */
 export function addAbyssRift(scene: Phaser.Scene, fx: FieldFx, x: number, y: number, depth: number): Phaser.GameObjects.Sprite {
   const sprite = fieldFxSprite(scene, fx, x, y, ART_PX).setDepth(depth);
   warmSheets(scene, fieldFxSheets(fx), () => playFieldFx(sprite, fx));
+  if (!calm())
+    whenIn(scene, INFLOW, () => {
+      const motes = playOwn(scene, INFLOW, sprite.x, sprite.y, { depth: depth - 0.05 });
+      // with the rift where the map editor carries it, and at rest off the screen
+      const follow = (): void => {
+        motes.setPosition(sprite.x, sprite.y);
+        const v = scene.cameras.main.worldView;
+        const seen = Math.abs(sprite.x - v.centerX) < v.width / 2 + 90 && Math.abs(sprite.y - v.centerY) < v.height / 2 + 70;
+        motes.setVisible(seen).setActive(seen);
+      };
+      scene.time.addEvent({ delay: 200, loop: true, callback: follow });
+    });
   return sprite;
 }

@@ -1334,6 +1334,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   - 토스트의 뒤 그림은 `toastFx.ts` 의 `kindOf` 가 문구로 고른다. 새 종류의 소식을 넣으면 그 정규식을 본다.
   - 대화창의 연출은 입력을 막지 않는다: 펼치는 중에도 글이 찍히고 Z 를 받는다. 창 안 구석에 새로 두는 것은 `panelFrame` 의 모서리 징(안쪽 10px)에 닿지 않게 한다.
   - 미니맵 그림은 `minimapFx.ts` 의 `paintMap` 이 처음 열 때 칠한다. 새 타일은 `TILE_COLORS` 에 색을, 솟은 것·물·용암이면 그 파일의 집합에도 넣는다.
+- 동굴·화산·심연의 바닥 빛은 `src/ui/deepGlow.ts` 의 셰이더 한 장(깊이 2.6)이고 그 위로 튀고 솟는 것은 `deepFx.ts`·`deepSheets.ts` 다. 셰이더는 맵에서 구운 마스크(R 웅덩이
+  안쪽, G 둑, B 바위)를 읽고, 종류마다 렌더 노드 하나를 나눠 쓴다(방문마다 만들면 버퍼가 샌다). Phaser 를 올리면 첫 방문 멈춤과 `glBufferWrappers` 수를 다시 본다.
+  - 맵만 떠는 연출은 `deepFx.ts` 의 `tremor` 다. 카메라의 FOLLOW_UPDATE 에서 `scrollX` 와 `matrixCombined` 를 같이 민다: PRE_RENDER 에서 밀면 맵 경계가 되돌려 보이지 않는다.
+  - 필드의 프레임 비용은 `warmMoves` 의 굽기가 끝난 뒤(들어가고 6~7초 뒤)에 잰다. 섞이면 프레임이 5ms 대로 올라 차이가 묻힌다.
 - 필드의 그림자(`src/ui/shadeFx.ts`), 구름 그늘·햇살 얼룩·빛띠(`skyShade.ts`), 물의 비침·반짝임·달빛(`waterFx.ts`)은 `NightOverlay` 생성자가 부른다. 시각마다의 해와 달은
   `sun.ts` 다.
   - 새로 서 있는 소품은 `shadeFx.ts` 의 `KINDS` 에 텍스처 키를 넣는다. 깊이: 햇살 얼룩 1.58, 물건의 그림자 1.6, 걷는 것 1.7, 몬스터 발밑 5, 빛띠 10.84, 구름 10.85.

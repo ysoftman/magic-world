@@ -11,6 +11,7 @@ import { ART_PX, drawRows, type PixelMap, retroStyle, scale2x, shadeTagsUnder } 
 import { BANK_REACH, groundDrawn } from "../sceneryGround";
 import { seasonLook, seasonToday } from "../season";
 import { type Region, WEATHER_LABEL, type Weather, weatherToday } from "../weather";
+import { RUMBLE } from "./deepFx";
 import { type FieldFx, playFieldFxOnce, warmFieldFx } from "./fieldFx";
 import { addLightCanvas, redrawLive } from "./lightCanvas";
 import { addNightSky } from "./NightSky";
@@ -92,8 +93,6 @@ const SPRITES: Record<string, { rows: string[]; palette: PixelMap }> = {
   "ash-a": { rows: ["a"], palette: { a: 0x9a9090 } },
   "ash-b": { rows: ["a"], palette: { a: 0x6e6666 } },
   "ash-c": { rows: ["ab"], palette: { a: 0xa09898, b: 0x787070 } },
-  // a broken wavy line: drawn faint and rising, it reads as heat shimmer
-  haze: { rows: ["..hh....hh..", ".h..h..h..h.", "h....hh....h"], palette: { h: 0xffd8a0 } },
   // One column across every three rows: the same 1-in-3 slant as the drops'
   // velocity (speedX about a third of speedY), so the streak points the way
   // it falls.
@@ -347,21 +346,8 @@ const BUILDERS: Record<AmbientKind, (scene: Phaser.Scene, mix: Mix, level?: read
   },
 
   volcano(scene, mix) {
-    // Haze, then ash, then embers, so the brightest layer draws on top. All
-    // three ride the crater's updraft; the haze barely shows, a few faint
-    // waves at a time.
-    const haze = addLayer(scene, {
-      frame: "haze",
-      ...ANYWHERE_ON_SCREEN,
-      lifespan: { min: 3000, max: 4500 },
-      speedY: { min: -16, max: -8 },
-      accelerationX: sway(10, 1.5),
-      ...tumble(3),
-      alpha: fadeInOut(0.16),
-      frequency: 900,
-      maxAliveParticles: 5,
-    });
-    haze.emitter.setBlendMode(Phaser.BlendModes.ADD);
+    // Ash, then embers, so the brighter layer draws on top. Both ride the
+    // crater's updraft; the air's own tremble is deepGlow.ts's.
     const ash = addLayer(scene, {
       frame: ["ash-a", "ash-a", "ash-b"],
       ...ANYWHERE_ON_SCREEN,
@@ -405,10 +391,13 @@ const BUILDERS: Record<AmbientKind, (scene: Phaser.Scene, mix: Mix, level?: read
 
     // lava bubbling, the odd groan from deep down, a low rumble under both
     everyFew(scene, 1200, 3500, () => cue("bubble", Phaser.Math.FloatBetween(0.6, 1)));
-    everyFew(scene, 10000, 22000, () => cue("rumble", 0.8));
+    everyFew(scene, 10000, 22000, () => {
+      cue("rumble", 0.8);
+      scene.events.emit(RUMBLE);
+    });
 
     return {
-      layers: [haze, ash, embers, ashfall],
+      layers: [ash, embers, ashfall],
       tick: () => {
         show(ashfall, mix.ash);
         smog.setAlpha(0.16 * mix.ash);
@@ -982,7 +971,7 @@ function wrapOnScreen(p: Particle): void {
 // The ambient sprites are drawn in half-size art pixels (2px), finer than the
 // 4px world they drift over, in one of two ways. What reads as a point (dust,
 // sparks, small flakes, drops) simply halves. What reads by its outline (rain,
-// fireflies, leaves, petals, haze, the big flake) keeps its size
+// fireflies, leaves, petals, the big flake) keeps its size
 // and is redrawn through Scale2x, so only its edges get finer: halved, the
 // rain shrank to 4x12px streaks that all but vanished over the grass (a
 // third of the pixels it changed) and a firefly to a 10px fleck.

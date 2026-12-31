@@ -72,6 +72,7 @@ import { addAmbient } from "../ui/Ambient";
 import { BestiaryUI } from "../ui/BestiaryUI";
 import { CompanionSprite } from "../ui/CompanionSprite";
 import { DialogueBox } from "../ui/DialogueBox";
+import { addVolcanoFx } from "../ui/deepFx";
 import { addFootsteps } from "../ui/Footsteps";
 import { addGuideArrow } from "../ui/GuideArrow";
 import { addHelpPopup } from "../ui/HelpPopup";
@@ -286,6 +287,11 @@ export class VolcanoScene extends Phaser.Scene {
     // embers and ash on the crater's updraft with a faint heat shimmer, and
     // ash raining down on ashfall days; caption names the day's weather
     addAmbient(this, "volcano", { caption: true, since: back?.weather });
+    addVolcanoFx(this, level, {
+      hero: this.player,
+      cracks: ASH_DECOR.flatMap(([kind, tx, ty]) => (kind === "crack" ? [cellCentre([tx, ty])] : [])),
+      busy: () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
+    });
 
     this.spawnMonsters();
     // now and then the volcano's jackpot out in the open, to be run down

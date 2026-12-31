@@ -75,6 +75,7 @@ import { addAbyssRift, STAIR_RIFT } from "../ui/abyssRift";
 import { BestiaryUI } from "../ui/BestiaryUI";
 import { CompanionSprite } from "../ui/CompanionSprite";
 import { DialogueBox } from "../ui/DialogueBox";
+import { addCaveFx } from "../ui/deepFx";
 import { addFootsteps } from "../ui/Footsteps";
 import { addGuideArrow } from "../ui/GuideArrow";
 import { addHelpPopup } from "../ui/HelpPopup";
@@ -313,6 +314,12 @@ export class DungeonScene extends Phaser.Scene {
 
     // floating dust motes and the odd drip from the ceiling
     addAmbient(this, "dungeon", { level });
+    addCaveFx(this, level, {
+      hero: this.player,
+      torches: exitTorches().map((t) => ({ x: t.x, y: t.y - 60 })),
+      crystals: CAVE_DECOR.flatMap(([kind, tx, ty]) => (kind === "crystal" ? [cellCentre([tx, ty])] : [])),
+      busy: () => this.uiBlocking() || this.quitting || this.fieldKeys.leaving(),
+    });
 
     this.spawnMonsters();
     // now and then the field's jackpot out in the open, to be run down (ui/Runner.ts)
