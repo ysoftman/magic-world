@@ -72,6 +72,7 @@ import { FOREST_TILE_COLORS, Minimap } from "../ui/Minimap";
 import { chestLoot, watchChest } from "../ui/momentFx";
 import { Nest } from "../ui/Nest";
 import { NIGHT_ENCOUNTER_MULT, NightOverlay } from "../ui/NightOverlay";
+import { addOutdoor } from "../ui/outdoorFx";
 import { Peddler } from "../ui/Peddler";
 import { QuestLog } from "../ui/QuestLog";
 import { FieldRunner } from "../ui/Runner";
@@ -218,6 +219,8 @@ export class ForestScene extends Phaser.Scene {
     // names the day's weather under the area title (on a season's turn only
     // if the sky changed with it)
     addAmbient(this, "forest", { caption: true, since: turn?.weather ?? back?.weather, level });
+    // its wind in the trees and the undergrowth, and what it shakes loose
+    addOutdoor(this, "forest", { layers, level, skin: seasonSkin("forest"), hero: this.player, faces: () => this.walk.faces() });
     // butterflies and birds by day, frogs by the ponds
     addCritters(this, "forest", { level, avoid: [FOREST_ENTRY, FOREST_SHRINE_POS, ...FOREST_TREASURE_POS] });
 

@@ -9,13 +9,14 @@ import { GameState, nightFactor } from "../gameState";
 import { SOLID, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { ART_PX, drawRows, type PixelMap, retroStyle, scale2x, shadeTagsUnder } from "../pixelart";
 import { BANK_REACH, groundDrawn } from "../sceneryGround";
-import { seasonLook, seasonToday } from "../season";
+import { type Season, seasonLook, seasonToday } from "../season";
 import { type Region, WEATHER_LABEL, type Weather, weatherToday } from "../weather";
 import { RUMBLE } from "./deepFx";
 import { type FieldFx, playFieldFxOnce, warmFieldFx } from "./fieldFx";
 import { addLightCanvas, redrawLive } from "./lightCanvas";
 import { addNightSky } from "./NightSky";
 import { STATUS_HUD_HEIGHT } from "./StatusHud";
+import { raiseWind } from "./wind";
 
 export type AmbientKind = Region;
 
@@ -86,6 +87,8 @@ const SPRITES: Record<string, { rows: string[]; palette: PixelMap }> = {
   "petal-a": { rows: ["pq"], palette: PETAL_PALETTE },
   "petal-b": { rows: ["q", "p"], palette: PETAL_PALETTE },
   "petal-c": { rows: ["wv"], palette: { w: 0xffffff, v: 0xf3e8ff } },
+  // a summer's seed hanging from its down
+  seed: { rows: ["w.w.w", ".www.", "..s..", "..s.."], palette: { w: 0xf4f1e4, s: 0xb7a98a } },
   "ember-a": { rows: ["y"], palette: { y: 0xfff0a0 } },
   "ember-b": { rows: ["o"], palette: { o: 0xff8a30 } },
   // a hot head with a cooler tail trailing below it as it rises
@@ -232,20 +235,28 @@ export function addAmbient(
 const BUILDERS: Record<AmbientKind, (scene: Phaser.Scene, mix: Mix, level?: readonly (readonly number[])[]) => Effect> = {
   forest(scene, mix, level) {
     const season = seasonal();
-    // autumn brings down twice the leaves, turned; the bare winter wood none
-    const leaves = addLayer(scene, {
-      frame: season.autumn ? AUTUMN_LEAVES : ["leaf-a", "leaf-a", "leaf-b", "leaf-c"],
-      ...ANYWHERE_ON_SCREEN,
-      lifespan: { min: 7000, max: 10000 },
-      speedX: { min: -14, max: 14 },
-      speedY: { min: 18, max: 38 },
-      accelerationX: sway(26, 2),
-      ...tumble(5),
-      alpha: fadeInOut(0.85),
-      frequency: season.autumn ? 160 : 320,
-      maxAliveParticles: season.autumn ? 44 : 26,
-    });
-    const fireflies = addFireflies(scene);
+    // the wind its trees bow to (outdoorFx.ts): rougher in the rain, a gale in
+    // a storm, and an autumn's stronger than a summer's
+    const wind = raiseWind(scene, () => Math.min(1, (season.autumn ? 0.3 : 0.15) + 0.2 * mix.rain + 0.1 * mix.snow + 0.55 * mix.storm));
+    // autumn brings down twice the leaves, turned; the bare winter wood none;
+    // spring's come with petals, summer's with seeds on their down
+    const leaves = addLayer(
+      scene,
+      {
+        frame: FOREST_AIR[seasonToday()],
+        ...ANYWHERE_ON_SCREEN,
+        lifespan: { min: 7000, max: 10000 },
+        speedX: { min: -14, max: 14 },
+        speedY: { min: 18, max: 38 },
+        accelerationX: sway(26, 2),
+        ...tumble(5),
+        alpha: fadeInOut(0.85),
+        frequency: season.autumn ? 160 : 320,
+        maxAliveParticles: season.autumn ? 44 : 26,
+      },
+      { wind: 1 },
+    );
+    const fireflies = { ...addFireflies(scene), wind: 0.25 };
     const rain = addRain(scene, mix, "forest", level);
     const snow = addSnowfall(scene, mix);
     const rays = addSunRays(scene);
@@ -266,6 +277,8 @@ const BUILDERS: Record<AmbientKind, (scene: Phaser.Scene, mix: Mix, level?: read
         rain.tick();
         snow.tick();
       },
+      // leftward, as the wind in the middle of the view has it
+      wind: () => -170 * wind.at(scene.cameras.main.midPoint.x),
       sound: () => ({ ...rain.sound(), ...snow.sound() }),
     };
   },
@@ -279,27 +292,12 @@ const BUILDERS: Record<AmbientKind, (scene: Phaser.Scene, mix: Mix, level?: read
 
     const whiteout = addOvercast(scene, 0xe6eef7);
 
-    // A blizzard gusts about three times as often and half again as hard, on
-    // top of a steady leftward blow (see `wind` below).
-    const gust = { wind: 0 };
-    const scheduleGust = (): void => {
-      scene.time.delayedCall(Phaser.Math.Between(7000, 14000) * (1 - 0.65 * mix.blizzard), () => {
-        // mostly along the flakes' own leftward drift
-        const dir = Math.random() < 0.65 ? -1 : 1;
-        scene.tweens.add({
-          targets: gust,
-          wind: dir * Phaser.Math.Between(170, 260) * (1 + 0.5 * mix.blizzard),
-          duration: 900,
-          hold: 1400,
-          yoyo: true,
-          ease: "Sine.easeInOut",
-          onComplete: scheduleGust,
-        });
-      });
-    };
-    scheduleGust();
-
-    const wind = (): number => gust.wind - 70 * mix.blizzard;
+    // Its gusts are the wind its trees and drifts bow to (outdoorFx.ts): a
+    // blizzard's about three times as often and half again as hard, on top of
+    // a steady blow. All leftward, the flakes' own drift: one in three blew the
+    // other way before anything stood in them to show it.
+    const air = raiseWind(scene, () => 0.3 + 0.7 * mix.blizzard);
+    const wind = (): number => -260 * air.gustAt(scene.cameras.main.midPoint.x) * (1 + 0.5 * mix.blizzard) - 70 * mix.blizzard;
     return {
       layers: [flakes, streaks],
       tick: () => {
@@ -796,6 +794,13 @@ export function seasonal(): { autumn: boolean; leaves: number; butterflies: numb
   };
 }
 const AUTUMN_LEAVES = ["leaf-c", "leaf-d", "leaf-d", "leaf-e"];
+/** What comes down through the forest's air in each season. */
+export const FOREST_AIR: Record<Season, string[]> = {
+  spring: ["petal-a", "petal-b", "petal-c", "petal-a", "leaf-a", "leaf-b"],
+  summer: ["leaf-a", "leaf-b", "leaf-a", "leaf-c", "seed", "seed"],
+  autumn: AUTUMN_LEAVES,
+  winter: ["leaf-a"],
+};
 
 // Snow on a lowland winter day (weather.ts): the snow field's flakes, a
 // lighter fall without its gusts, streaks and whiteout, and a breath of wind
@@ -976,7 +981,20 @@ function wrapOnScreen(p: Particle): void {
 // rain shrank to 4x12px streaks that all but vanished over the grass (a
 // third of the pixels it changed) and a firefly to a 10px fleck.
 const FINE_PX = PIXEL / 2;
-const POINTS = new Set(["flake-s", "flake-m", "streak", "mote-a", "mote-b", "ember-a", "ember-b", "ember-c", "ash-a", "ash-b", "ash-c"]);
+const POINTS = new Set([
+  "seed",
+  "flake-s",
+  "flake-m",
+  "streak",
+  "mote-a",
+  "mote-b",
+  "ember-a",
+  "ember-b",
+  "ember-c",
+  "ash-a",
+  "ash-b",
+  "ash-c",
+]);
 
 // the grid each sprite is drawn from, and its cell size (pixelart's scale2x,
 // off the grid transparent, so a sprite never grows past its outline)

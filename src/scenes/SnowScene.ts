@@ -74,6 +74,7 @@ import { Minimap, SNOW_TILE_COLORS } from "../ui/Minimap";
 import { chestLoot, watchChest } from "../ui/momentFx";
 import { Nest } from "../ui/Nest";
 import { NIGHT_ENCOUNTER_MULT, NightOverlay } from "../ui/NightOverlay";
+import { addOutdoor } from "../ui/outdoorFx";
 import { Peddler } from "../ui/Peddler";
 import { QuestLog } from "../ui/QuestLog";
 import { FieldRunner } from "../ui/Runner";
@@ -221,6 +222,8 @@ export class SnowScene extends Phaser.Scene {
     // meadow's light in a winter's; the night has the aurora and the
     // shooting stars on a clear one (NightSky), the snowfall on the rest.
     addAmbient(this, "snow", { caption: true, since: back?.weather });
+    // its wind in the trees and over the snow, and what it shakes loose
+    addOutdoor(this, "snow", { layers, level, skin: SNOW_SKIN, hero: this.player, faces: () => this.walk.faces() });
     // a bird over the snow now and then by day (ui/Critters.ts)
     addCritters(this, "snow");
 
