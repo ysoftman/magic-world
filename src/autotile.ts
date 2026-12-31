@@ -268,7 +268,7 @@ function transitionImage(
  *
  * Out of bounds counts as base terrain, exactly as cornerMask treats it.
  */
-function coversOnlyPaintableGround(ground: readonly (readonly number[])[], gx: number, gy: number, otherIds: OtherIds): boolean {
+export function coversOnlyPaintableGround(ground: readonly (readonly number[])[], gx: number, gy: number, otherIds: OtherIds): boolean {
   for (const [x, y] of [
     [gx - 1, gy - 1],
     [gx, gy - 1],

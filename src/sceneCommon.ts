@@ -56,6 +56,7 @@ import {
 } from "./pixelart";
 import { PixelText } from "./pixelText";
 import { askBackdrop } from "./sceneryBackdrops";
+import { layFloors, roadTexture } from "./sceneryFloors";
 import { groundDrawn, layPools } from "./sceneryGround";
 import { picturedLooks, SCENERY_INDEXES } from "./sceneryNature";
 import { TILE_VARIANTS } from "./scenes/BootScene";
@@ -340,8 +341,9 @@ const ROAD_IDS: ReadonlySet<number> = new Set([T_PATH]);
 
 /**
  * Draws the coastline and road-edge overlays over an already-built terrain
- * layer, the pools' drawn water, lava and banks in the place of the shore and
- * the crust where there are drawings (sceneryGround.ts). Purely decorative:
+ * layer, the drawn pools and floors in the place of the shore, the crust and
+ * the zones' frayed edges where there are drawings (sceneryGround.ts,
+ * sceneryFloors.ts). Purely decorative:
  * Containers of Images at TRANSITION_DEPTH
  * (above the terrain layer, below the object layer and every shadow and
  * actor) with no physics of their own, so walkability still comes from the
@@ -363,13 +365,15 @@ function buildTerrainOverlays(
     const container = buildTransitionLayer(scene, groundGrid, textureKey, ids);
     return { container, relay: (tx, ty) => relayTransitionCell(container, groundGrid, tx, ty, textureKey, ids) };
   };
+  const floors = layFloors(scene, groundGrid, skin.tiles, ground);
   const pools = layPools(scene, groundGrid, skin.tiles, ground);
   const overlays: Overlay[] = [
+    ...(floors ? [floors] : []),
     pools ?? transition(skin.shore, SHORE_IDS),
-    transition(skin.road, ROAD_IDS),
+    transition(roadTexture(scene, skin), ROAD_IDS),
     // monster zones fray into the open ground round them, and the ground
     // crusts over a lava pool's edge (the volcano's ash)
-    buildFrayedEdges(scene, groundGrid, skin.tiles, ZONE_MARKERS, new Set([ground]), FRINGE_BLADES, "blades"),
+    ...(floors ? [] : [buildFrayedEdges(scene, groundGrid, skin.tiles, ZONE_MARKERS, new Set([ground]), FRINGE_BLADES, "blades")]),
     ...(pools ? [] : [buildFrayedEdges(scene, groundGrid, skin.tiles, new Set([ground]), LAVA_IDS, CRUST_LUMPS, "crust")]),
   ];
   // The cave/forest/snow grade their whole terrain with a tint, and a Phaser 4

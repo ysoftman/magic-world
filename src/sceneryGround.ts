@@ -1,11 +1,21 @@
 import type Phaser from "phaser";
-import packed from "./assets/scenery/ground.json";
-import groundUrl from "./assets/scenery/ground.png";
 import { cornerMask, TRANSITION_DEPTH, tileHash, transitionTileIndex } from "./autotile";
+import {
+  bankLand,
+  type Grid,
+  groundPart,
+  onGround,
+  type Piece,
+  painted,
+  rgb,
+  roundCorner,
+  tuckPieces,
+  wornTexture,
+  write,
+} from "./groundSheet";
 import { T_LAVA_A, T_LAVA_B, T_WATER_A, T_WATER_B, TILE } from "./levels";
 import { reducedMotion } from "./npcSheets";
-import { readableCanvas, texelsOf } from "./pixelart";
-import { put } from "./sheets";
+import { floorPhase, floorTexels } from "./sceneryFloors";
 
 // The maps' water and lava as drawings, in the place of the grids' tiles, of
 // their shore (shore16) and of the ash's crust over the lava.
@@ -23,11 +33,7 @@ import { put } from "./sheets";
 // tiles underneath. With the picture not loaded layPools gives null, and they
 // are what is seen, their shore round them and their two frames taking turns.
 
-const CELLS = packed as Readonly<Record<string, { at: number[] }>>;
-const SOURCE = "scenery:ground";
-
 type Liquid = "water" | "lava";
-type Grid = readonly (readonly number[])[];
 const LIQUIDS: Readonly<Record<Liquid, ReadonlySet<number>>> = {
   water: new Set([T_WATER_A, T_WATER_B]),
   lava: new Set([T_LAVA_A, T_LAVA_B]),
@@ -111,82 +117,21 @@ const BANK_LOOKS = 4;
 // the ground just behind its lip, and the bank's shade on the liquid
 const BROW_SHADE = 0.82;
 const CAST_ALPHA = 90;
-// px of a dry cell with the pool on three sides of its corner the bank is drawn
-// on, cutting that corner round (pack-ground.py)
-const TUCK = 24;
 
 // How far a pool's bank reaches into its cells, px, to the foot of its drop:
 // what is drawn on the open liquid (Ambient.ts, the ripples) keeps so far off
 // its edges.
 export const BANK_REACH = { north: 18, sides: 11, south: 9 } as const;
 
-let roles: Uint8ClampedArray | null = null;
-let water: { of: Uint8ClampedArray; wide: number; tall: number } | null = null;
-
 /** Whether the pools are drawn ones; the grids' tiles, shore and all, if not. */
-export function groundDrawn(): boolean {
-  return roles !== null;
-}
+export const groundDrawn = (): boolean => groundPart("bank") !== null;
 
-/** Queue the drawings on a scene's loader (BootScene preload). */
-export function preloadGround(scene: Phaser.Scene): void {
-  scene.load.image(SOURCE, groundUrl);
-}
-
-/** Take the drawings apart, if they loaded (BootScene). What a region wears of them is made when a map first has it. */
-export function bakeGround(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(SOURCE)) return;
-  const image = scene.textures.get(SOURCE).getSourceImage() as HTMLImageElement;
-  const [x, y, w, h] = CELLS.lava.at;
-  const lava = readableCanvas(w, h);
-  lava.getContext("2d")?.drawImage(image, x, y, w, h, 0, 0, w, h);
-  put(scene, flowKey("lava", ""), lava);
-  const [wx, wy, ww, wh] = CELLS.water.at;
-  const level = texelsOf(image, wx, wy, ww, wh);
-  const [bx, by, bw, bh] = CELLS.bank.at;
-  const bank = texelsOf(image, bx, by, bw, bh);
-  if (level && bank) [water, roles] = [{ of: level, wide: ww, tall: wh }, bank];
-  scene.textures.remove(SOURCE);
-}
-
-const rgb = (c: number): [number, number, number] => [c >> 16, (c >> 8) & 255, c & 255];
-const flowKey = (liquid: Liquid, tiles: string): string => (liquid === "lava" ? "ground-lava" : `ground-water-${tiles}`);
-
-// A texture of `wide` x `tall` texels under `key`, its texels written by `fill`.
-function painted(scene: Phaser.Scene, key: string, wide: number, tall: number, fill: (out: Uint8ClampedArray) => void): string {
-  const canvas = readableCanvas(wide, tall);
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return key;
-  const out = ctx.createImageData(wide, tall);
-  fill(out.data);
-  ctx.putImageData(out, 0, 0);
-  put(scene, key, canvas);
-  return key;
-}
-
-function write(out: Uint8ClampedArray, i: number, [r, g, b]: readonly number[], alpha = 255): void {
-  out[i] = r;
-  out[i + 1] = g;
-  out[i + 2] = b;
-  out[i + 3] = alpha;
-}
-
-// The liquid's texture on `tiles`' maps: the lava's own, the water worn in the
-// region's five colours.
+// The liquid's texture on `tiles`' maps: the lava in its own colours, the water
+// in the region's five.
 function flowTexture(scene: Phaser.Scene, liquid: Liquid, tiles: string): string {
-  const key = flowKey(liquid, tiles);
-  if (scene.textures.exists(key) || !water) return key;
-  const { of, wide, tall } = water;
-  const ramp = LOOKS.water[tiles].water.map(rgb);
-  // every lightness's colour, then one look-up a texel
-  const colours = Array.from({ length: 256 }, (_, level) => {
-    const at = (level / 255) * (ramp.length - 1);
-    const i = Math.min(ramp.length - 2, Math.floor(at));
-    return ramp[i].map((c, k) => Math.round(c + (ramp[i + 1][k] - c) * (at - i)));
-  });
-  return painted(scene, key, wide, tall, (out) => {
-    for (let i = 0; i < out.length; i += 4) write(out, i, colours[of[i]]);
-  });
+  const key = liquid === "lava" ? "ground-lava" : `ground-water-${tiles}`;
+  const part = groundPart(liquid);
+  return part ? wornTexture(scene, key, part, LOOKS[liquid][tiles].water) : key;
 }
 
 const meanOf = (texels: Uint8ClampedArray): number[] =>
@@ -196,16 +141,24 @@ const meanOf = (texels: Uint8ClampedArray): number[] =>
     return sum / (texels.length / 4);
   });
 
-// The banks where `land` meets the liquid: every tile of them, in the ground's
-// own texels (its tile in the skin's tileset) and the look's colours, those of
-// its lip as far off `land` as they are off the map's `ground`. Made once a page.
-function bankTexture(scene: Phaser.Scene, liquid: Liquid, tiles: string, land: number, ground: number): string {
-  const key = `ground-bank-${liquid}-${tiles}-${land}`;
-  const from = roles;
-  if (scene.textures.exists(key) || !from) return key;
-  const set = scene.textures.get(tiles).getSourceImage() as HTMLCanvasElement;
-  const floor = texelsOf(set, land * TILE, 0, TILE, TILE);
-  const own = texelsOf(set, ground * TILE, 0, TILE, TILE);
+// The banks where `land` meets the liquid, in the ground's own texels (its floor
+// on the skin's maps) and the look's colours, those of its lip as far off `land`
+// as they are off the map's `ground`: every tile of them, made once a page. A
+// `land` that is one drawing over a whole zone is no tile that comes round, and
+// has a bank made for each corner instead, `only` that tile of them.
+function bankTexture(
+  scene: Phaser.Scene,
+  liquid: Liquid,
+  tiles: string,
+  land: number,
+  ground: number,
+  only?: { mask: number; look: number; phase: readonly [number, number] },
+): string {
+  const key = `ground-bank-${liquid}-${tiles}-${land}${only ? `-${only.mask}-${only.look}-${only.phase}` : ""}`;
+  const bank = groundPart("bank");
+  if (scene.textures.exists(key) || !bank) return key;
+  const floor = floorTexels(scene, tiles, land, ...(only?.phase ?? []));
+  const own = floorTexels(scene, tiles, ground);
   if (!floor || !own) return key;
   const look = LOOKS[liquid][tiles];
   const [here, there] = [meanOf(floor), meanOf(own)];
@@ -218,62 +171,27 @@ function bankTexture(scene: Phaser.Scene, liquid: Liquid, tiles: string, land: n
     [CAST, rgb(look.cast)],
     ...look.face.map((c, i): [number, readonly number[]] => [FACE + i, rgb(c)]),
   ]);
-  const [, , wide, tall] = CELLS.bank.at;
+  const [wide, tall] = only ? [TILE, TILE] : [bank.wide, bank.tall];
+  const start = only ? (only.look * TILE * bank.wide + (only.mask - 1) * TILE) * 4 : 0;
   return painted(scene, key, wide, tall, (out) => {
     for (let i = 0; i < out.length; i += 4) {
-      const role = Math.round(from[i] / ROLE_STEP);
+      const role = Math.round(bank.of[start + (only ? Math.floor(i / 4 / TILE) * bank.wide + ((i / 4) % TILE) : i / 4) * 4] / ROLE_STEP);
       if (role === 0) continue;
       const colour = plain.get(role);
       if (colour) {
         write(out, i, colour, role === CAST ? CAST_ALPHA : 255);
         continue;
       }
-      // a bank's tile lies half a cell off the ground's own
-      const x = (((i / 4) % wide) + TILE / 2) % TILE;
-      const y = (Math.floor(i / 4 / wide) + TILE / 2) % TILE;
-      const texel = [...floor.subarray((y * TILE + x) * 4, (y * TILE + x) * 4 + 3)];
+      const at = only ? i : onGround(i, wide);
+      const texel = [...floor.subarray(at, at + 3)];
       write(out, i, role === BROW ? texel.map((c) => c * BROW_SHADE) : texel);
     }
   });
 }
 
-// the four cells round corner (gx, gy), as cornerMask reads them
-const roundCorner = (gx: number, gy: number): [number, number][] => [
-  [gx - 1, gy - 1],
-  [gx, gy - 1],
-  [gx - 1, gy],
-  [gx, gy],
-];
-
-/** The ground a bank at corner (gx, gy) is made of: what most of its dry cells are, `ground` with none over the rest. */
-export function bankLand(grid: Grid, gx: number, gy: number, wet: ReadonlySet<number>, ground: number): number {
-  const count = new Map<number, number>([[ground, 0.5]]);
-  for (const [x, y] of roundCorner(gx, gy)) {
-    const tile = grid[y]?.[x];
-    if (tile !== undefined && !wet.has(tile)) count.set(tile, (count.get(tile) ?? 0) + 1);
-  }
-  return [...count].reduce((most, next) => (next[1] > most[1] ? next : most))[0];
-}
-
-/** A piece of a liquid: where it lies on the map, px, and how far across and down it is. */
-type Piece = readonly [x: number, y: number, size: number];
-
 /** A piece for each cell of the pools in `grid`. */
 export function poolPieces(grid: Grid, wet: ReadonlySet<number>): Piece[] {
   return grid.flatMap((row, y) => row.flatMap((tile, x): Piece[] => (wet.has(tile) ? [[x * TILE, y * TILE, TILE]] : [])));
-}
-
-/** A piece under each of the ground's corners that is cut round: a TUCK of the one dry cell at a corner with the pool on its other three. */
-export function tuckPieces(grid: Grid, wet: ReadonlySet<number>): Piece[] {
-  const pieces: Piece[] = [];
-  for (let gy = 1; gy < grid.length; gy++)
-    for (let gx = 1; gx < grid[0].length; gx++) {
-      const dry = roundCorner(gx, gy).filter(([x, y]) => !wet.has(grid[y][x]));
-      if (dry.length !== 1) continue;
-      const [[x, y]] = dry;
-      pieces.push([gx * TILE - (x < gx ? TUCK : 0), gy * TILE - (y < gy ? TUCK : 0), TUCK]);
-    }
-  return pieces;
 }
 
 /** How far each liquid's drawing has moved `ms` into the game, px across and down, a whole pixel at a time. */
@@ -336,12 +254,15 @@ export function layPools(scene: Phaser.Scene, grid: Grid, tiles: string, ground:
     liquids.flatMap((liquid) => {
       const mask = cornerMask(grid, gx, gy, LIQUIDS[liquid]);
       if (transitionTileIndex(mask) === null) return [];
-      const key = bankTexture(scene, liquid, tiles, bankLand(grid, gx, gy, LIQUIDS[liquid], ground), ground);
+      const [x, y] = [gx * TILE - TILE / 2, gy * TILE - TILE / 2];
+      const land = bankLand(grid, gx, gy, LIQUIDS[liquid], ground);
       const look = (tileHash(gx, gy) >>> 3) % BANK_LOOKS;
-      const frame = `${mask}-${look}`;
+      const phase = floorPhase(tiles, land, x, y);
+      const key = bankTexture(scene, liquid, tiles, land, ground, phase ? { mask, look, phase } : undefined);
+      const frame = phase ? undefined : `${mask}-${look}`;
       const texture = scene.textures.get(key);
-      if (!texture.has(frame)) texture.add(frame, 0, (mask - 1) * TILE, look * TILE, TILE, TILE);
-      const image = scene.add.image(gx * TILE - TILE / 2, gy * TILE - TILE / 2, key, frame).setOrigin(0);
+      if (frame && !texture.has(frame)) texture.add(frame, 0, (mask - 1) * TILE, look * TILE, TILE, TILE);
+      const image = scene.add.image(x, y, key, frame).setOrigin(0);
       container.add(image);
       return [image];
     });

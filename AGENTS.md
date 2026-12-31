@@ -1233,7 +1233,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 | 소품 | `pack-props.py` | `sceneryProps.ts` | `SHEETS` 의 칸 이름, 색만 다른 것은 `LOOKS` |
 | 필드 소품(통나무·덤불·고사리·눈더미) | `pack-field-props.py` | `sceneryField.ts` | `LOOKS` 한 줄(`<종류>-<계절 모습>`)과 `fieldPropSpots.ts` 의 자리. 격자가 없어 그림이 없으면 놓지 않는다 |
 | 낚시 화면의 연못·호수·찌 | `pack-fishing.py` | `sceneryFishing.ts` | `PLACES` 의 자리. 찌 둘레의 물은 물 이펙트의 색(`#1A3594`)으로 고르게 칠한다 |
-| 맵의 물·용암과 그 둔덕 | `pack-ground.py` | `sceneryGround.ts` | `PANELS` 의 장과 칸, 물의 색은 지역마다 `LOOKS` 의 다섯 색 |
+| 맵의 물·용암과 그 둔덕, 구역과 길의 바닥 | `pack-ground.py` | `sceneryGround.ts`·`sceneryFloors.ts` | `PANELS` 의 장과 칸, 물의 색은 지역마다 `LOOKS` 의 다섯 색 |
 | 아이템 아이콘 | `pack-icons.py` | `sceneryIcons.ts` | `SHEETS` 의 칸 이름. 두 장이 다 있을 때만 바뀐다. 새 아이템은 격자(`art/icons.ts`)와 그림을 같이 넣는다 |
 
 건물과 소품이 같이 쓰는 것은 `scripts/scenery_cut.py`·`src/scenerySheet.ts` 다. `pack-props.py` 는 `pack-nature.py` 의
@@ -1259,6 +1259,9 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   고른다(`sceneCommon` 의 `putObject`).
 - 맵의 물은 밝기만 묶고 지역마다 색을 입힌다. 물 그림을 바꾸면 `pack-ground.py` 의 `STEPS` 를 다시 맞춘다(넓고 밝은 얼룩이 물결의 색으로 올라온다). 둔덕의 폭은 `BANK_REACH` 이고, 물
   위에 그리는 것(물결, `ui/mirror.ts` 의 `BANK`)은 그 안쪽에만 둔다. 타일 번호와 충돌은 격자 그대로이고 그 위에 덮는 그림이다.
+- 몬스터 구역과 길의 바닥은 `src/sceneryFloors.ts` 가 못(`sceneryGround.ts`)보다 먼저 깐다. 지역의 색은 `FLOORS` 이고 다섯 색은 가운데 색에서 명도 20 안에 둔다(단위 테스트가 본다). 그림은 물·용암과 같은
+  한 장이고 `groundSheet.ts` 가 읽는다. 화면 밖의 조각도 매 프레임 그려지니 바닥은 `floorPieces` 로 큰 사각형에 묶는다.
+  - 구역과 길은 한 칸 띄운다: 붙이면 길바닥이 풀밭으로 반 칸 번진다. 동굴은 바닥이 길 타일이라 해당 없다.
 - 배경의 기준은 아래 "전투·타이틀 배경" 절과 같고 패커의 `LIMITS` 가 잰다(넘으면 `!`). 계절판은 같은 값(`horizon`, `width`)으로
   잘라 자리가 어긋나지 않게 한다. 메뉴 자리의 흰 눈둑과 풀포기는 `calm`, 글자 뒤만 밝으면 `dims` 로 낮춘다.
   눈 배경의 바닥은 `shade` 가 눈 그늘로 바꾼다(어두운 한 가지 색과 곧은 흰 경계는 호수로 읽혔다). 둔덕의 자리는 `BANKS`·`DRIFTS`, 밝기는

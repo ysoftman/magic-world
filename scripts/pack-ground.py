@@ -1,26 +1,30 @@
 #!/usr/bin/env python3
-"""Packs the drawn lava and water into the picture the maps lay in their pools.
+"""Packs the drawn lava, water and floors into the picture the maps are laid with.
 
     python3 scripts/pack-ground.py [--src DIR] [--out DIR] [--debug DIR]
 
 art-src/scenery/ground-lava.png   the sheets as they were handed over, never
 art-src/scenery/ground-water.png  edited. Both hold lava on the left and water
                                   on the right; each gives the better of its two
-src/assets/scenery/ground.png     what src/sceneryGround.ts lays from them
+art-src/scenery/ground-floors.png the monster zones' grass, the roads' dirt and
+                                  the volcano's scorched ash
+src/assets/scenery/ground.png     what src/sceneryGround.ts (the pools) and
+                                  src/sceneryFloors.ts lay from them
 src/assets/scenery/ground.json    where each part of it is
 
-Three parts. "lava", a piece of the drawing that goes on at its own far edge
-both ways, so it covers a pool of any size. "water", the same, kept as how
-light it is and no colour: every region wears it in its own five. "bank", the
-ground's edge round a pool of either, drawn here and not by hand: a tile for
-each way four cells can meet (autotile.ts cornerMask, 1 to 14) in LOOKS looks,
-each texel the number of what is there (ROLES), which the game colours, in the
-ground's own texels where it is the ground.
+"lava" and "scorch" are pieces of a drawing that go on at their own far edge
+both ways, so they cover a pool or a zone of any size. "water", "thicket" and
+"path" are the same, kept as how light they are and no colour: every region
+wears them in its own five. "bank", the ground's edge round a pool, and "hem"
+and "stones", a zone's round its grass or its stony floor, are drawn here and
+not by hand: a tile for each way four cells can meet (autotile.ts cornerMask, 1
+to 14) in LOOKS looks, each texel the number of what is there (ROLES, HEM),
+which the game colours, in the ground's own texels where it is the ground.
 
 --src    reads the sheets from DIR instead (ones on trial)
 --out    writes both files to DIR instead
 --debug  in DIR: the pieces four times over, for the eye to find a seam, and
-         the banks
+         the banks and hems
 
 Each piece is measured as it is packed, and one past a limit is marked OVER:
 how far its lightness is spread, and how much of it is near the ground's own
@@ -33,6 +37,7 @@ Needs numpy and opencv-python.
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -46,15 +51,19 @@ TILE = 64
 
 # ---- the drawing ----
 
-# Each piece's sheet, the half of it asked for, from and to in its px across,
-# and the size of the piece taken of it. The generator signs a sheet's lower
-# right corner (688 to 736 down), so the water ends above it.
+# Each piece's sheet, the part of it asked for, from and to in its px across and
+# down, and the size of the piece taken of it. The generator signs a sheet's
+# lower right corner (1104 to 1152 across, 688 to 736 down): the water ends above
+# it, the scorch left of it.
 LAYOUT = (1248, 832)
 PANELS = {
-    "lava": ("ground-lava", (0, 608), (256, 352)),
-    "water": ("ground-water", (640, 1248), (256, 300)),
+    "lava": ("ground-lava", (0, 608), (0, 832), (256, 352)),
+    "water": ("ground-water", (640, 1248), (0, 832), (256, 300)),
+    "thicket": ("ground-floors", (0, 608), (0, 832), (256, 352)),
+    "path": ("ground-floors", (640, 1248), (0, 400), (240, 148)),
+    "scorch": ("ground-floors", (640, 1100), (432, 832), (172, 148)),
 }
-# the sheet's px a texel, and what is left off each side of a half
+# the sheet's px a texel, and what is left off each side of a part
 SCALE = 2
 MARGIN = 12
 # how far a piece's two ends lie over one another where the cut is looked for
@@ -68,6 +77,11 @@ EVENED = 0.8
 # light (sceneryGround.ts): the two lightest are its ripples', a twentieth of it,
 # and its broad lighter water keeps to the third
 STEPS = [4, 50, 94, 97, 99.3]
+# a floor's are spread evenly: it has no line to stand out, and must not
+FLOOR_STEPS = [2, 18, 48, 82, 98]
+# The scorch keeps its own colours, brought to the ash it takes the place of:
+# what it is on the whole, and how much of its light and dark is left.
+SCORCH, SCORCH_KEPT = (50, 42.5, 43), 0.75
 
 SPREAD_MOST = 25
 NEAR_MOST = 5
@@ -121,7 +135,7 @@ def joined(piece: np.ndarray, over: int) -> np.ndarray:
 
 
 def piece_of(name: str) -> np.ndarray:
-    file, (x0, x1), (wide, tall) = PANELS[name]
+    file, (x0, x1), (y0, y1), (wide, tall) = PANELS[name]
     path = (option("--src") or SRC) / f"{file}.png"
     sheet = cv2.imread(str(path))
     if sheet is None:
@@ -129,25 +143,31 @@ def piece_of(name: str) -> np.ndarray:
     sheet = sheet[..., ::-1]
     if sheet.shape[1::-1] != LAYOUT:
         sheet = cv2.resize(sheet, LAYOUT, interpolation=cv2.INTER_AREA)
-    half = sheet[MARGIN : LAYOUT[1] - MARGIN, x0 + MARGIN : x1 - MARGIN]
-    size = (half.shape[1] // SCALE, half.shape[0] // SCALE)
-    half = cv2.resize(half, size, interpolation=cv2.INTER_AREA)
-    over_x = min(OVERLAP[0], half.shape[1] - wide)
-    over_y = min(OVERLAP[1], half.shape[0] - tall)
+    part = sheet[y0 + MARGIN : y1 - MARGIN, x0 + MARGIN : x1 - MARGIN]
+    size = (part.shape[1] // SCALE, part.shape[0] // SCALE)
+    part = cv2.resize(part, size, interpolation=cv2.INTER_AREA)
+    over_x = min(OVERLAP[0], part.shape[1] - wide)
+    over_y = min(OVERLAP[1], part.shape[0] - tall)
     # cut first: what is not taken must not colour what is
-    cut = evened(half[: tall + over_y, : wide + over_x])
+    cut = evened(part[: tall + over_y, : wide + over_x])
     return joined(joined(cut, over_x).transpose(1, 0, 2), over_y).transpose(1, 0, 2)
 
 
-def levels(water: np.ndarray) -> np.ndarray:
-    """How light each texel of the water is, 0..255 over its five colours."""
-    luma = water @ LUMA
-    at = np.maximum.accumulate(np.percentile(luma, STEPS) + np.arange(5) * 1e-3)
+def levels(piece: np.ndarray, steps: list[float]) -> np.ndarray:
+    """How light each texel of a piece is, 0..255 over its five colours."""
+    luma = piece @ LUMA
+    at = np.maximum.accumulate(np.percentile(luma, steps) + np.arange(5) * 1e-3)
     return np.interp(luma, at, np.linspace(0, 255, 5)).round().astype(np.uint8)
 
 
+def scorched(piece: np.ndarray) -> np.ndarray:
+    ash = piece.astype(np.float32)
+    ash = np.array(SCORCH) + (ash - ash.mean((0, 1))) * SCORCH_KEPT
+    return np.clip(ash + 0.5, 0, 255).astype(np.uint8)
+
+
 def worn(level: np.ndarray, ramp: list[int]) -> np.ndarray:
-    """The water in a region's five colours, as sceneryGround.ts wears it."""
+    """A piece in a region's five colours, as groundSheet.ts wears it."""
     steps, colours = np.linspace(0, 255, 5), np.array([rgb(v) for v in ramp])
     return np.stack([np.interp(level, steps, colours[:, c]) for c in range(3)], -1)
 
@@ -225,11 +245,13 @@ def wrapped(tile: np.ndarray) -> np.ndarray:
     return np.pad(tile, PAD, mode="wrap")
 
 
-def pool(mask: int, look: int) -> tuple[np.ndarray, np.ndarray]:
+def pool(
+    mask: int, look: int, inset: float = INSET, stray_by: float = STRAY
+) -> tuple[np.ndarray, np.ndarray]:
     """Where the pool lies open in the tile for `mask`, and where its banks may
-    be, its cells and a TUCK, PAD px past the tile's sides. Its corners are as round as the grids' shores
-    (gen-terrain.ts), and it is the same in every look along the tile's sides,
-    where any look may meet any other."""
+    be, its cells and a TUCK, PAD px past the tile's sides. Its corners are as
+    round as the grids' shores (gen-terrain.ts), and it is the same in every look
+    along the tile's sides, where any look may meet any other."""
     cells = np.zeros((TILE, TILE), np.uint8)
     half = TILE // 2
     bits = [mask >> i & 1 for i in range(4)]
@@ -263,15 +285,16 @@ def pool(mask: int, look: int) -> tuple[np.ndarray, np.ndarray]:
     middle = noise(own, 16) * 2.2 + noise(own, 8) * 1.1 + noise(own, 4) * 0.35
     fade = np.minimum(1, 2.2 * np.sin(np.pi * (np.arange(TILE) + 0.5) / TILE))
     fade = fade[:, None] * fade[None]
-    stray = STRAY * wrapped(edge * (1 - fade) + middle * fade)
-    least = max(3, INSET - 3) + stray * 0.5
-    open_, banks_ = depth > INSET + stray, cells > 0
+    stray = stray_by * wrapped(edge * (1 - fade) + middle * fade)
+    least = max(3, inset - 3) + stray * 0.5
+    open_, banks_ = depth > inset + stray, cells > 0
     if sum(bits) < 3:
         return open_ & (inside > least), banks_
     y, x = ((0, 0), (0, 1), (1, 0), (1, 1))[bits.index(0)]
     top, left = (PAD + half - TUCK * (1 - at) for at in (y, x))
     banks_[top : top + TUCK, left : left + TUCK] = True
-    if (open_ & ~banks_ & here).any():
+    # a hem has no bank to keep to
+    if inset == INSET and (open_ & ~banks_ & here).any():
         sys.exit(f"the round corner of bank {mask} goes past its {TUCK} px")
     return open_ & banks_, banks_
 
@@ -325,9 +348,90 @@ def bank(mask: int, look: int) -> np.ndarray:
     return out[PAD:-PAD, PAD:-PAD]
 
 
-def banks() -> np.ndarray:
-    rows = [np.hstack([bank(m, look) for m in MASKS]) for look in range(LOOKS)]
+def tiles(drawn: Callable[[int, int], np.ndarray]) -> np.ndarray:
+    """Every tile of a kind, a mask a column and a look a row."""
+    rows = [np.hstack([drawn(m, look) for m in MASKS]) for look in range(LOOKS)]
     return (np.vstack(rows) * ROLE_STEP).astype(np.uint8)
+
+
+# ---- the hems ----
+
+# A zone's edge over the open ground: its grass stands past its cells in blades,
+# a stony floor in lumps. "open" is the zone's own floor, "cast" its shade on
+# the ground, "foot" its darkest, along its lower edge, "tip" where a blade ends
+# in the light.
+HEM = ["open", "land", "cast", "foot", "tip"]
+# px the ground comes into the zone's cells before anything grows over it, and
+# how far that line strays
+HEM_INSET, HEM_STRAY = 1, 3.2
+# How many blades there are along a tile's level sides and its upright ones. No
+# hem goes further past its cells than sceneryFloors.ts HEM_OUT.
+GROWTH = (15, 9)
+
+
+def blades(look: int, n: int, seed: int) -> list[tuple[float, float, float, float]]:
+    """Along a tile's side: where each blade stands, half its foot, its height and
+    its lean. Those by the tile's ends are the same in every look."""
+    out = []
+    for i in range(n):
+        at = (i + 0.5) * TILE / n
+        by_end = min(at, TILE - at) < 9
+        rng = np.random.default_rng([seed, i, 0 if by_end else look + 1])
+        stands, foot = at + rng.uniform(-1.4, 1.4), rng.uniform(1.6, 2.6)
+        out.append((stands, foot, rng.uniform(3, 7.4), rng.uniform(-2.2, 2.2)))
+    return [(PAD + a + s, w, h, x) for a, w, h, x in out for s in (-TILE, 0, TILE)]
+
+
+def hem(mask: int, look: int, stony: bool) -> np.ndarray:
+    """One hem's tile, a HEM number a texel."""
+    base = ~pool(15 - mask, look, HEM_INSET, HEM_STRAY)[0]
+    grown, tips = base.astype(np.uint8), np.zeros(base.shape, np.uint8)
+
+    def blade(foot: list[tuple[float, float]], end: tuple[float, float]) -> None:
+        cv2.fillPoly(grown, [np.round(np.array([*foot, end])).astype(np.int32)], 1)
+        x, y = (round(at) for at in end)
+        if x >= 1 and y >= 0:
+            tips[y : y + 2, x - 1 : x + 1] = 1
+
+    def lump(x: float, y: float, w: float) -> None:
+        middle, size = (round(x), round(y)), (round(w), round(w * 0.7))
+        cv2.ellipse(grown, middle, size, 0, 0, 360, 1, -1)
+
+    def edge(step: int, axis: int) -> np.ndarray:
+        return base & ~np.roll(base, step, axis)
+
+    top, low, left, right = edge(1, 0), edge(-1, 0), edge(1, 1), edge(-1, 1)
+    last = base.shape[0] - 1
+    for at, w, h, lean in blades(look, GROWTH[0], 3):
+        x = min(max(round(at), 0), last)
+        for y in np.nonzero(top[:, x])[0]:
+            if stony:
+                lump(at, y, w * 1.3)
+            else:
+                blade([(at - w, y + 2), (at + w, y + 2)], (at + lean, y - h))
+        for y in np.nonzero(low[:, x])[0]:
+            lump(at, y, w * 1.2)
+    for at, w, h, lean in blades(look, GROWTH[1], 4):
+        y = min(max(round(at), 0), last)
+        for side, on in ((-1, left), (1, right)):
+            for x in np.nonzero(on[y])[0]:
+                if stony:
+                    lump(x, y, w * 1.3)
+                    continue
+                root = x - side * 2
+                blade(
+                    [(root, y - w), (root, y + w + 1)],
+                    (x + side * h * 0.8, y - 3 + lean),
+                )
+
+    open_ = grown > 0
+    down = run(open_, 0, True)
+    out = np.where(open_, HEM.index("open"), HEM.index("land"))
+    under = np.roll(open_, 1, 0) | np.roll(open_, 2, 0)
+    out[~open_ & under] = HEM.index("cast")
+    out[open_ & (down <= 1)] = HEM.index("foot")
+    out[open_ & (tips > 0) & (down > 2)] = HEM.index("tip")
+    return out[PAD:-PAD, PAD:-PAD]
 
 
 # ---- the picture ----
@@ -343,37 +447,50 @@ def solid(picture: np.ndarray) -> np.ndarray:
 
 
 def debug(
-    folder: Path, pieces: dict[str, np.ndarray], roles: np.ndarray, zoom: int = 2
+    folder: Path,
+    pieces: dict[str, np.ndarray],
+    edges: dict[str, np.ndarray],
+    zoom: int = 2,
 ) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name, piece in pieces.items():
         four = np.tile(piece, (2, 2, 1)).astype(np.uint8)
         cv2.imwrite(str(folder / f"{name}.png"), four[..., ::-1])
-    big = roles.repeat(zoom, 0).repeat(zoom, 1)
-    cv2.imwrite(str(folder / "bank.png"), big)
+    for name, roles in edges.items():
+        big = roles.repeat(zoom, 0).repeat(zoom, 1)
+        cv2.imwrite(str(folder / f"{name}.png"), big)
 
 
 def main() -> None:
-    lava = piece_of("lava")
-    level = levels(piece_of("water"))
-    pieces = {"lava": lava}
+    lava, scorch = piece_of("lava"), scorched(piece_of("scorch"))
+    level = {"water": levels(piece_of("water"), STEPS)}
+    for name in ("thicket", "path"):
+        level[name] = levels(piece_of(name), FLOOR_STEPS)
+    pieces = {"lava": lava, "scorch": scorch}
     for name, ground, _ in BESIDE["lava"]:
         print(measured(name, lava, ground))
     for name, ground, ramp in BESIDE["water"]:
-        pieces[name] = worn(level, ramp)
+        pieces[name] = worn(level["water"], ramp)
         print(measured(name, pieces[name], ground))
+    for name in ("thicket", "path"):
+        pieces[name] = grey(level[name])
 
-    roles = banks()
+    edges = {
+        "bank": tiles(bank),
+        "hem": tiles(lambda mask, look: hem(mask, look, stony=False)),
+        "stones": tiles(lambda mask, look: hem(mask, look, stony=True)),
+    }
     # its --out is where the shared writer puts the two files
     scenery_cut.OUT = option("--out") or scenery_cut.OUT
     scenery_cut.write_sheet(
         "ground",
-        {"lava": solid(lava), "water": solid(grey(level)), "bank": solid(grey(roles))},
+        {"lava": solid(lava), "scorch": solid(scorch)}
+        | {name: solid(grey(part)) for name, part in {**level, **edges}.items()},
         {},
     )
     folder = option("--debug")
     if folder:
-        debug(folder, pieces, roles)
+        debug(folder, pieces, edges)
 
 
 if __name__ == "__main__":

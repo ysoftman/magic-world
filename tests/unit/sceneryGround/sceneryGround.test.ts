@@ -1,22 +1,23 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import packed from "../../../src/assets/scenery/ground.json";
+import { bankLand, tuckPieces } from "../../../src/groundSheet";
 import { T_ASH, T_GRASS, T_LAVA_A, T_PATH, T_SCORCH, T_WATER_A, TILE } from "../../../src/levels";
-import { bankLand, poolPieces, tuckPieces } from "../../../src/sceneryGround";
+import { poolPieces } from "../../../src/sceneryGround";
 
 const WATER = new Set([T_WATER_A]);
 const [G, P, W] = [T_GRASS, T_PATH, T_WATER_A];
 
-describe("the packed lava, water and banks", () => {
-  test("each part is on the picture, and the banks are fourteen ways in four looks", () => {
+describe("the packed grounds", () => {
+  test("each part is on the picture, and the edges are fourteen ways in four looks", () => {
     const png = readFileSync(`${import.meta.dir}/../../../src/assets/scenery/ground.png`);
     const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
-    expect(Object.keys(packed).sort()).toEqual(["bank", "lava", "water"]);
+    expect(Object.keys(packed).sort()).toEqual(["bank", "hem", "lava", "path", "scorch", "stones", "thicket", "water"]);
     for (const { at } of Object.values(packed)) {
       expect(at[0] + at[2]).toBeLessThanOrEqual(width);
       expect(at[1] + at[3]).toBeLessThanOrEqual(height);
     }
-    expect(packed.bank.at.slice(2)).toEqual([14 * TILE, 4 * TILE]);
+    for (const { at } of [packed.bank, packed.hem, packed.stones]) expect(at.slice(2)).toEqual([14 * TILE, 4 * TILE]);
     // the smallest GL_MAX_TEXTURE_SIZE a phone has
     expect(Math.max(width, height)).toBeLessThanOrEqual(2048);
   });
@@ -90,5 +91,13 @@ describe("where the pools lie", () => {
         T_ASH,
       ),
     ).toBe(T_SCORCH);
+  });
+
+  test("a bank beside a monster zone is the zone's floor, whatever its other dry cells are", () => {
+    const grid = [
+      [T_ASH, T_ASH],
+      [T_LAVA_A, T_SCORCH],
+    ];
+    expect(bankLand(grid, 1, 1, new Set([T_LAVA_A]), T_ASH)).toBe(T_SCORCH);
   });
 });
