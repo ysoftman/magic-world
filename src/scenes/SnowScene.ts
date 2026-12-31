@@ -70,6 +70,7 @@ import { addGuideArrow } from "../ui/GuideArrow";
 import { addHelpPopup } from "../ui/HelpPopup";
 import { InventoryUI } from "../ui/InventoryUI";
 import { Minimap, SNOW_TILE_COLORS } from "../ui/Minimap";
+import { chestLoot, watchChest } from "../ui/momentFx";
 import { Nest } from "../ui/Nest";
 import { NIGHT_ENCOUNTER_MULT, NightOverlay } from "../ui/NightOverlay";
 import { Peddler } from "../ui/Peddler";
@@ -563,6 +564,7 @@ export class SnowScene extends Phaser.Scene {
       addGroundShadow(this, t, { w: 40, h: 16, yOffset: 24 });
       const chest = this.add.image(t.x, t.y, opened ? "chest-open" : "chest").setDepth(9);
       if (opened) continue;
+      watchChest(this, chest, this.player);
       const zone = this.add.zone(t.x, t.y, TILE, TILE);
       this.physics.add.existing(zone);
       this.physics.add.overlap(this.player, zone, () => this.openTreasure(t.id, chest));
@@ -584,18 +586,7 @@ export class SnowScene extends Phaser.Scene {
       if (GameState.gainItem("candy") > 0) loot = " CANDY!";
     }
     if (loot) Sfx.pickup();
-    const note = this.add
-      .pixelText(chest.x, chest.y - 52, `+${gold} GOLD${loot}`, retroStyle(6, "#4ade80"))
-      .setOrigin(0.5)
-      .setStroke(TEXT_STROKE, 4)
-      .setDepth(120);
-    this.tweens.add({
-      targets: note,
-      y: note.y - 40,
-      alpha: 0,
-      duration: 900,
-      onComplete: () => note.destroy(),
-    });
+    chestLoot(this, chest, this.player, gold, loot);
     GameState.save();
   }
 

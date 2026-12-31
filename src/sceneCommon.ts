@@ -15,7 +15,7 @@ import {
 import { SKILLS, type Skill } from "./battleRules";
 import { GAME_WIDTH } from "./config";
 import { type EliteKind, rollElite } from "./elite";
-import { playFx, warmFx } from "./fx";
+import { warmFx } from "./fx";
 import { econDay, GameState, onSaved } from "./gameState";
 import { keyLetter } from "./keyLetter";
 import {
@@ -70,6 +70,7 @@ import { keyNames } from "./ui/Gamepad";
 import { helpOpen } from "./ui/HelpPopup";
 import { placeHeroGear } from "./ui/HeroGear";
 import type { Minimap } from "./ui/Minimap";
+import { fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
 import { STATUS_HUD_HEIGHT, type StatusHud } from "./ui/StatusHud";
 import { hasTouchButtons, isTouchDevice, TAG_UNDER_BUTTON_ALPHA, tagUnderTouchButton } from "./ui/TouchControls";
 import { type WarpWalker, warmWarp, warping, warpOut } from "./ui/warpFx";
@@ -1649,6 +1650,7 @@ function alert(r: Roamer, st: Stalk, hero: { x: number; y: number }): void {
     .setOrigin(0.5, 1)
     .setStroke("#1a1028", 4)
     .setDepth(11);
+  markUp(s.scene, st.mark, way);
   const now = s.scene.game.loop.time;
   if (way === "bold" && now - alertSfxAt >= ALERT_SFX_GAP_MS) {
     alertSfxAt = now;
@@ -1675,6 +1677,8 @@ function pursue(r: Roamer, st: Stalk, delta: number, hunt: Hunt): void {
     st.clock = temper.grit;
     st.dirX = dx / dist;
     st.dirY = dy / dist;
+    const off = st.mode === "chase" ? 1 : -1;
+    setOff(s.scene, s.x, s.y + ROAMER_FEET_DY, off * st.dirX, off * st.dirY, temper.way, !!st.flies);
   }
   if (st.clock <= 0 || dist > temper.notice * TEMPER_LOSE) {
     spend(r, st);
@@ -2006,6 +2010,7 @@ export class FieldPanels {
   constructor(scene: Phaser.Scene, keys: FieldKeys) {
     this.scene = scene;
     this.keys = keys;
+    warmMoments(scene);
     scene.time.delayedCall(MOVES_WARM_MS, () => warmMoves(scene));
   }
 
@@ -2230,13 +2235,6 @@ export function saveOnShutdown(scene: Phaser.Scene, parts: ReadonlyArray<{ destr
   });
 }
 
-// an overrun foe's last moment: knocked this far from the hero as it fades,
-// its puff where it ends up, under the hero (at 10.6 over it, a herd swept
-// in a row hid the hero a second or two at a time)
-const OVERRUN_KNOCK_PX = 24;
-const OVERRUN_FADE_MS = 180;
-const OVERRUN_PUFF_MS = 600;
-const OVERRUN_PUFF_DEPTH = 9.9;
 // overruns this close together are one sweep, and the status line adds them
 // up ("OVERRUN x6: +760G +524EXP  +2 ITEMS", 40 glyphs at most): each line
 // alone was gone 0.6-1.3s later under the next, the sum never read
@@ -2297,8 +2295,8 @@ function tellOverrunOnce(scene: Phaser.Scene, toasts: FieldToasts): void {
  *
  * The foe falls where it stood: the roamer of that kind the hero touches is
  * taken out of `roamers` and its sprite is the one knocked back; out of the
- * grass a picture of it appears a step ahead of the hero for the same end.
- * The puff is the battle's fx-poof at the field's 2px cells.
+ * grass a picture of it appears a step ahead of the hero for the same end
+ * (momentFx.ts overrunHit).
  */
 export function meetFoe(
   scene: Phaser.Scene,
@@ -2348,24 +2346,10 @@ export function meetFoe(
   const [ax, ay] = Math.abs(v.x) >= Math.abs(v.y) ? [Math.sign(v.x) || 1, 0] : [0, Math.sign(v.y)];
   const texture = (ENEMIES[kind] ?? ENEMIES.slime).texture;
   const sprite = roamer?.sprite ?? scene.add.image(hero.x + ax * 40, hero.y + ay * 40, texture).setDepth(10);
-  // knocked straight away from the hero
-  const dx = sprite.x - hero.x;
-  const dy = sprite.y - hero.y;
-  const d = Math.hypot(dx, dy) || 1;
-  const endX = sprite.x + (dx / d) * OVERRUN_KNOCK_PX;
-  const endY = sprite.y + (dy / d) * OVERRUN_KNOCK_PX;
   scene.tweens.killTweensOf(sprite);
-  scene.tweens.add({
-    targets: sprite,
-    x: endX,
-    y: endY,
-    alpha: 0,
-    duration: OVERRUN_FADE_MS,
-    onComplete: () => sprite.destroy(),
-  });
-  // at its feet: a grid's texture's bottom row, not a sheet's cell's
-  const { feet } = fieldStance(scene, texture);
-  playFx(scene, "fx-poof", endX, endY + feet - 4, OVERRUN_PUFF_MS, 1).setDepth(OVERRUN_PUFF_DEPTH);
+  // its feet: a grid's texture's bottom row, not a sheet's cell's
+  overrunHit(scene, sprite, hero, fieldStance(scene, texture).feet, sweep.count);
+  if (result.levels) fieldLevelUp(scene, hero);
   return "overrun";
 }
 

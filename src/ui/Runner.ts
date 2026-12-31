@@ -5,6 +5,9 @@ import { faceByHeading, type MapLook, mapLook, stepOn } from "../monsterWalk";
 import { omenRunner } from "../omen";
 import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
 import { hopUnlessWalking, isWalkableCell } from "../sceneCommon";
+import { bitsOf } from "./bits";
+import { calm, soft } from "./fxKit";
+import { burst, markUp, setOff } from "./momentFx";
 
 // A runner: now and then a field's jackpot monster (the cave's CURSED GOBLIN,
 // the forest's SILVER WASP, the snow field's AURORA MOTH, the volcano's GILDED
@@ -78,6 +81,15 @@ const FLEE_MS = 10000;
 const SPAWN_CLEAR = 6;
 const EXIT_CLEAR = 3;
 const ALARM_MS = 700;
+// It shines, in its kind's own colour: a twinkle off it now and then while it
+// idles, so it catches the eye across the field, a trail of them as it runs,
+// and over its last LATE_MS it blinks, the chase about to be lost.
+const SHINE: Record<RunnerRegion, number> = { dungeon: 0xd3a6ff, forest: 0xdcecff, snow: 0x8ff5d6, volcano: 0xffdf6b };
+const IDLE_SHINE_MS = 620;
+const TRAIL_MS = 48;
+const LATE_MS = 2500;
+// under three blinks a second
+const BLINK_MS = 180;
 
 // Its picture follows the same facing rule as roamers (sceneCommon.faceByHeading):
 // down/up/side frames when present and same-sized, otherwise mirrored base.
@@ -128,6 +140,8 @@ export class FieldRunner {
   private fleeMs = 0;
   private gone = false;
   private tagged = false;
+  private readonly shine: number;
+  private shineIn = 300;
   // its picture (turn): same rule/state as field roamers
   private look: MapLook;
 
@@ -185,6 +199,7 @@ export class FieldRunner {
     this.calm = calm;
     this.paused = opts.paused;
     this.runSpeed = RUNNER_FIELDS[opts.region].speed;
+    this.shine = SHINE[opts.region];
     this.target = at;
     this.look = mapLook(scene, texture);
     // a roamer in every way but where it goes: its depth, hit box and walk
@@ -206,10 +221,13 @@ export class FieldRunner {
       if (!opts.caught(this.alarmed) || this.tagged) return;
       this.tagged = true;
       GameState.runnersCaught += 1;
+      this.scatter(14, 210);
+      burst(scene, (this.sprite.x + hero.x) / 2, (this.sprite.y + hero.y) / 2 - 4, 1);
     });
     const onUpdate = (_time: number, delta: number): void => {
       this.step(delta);
       this.draw(delta);
+      this.sparkle(delta);
     };
     scene.events.on(Phaser.Scenes.Events.UPDATE, onUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.UPDATE, onUpdate));
@@ -228,6 +246,48 @@ export class FieldRunner {
     const speed = Math.hypot(v.x, v.y);
     if (speed > 0) faceByHeading(s, this.look, v.x / speed, v.y / speed);
     stepOn(s, this.look, speed > 0, (speed * delta) / 1000, delta);
+  }
+
+  private sparkle(delta: number): void {
+    const s = this.sprite;
+    if (this.gone || this.tagged || this.paused()) return;
+    s.setAlpha(this.alarmed && FLEE_MS - this.fleeMs < LATE_MS && !soft() && Math.floor(this.fleeMs / BLINK_MS) % 2 ? 0.45 : 1);
+    this.shineIn -= delta;
+    if (this.shineIn > 0 || !this.scene.cameras.main.worldView.contains(s.x, s.y)) return;
+    const running = this.alarmed && !calm();
+    this.shineIn = running ? TRAIL_MS : IDLE_SHINE_MS * (calm() ? 3 : 0.7 + Math.random() * 0.6);
+    const white = Math.random() < 0.35;
+    bitsOf(this.scene).add({
+      art: "twinkle",
+      x: s.x + (Math.random() - 0.5) * (running ? 26 : 44),
+      y: s.y + (running ? 12 : 0),
+      z: Math.random() * 30,
+      vz: running ? 14 : 0,
+      ms: running ? 560 : 460,
+      tint: white ? 0xffffff : this.shine,
+      fade: 0,
+      // a trail lies behind it and the hero; a gleam sits on it
+      depth: running ? 9.9 : 10.6,
+    });
+  }
+
+  // twinkles thrown off it all round
+  private scatter(n: number, speed: number): void {
+    const s = this.sprite;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      bitsOf(this.scene).add({
+        art: "twinkle",
+        x: s.x,
+        y: s.y,
+        vx: Math.cos(a) * speed,
+        vy: Math.sin(a) * speed * 0.8,
+        drag: 4.5,
+        ms: 420 + (i % 3) * 80,
+        tint: i % 3 ? this.shine : 0xffffff,
+        fade: 0,
+      });
+    }
   }
 
   private step(delta: number): void {
@@ -299,6 +359,10 @@ export class FieldRunner {
       .setOrigin(0.5, 1)
       .setStroke("#1a1028", 4)
       .setDepth(11);
+    markUp(this.scene, mark, "shy");
+    const [dx, dy] = [s.x - this.hero.x, s.y - this.hero.y];
+    const d = Math.hypot(dx, dy) || 1;
+    setOff(this.scene, s.x, s.y + 24, dx / d, dy / d, "shy", false);
     const follow = (): void => {
       mark.setPosition(s.x, s.y - 40);
     };
@@ -320,7 +384,30 @@ export class FieldRunner {
     const s = this.sprite;
     s.setVelocity(0, 0);
     if (s.body) s.body.enable = false;
-    this.scene.tweens.add({ targets: s, alpha: 0, duration: 300, onComplete: () => s.setVisible(false) });
+    // up and away, a puff where it stood
+    this.scene.tweens.add({
+      targets: s,
+      alpha: 0,
+      y: s.y - 34,
+      duration: 300,
+      ease: "Quad.easeOut",
+      onComplete: () => s.setVisible(false),
+    });
+    this.scatter(10, 130);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      bitsOf(this.scene).add({
+        art: "dust",
+        x: s.x + Math.cos(a) * 6,
+        y: s.y + 16 + Math.sin(a) * 4,
+        vx: Math.cos(a) * 95,
+        vy: Math.sin(a) * 50,
+        vz: 24,
+        drag: 4.5,
+        ms: 520,
+        depth: 10.55,
+      });
+    }
     showToast(this.scene, "IT GOT AWAY", FIELD_TOAST_Y);
   }
 }

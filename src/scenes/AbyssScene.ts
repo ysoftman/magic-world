@@ -72,6 +72,7 @@ import { addFootsteps } from "../ui/Footsteps";
 import { addHelpPopup } from "../ui/HelpPopup";
 import { InventoryUI } from "../ui/InventoryUI";
 import { CAVE_TILE_COLORS, Minimap } from "../ui/Minimap";
+import { chestLoot, curseLifts, watchChest } from "../ui/momentFx";
 import { lightsOverTiles, NightOverlay } from "../ui/NightOverlay";
 import { addProp, PILLAR_FIRE } from "../ui/propFx";
 import { QuestLog } from "../ui/QuestLog";
@@ -604,6 +605,7 @@ export class AbyssScene extends Phaser.Scene {
     if (curseLifted) {
       Sfx.chest();
       showToast(this, "THE CURSE LIFTS!", FIELD_TOAST_Y);
+      if (floor.chest) curseLifts(this, cellCenter(floor.chest));
     }
   }
 
@@ -864,6 +866,7 @@ export class AbyssScene extends Phaser.Scene {
     addGroundShadow(this, at, { w: 40, h: 16, yOffset: 24 });
     const chest = this.add.image(at.x, at.y, run.chestOpened ? "chest-open" : "chest").setDepth(9);
     if (run.chestOpened) return;
+    watchChest(this, chest, this.player, this.floor.cursed);
     const zone = this.add.zone(at.x, at.y, TILE, TILE);
     this.physics.add.existing(zone);
     if (this.floor.cursed) {
@@ -913,21 +916,7 @@ export class AbyssScene extends Phaser.Scene {
       found = ` ${item.name}!`;
       Sfx.pickup();
     }
-    // "+128 GOLD HI-POTION!" (x2 loot at most, three PURSEs' x1.6 on it) is
-    // 20 x 24 = 480px; kept on the
-    // map like the volcano's notes, whatever wall the chest sits against
-    const note = this.add
-      .pixelText(chest.x, chest.y - 52, `+${gold} GOLD${found}`, retroStyle(6, "#4ade80"))
-      .setOrigin(0.5)
-      .setDepth(120);
-    note.setX(Phaser.Math.Clamp(note.x, note.width / 2 + 8, ABYSS_W * TILE - note.width / 2 - 8));
-    this.tweens.add({
-      targets: note,
-      y: note.y - 40,
-      alpha: 0,
-      duration: 900,
-      onComplete: () => note.destroy(),
-    });
+    chestLoot(this, chest, this.player, gold, found);
     GameState.save();
   }
 

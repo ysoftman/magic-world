@@ -598,7 +598,8 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   this.roamers)` 가 `"overrun"` 이면 `encounterCooldown` 만 걸고 돌아오며, 아니면 `scene.start("Battle", { ..., elite: met })`(무리가
   나오면 그 앞에 `const pack = rollPack(지역, { kind, elite: met, keeper: !!keeper })` 를 굴려 `pack` 도 넘긴다). `meetFoe` 가 지급·
   저장·토스트·연출을 다 하고, 씬 전환이 없어 `exiting*` 플래그는 세우지 않는다.
-- fx-poof 는 영웅 아래 깊이 9.9(위면 쓸 때 영웅이 가려졌다). 첫 사용 때 그 자리에서 구우니 더 무거운 연출이면 미리 굽는다.
+- 연출은 `momentFx.ts` 의 `overrunHit` 하나다: 몬스터가 날아가고, 이어질수록(2·4·7번째) 충격의 색·크기와 동전이 커진다. 먼지는 영웅 아래
+  깊이 9.9 다(위면 쓸 때 영웅이 가려졌다).
 - 토스트는 상태 줄(52글자)이고 `OVERRUN_CHAIN_MS` 안의 연속 압도는 합계 줄로 바꾼다. 레벨업·보물 지도는 소식 줄(`overrunLines`,
   48글자). 첫 압도 뒤 줄이 비면 `OVERRUN_TIP` 을 한 번 띄운다(`tellOverrunOnce`, 대기 줄에 넣으면 밀려났다).
 - 설정 `GameState.overrun`(기본 켬)은 SettingsUI 열두 번째 줄이다. 패널이 꽉 차 더 넣으려면 줄을 합치거나 쪽을 나눈다.
@@ -1316,10 +1317,22 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 타이틀에는 pixelfx 이펙트를 두지 않는다(결정, 2026-11): 하늘 루프의 빛 절반 안팎이 로고·카드·메뉴 뒤에 깔리고, 다시
   그리기가 warm 중인 타이틀의 가장 긴 프레임에 얹힌다.
 
+## 직접 만드는 이펙트 (`src/fxPad.ts`, `src/ui/fxKit.ts`)
+
+**새 이펙트는 pixelfx 없이 처음부터 직접 만든다**(사용자 결정, 2026-12-31). 이미 있는 pixelfx 이펙트는 두고, 직접 만든 것이 나란히 놓고
+보아 더 나으면 바꾼다. 아래 "전투 이펙트"·"필드 소품"·"순간 이펙트" 절은 그 남아 있는 것의 규칙이다.
+
+- 이펙트 하나는 `OwnFx`(칸 수, 앵커, 프레임 수, ms, `draw(pad, t)`)이고 `Pad` 에 px·선·원·고리로 그린다(1px = `ART_PX`). 흩어짐은
+  `Math.random` 이 아니라 `dice(i, k)` 로 정한다(프레임마다 다시 뽑으면 끓는다).
+- create 에서 `warmOwn(scene, ...)` 으로 미리 굽고(`fx.ts` 의 warm 큐를 같이 쓴다) `playOwn` 으로 튼다. 자주 나는 것은 `FxPool` 로 되쓴다.
+- `calm()`(동작 줄이기)이면 떠다니는 것과 반복을 끄고, `soft()`(FLASHES 끔 포함)면 번쩍임을 옅게 한다.
+- 필드의 한순간(상자·압도·레벨업·`!`·러너)은 `src/ui/momentFx.ts` 이고, 날고 튀고 빨려 드는 조각(동전·반짝임·먼지·별)은 `src/ui/bits.ts` 의
+  `bitsOf(scene).add(...)` 하나로 낸다(씬마다 하나, 최대 140개, 떠 있는 동안만 돈다). 새 필드 씬의 상자는 `watchChest`·`chestLoot` 두 줄이다.
+- 맵에서 영웅 머리 위에 뜨는 말(`xN`·LEVEL UP)은 깊이 94 다: 밤 그늘(90)에 어두워지지 않고 지역 제목(95) 아래다.
+
 ## 전투 이펙트 (`src/fx.ts`, `src/statusFx.ts`)
 
-전투 이펙트는 전부 pixelfx(커밋 고정 의존성, MIT)를 코드로 구운 스프라이트 시트다. PNG 시트·손그림 격자는 새로 넣지 않는다.
-후보는 pixelfx 사본의 `node tools/render.mjs <id>` contact sheet 로 먼저 본다.
+지금 있는 전투 이펙트는 pixelfx(커밋 고정 의존성, MIT)를 코드로 구운 스프라이트 시트다. PNG 시트·손그림 격자는 새로 넣지 않는다.
 
 - 새 이펙트는 `fx.ts` 의 `PIXEL_SHEETS` 에 한 줄(모듈, `opts`, `span`, `frames`, `focus`, `directional`, `crop`)로 넣고
   `playFx`·`loopFx`·`fxOn` 으로 쓴다. 스킬·기술은 `skillSheets.ts`·`techSheets.ts`(자리·`onHit` 은 `skillFx.ts`·
