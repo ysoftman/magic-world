@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { type FxModule, fit } from "pixelfx";
 import * as weatherLib from "pixelfx/fx/weather/_lib";
 import * as blizzardFx from "pixelfx/fx/weather/blizzard";
 import * as rainFx from "pixelfx/fx/weather/rain";
@@ -6,6 +7,7 @@ import * as snowFx from "pixelfx/fx/weather/snow";
 import * as stormFx from "pixelfx/fx/weather/storm";
 import { PIXEL } from "../config";
 import { GameState } from "../gameState";
+import { isPicture } from "../sceneryBackdrops";
 import { seasonLook } from "../season";
 import { type Region, weatherToday } from "../weather";
 import { addOvercast, bakeSheet, SHEET, WEATHER_PARTICLES } from "./Ambient";
@@ -27,6 +29,13 @@ const REGION: Record<BattleOrigin, Region> = {
 // over the menu band (y 474..586) the menu and hints are drawn straight onto.
 const HORIZON = 440 / PIXEL;
 const ROWS = 472 / PIXEL;
+// Before a picture (sceneryBackdrops.ts), whose roots, rocks and grass stand
+// across the ground line and whose snow is its own: the snow's bank, a white
+// strip with a ruled foot over them, is sunk out of sight, the haze and mist
+// thin out toward the line instead of ending on it, and the rain leaves out
+// its ripples (dryRain). The drawn backdrops have a bare edge there and keep
+// all three.
+const ON_PICTURE = { sunk: 7, soft: 12 };
 // Simulated up front, as on the field, so the ash is already falling when
 // the battle screen appears.
 const PREWARM_MS = 8000;
@@ -85,6 +94,29 @@ function pixelLook(weather: "rain" | "storm" | "snow" | "blizzard", region: Regi
       return { fx: blizzardFx, opts: { palette: BLIZZARD_DAY }, haze: 0.3 };
   }
 }
+
+type Px = (x: number, y: number, c: number) => void;
+type Draw = (p: { px: Px }, t: number, o: { palette: readonly string[] }) => void;
+/**
+ * The rain without the rings its near drops spread along pixelfx's five
+ * puddles. The puddles are floor and never drawn here, so the rings of a few
+ * drops joined into a dashed line that stood a second at one place on the
+ * grass. They are the only single pixels of the front layer in the palette's
+ * sixth and last colours (weather/rain.js rings(); a splash's are the fifth,
+ * the seventh and white), and only those are held back: what is left of a
+ * ring, its first dashes, reads as one more splash.
+ */
+const dryRain: FxModule = {
+  ...rainFx,
+  draw(p, t, o) {
+    const ramp = fit(o.palette, 8);
+    const q = Object.create(p) as typeof p;
+    q.px = (x, y, c) => {
+      if (c !== ramp[5] && c !== ramp[7]) p.px(x, y, c);
+    };
+    (rainFx as unknown as { draw: Draw }).draw(q, t, o);
+  },
+} as FxModule & { draw: Draw };
 
 // The noise fields the loops sample, as each effect asks for them at its own
 // seed (pixelfx weather/<name>.js, the field() calls: seed, size 256x128,
@@ -160,6 +192,9 @@ export function addBattleWeather(scene: Phaser.Scene, origin: BattleOrigin): voi
   const region = REGION[origin];
   const weather = weatherToday(region);
   if (weather === "clear" || weather === "none") return;
+  const backdrop = scene.children.list.find(
+    (o): o is Phaser.GameObjects.Image => o instanceof Phaser.GameObjects.Image && o.texture.key.startsWith("battle-bg-"),
+  );
   // bottom to top
   const objects: Array<Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle | Phaser.GameObjects.Particles.ParticleEmitter> = [];
 
@@ -169,9 +204,16 @@ export function addBattleWeather(scene: Phaser.Scene, origin: BattleOrigin): voi
     const ash = scene.add.particles(0, 0, SHEET, WEATHER_PARTICLES.ashfall);
     ash.fastForward(PREWARM_MS);
     objects.push(ash);
-  } else objects.push(addPixelWeather(scene, pixelLook(weather, region), HORIZON, ROWS));
+  } else {
+    const look = pixelLook(weather, region);
+    if (backdrop && isPicture(backdrop.texture.key)) {
+      look.soft = ON_PICTURE.soft;
+      if (weather === "snow" || weather === "blizzard") look.sunk = ON_PICTURE.sunk;
+      if (weather === "rain") look.fx = dryRain;
+    }
+    objects.push(addPixelWeather(scene, look, HORIZON, ROWS));
+  }
 
-  const backdrop = scene.children.list.find((o) => o instanceof Phaser.GameObjects.Image && o.texture.key.startsWith("battle-bg-"));
   // no backdrop yet: the bottom of the list, under whatever comes next
   const base = backdrop ? scene.children.getIndex(backdrop) + 1 : 0;
   objects.forEach((o, i) => {

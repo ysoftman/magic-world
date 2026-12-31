@@ -55,6 +55,19 @@ export interface PixelWeatherLook {
    * Jumping is free, as the effect is a function of its time
    */
   skip?: { spans: ReadonlyArray<readonly [number, number]>; when: () => boolean };
+  /**
+   * the effect's own ground this many cells under the floor instead of on it.
+   * The snow's bank and the gale's drift stand up to 7 cells over their
+   * origin, so at 7 they are under the floor and never drawn, and the near
+   * flakes come to rest over the ground's first cells. 0 by default
+   */
+  sunk?: number;
+  /**
+   * the back layer's translucent volumes and glows thinned to nothing over
+   * this many cells above the floor: cut off there, a mist of 20% ran a
+   * straight edge across whatever stands over the ground line. 0 by default
+   */
+  soft?: number;
 }
 
 /**
@@ -62,9 +75,9 @@ export interface PixelWeatherLook {
  * origin) on the cell row `floor`: above it the whole effect, below it only
  * its front layer (the near drops and their splashes). The back layer's
  * floor (pixelfx's wet lip, puddle strips, the snow bank under its crest)
- * would have run a lit line along the backdrop's horizon. The image is
- * created at depth 0; the caller puts it in the display list. Gone with the
- * scene, texture and all.
+ * would have run a lit line along the backdrop's horizon; what of the bank
+ * stands over it goes with `sunk`. The image is created at depth 0; the
+ * caller puts it in the display list. Gone with the scene, texture and all.
  */
 export function addPixelWeather(scene: Phaser.Scene, look: PixelWeatherLook, floor: number, rows: number): Phaser.GameObjects.Image {
   if (scene.textures.exists(TEXTURE)) scene.textures.remove(TEXTURE);
@@ -104,7 +117,7 @@ export function addPixelWeather(scene: Phaser.Scene, look: PixelWeatherLook, flo
   // weather/_lib field(), 15-38ms each, a storm's four ~100ms) into a cache
   // that is never emptied, so a new seed every battle or every loop stalled a
   // frame and kept 128KB a field for good. warmBattleWeather bakes them ahead.
-  const fx: Fx = createFx(look.fx, { x: COLS / 2, y: floor, ...look.opts });
+  const fx: Fx = createFx(look.fx, { x: COLS / 2, y: floor + (look.sunk ?? 0), ...look.opts });
   const { duration } = look.fx.meta;
   // The loop's clock, and the time it was last drawn at: the clock in whole
   // steps (1/STEPS s) of the loop, whatever the screen's refresh rate. The
@@ -145,6 +158,7 @@ export function addPixelWeather(scene: Phaser.Scene, look: PixelWeatherLook, flo
       next++;
       return;
     }
+    thin(color, light, W, (floor - (look.soft ?? 0)) * RES, floor * RES);
     fx.draw(front, "front");
     finish(front);
     composite(color, light, out, look.haze);
@@ -163,6 +177,27 @@ export function addPixelWeather(scene: Phaser.Scene, look: PixelWeatherLook, flo
     scene.textures.remove(TEXTURE);
   });
   return image;
+}
+
+/**
+ * Takes what is not opaque in the rows from `y0` to `y1`, `w` texels wide,
+ * down to nothing at `y1`: its colour's alpha and its light. Drops and flakes
+ * stay whole.
+ */
+function thin(color: Uint32Array, light: Uint32Array, w: number, y0: number, y1: number): void {
+  for (let y = y0; y < y1; y++) {
+    const k = (y1 - y - 0.5) / (y1 - y0);
+    for (let i = y * w; i < (y + 1) * w; i++) {
+      const c = color[i];
+      const a = c >>> 24;
+      if (a === 255) continue;
+      if (a) color[i] = (Math.round(a * k) << 24) | (c & 0xffffff);
+      const l = light[i];
+      if (l)
+        light[i] =
+          0xff000000 | (Math.round(((l >>> 16) & 255) * k) << 16) | (Math.round(((l >>> 8) & 255) * k) << 8) | Math.round((l & 255) * k);
+    }
+  }
 }
 
 /**

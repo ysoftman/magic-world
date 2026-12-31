@@ -95,3 +95,6 @@ export function battleBackdrop(scene: Phaser.Scene, origin: string): string {
   } else askBackdrop(origin);
   return key;
 }
+
+/** Whether the backdrop now under `key` is its picture, not the drawn one. */
+export const isPicture = (key: string): boolean => asked.get(key) === "in";
