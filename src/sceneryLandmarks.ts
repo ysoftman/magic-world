@@ -1,8 +1,7 @@
 import type Phaser from "phaser";
 import packed from "./assets/scenery/landmarks.json";
 import landmarksUrl from "./assets/scenery/landmarks.png";
-import { readableCanvas } from "./pixelart";
-import { put, sourceKey } from "./sheets";
+import { bakeScenery, preloadScenery } from "./scenerySheet";
 
 // The town's buildings as pictures, a texel a screen pixel like the people in
 // front of them, in the place of the grids of art/landmarks.ts (2px cells):
@@ -44,23 +43,12 @@ let up = false;
 
 /** Queue the buildings' sheet on a scene's loader (BootScene preload). */
 export function preloadLandmarks(scene: Phaser.Scene): void {
-  if (Object.keys(PACKED).length > 0) scene.load.image(sourceKey(SHEET), landmarksUrl);
+  preloadScenery(scene, SHEET, landmarksUrl, PACKED);
 }
 
 /** The drawn buildings over the grids' textures, if their sheet loaded (BootScene, after bakeLandmarks). */
 export function bakeSceneryLandmarks(scene: Phaser.Scene): void {
-  const source = sourceKey(SHEET);
-  if (!scene.textures.exists(source)) return;
-  const sheet = scene.textures.get(source).getSourceImage() as HTMLImageElement;
-  for (const [key, { at }] of Object.entries(PACKED)) {
-    const [x, y, w, h] = at;
-    const canvas = readableCanvas(w, h);
-    canvas.getContext("2d")?.drawImage(sheet, x, y, w, h, 0, 0, w, h);
-    put(scene, key, canvas);
-  }
-  // each has its own texture now
-  scene.textures.remove(source);
-  up = true;
+  up = bakeScenery(scene, SHEET, PACKED);
 }
 
 /** Where the lamps, the fire and the tag go on the drawing of `key`, or null where the grid is up. */

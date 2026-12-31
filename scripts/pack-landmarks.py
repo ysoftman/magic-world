@@ -27,19 +27,32 @@ Needs numpy and opencv-python.
 
 from __future__ import annotations
 
-import importlib.util
-import re
 import sys
 import zlib
-from functools import cache
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "art-src" / "scenery"
-OUT = ROOT / "src" / "assets" / "scenery"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from scenery_cut import (
+    LUMA,
+    ROOT,
+    SRC,
+    background_of,
+    bounds,
+    grids_of,
+    keyed,
+    keyed_rim,
+    option,
+    over_ground,
+    ruled,
+    script,
+    set_down,
+    shrunk,
+    write_sheet,
+)
+
 GRIDS = ROOT / "src" / "art" / "landmarks.ts"
 
 WORKPLACES = [
@@ -149,50 +162,6 @@ DRAWN: dict[str, dict] = {
 }
 
 
-@cache
-def pack_sheets():
-    """pack-sheets.py, whose keying and cutting these are."""
-    spec = importlib.util.spec_from_file_location(
-        "pack_sheets", ROOT / "scripts" / "pack-sheets.py"
-    )
-    if spec is None or spec.loader is None:
-        sys.exit("cannot load scripts/pack-sheets.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def grid_pictures() -> dict[str, np.ndarray]:
-    """The grids' textures as the game bakes them, RGBA 0..1, by key."""
-    text = GRIDS.read_text()
-    rows = {
-        m[1]: re.findall(r'"([^"]*)"', m[2])
-        for m in re.finditer(r"const (\w+) = \[\n(.*?)\n\];", text, re.DOTALL)
-    }
-    palettes = {
-        m[1]: {k: int(v, 16) for k, v in re.findall(r"(\w): 0x([0-9a-f]{6})", m[2])}
-        for m in re.finditer(r"const (\w+_PALETTE) = \{(.*?)\};", text, re.DOTALL)
-    }
-    out = {}
-    for key, grid, palette in re.findall(
-        r'makeTexture\(this, "([^"]+)", (\w+), (\w+), ART_PX\)', text
-    ):
-        cells = np.zeros((len(rows[grid]), len(rows[grid][0]), 4), np.float32)
-        for y, row in enumerate(rows[grid]):
-            for x, c in enumerate(row):
-                if c != ".":
-                    v = palettes[palette][c]
-                    cells[y, x] = [v >> 16, v >> 8 & 255, v & 255, 255]
-        out[key] = cells.repeat(2, axis=0).repeat(2, axis=1) / 255
-    return out
-
-
-def bounds(solid: np.ndarray) -> tuple[int, int, int, int]:
-    """The box of what is set: left, top, right, bottom."""
-    ys, xs = np.where(solid)
-    return int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1
-
-
 class Placed:
     """A drawing in its box: the picture, and sheet px turned into the box's."""
 
@@ -214,21 +183,9 @@ class Placed:
         cut = rgba[y0:y1, x0:x1].copy()
         cut[..., 3] *= mask[y0:y1, x0:x1]
         tw, th = (max(1, round(n * self.scale)) for n in (x1 - x0, y1 - y0))
-        # its colours weighted by their alpha, so an edge takes none from the empty beside it
-        pre = cut.copy()
-        pre[..., :3] *= pre[..., 3:4]
-        small = cv2.resize(pre, (tw, th), interpolation=cv2.INTER_AREA)
-        a = small[..., 3:4]
-        small[..., :3] = np.where(a > 1e-4, small[..., :3] / np.maximum(a, 1e-4), 0)
         self.left = round((left + right - tw) / 2 + spec.get("dx", 0))
         self.top = bottom - th
-        self.picture = np.zeros((h, w, 4), np.float32)
-        sx, ex = max(self.left, 0), min(self.left + tw, w)
-        self.picture[self.top : bottom, sx:ex] = small[
-            :, sx - self.left : ex - self.left
-        ]
-        # nothing under a sixteenth: the resize's faintest fringe
-        self.picture[self.picture[..., 3] < 1 / 16] = 0
+        self.picture = set_down(shrunk(cut, tw, th), self.left, bottom, (w, h))
         self.size = (w, h)
 
     def at(self, x: float, y: float) -> tuple[float, float]:
@@ -276,7 +233,6 @@ SNOW = np.array([0xF2, 0xF7, 0xFB], np.float32) / 255
 SNOW_LOW = np.array([0xE2, 0xEB, 0xF3], np.float32) / 255
 SNOW_SHADE = np.array([0xC9, 0xD9, 0xE6], np.float32) / 255
 SNOW_EDGE = np.array([0x8F, 0xA6, 0xBC], np.float32) / 255
-LUMA = np.array([0.299, 0.587, 0.114], np.float32)
 # an outline's texel, which the snow lies under and not over (the grids' "b")
 INK = 0.2
 
@@ -423,13 +379,6 @@ def with_looks(placed: Placed) -> dict[str, np.ndarray]:
 ZOOM = 4
 
 
-def over_grass(pic: np.ndarray, zoom: int = ZOOM) -> np.ndarray:
-    """A picture on the town's grass, 0..255 RGB."""
-    a = pic[..., 3:4]
-    flat = pic[..., :3] * a + np.array([33, 84, 64], np.float32) / 255 * (1 - a)
-    return (flat.repeat(zoom, 0).repeat(zoom, 1) * 255).astype(np.uint8).copy()
-
-
 def lit(pic: np.ndarray) -> list[tuple[int, float, float]]:
     """The patches of lamplight in a picture: size and middle, the largest first."""
     hsv = cv2.cvtColor(pic[..., :3].astype(np.float32), cv2.COLOR_RGB2HSV)
@@ -453,7 +402,7 @@ def debug_picture(
 ) -> np.ndarray:
     """The grid, the drawing, the drawing with the grid's outline and the marks on it, and its other look."""
     w, h = placed.size
-    over = over_grass(placed.picture)
+    over = over_ground(placed.picture, ZOOM)
     # the grid's dark parts (a door, a hearth) in blue, its lit panes in yellow, and its outline over both
     for part, colour in (
         ((grid[..., 3] > 0) & (grid[..., :3] @ LUMA < 0.11), (90, 120, 255)),
@@ -489,45 +438,13 @@ def debug_picture(
         cv2.line(over, (mx + d * ZOOM, my - 3), (mx + d * ZOOM, my + 3), (255,) * 3, 1)
     for d in range(-h // 2, h // 2 + 1, 16):
         cv2.line(over, (mx - 3, my + d * ZOOM), (mx + 3, my + d * ZOOM), (255,) * 3, 1)
-    tiles = [over_grass(grid), over_grass(placed.picture), over]
+    tiles = [over_ground(grid, ZOOM), over_ground(placed.picture, ZOOM), over]
     # its winter whole, or the cap over it
     for look in looks:
         both = placed.picture.copy()
         both[look[..., 3] > 0] = look[look[..., 3] > 0]
-        tiles.append(over_grass(both))
+        tiles.append(over_ground(both, ZOOM))
     return np.hstack(tiles)
-
-
-def ruled(placed: Placed) -> np.ndarray:
-    """The drawing on its sheet, twice its size, with a ruler in sheet px."""
-    x0, y0, x1, y1 = placed.box
-    x0, y0 = max(0, x0 // 20 * 20 - 20), max(0, y0 // 20 * 20 - 20)
-    pic = placed.sheet[y0 : y1 + 20, x0 : x1 + 20]
-    out = over_grass(pic, 2)
-    for x in range(x0, x0 + pic.shape[1], 20):
-        at = (x - x0) * 2
-        cv2.line(out, (at, 0), (at, 12 if x % 100 else out.shape[0]), (255,) * 3, 1)
-        if x % 40 == 0:
-            cv2.putText(out, str(x), (at + 2, 24), 0, 0.4, (255, 255, 0), 1)
-    for y in range(y0, y0 + pic.shape[0], 20):
-        at = (y - y0) * 2
-        cv2.line(out, (0, at), (12 if y % 100 else out.shape[1], at), (255,) * 3, 1)
-        if y % 40 == 0:
-            cv2.putText(out, str(y), (14, at + 4), 0, 0.4, (255, 255, 0), 1)
-    return out
-
-
-def keyed_rim(pic: np.ndarray, background: np.ndarray) -> tuple[int, int]:
-    """How many texels are at the picture's edge, and how many of those keep the background's hue."""
-    solid = pic[..., 3] > 0
-    inner = cv2.erode(np.pad(solid, 1).astype(np.uint8), np.ones((3, 3), np.uint8))
-    rim = solid & (inner[1:-1, 1:-1] == 0)
-    key = background > (background.max() + background.min()) / 2
-    if not key.any() or key.all():
-        return int(rim.sum()), 0
-    rgb = pic[..., :3]
-    spill = rgb[..., key].min(axis=2) - rgb[..., ~key].max(axis=2)
-    return int(rim.sum()), int((rim & (spill > 0.1)).sum())
 
 
 # ---- the pack ----
@@ -536,27 +453,15 @@ def keyed_rim(pic: np.ndarray, background: np.ndarray) -> tuple[int, int]:
 def cut_sheet(name: str, spec: dict, src: Path, grids: dict) -> dict[str, Placed]:
     """The drawings of a sheet by their keys."""
     keys = spec["keys"]
-    options = {k: spec.get(k, 0) for k in ("despill", "key_hue", "refill")}
 
-    def load(**how) -> np.ndarray:
-        rgba = pack_sheets().load(src / name, **how)
-        for x0, y0, x1, y1 in spec.get("erase", []):
-            rgba[y0:y1, x0:x1, 3] = 0
-        return rgba
-
-    rgba = load(**options)
-    masks = pack_sheets().frames_of(rgba, len(keys), spec["cols"])
-    raw = cv2.imread(str(src / name), cv2.IMREAD_COLOR)
-    if raw is None:
-        sys.exit(f"cannot read {src / name}")
-    corner = raw[:16, :16].astype(np.float64).reshape(-1, 3)
-    background = np.median(corner, axis=0)[::-1] / 255
+    rgba = keyed(src / name, spec)
+    masks = script("pack-sheets").frames_of(rgba, len(keys), spec["cols"])
+    background = background_of(src / name)
     out = {}
     for key, mask in zip(keys, masks):
         if not key:
             continue
-        own = {k: DRAWN.get(key, {}).get(k, options[k]) for k in options}
-        mine = rgba if own == options else load(**own)
+        mine = keyed(src / name, spec, DRAWN.get(key))
         out[key] = placed = Placed(key, mine, mask, grids[key], spec["scale"])
         x0, y0, x1, y1 = bounds(placed.picture[..., 3] >= 0.5)
         rim, left = keyed_rim(placed.picture, background)
@@ -572,27 +477,9 @@ def cut_sheet(name: str, spec: dict, src: Path, grids: dict) -> dict[str, Placed
     return out
 
 
-def shelved(sizes: dict[str, tuple[int, int]], across: int = 1024) -> dict:
-    """A place for each picture on the sheet, in rows."""
-    places, x, y, tall = {}, 0, 0, 0
-    for key, (w, h) in sorted(sizes.items(), key=lambda s: -s[1][1]):
-        if x + w > across:
-            x, y, tall = 0, y + tall, 0
-        places[key] = (x, y, w, h)
-        x, tall = x + w, max(tall, h)
-    return places
-
-
 def main() -> None:
-    def option(name: str) -> Path | None:
-        return (
-            Path(sys.argv[sys.argv.index(name) + 1]).resolve()
-            if name in sys.argv
-            else None
-        )
-
     src, debug = option("--src") or SRC, option("--debug")
-    grids = grid_pictures()
+    grids = grids_of(GRIDS)
     drawn: dict[str, Placed] = {}
     for name, spec in SHEETS.items():
         if (src / name).exists():
@@ -615,26 +502,11 @@ def main() -> None:
             others = [pic for k, pic in looks.items() if k != key]
             for tail, picture in (
                 ("", debug_picture(placed, grids[key], others)),
-                ("-sheet", ruled(placed)),
+                ("-sheet", ruled(placed.sheet, placed.box)),
             ):
                 cv2.imwrite(str(debug / f"{key}{tail}.png"), picture[..., ::-1])
 
-    places = shelved({k: (p.shape[1], p.shape[0]) for k, p in textures.items()})
-    w = max((x + pw for x, _, pw, _ in places.values()), default=1)
-    h = max((y + ph for _, y, _, ph in places.values()), default=1)
-    sheet = np.zeros((h, w, 4), np.float32)
-    for key, (x, y, pw, ph) in places.items():
-        sheet[y : y + ph, x : x + pw] = textures[key]
-    out = (np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8)
-    OUT.mkdir(parents=True, exist_ok=True)
-    png = OUT / "landmarks.png"
-    cv2.imwrite(str(png), out[..., [2, 1, 0, 3]], [cv2.IMWRITE_PNG_COMPRESSION, 9])
-    meta = {
-        key: {"at": list(places[key]), **(drawn[key].marks() if key in drawn else {})}
-        for key in textures
-    }
-    pack_sheets().write_meta(OUT / "landmarks.json", meta)
-    print(f"{len(textures)} pictures, {w}x{h}, {png.stat().st_size // 1024} KB")
+    write_sheet("landmarks", textures, {k: p.marks() for k, p in drawn.items()})
 
 
 if __name__ == "__main__":
