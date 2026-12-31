@@ -73,6 +73,7 @@ import { placeHeroGear } from "./ui/HeroGear";
 import type { Minimap } from "./ui/Minimap";
 import { fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
 import { STATUS_HUD_HEIGHT, type StatusHud } from "./ui/StatusHud";
+import { wipeInNext, wipeOut } from "./ui/sceneWipe";
 import { hasTouchButtons, isTouchDevice, TAG_UNDER_BUTTON_ALPHA, tagUnderTouchButton } from "./ui/TouchControls";
 import { type WarpWalker, warmWarp, warping, warpOut } from "./ui/warpFx";
 import { showUnlockTip, type TipPlace, tipTold } from "./unlockTips";
@@ -1070,7 +1071,11 @@ export function walkOut(scene: Phaser.Scene, hero: Phaser.Physics.Arcade.Sprite,
   Sfx.night();
   hero.setVelocity(0, 0);
   scene.cameras.main.fadeOut(WALK_OUT_FADE, 0, 0, 0);
-  scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, next);
+  wipeOut(scene, hero, WALK_OUT_FADE);
+  scene.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+    wipeInNext(scene);
+    next();
+  });
 }
 
 /**

@@ -21,14 +21,19 @@ import { holdCtrlChords } from "../sceneCommon";
 import { warmBatchShaders } from "../shaderWarm";
 import { warmBattleWeather } from "../ui/BattleWeather";
 import { CRITTER_SHEETS } from "../ui/Critters";
+import { dressCards } from "../ui/cardFx";
+import { holdsStill } from "../ui/cells";
 import { bindKeyHint, keyHint, keyNames, onInputChange, usingPad } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { LookPicker } from "../ui/LookPicker";
+import { dressLogo, GOLD, landingDust } from "../ui/logoFx";
 import { NameEntry } from "../ui/NameEntry";
 import { pickFrame } from "../ui/panelFrame";
 import { SettingsUI } from "../ui/SettingsUI";
 import { questLabel } from "../ui/StatusHud";
+import { pictureOf, wipeInNext, wipeOut } from "../ui/sceneWipe";
 import { isTouchDevice } from "../ui/TouchControls";
+import { addTitleFx } from "../ui/titleFx";
 import { bakeHero, HERO_LOOKS } from "./BootScene";
 
 // One save card per slot, side by side in the band between the subtitle
@@ -130,6 +135,12 @@ const BUTTON_PAD = 12;
 // 3.4:1 was too faint to read the hash off.
 const STAMP_X = GAME_WIDTH - 16;
 const STAMP_Y = 12;
+// a light runs across the logo this often
+const LOGO_SHINE_MS: [number, number] = [6500, 11000];
+// a new game's and HARD MODE's way out; how long a continued one's town takes
+// to open through the title
+const LEAVE_MS = 400;
+const THROUGH_MS = 620;
 
 // BUILT_AT in the viewer's own time, 24-hour, "2026-11-28 12:40", or "" with
 // none (a bundle the plugin didn't build; undefined from a dev server started
@@ -183,12 +194,28 @@ export class TitleScene extends Phaser.Scene {
     warmBattleWeather(this, () => !this.started);
 
     this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, "title-bg");
+    const fx = addTitleFx(this);
 
     const title = this.add.pixelText(GAME_WIDTH / 2, 216, "MAGIC WORLD", retroStyle(24, "#ffd166")).setOrigin(0.5);
     title.setShadow(8, 8, "#7c2d12", 1, true, true);
+    // dressed two frames later: the first, with the whole scene to make, is long already
+    title.setVisible(false);
+    this.time.delayedCall(30, () => {
+      const logo = dressLogo(this, title, "title-logo", GOLD, LOGO_SHINE_MS);
+      title.setVisible(!logo);
+      if (!logo) return;
+      fx.also(logo.tick);
+      logo.enter((x, y) => {
+        for (const s of landingDust(x, y)) fx.sparks.fly(s);
+      });
+    });
 
-    this.add.pixelText(GAME_WIDTH / 2, 368, "A TALE OF MAGIC", retroStyle(8, "#c4b5fd")).setOrigin(0.5);
-    this.add.pixelText(GAME_WIDTH / 2, 416, "AND ADVENTURE", retroStyle(8, "#c4b5fd")).setOrigin(0.5);
+    for (const [i, line] of ["A TALE OF MAGIC", "AND ADVENTURE"].entries()) {
+      const text = this.add.pixelText(GAME_WIDTH / 2, 368 + i * 48, line, retroStyle(8, "#c4b5fd")).setOrigin(0.5);
+      if (holdsStill()) continue;
+      // as the logo's last letters land
+      this.tweens.add({ targets: text.setAlpha(0).setY(text.y + 8), alpha: 1, y: text.y - 8, delay: 620 + i * 140, duration: 260 });
+    }
 
     // Top right, not bottom right, where the tag ran into the menu's second
     // row (x 211..1069, y 669..699); half a glyph between the lines (STAMP_X)
@@ -213,7 +240,7 @@ export class TitleScene extends Phaser.Scene {
         this.add.image(PREVIEW_X + CARD_GEAR.shield.x / 2, PREVIEW_Y + CARD_GEAR.shield.y / 2, "equip-shield").setScale(0.5),
         this.add.image(PREVIEW_X + CARD_GEAR.weapon.x / 2, PREVIEW_Y + CARD_GEAR.weapon.y / 2, "equip-sword").setScale(0.5),
       ] as const;
-      this.add.container(cardX(slot), CARD_Y, [bg, ...lines, ...hero]);
+      const box = this.add.container(cardX(slot), CARD_Y, [bg, ...lines, ...hero]);
       bg.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
         Sfx.ensure();
         if (settings.isActive() || this.started) return;
@@ -221,8 +248,10 @@ export class TitleScene extends Phaser.Scene {
         else if (slot === GameState.saveSlot) enter();
         else pickSlot(slot);
       });
-      return { bg, lines, hero };
+      return { box, bg, lines, hero };
     });
+    const cardFx = dressCards(this, cards, fx.sparks);
+    fx.also(cardFx.tick);
 
     const prompt = this.add.pixelText(GAME_WIDTH / 2, 592, "", retroStyle(8, "#ffffff")).setOrigin(0.5);
     // The line blinks only as the menu's own (PRESS ENTER, TAP TO START); a
@@ -306,6 +335,7 @@ export class TitleScene extends Phaser.Scene {
         // 2px on the screen's grid either way (the picked one was 3px): its gold says it
         pickFrame(bg, picked).setFillStyle(0x0b0b2b, picked ? CARD_PICKED_FILL_ALPHA : CARD_FILL_ALPHA);
       });
+      cardFx.pick(GameState.saveSlot - 1);
     };
 
     const pickSlot = (slot: number) => {
@@ -471,6 +501,19 @@ export class TitleScene extends Phaser.Scene {
       }
     };
 
+    // the title draws in on the picked card, and the town opens out from the hero
+    const leave = () => {
+      this.started = true;
+      this.cameras.main.fadeOut(LEAVE_MS, 0, 0, 0);
+      const card = { x: cardX(GameState.saveSlot), y: CARD_Y };
+      cardFx.go();
+      wipeOut(this, card, LEAVE_MS, true);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        wipeInNext(this);
+        this.scene.start("Town", {});
+      });
+    };
+
     // Saved straight away, so quitting before the first autosave can't drop
     // the player back into the cleared run with the replay half-applied.
     // The cleared run is kept as the slot's backup first; if that, the load or
@@ -481,12 +524,8 @@ export class TitleScene extends Phaser.Scene {
       GameState.beginNewGamePlus();
       bakeHero(this, GameState.heroLook);
       if (!GameState.backupSave() || !GameState.save()) return storageFull();
-      this.started = true;
       Sfx.buy();
-      this.cameras.main.fadeOut(400, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-        this.scene.start("Town", {});
-      });
+      leave();
     };
 
     const start = (continueGame: boolean) => {
@@ -504,6 +543,10 @@ export class TitleScene extends Phaser.Scene {
         // {} rather than nothing: Phaser keeps the last start()'s data when the
         // next passes none, and a stale { fromDungeon } from before the quit
         // would spawn the hero at that exit instead (the other two starts too)
+        cardFx.go();
+        // no fade before it: the town is there as soon as ever, seen through
+        // the title's picture as it opens
+        wipeInNext(this, pictureOf(this), THROUGH_MS);
         this.scene.start("Town", {});
         return;
       }
@@ -519,11 +562,7 @@ export class TitleScene extends Phaser.Scene {
           bakeHero(this, look);
           // the old save becomes the slot's backup (U: RESTORE brings it back)
           if (!GameState.retireSave()) return storageFull();
-          this.started = true;
-          this.cameras.main.fadeOut(400, 0, 0, 0);
-          this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            this.scene.start("Town", {});
-          });
+          leave();
         });
       });
     };

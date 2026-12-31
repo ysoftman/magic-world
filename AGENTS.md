@@ -1352,6 +1352,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   꺼진 그림의 차이에서 뽑으므로(`litTexture`) 소품 그림을 바꿔도 좌표를 고치지 않는다.
   - 봉인의 바닥 선은 `leyPath` 가 그 필드의 타일에서 길을 찾는다. 발판이나 돌을 옮기면 `tests/unit/spotFx` 가 길이 있는지 본다.
   - 꺼졌다 켜지는 밤 불빛은 `SpotLamp` 다. `NightOverlay` 가 alpha 를 매 프레임 쓰므로 tint 로 어둡게 한다.
+- 장면 전환은 `src/ui/sceneWipe.ts` 다: `walkOut` 이 `wipeOut`·`wipeInNext` 를 부르고, 새 지역은 `LOOKS` 에 씬 키 한 줄이다. 원의 중심은 씬의 `player` 다. 여는 쪽은 새 씬
+  위에 덮일 뿐 입력을 막지 않는다. `camera.fadeOut` 은 `FieldKeys.leaving()` 이 읽으니 지우지 않는다.
+- 타이틀의 움직임(`titleFx.ts`·`titleLift.ts`)은 `bg-title` 그림의 좌표에 묶여 있다: 그림을 바꾸면 다시 읽는다. 첫 프레임에는 그림을 읽거나 굽지 않고(첫 읽기만 10ms),
+  글자 뒤에는 빛을 두지 않는다.
 - 걸음의 땅 반응은 `src/ui/stepFx.ts` 하나가 맡는다: 바닥은 `groundsOf`(타일 번호와 지역·계절), 몬스터는 `TREADS` 한 줄(무게·걸음·발자국)이고 없는 종은
   반응이 없다. 걷는 쪽은 `stepWatch.ts` 의 `stepped` 로 알린다(몬스터는 `monsterWalk.ts` 의 `stepOn`).
   - 조각은 층마다 Blitter 하나의 bob 을 돌려쓰고 alpha 0 으로 끈다(`visible` 을 바꾸면 목록을 다시 만든다). 회색 그림에 tint 로 바닥 색을 입힌다.
