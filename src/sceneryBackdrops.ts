@@ -3,8 +3,13 @@ import { battleBgKey } from "./art/tilesets";
 import abyssUrl from "./assets/scenery/bg-abyss.webp";
 import dungeonUrl from "./assets/scenery/bg-dungeon.webp";
 import forestUrl from "./assets/scenery/bg-forest.webp";
+import forestAutumnUrl from "./assets/scenery/bg-forest-autumn.webp";
+import forestWinterUrl from "./assets/scenery/bg-forest-winter.webp";
 import snowUrl from "./assets/scenery/bg-snow.webp";
+import titleUrl from "./assets/scenery/bg-title.webp";
 import townUrl from "./assets/scenery/bg-town.webp";
+import townAutumnUrl from "./assets/scenery/bg-town-autumn.webp";
+import townWinterUrl from "./assets/scenery/bg-town-winter.webp";
 import volcanoUrl from "./assets/scenery/bg-volcano.webp";
 
 // Pictures for the backdrops backdrops.ts draws in code: a 1280x720 WebP each,
@@ -34,8 +39,13 @@ type BackdropKey =
   | "battle-bg-volcano";
 
 const PICTURES: Readonly<Partial<Record<BackdropKey, string>>> = {
+  "title-bg": titleUrl,
   "battle-bg-town": townUrl,
+  "battle-bg-town-autumn": townAutumnUrl,
+  "battle-bg-town-winter": townWinterUrl,
   "battle-bg-forest": forestUrl,
+  "battle-bg-forest-autumn": forestAutumnUrl,
+  "battle-bg-forest-winter": forestWinterUrl,
   "battle-bg-dungeon": dungeonUrl,
   "battle-bg-abyss": abyssUrl,
   "battle-bg-snow": snowUrl,

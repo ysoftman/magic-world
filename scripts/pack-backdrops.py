@@ -66,8 +66,19 @@ class Picture:
 
 
 PICTURES: dict[str, Picture] = {
+    # a little less of the dusk behind the subtitle's second line
+    "title": Picture("bg-title.png", horizon=742, dims=((400, 350, 880, 432, 0.92),)),
+    # a season's look is the same view, so it is cut as the first one is
     "forest": Picture("bg-forest.png", horizon=428, width=1168),
+    "forest-autumn": Picture("bg-forest-autumn.png", horizon=428, width=1168),
+    "forest-winter": Picture(
+        "bg-forest-winter.png", horizon=428, width=1168, calm=0.45
+    ),
     "town": Picture("bg-town.png", horizon=430, width=1168),
+    "town-autumn": Picture(
+        "bg-town-autumn.png", horizon=430, width=1168, contrast=0.97
+    ),
+    "town-winter": Picture("bg-town-winter.png", horizon=430, width=1168, calm=0.65),
     "dungeon": Picture("bg-dungeon.png", horizon=430, width=1168),
     "volcano": Picture("bg-volcano.png", horizon=430, width=1168),
     # its banks come down into the lists' first line at both ends
