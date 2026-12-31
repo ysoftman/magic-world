@@ -405,7 +405,9 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
   까닭으로 `charge` 첫 안내도 어느 적이 기를 모아도 뜬다.
 - 목표(`target`): 처음은 리더. `T`·`SHIFT+T` 나 적 클릭·탭으로 바꾸고, 메뉴·목록이 열려 있을 때 되며 게이지를 쓰지 않는다(열린
   목록은 다시 그림). `T` 는 메뉴·주문·목록 키와 겹치지 않는다. 목표가 빠지면 `FOE_XS` 로 가장 가까운 서 있는 적이다
-  (`settleFoes`). 영웅과 동료의 공격·주문·스킬·STEAL·BOMB·LIMIT BREAK 는 목표 하나에 맞는다. 광역 공격은 없다(후속 후보).
+  (`settleFoes`). 영웅과 동료의 공격·주문·스킬·STEAL·BOMB·LIMIT BREAK 는 목표 하나에 맞는다.
+  예외는 `ALL` 이 붙은 기술(`battleRules.ts` 의 `aoe`: NOVA·MISSILES·SPEAR SWEEP·SPIN SLASH·QUAKE·FROST NOVA·STAR FALL)로, 나머지 적은 제 굴림의 `AOE_SPLASH` 만큼 받는다
+  (QUAKE 는 나는 적을 뺀다). 값을 바꾸면 `bun run sim:battle --aoe-table` 로 잰다.
   적 창·`FOE` 줄·`>MOVE` 예고는 목표 적의 것만 보인다(목표 아닌 적의 CHG 는 칩).
 - 탭 상자는 텍스처 프레임이 아니라 몸통 상자(`foeAt`)를 좌우·위로 `FOE_TAP_PAD` 넓힌 것이고 발 아래로는 늘리지 않는다. 목록이
   열려 있으면 목록의 탭이 먼저다(실제 사례(QA): 프레임 상자가 목록 첫 줄을 덮었다).
