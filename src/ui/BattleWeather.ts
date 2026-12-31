@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { type FxModule, fit } from "pixelfx";
+import type { FxModule } from "pixelfx";
 import * as weatherLib from "pixelfx/fx/weather/_lib";
 import * as blizzardFx from "pixelfx/fx/weather/blizzard";
 import * as rainFx from "pixelfx/fx/weather/rain";
@@ -33,9 +33,9 @@ const ROWS = 472 / PIXEL;
 // across the ground line and whose snow is its own: the snow's bank, a white
 // strip with a ruled foot over them, is sunk out of sight, the haze and mist
 // thin out toward the line instead of ending on it, and the rain and the storm
-// splash less (sparse). The drawn backdrops have a bare edge there and keep
+// splash less (sparse) and lie no longer than `flat` cells. The drawn backdrops have a bare edge there and keep
 // all three.
-const ON_PICTURE = { sunk: 7, soft: 12 };
+const ON_PICTURE = { sunk: 7, soft: 12, flat: 3 };
 // Simulated up front, as on the field, so the ash is already falling when
 // the battle screen appears.
 const PREWARM_MS = 8000;
@@ -97,7 +97,7 @@ function pixelLook(weather: "rain" | "storm" | "snow" | "blizzard", region: Regi
 
 type Dot = (x: number, y: number, c: number, a?: number) => void;
 type Pen = Record<"px" | "dot" | "light", Dot> & { line: (...a: number[]) => void };
-type Draw = (p: Pen, t: number, o: { palette: readonly string[] }) => void;
+type Draw = (p: Pen, t: number, o: Record<string, unknown>) => void;
 /**
  * `fx`, the rain or the storm, with fewer splashes and those further apart,
  * for a picture's ground, which has no wet lip to land on. There they ran
@@ -112,13 +112,8 @@ type Draw = (p: Pen, t: number, o: { palette: readonly string[] }) => void;
  * then its splash, up to the next drop's lines. The drops come in the same
  * order every time, so one that splashes does so whole. The rain's back layer
  * draws single pixels for nothing but those middle splashes.
- *
- * `bar`, a step of the palette, is left out of the splashes: the rain fills
- * each one's foot between its two bright ends with its fifth colour
- * (weather/_lib.js crown()), a flat bar 36px long that lay on the grass once
- * the drops it threw had gone. Without it the ends slide apart as a ripple.
  */
-function sparse(fx: FxModule, every: number, bar?: number): FxModule {
+function sparse(fx: FxModule, every: number): FxModule {
   const { drawBack, draw } = fx as unknown as { drawBack: Draw; draw: Draw };
   const under = (p: Pen, own: Partial<Pen>): Pen => Object.assign(Object.create(p), own);
   return {
@@ -127,12 +122,11 @@ function sparse(fx: FxModule, every: number, bar?: number): FxModule {
     draw: ((p, t, o) => {
       let drop = 0;
       let streak = false;
-      const left = bar === undefined ? undefined : fit(o.palette, 8)[bar];
       const splash =
         (put: Dot): Dot =>
         (x, y, c, a) => {
           if (streak) put(x, y, c, a);
-          else if (drop % every === 0 && c !== left) put(x, y + ((drop / every) % 3), c, a);
+          else if (drop % every === 0) put(x, y + ((drop / every) % 3), c, a);
           streak = false;
         };
       const own: Partial<Pen> = {
@@ -151,7 +145,7 @@ function sparse(fx: FxModule, every: number, bar?: number): FxModule {
     }) as Draw,
   } as FxModule;
 }
-const RAIN_ON_PICTURE = sparse(rainFx, 2, 4);
+const RAIN_ON_PICTURE = sparse(rainFx, 2);
 const STORM_ON_PICTURE = sparse(stormFx, 3);
 
 // The noise fields the loops sample, as each effect asks for them at its own
@@ -245,8 +239,10 @@ export function addBattleWeather(scene: Phaser.Scene, origin: BattleOrigin): voi
     if (backdrop && isPicture(backdrop.texture.key)) {
       look.soft = ON_PICTURE.soft;
       if (weather === "snow" || weather === "blizzard") look.sunk = ON_PICTURE.sunk;
-      if (weather === "rain") look.fx = RAIN_ON_PICTURE;
-      if (weather === "storm") look.fx = STORM_ON_PICTURE;
+      if (weather === "rain" || weather === "storm") {
+        look.fx = weather === "rain" ? RAIN_ON_PICTURE : STORM_ON_PICTURE;
+        look.flat = ON_PICTURE.flat;
+      }
     }
     objects.push(addPixelWeather(scene, look, HORIZON, ROWS));
   }

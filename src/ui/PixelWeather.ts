@@ -68,6 +68,13 @@ export interface PixelWeatherLook {
    * straight edge across whatever stands over the ground line. 0 by default
    */
   soft?: number;
+  /**
+   * the longest a row of the front layer may run on under the floor, in cells:
+   * a longer one keeps its two ends. A splash's foot is one flat line, up to 11
+   * cells of it, and once its drops had gone it was a bar lying on the
+   * ground; open in the middle, it is a ripple's two sides. No limit by default
+   */
+  flat?: number;
 }
 
 /**
@@ -161,6 +168,7 @@ export function addPixelWeather(scene: Phaser.Scene, look: PixelWeatherLook, flo
     thin(color, light, W, (floor - (look.soft ?? 0)) * RES, floor * RES);
     fx.draw(front, "front");
     finish(front);
+    if (look.flat) part(color, light, W, floor * RES, look.flat * RES);
     composite(color, light, out, look.haze);
     ctx.putImageData(img, 0, 0);
     texture.refresh();
@@ -198,6 +206,26 @@ function thin(color: Uint32Array, light: Uint32Array, w: number, y0: number, y1:
           0xff000000 | (Math.round(((l >>> 16) & 255) * k) << 16) | (Math.round(((l >>> 8) & 255) * k) << 8) | Math.round((l & 255) * k);
     }
   }
+}
+
+/**
+ * Opens every opaque run longer than `most` texels in the rows from `y0` down,
+ * `w` texels wide: two cells are left at each of its ends, or a little less
+ * where that would leave no gap a cell wide between them.
+ */
+function part(color: Uint32Array, light: Uint32Array, w: number, y0: number, most: number): void {
+  for (let row = y0 * w; row < color.length; row += w)
+    for (let x = 0, from = 0; x <= w; x++) {
+      if (x < w && color[row + x] >>> 24 === 255) continue;
+      const run = x - from;
+      if (run > most) {
+        const gap = Math.max(RES, run - 4 * RES);
+        const start = row + from + ((run - gap) >> 1);
+        color.fill(0, start, start + gap);
+        light.fill(0, start, start + gap);
+      }
+      from = x + 1;
+    }
 }
 
 /**
