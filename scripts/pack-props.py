@@ -100,17 +100,61 @@ SHEETS: dict[str, dict] = {
 
 # A drawing's own: `scale` in place of its sheet's (one drawn smaller or larger
 # than its grid; the same for two swapped in play), `dx` texels aside of the
-# grid's middle, and pack-sheets.py `load`'s options.
+# grid's middle, `dim` how light it is kept, `rune` the row of the texture's own
+# drawing RUNE is cut from in place of the one drawn, `lit` a glow of its own in
+# the background's hue (`unspilt` leaves it), and pack-sheets.py `load`'s
+# options.
 DRAWN: dict[str, dict] = {
-    # the shrine to its grid's width, and what lies on the floor no larger
-    # than its grid, under the hero beside it
-    "shrine": {"scale": 0.357},
+    # to its grid's width. Its rune came as a thin cross under a star: a grave
+    "shrine": {"scale": 0.357, "rune": 23},
+    "abyss-stairs-down": {"lit": True},
     "flowers": {"scale": 0.31},
-    "stones": {"scale": 0.3},
-    "cave-stalagmite": {"scale": 0.3},
-    "cave-crystal": {"scale": 0.3},
-    "cave-bones": {"scale": 0.3},
+    # What lies on the floor and stops nobody, as low as its grid: taller, the
+    # pebbles were a rock to walk round. And darker than drawn, not to be seen
+    # before a chest or a star shard on the CAVE's and the ABYSS's floor (the
+    # lightest tenth of the bones was 219 of 255, the grid's 190).
+    "stones": {"scale": 0.262, "dim": 0.85},
+    "cave-stalagmite": {"scale": 0.24, "dim": 0.85},
+    "cave-crystal": {"scale": 0.284},
+    "cave-bones": {"scale": 0.3, "dim": 0.78},
 }
+
+# The shrine's rune, a character a texel: an eye, and out of its foot two
+# stalks wound about each other down to a point. Nothing upright with a bar
+# over it, which is a grave's; all one figure, since apart they were letters;
+# and not parted at the foot, where they were a man's legs.
+RUNE = [
+    "....rrrrr....",
+    "..rrRRRRRrr..",
+    ".rRRRrrrRRRr.",
+    ".rRRr...rRRr.",
+    "rRRr.rRr.rRRr",
+    "rRRr.RWR.rRRr",
+    "rRRr.RWR.rRRr",
+    "rRRr.rRr.rRRr",
+    ".rRRr...rRRr.",
+    ".rRRRrrrRRRr.",
+    "..rRRRrRRRr..",
+    "...rRRRRRr...",
+    "....rRWRr....",
+    "...rRRRRRr...",
+    "..rRRr.rRRr..",
+    ".rRRr...rRRr.",
+    ".rRr.....rRr.",
+    ".rRRr...rRRr.",
+    "..rRRr.rRRr..",
+    "...rRRRRRr...",
+    "....rRWRr....",
+    "...rRRrRRr...",
+    "...rRr.rRr...",
+    "...rRr.rRr...",
+    "...rRRrRRr...",
+    "....rRRRr....",
+    ".....rRr.....",
+    ".....rRr.....",
+    "......r......",
+]
+RUNE_INKS = {"r": (69, 194, 247), "R": (150, 228, 252), "W": (240, 250, 255)}
 
 # Swapped for one another in play, so all drawn or all left to the grids.
 SETS = [
@@ -123,6 +167,49 @@ SETS = [
 SPECK = 12
 
 Tone = Callable[[np.ndarray, np.ndarray], np.ndarray]
+
+BLUES, ORANGES = (190, 290), (25, 95)
+
+
+def unspilt(rgb: np.ndarray) -> np.ndarray:
+    """The sheet's blue out of the dark px inside a drawing, which `despill` does not reach: navy specks in the gaps of its outline."""
+    out = rgb.copy()
+    most = rgb[..., :2].max(axis=2)
+    dark = rgb @ LUMA < 0.2
+    out[..., 2] = np.where(dark, np.minimum(rgb[..., 2], most), rgb[..., 2])
+    return out
+
+
+def engraved(cut: np.ndarray, scale: float, top: int) -> np.ndarray:
+    """A stone with RUNE in place of the blue one drawn on it, from the texel row `top` and about the same middle."""
+    colour = script("pack-nature")
+    lab = colour.oklab(cut[..., :3])
+    c = np.hypot(lab[..., 1], lab[..., 2])
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    blue = (hue > BLUES[0]) & (hue < BLUES[1]) & (cut[..., 3] > 0.9)
+    x0, y0, x1, y1 = bounds(blue & (c > 0.08))
+    # the old one and the light about it, stone again from what is round it
+    old = np.zeros(c.shape, np.uint8)
+    about = np.s_[y0 - 4 : y1 + 4, x0 - 4 : x1 + 4]
+    old[about] = (blue & (c > 0.03))[about]
+    old = cv2.morphologyEx(old, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    old = cv2.dilate(old, np.ones((7, 7), np.uint8))
+    whole = (np.clip(cut[..., :3], 0, 1) * 255 + 0.5).astype(np.uint8)
+    stone = cv2.inpaint(whole, old, 5, cv2.INPAINT_TELEA) / 255
+    out = cut.copy()
+    out[old > 0, :3] = stone[old > 0]
+    # each texel's px, as the resize will gather them
+    tall, wide = c.shape
+    across, down = round(wide * scale), round(tall * scale)
+    left = round((x0 + x1) / 2 / wide * across - len(RUNE[0]) / 2)
+    columns = np.arange(wide) * across // wide - left
+    rows = np.arange(tall) * down // tall - top
+    for y, row in enumerate(RUNE):
+        for x, ink in enumerate(row):
+            if ink in RUNE_INKS:
+                at = np.ix_(rows == y, columns == x)
+                out[..., :3][at] = np.array(RUNE_INKS[ink]) / 255
+    return out
 
 
 def shut_eyes(rgb: np.ndarray, alpha: np.ndarray) -> np.ndarray:
@@ -193,13 +280,11 @@ def carved(
                 -1,
             )
         else:
-            on = np.broadcast_to(was * [0.6, 1, 1], lab.shape)
+            on = np.broadcast_to(was * [0.7, 1, 1], lab.shape)
         return colour.srgb(to + (on - to) * lit[..., None])
 
     return tone
 
-
-BLUES, ORANGES = (190, 290), (25, 95)
 
 # What is another prop's drawing in other colours: the drawing it is of, and how
 LOOKS: dict[str, tuple[str, Tone]] = {
@@ -263,6 +348,11 @@ class Cut:
         )
         self.cut = rgba[y0:y1, x0:x1].copy()
         self.cut[..., 3] *= mask[y0:y1, x0:x1]
+        if not own.get("lit"):
+            self.cut[..., :3] = unspilt(self.cut[..., :3])
+        self.cut[..., :3] *= own.get("dim", 1)
+        if "rune" in own:
+            self.cut = engraved(self.cut, self.scale, own["rune"])
         self.middle = (left + right) / 2 + own.get("dx", 0)
 
     def set(self, tone: Tone | None = None) -> np.ndarray:
