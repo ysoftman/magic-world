@@ -1275,6 +1275,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 | 마을 건물·동굴 입구 | `pack-landmarks.py` | `sceneryLandmarks.ts` | `SHEETS` 의 칸 이름과 `DRAWN` 의 지붕 선·등불·화덕 자리 |
 | 나무·바위 | `pack-nature.py` | `sceneryNature.ts` | `LOOKS` 한 줄(계절과 지역은 한 그림에서 색만 옮긴다) |
 | 소품 | `pack-props.py` | `sceneryProps.ts` | `SHEETS` 의 칸 이름, 색만 다른 것은 `LOOKS` |
+| 낚시 화면의 연못·호수·찌 | `pack-fishing.py` | `sceneryFishing.ts` | `PLACES` 의 자리. 찌 둘레의 물은 물 이펙트의 색(`#1A3594`)으로 고르게 칠한다 |
 
 건물과 소품이 같이 쓰는 것은 `scripts/scenery_cut.py`·`src/scenerySheet.ts` 다. `pack-props.py` 는 `pack-nature.py` 의
 `oklab`·`srgb`·`ramp`·`mean` 도 불러 쓰니 이름을 바꾸지 않는다.

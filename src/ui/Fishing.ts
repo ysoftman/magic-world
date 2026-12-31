@@ -10,9 +10,11 @@ import { DERBY_MULT, isEventToday } from "../events";
 import { ARCTIC_FISH, type FishDef, GameState, isNight, POND_FISH } from "../gameState";
 import { DIM_TEXT, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { FLOAT_KEY, fishingView } from "../sceneryFishing";
 import { isWet, WEATHER_LABEL, weatherToday } from "../weather";
 import { type FieldFx, fieldFxSprite, playFieldFx, warmFieldFx } from "./fieldFx";
 import { bindKeyHint, keyHint } from "./Gamepad";
+import { skyOverlay } from "./NightOverlay";
 import { buttonFrame, panelFrame } from "./panelFrame";
 import { isTouchDevice } from "./TouchControls";
 
@@ -23,6 +25,13 @@ const PANEL_W = 700;
 const PANEL_H = 340;
 const PANEL_TOP = GAME_HEIGHT / 2 - PANEL_H / 2;
 const WATER_Y = PANEL_TOP + 146;
+// The drawn view over the water (sceneryFishing.ts), 600 x 82, y 284..366,
+// the float's place 52 down it: 12px under the count, 4 under touch's LOG
+// chip (to y 280) and 10 over the status line.
+const VIEW_TOP = WATER_Y - 52;
+// The drawn float goes under the water it lies in: what of it is past this
+// line is not shown (sink), a quarter of it at rest and all but its top at a bite.
+const WATERLINE = WATER_Y + 2;
 // The wait for a bite. At 1.0-2.6s a catch came every ~3.5s, ~22k G an hour
 // with no risk from Lv1 on — nine times hunting the town's grass and enough
 // for the whole shop in five minutes. 4-10s (with the reaction and the 1.4s
@@ -167,7 +176,11 @@ export class FishingUI {
   private dim: Phaser.GameObjects.Rectangle;
   private panel: Phaser.GameObjects.Rectangle;
   private title: PixelText;
-  private water: Phaser.GameObjects.Ellipse;
+  // the drawn view, or the ellipse with none
+  private water: Phaser.GameObjects.Image | Phaser.GameObjects.Ellipse;
+  // what lies in the view, and takes the light of the sky there (startCast)
+  private inView: Array<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite> = [];
+  private float: Phaser.GameObjects.Image | null;
   private bobber: Phaser.GameObjects.Container;
   private biteMark: PixelText;
   private status: PixelText;
@@ -209,16 +222,16 @@ export class FishingUI {
       .setScrollFactor(0)
       .setDepth(152)
       .setVisible(false);
-    this.water = scene.add
-      .ellipse(GAME_WIDTH / 2, WATER_Y, 280, 34, 0x1e40af, 0.8)
-      .setStrokeStyle(2, 0x60a5fa)
-      .setScrollFactor(0)
-      .setDepth(152)
-      .setVisible(false);
-    this.bobber = scene.add.container(GAME_WIDTH / 2, WATER_Y, [
-      scene.add.ellipse(0, 0, 12, 10, 0xef4444, 1),
-      scene.add.ellipse(0, -4, 12, 5, 0xfef3c7, 1),
-    ]);
+    const view = fishingView(scene, arctic);
+    const picture = view ? scene.add.image(GAME_WIDTH / 2, VIEW_TOP, view).setOrigin(0.5, 0) : null;
+    this.float = view ? scene.add.image(0, -2, FLOAT_KEY) : null;
+    this.water = picture ?? scene.add.ellipse(GAME_WIDTH / 2, WATER_Y, 280, 34, 0x1e40af, 0.8).setStrokeStyle(2, 0x60a5fa);
+    this.water.setScrollFactor(0).setDepth(152).setVisible(false);
+    this.bobber = scene.add.container(
+      GAME_WIDTH / 2,
+      WATER_Y,
+      this.float ?? [scene.add.ellipse(0, 0, 12, 10, 0xef4444, 1), scene.add.ellipse(0, -4, 12, 5, 0xfef3c7, 1)],
+    );
     this.bobber.setScrollFactor(0).setDepth(153).setVisible(false);
     // The water's sheets, a slice a frame from here on, so they are in before
     // the hero can reach the water; one that is not, the panel bakes as it
@@ -236,8 +249,11 @@ export class FishingUI {
       .setScrollFactor(0)
       .setDepth(WATER_FX_DEPTH);
     this.jet.on(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.jet.setVisible(false));
+    if (picture && this.float) this.inView = [picture, this.float, this.rings, this.spray, this.jet];
     this.biteMark = scene.add
       .pixelText(GAME_WIDTH / 2 + 24, WATER_Y - 30, "!", retroStyle(10, "#ffd166"))
+      // over a drawn view's pale hills and sky
+      .setStroke("#1a1028", 4)
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(153)
@@ -245,7 +261,7 @@ export class FishingUI {
     // top-anchored under the water so the two-line catch result (fish, then
     // reward) grows downward instead of back up into the bobber
     this.status = scene.add
-      .pixelText(GAME_WIDTH / 2, WATER_Y + 34, "", retroStyle(6, "#f5f5f5"))
+      .pixelText(GAME_WIDTH / 2, WATER_Y + 40, "", retroStyle(6, "#f5f5f5"))
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(152)
@@ -363,8 +379,15 @@ export class FishingUI {
     return this.active;
   }
 
+  // the float's part under the water, wherever its bob, a nibble or a bite has it
+  private sink(): void {
+    const f = this.float;
+    if (f) f.setCrop(0, 0, f.width, Math.max(0, Math.round(WATERLINE - (this.bobber.y + f.y - f.height / 2))));
+  }
+
   update(): void {
     if (!this.active) return;
+    this.sink();
     if (this.escQueued) {
       this.escQueued = false;
       this.close();
@@ -501,6 +524,9 @@ export class FishingUI {
           : "FISHING DERBY"
         : `${isNight() ? "NIGHT " : ""}${this.arctic ? "ICE FISHING" : "FISHING"}`,
     );
+    // and the light over the water with it: the sky a fight would have here now
+    const light = skyOverlay(this.arctic ? "Snow" : "Town");
+    for (const o of this.inView) o.setTint(light);
     this.biteMark.setVisible(false);
     this.badge.setVisible(false);
     this.bobber.setY(WATER_Y);

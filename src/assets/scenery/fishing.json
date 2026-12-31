@@ -1,0 +1,14 @@
+{
+  "fishing-pond": {
+    "at": [0, 0, 600, 82]
+  },
+  "fishing-pond-autumn": {
+    "at": [0, 82, 600, 82]
+  },
+  "fishing-lake": {
+    "at": [0, 164, 600, 82]
+  },
+  "fishing-float": {
+    "at": [600, 164, 16, 17]
+  }
+}

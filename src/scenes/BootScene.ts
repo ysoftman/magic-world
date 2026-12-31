@@ -16,6 +16,7 @@ import { makeBattleBgs, makeTitleBg } from "../backdrops";
 import { bakeNpcSheets, preloadNpcSheets } from "../npcSheets";
 import { bakePixelFonts } from "../pixelText";
 import { preloadTitleBackdrop } from "../sceneryBackdrops";
+import { bakeFishing, preloadFishing } from "../sceneryFishing";
 import { bakeSceneryLandmarks, preloadLandmarks } from "../sceneryLandmarks";
 import { bakeNature, preloadNature } from "../sceneryNature";
 import { bakeSceneryProps, preloadProps } from "../sceneryProps";
@@ -58,6 +59,7 @@ export class BootScene extends Phaser.Scene {
     preloadTitleBackdrop(this);
     preloadLandmarks(this);
     preloadProps(this);
+    preloadFishing(this);
   }
 
   create(): void {
@@ -98,6 +100,8 @@ export class BootScene extends Phaser.Scene {
     bakeSceneryLandmarks(this);
     // and the props, over theirs
     bakeSceneryProps(this);
+    // the FISHING panel's views, which have no grid
+    bakeFishing(this);
     makeBattleBgs(this);
     // drawn where its picture did not load
     if (!this.textures.exists("title-bg")) makeTitleBg(this);
