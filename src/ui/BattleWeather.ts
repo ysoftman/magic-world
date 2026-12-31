@@ -32,8 +32,8 @@ const ROWS = 472 / PIXEL;
 // Before a picture (sceneryBackdrops.ts), whose roots, rocks and grass stand
 // across the ground line and whose snow is its own: the snow's bank, a white
 // strip with a ruled foot over them, is sunk out of sight, the haze and mist
-// thin out toward the line instead of ending on it, and the rain leaves out
-// its ripples (dryRain). The drawn backdrops have a bare edge there and keep
+// thin out toward the line instead of ending on it, and the rain and the storm
+// splash less (sparse). The drawn backdrops have a bare edge there and keep
 // all three.
 const ON_PICTURE = { sunk: 7, soft: 12 };
 // Simulated up front, as on the field, so the ash is already falling when
@@ -95,28 +95,64 @@ function pixelLook(weather: "rain" | "storm" | "snow" | "blizzard", region: Regi
   }
 }
 
-type Px = (x: number, y: number, c: number) => void;
-type Draw = (p: { px: Px }, t: number, o: { palette: readonly string[] }) => void;
+type Dot = (x: number, y: number, c: number, a?: number) => void;
+type Pen = Record<"px" | "dot" | "light", Dot> & { line: (...a: number[]) => void };
+type Draw = (p: Pen, t: number, o: { palette: readonly string[] }) => void;
 /**
- * The rain without the rings its near drops spread along pixelfx's five
- * puddles. The puddles are floor and never drawn here, so the rings of a few
- * drops joined into a dashed line that stood a second at one place on the
- * grass. They are the only single pixels of the front layer in the palette's
- * sixth and last colours (weather/rain.js rings(); a splash's are the fifth,
- * the seventh and white), and only those are held back: what is left of a
- * ring, its first dashes, reads as one more splash.
+ * `fx`, the rain or the storm, with fewer splashes and those further apart,
+ * for a picture's ground, which has no wet lip to land on. There they ran
+ * together: the storm's 84 drops all land on five rows (y 444..460), and the
+ * rain's middle drops land on the floor's own first row, which the back layer
+ * is cut off at, so only the white tips of their splashes showed, a dotted
+ * line along y 436. Those are left out, and of the near drops one in `every`
+ * splashes, moved 0..2 rows down by its turn.
+ *
+ * It goes by the order both effects draw a drop in (weather/rain.js layer(),
+ * weather/storm.js rain()): its streak's two lines, its head, one pixel, and
+ * then its splash, up to the next drop's lines. The drops come in the same
+ * order every time, so one that splashes does so whole. The rain's back layer
+ * draws single pixels for nothing but those middle splashes.
+ *
+ * `bar`, a step of the palette, is left out of the splashes: the rain fills
+ * each one's foot between its two bright ends with its fifth colour
+ * (weather/_lib.js crown()), a flat bar 36px long that lay on the grass once
+ * the drops it threw had gone. Without it the ends slide apart as a ripple.
  */
-const dryRain: FxModule = {
-  ...rainFx,
-  draw(p, t, o) {
-    const ramp = fit(o.palette, 8);
-    const q = Object.create(p) as typeof p;
-    q.px = (x, y, c) => {
-      if (c !== ramp[5] && c !== ramp[7]) p.px(x, y, c);
-    };
-    (rainFx as unknown as { draw: Draw }).draw(q, t, o);
-  },
-} as FxModule & { draw: Draw };
+function sparse(fx: FxModule, every: number, bar?: number): FxModule {
+  const { drawBack, draw } = fx as unknown as { drawBack: Draw; draw: Draw };
+  const under = (p: Pen, own: Partial<Pen>): Pen => Object.assign(Object.create(p), own);
+  return {
+    ...fx,
+    drawBack: ((p, t, o) => drawBack(fx === rainFx ? under(p, { px: () => {} }) : p, t, o)) as Draw,
+    draw: ((p, t, o) => {
+      let drop = 0;
+      let streak = false;
+      const left = bar === undefined ? undefined : fit(o.palette, 8)[bar];
+      const splash =
+        (put: Dot): Dot =>
+        (x, y, c, a) => {
+          if (streak) put(x, y, c, a);
+          else if (drop % every === 0 && c !== left) put(x, y + ((drop / every) % 3), c, a);
+          streak = false;
+        };
+      const own: Partial<Pen> = {
+        line: (...a) => {
+          if (!streak) drop++;
+          streak = true;
+          p.line(...a);
+        },
+        px: splash((x, y, c) => p.px(x, y, c)),
+        dot: splash((x, y, c, a) => p.dot(x, y, c, a)),
+        light: (x, y, c, k) => {
+          if (drop % every === 0) p.light(x, y, c, k);
+        },
+      };
+      draw(under(p, own), t, o);
+    }) as Draw,
+  } as FxModule;
+}
+const RAIN_ON_PICTURE = sparse(rainFx, 2, 4);
+const STORM_ON_PICTURE = sparse(stormFx, 3);
 
 // The noise fields the loops sample, as each effect asks for them at its own
 // seed (pixelfx weather/<name>.js, the field() calls: seed, size 256x128,
@@ -209,7 +245,8 @@ export function addBattleWeather(scene: Phaser.Scene, origin: BattleOrigin): voi
     if (backdrop && isPicture(backdrop.texture.key)) {
       look.soft = ON_PICTURE.soft;
       if (weather === "snow" || weather === "blizzard") look.sunk = ON_PICTURE.sunk;
-      if (weather === "rain") look.fx = dryRain;
+      if (weather === "rain") look.fx = RAIN_ON_PICTURE;
+      if (weather === "storm") look.fx = STORM_ON_PICTURE;
     }
     objects.push(addPixelWeather(scene, look, HORIZON, ROWS));
   }
