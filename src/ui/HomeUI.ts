@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { Sfx } from "../audio";
 import { GAME_HEIGHT, GAME_WIDTH } from "../config";
-import { addIngredient, INGREDIENTS, type IngredientKey, MEALS } from "../cooking";
+import { addIngredient, INGREDIENTS, type IngredientKey, MEALS, pantryLines } from "../cooking";
 import { MATERIALS, type MaterialKey } from "../drops";
 import { econDay, GameState, isNight } from "../gameState";
 import { BEDS_LEVEL, GARDEN_LEVEL, GARDEN_YIELD, gardenPick, HOUSE_STAGES, type HouseStage } from "../home";
@@ -24,10 +24,11 @@ import { isTouchDevice } from "./TouchControls";
 // from x=430 (the longest, "FEATHER BEDS 8000G", 18 x 24 = 432px, to 862);
 // the picked row's line centered at y+262 (the longest, "FEATHER BEDS: REST
 // HERE: WARD UP NEXT FIGHT", 43 x 20 = 860px) and up to three lines under it
-// from y+298 at a 28px pitch ("MAGMA CORE  99/2" 320px, the pantry 832px at
-// size 4); the message at y+392 ("BUILD FEATHER BEDS FOR 8000G? Z/ESC", 35 x
-// 24 = 840px) and the key hint at y+430. On touch pinned over the HUD
-// (statusHud.ts), ending at y=468, above the d-pad.
+// from y+298 at a 28px pitch ("GOLD         9999/8000" 440px; the pantry's
+// two at size 4, 688px over 336px, cooking.ts pantryLines); the message at
+// y+392 ("BUILD FEATHER BEDS FOR 8000G? Z/ESC", 35 x 24 = 840px) and the key
+// hint at y+430. On touch pinned over the HUD (statusHud.ts), ending at
+// y=468, above the d-pad.
 const PANEL_W = 960;
 const PANEL_H = 460;
 const PANEL_TOP = isTouchDevice() ? PANEL_TOP_OVER_HUD : GAME_HEIGHT / 2 - PANEL_H / 2;
@@ -298,8 +299,7 @@ export class HomeUI {
       this.info.setText(level >= BEDS_LEVEL ? "REST: FULL HP/MP, WARD UP NEXT FIGHT" : "REST: FULL HP/MP, A NIGHT TO 06:00");
     } else if (row === "COOK") {
       this.info.setText("COOK: A MEAL FOR THE NEXT BATTLES");
-      const p = GameState.pantry;
-      lines.push([(Object.keys(INGREDIENTS) as IngredientKey[]).map((k) => `${INGREDIENTS[k]} ${p[k]}`).join("  "), "#a3e635"]);
+      for (const line of pantryLines(GameState.pantry)) lines.push([line, "#a3e635"]);
     } else if (next) {
       this.info.setText(`${next.name}: ${next.info}`);
       lines.push([`${"GOLD".padEnd(11)}  ${GameState.gold}/${next.cost}`, GameState.gold >= next.cost ? "#4ade80" : "#ff8a8a"]);
@@ -312,8 +312,8 @@ export class HomeUI {
     }
     this.lines.forEach((t, i) => {
       const line = lines[i];
-      // the pantry is one long line: smaller, and centred under the info
-      const pantry = row === "COOK" && i === 0;
+      // the pantry's lines are long: smaller, and centred under the info
+      const pantry = row === "COOK";
       t.setText(line ? line[0] : "")
         .setColor(line ? line[1] : "#ffffff")
         .setStyle(retroStyle(pantry ? 4 : 5, line ? line[1] : "#ffffff"))

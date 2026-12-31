@@ -51,6 +51,16 @@ export type IngredientKey = keyof typeof INGREDIENTS;
 export type Pantry = Record<IngredientKey, number>;
 // a two-digit count for the kitchen's columns
 export const PANTRY_MAX = 99;
+// How the panels at HOME (ui/HomeUI.ts, ui/Kitchen.ts) write the pantry: what
+// the farm grows, then what the pond gives. At 99 of each the longest line is
+// "CORN 99  BEAN 99  PUMPKIN 99  MOONFLOWER 99", 43 glyphs, 688px at
+// retroStyle(4); all six on one line came to 66, 1056px, past the panels' 960
+const PANTRY_LINES: IngredientKey[][] = [
+  ["corn", "bean", "pumpkin", "moonflower"],
+  ["fish", "rareFish"],
+];
+export const pantryLines = (pantry: Pantry): string[] =>
+  PANTRY_LINES.map((keys) => keys.map((k) => `${INGREDIENTS[k]} ${pantry[k]}`).join("  "));
 
 export const MEAL_BATTLES = 5;
 // with the HOME's HEARTH (home.ts mealBattles)

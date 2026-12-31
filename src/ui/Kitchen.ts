@@ -13,6 +13,7 @@ import {
   type MealKey,
   mealCap,
   needsOf,
+  pantryLines,
 } from "../cooking";
 import { GameState } from "../gameState";
 import { mealBattles } from "../home";
@@ -27,14 +28,12 @@ import { isTouchDevice } from "./TouchControls";
 // bottom, Press Start 2P at retroStyle(n) = n*4 px a glyph (the effect line
 // and the message in bodyStyle(22), 14px a glyph), in a 960 x 480
 // panel: the title (y+38, y+22..54); the pantry on two lines centered at y+76
-// (y+58..94), the farm's ("CORN 99  BEAN 99  PUMPKIN 99  MOONFLOWER 99", 43 x
-// 16 = 688px) over the pond's ("FISH 99  RARE FISH 99", 336px) — on one line
-// the six came to 1056px, past the 920 inside the panel; six recipe rows
-// from y+114 at a 32px pitch (to y+286; the rows' 24px glyphs keep 8px apart
-// and the icons' art its middle 28px), the dish's icon (32px, BootScene
-// "icon-<key>", x 230..262), its name 8px after (12 glyphs at most,
-// "GRILLED FISH" = 288px from x=270) and its status ("NEED FOOD" 216px from
-// x=600); the picked recipe's effect centered at y+306 (the longest, "HALF OF
+// (y+58..94), the farm's (688px) over the pond's (336px; cooking.ts
+// pantryLines); six recipe rows from y+114 at a 32px pitch (to y+286; the
+// rows' 24px glyphs keep 8px apart and the icons' art its middle 28px), the
+// dish's icon (32px, BootScene "icon-<key>", x 230..262), its name 8px after
+// (12 glyphs at most, "GRILLED FISH" = 288px from x=270) and its status
+// ("NEED FOOD" 216px from x=600); the picked recipe's effect centered at y+306 (the longest, "HALF OF
 // POISON & FREEZE BLOCKED - 5 BATTLES", 43 x 14 = 602px, x 339..941); its
 // ingredients from y+342 at a 28px pitch, each the ingredient's icon and its
 // line from x=270 ("MOONFLOWER  99/1", 320px, to 590; the icons' art keeps
@@ -56,11 +55,6 @@ const STATUS_X = NAME_X + ICON_DX + 330;
 const TABLE_X = GAME_WIDTH / 2;
 const ROW_Y = PANEL_TOP + 114;
 const ROW_GAP = 32;
-// the pantry's two lines: what the farm grows, then what the pond gives
-const PANTRY_LINES: IngredientKey[][] = [
-  ["corn", "bean", "pumpkin", "moonflower"],
-  ["fish", "rareFish"],
-];
 const INFO_Y = PANEL_TOP + 306;
 const NEED_Y = PANEL_TOP + 342;
 const NEED_GAP = 28;
@@ -293,7 +287,7 @@ export class KitchenUI {
 
   private refresh(): void {
     const p = GameState.pantry;
-    this.pantryText.setText(PANTRY_LINES.map((keys) => keys.map((k) => `${INGREDIENTS[k]} ${p[k]}`).join("  ")).join("\n"));
+    this.pantryText.setText(pantryLines(p).join("\n"));
     MEAL_KEYS.forEach((k, i) => {
       const [label, color] = STATUS_LABEL[statusOf(k)];
       this.statuses[i].setText(label).setColor(color);
