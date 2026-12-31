@@ -1,0 +1,143 @@
+{
+  "icon-potion": {
+    "at": [0, 0, 64, 64]
+  },
+  "icon-mPotion": {
+    "at": [64, 0, 64, 64]
+  },
+  "icon-hiPotion": {
+    "at": [128, 0, 64, 64]
+  },
+  "icon-ether": {
+    "at": [192, 0, 64, 64]
+  },
+  "icon-elixir": {
+    "at": [256, 0, 64, 64]
+  },
+  "icon-bomb": {
+    "at": [320, 0, 64, 64]
+  },
+  "icon-candy": {
+    "at": [384, 0, 64, 64]
+  },
+  "icon-swiftTonic": {
+    "at": [448, 0, 64, 64]
+  },
+  "icon-luckTonic": {
+    "at": [512, 0, 64, 64]
+  },
+  "icon-vitalTonic": {
+    "at": [576, 0, 64, 64]
+  },
+  "icon-amulet": {
+    "at": [640, 0, 64, 64]
+  },
+  "icon-antidoteCharm": {
+    "at": [704, 0, 64, 64]
+  },
+  "icon-lifeCharm": {
+    "at": [768, 0, 64, 64]
+  },
+  "icon-talisman": {
+    "at": [832, 0, 64, 64]
+  },
+  "icon-sword": {
+    "at": [896, 0, 64, 64]
+  },
+  "icon-ironSword": {
+    "at": [960, 0, 64, 64]
+  },
+  "icon-mythrilSword": {
+    "at": [0, 64, 64, 64]
+  },
+  "icon-drakeBlade": {
+    "at": [64, 64, 64, 64]
+  },
+  "icon-emberRing": {
+    "at": [128, 64, 64, 64]
+  },
+  "icon-swiftRing": {
+    "at": [192, 64, 64, 64]
+  },
+  "icon-vitalRing": {
+    "at": [256, 64, 64, 64]
+  },
+  "icon-shield": {
+    "at": [320, 64, 64, 64]
+  },
+  "icon-ironShield": {
+    "at": [384, 64, 64, 64]
+  },
+  "icon-mythrilShield": {
+    "at": [448, 64, 64, 64]
+  },
+  "icon-glacierMail": {
+    "at": [512, 64, 64, 64]
+  },
+  "icon-luckyCharm": {
+    "at": [576, 64, 64, 64]
+  },
+  "icon-slimeGel": {
+    "at": [640, 64, 64, 64]
+  },
+  "icon-batWing": {
+    "at": [704, 64, 64, 64]
+  },
+  "icon-wolfFang": {
+    "at": [768, 64, 64, 64]
+  },
+  "icon-spiderSilk": {
+    "at": [832, 64, 64, 64]
+  },
+  "icon-yetiFur": {
+    "at": [896, 64, 64, 64]
+  },
+  "icon-frostScale": {
+    "at": [960, 64, 64, 64]
+  },
+  "icon-magmaCore": {
+    "at": [0, 128, 64, 64]
+  },
+  "icon-drakeScale": {
+    "at": [64, 128, 64, 64]
+  },
+  "icon-corn": {
+    "at": [128, 128, 64, 64]
+  },
+  "icon-bean": {
+    "at": [192, 128, 64, 64]
+  },
+  "icon-pumpkin": {
+    "at": [256, 128, 64, 64]
+  },
+  "icon-moonflower": {
+    "at": [320, 128, 64, 64]
+  },
+  "icon-fish": {
+    "at": [384, 128, 64, 64]
+  },
+  "icon-rareFish": {
+    "at": [448, 128, 64, 64]
+  },
+  "icon-grilledFish": {
+    "at": [512, 128, 64, 64]
+  },
+  "icon-koiFeast": {
+    "at": [576, 128, 64, 64]
+  },
+  "icon-beanSoup": {
+    "at": [640, 128, 64, 64]
+  },
+  "icon-fishStew": {
+    "at": [704, 128, 64, 64]
+  },
+  "icon-pumpkinPie": {
+    "at": [768, 128, 64, 64]
+  },
+  "icon-moonTea": {
+    "at": [832, 128, 64, 64]
+  },
+  "icon-map": {
+    "at": [896, 128, 64, 64]
+  }
+}

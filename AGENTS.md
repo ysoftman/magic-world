@@ -1276,6 +1276,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 | 나무·바위 | `pack-nature.py` | `sceneryNature.ts` | `LOOKS` 한 줄(계절과 지역은 한 그림에서 색만 옮긴다) |
 | 소품 | `pack-props.py` | `sceneryProps.ts` | `SHEETS` 의 칸 이름, 색만 다른 것은 `LOOKS` |
 | 낚시 화면의 연못·호수·찌 | `pack-fishing.py` | `sceneryFishing.ts` | `PLACES` 의 자리. 찌 둘레의 물은 물 이펙트의 색(`#1A3594`)으로 고르게 칠한다 |
+| 아이템 아이콘 | `pack-icons.py` | `sceneryIcons.ts` | `SHEETS` 의 칸 이름. 두 장이 다 있을 때만 바뀐다. 새 아이템은 격자(`art/icons.ts`)와 그림을 같이 넣는다 |
 
 건물과 소품이 같이 쓰는 것은 `scripts/scenery_cut.py`·`src/scenerySheet.ts` 다. `pack-props.py` 는 `pack-nature.py` 의
 `oklab`·`srgb`·`ramp`·`mean` 도 불러 쓰니 이름을 바꾸지 않는다.
@@ -1306,7 +1307,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   빗방울을 그리는 순서(줄 둘, 머리, 튐)에 기대니 pixelfx 를 올리면 다시 본다. 땅 위에서 세 칸 넘게 이어진 가로줄은 `PixelWeather` 의
   `flat` 이 가운데를 비운다.
 - 하늘 위 안내 글자(`NIGHT`·`ARENA`·`ABYSS`)는 외곽선만으로 읽힌다. 대비는 글자와 하늘이 아니라 글자와 외곽선, 외곽선과 하늘로 잰다.
-- 받는 순서와 한도는 "스프라이트 그림 생성" 절과 같다.
+- 받는 순서와 한도는 "스프라이트 그림 생성" 절과 같다. 작은 그림(아이콘·작물)은 "한 점이 4px" 라고 적어도 장마다 3.2~5.2px 로 와서, 받은 뒤 점 간격을 잰다.
 
 ## 전투·타이틀 배경 (`src/backdrops.ts`)
 

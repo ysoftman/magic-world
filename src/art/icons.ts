@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import { ART_PX, makeTexture } from "../pixelart";
 
-// Item icons: one per thing a panel lists (InventoryUI, Shop, the BLACKSMITH,
+// Item icons, for when their drawings (sceneryIcons.ts, put over these) do not
+// load: one per thing a panel lists (InventoryUI, Shop, the BLACKSMITH,
 // HOME's KITCHEN), as "icon-<key>" for the inventory, material, ingredient
 // or dish key, and "icon-map" for a treasure map. 16-cell grids baked through
 // Scale2x like the props, so 64px, and drawn at half that: 32px beside a
