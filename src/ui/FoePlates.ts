@@ -2,8 +2,8 @@ import type Phaser from "phaser";
 import { GAME_WIDTH } from "../config";
 import { ART_PX, gridOutline, retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { ATB_LOOK, Bar, FOE_HP_LOOK } from "./barArt";
 import { FRAME_LINE } from "./panelFrame";
-import { BAR_TRACK, barShare } from "./StatusHud";
 
 // Where a plate goes: over the foe's head, not under its feet. Under the feet
 // there is no room: the shadows end by y 466 (BattleScene stand()), and the
@@ -35,15 +35,14 @@ const OUTLINE = ART_PX;
 const PAD = 4;
 const BAR_W = PLATE_W - PAD * 2;
 // HP the thicker (6px), the gauge 4px: told apart by size and place as well
-// as colour. HP in the foe window's red (BattleScene statBar, 0xef4444: 3.65:1
+// as colour. HP in the foe window's red (barArt.ts FOE_HP_LOOK, 0xef4444: 3.65:1
 // on the dark track, 5.09:1 on the window, over 3:1 for a graphic), the gauge
-// in the ATB window's fill (AtbGauges FILL_COLOR, 11:1 on the track): red is
-// the foe's HP a window away, the pale bar its gauge.
+// in the ATB window's fill (ATB_LOOK, 11:1 on the track): red is the foe's HP
+// a window away, the pale bar its gauge. No carved edge: the 2px between the
+// two and the 4 round them are the plate's own dark.
 const HP_H = 6;
 const BAR_GAP = 2;
 const ATB_H = 4;
-const HP_COLOR = 0xef4444;
-const ATB_COLOR = 0xe2e8f0;
 // The plate's band ends HEAD_GAP over the head's top at rest: a flier
 // hovers 8px up (BattleScene FLY_BOB_PX) and a foe on the ground breathes 4,
 // so the head never meets the plate.
@@ -59,6 +58,8 @@ const MARK_W = MARK_ROWS * 4;
 const MARK_H = MARK_ROWS * ART_PX;
 const MARK_GAP = 4;
 const MARK_COLOR = 0xfde047;
+const MARK_LIGHT = 0xfffbd6;
+const MARK_SHADE = 0xd99a0b;
 const MARK_EDGE = 0x1a1028;
 // It bobs up MARK_BOB_PX and back, MARK_BOB_MS each way, in whole 2px cells
 // as the art is (a tween on y left it on odd pixels half the time), but not
@@ -162,13 +163,8 @@ export function foePlateLayout(x: number, topY: number): PlateLayout {
 interface Plate {
   layout: PlateLayout;
   back: Phaser.GameObjects.Rectangle;
-  hpTrack: Phaser.GameObjects.Rectangle;
-  hp: Phaser.GameObjects.Rectangle;
-  atbTrack: Phaser.GameObjects.Rectangle;
-  atb: Phaser.GameObjects.Rectangle;
-  // what is drawn: each bar's share in whole cells
-  hpShare: number;
-  atbShare: number;
+  hp: Bar;
+  atb: Bar;
   // the tag shown (null: none), and its chip and letters while it is
   tagLabel: string | null;
   chip?: Phaser.GameObjects.Rectangle;
@@ -203,7 +199,11 @@ export class FoePlates {
     }
     for (let i = 0; i < MARK_ROWS; i++) {
       const w = MARK_W - i * 4;
-      this.mark.fillStyle(MARK_COLOR, 1).fillRect(-w / 2, OUTLINE + i * ART_PX, w, ART_PX);
+      const y = OUTLINE + i * ART_PX;
+      // folded down the middle: its left lit, its right in shade
+      this.mark.fillStyle(i === 0 ? MARK_LIGHT : MARK_COLOR, 1).fillRect(-w / 2, y, w, ART_PX);
+      this.mark.fillStyle(MARK_LIGHT, 1).fillRect(-w / 2, y, ART_PX, ART_PX);
+      this.mark.fillStyle(MARK_SHADE, 1).fillRect(i === 0 ? w / 2 - ART_PX : 0, y, i === 0 ? ART_PX : w / 2, ART_PX);
     }
   }
 
@@ -223,11 +223,6 @@ export class FoePlates {
     const layout = foePlateLayout(x, topY);
     const left = layout.x - PLATE_W / 2;
     const top = layout.plateTop;
-    const rect = (y: number, h: number, color: number): Phaser.GameObjects.Rectangle =>
-      this.scene.add
-        .rectangle(left + PAD, y, BAR_W, h, color)
-        .setOrigin(0, 0)
-        .setDepth(DEPTH);
     const back = gridOutline(this.scene.add.rectangle(left, top, PLATE_W, PLATE_H, PLATE_COLOR).setOrigin(0, 0), FRAME_LINE).setDepth(
       DEPTH,
     );
@@ -236,14 +231,11 @@ export class FoePlates {
     const plate: Plate = {
       layout,
       back,
-      hpTrack: rect(hpY, HP_H, BAR_TRACK),
-      hp: rect(hpY, HP_H, HP_COLOR),
-      atbTrack: rect(atbY, ATB_H, BAR_TRACK),
-      atb: rect(atbY, ATB_H, ATB_COLOR).setScale(0, 1),
-      hpShare: 1,
-      atbShare: 0,
+      hp: new Bar(this.scene, left + PAD, hpY, BAR_W, HP_H, FOE_HP_LOOK, { depth: DEPTH, edge: false }),
+      atb: new Bar(this.scene, left + PAD, atbY, BAR_W, ATB_H, ATB_LOOK, { depth: DEPTH, edge: false, live: true }),
       tagLabel: null,
     };
+    plate.hp.set(1, 1);
     this.plates.set(slot, plate);
     this.showPlate(plate);
     if (label) this.makeTag(plate, label);
@@ -252,19 +244,14 @@ export class FoePlates {
 
   /**
    * Slot `slot`'s bars: `hp` the share of HP left 0..1, `atb` its gauge 0..1
-   * (full: about to act). Each in whole 2px cells as the stat windows' bars
-   * (barShare: any HP left shows a cell, any short of full leaves one dark).
-   * A slot with no plate is ignored.
+   * (full: about to act), as the stat windows' bars are drawn (barArt.ts). A
+   * slot with no plate is ignored.
    */
   set(slot: number, hp: number, atb: number): void {
     const plate = this.plates.get(slot);
     if (!plate) return;
-    const hpShare = barShare(hp, 1, BAR_W);
-    const atbShare = barShare(atb, 1, BAR_W);
-    if (hpShare !== plate.hpShare) plate.hp.setScale(hpShare, 1);
-    if (atbShare !== plate.atbShare) plate.atb.setScale(atbShare, 1);
-    plate.hpShare = hpShare;
-    plate.atbShare = atbShare;
+    plate.hp.set(hp, 1);
+    plate.atb.set(atb, 1);
   }
 
   /**
@@ -346,14 +333,13 @@ export class FoePlates {
     const plate = this.plates.get(slot);
     if (!plate) return false;
     this.dropTag(plate);
-    for (const obj of [plate.back, plate.hpTrack, plate.hp, plate.atbTrack, plate.atb]) obj.destroy();
+    for (const obj of [plate.back, plate.hp, plate.atb]) obj.destroy();
     this.plates.delete(slot);
     return true;
   }
 
   private showPlate(plate: Plate): void {
-    for (const obj of [plate.back, plate.hpTrack, plate.hp, plate.atbTrack, plate.atb, plate.chip, plate.tagText])
-      obj?.setVisible(this.visible);
+    for (const obj of [plate.back, plate.hp, plate.atb, plate.chip, plate.tagText]) obj?.setVisible(this.visible);
   }
 
   // The tag's chip (as wide as its letters, 4px each side) and its letters,

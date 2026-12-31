@@ -3,8 +3,8 @@ import type { AtbActor } from "../atb";
 import { GAME_WIDTH } from "../config";
 import { retroStyle } from "../pixelart";
 import type { PixelText } from "../pixelText";
+import { ATB_LOOK, ATB_QUEUED_LOOK, Bar } from "./barArt";
 import { plateFrame } from "./panelFrame";
-import { BAR_TRACK, barShare } from "./StatusHud";
 
 // The ATB gauges' window sits in the gap between the two stat windows (x
 // 496..784), the one stretch of the top that is not a window: the hero's is
@@ -33,7 +33,7 @@ const ROW_PITCH = 22;
 // A row: its label 20px inside the window (AGENTS.md), x 532, "HERO" and
 // "ALLY" 4 x 16 = 64px to 596 ("FOE" 48), then the bar 12px on, x 608..748,
 // which ends 20px inside the window's right edge too. The bar is the stat
-// windows' (STAT_BAR_H 8, BAR_TRACK, 2px cells through barShare), 4px under
+// windows' (barArt.ts, 8px, 2px cells), its carved edge 2px round it, 4px under
 // its label's top, level with the glyphs' middle as the LIMIT bar is.
 const LABEL_X = PANEL_X + 20;
 const BAR_X = LABEL_X + 64 + 12;
@@ -55,29 +55,25 @@ const LABELS: Record<GaugeRow, readonly [string, string]> = {
   companion: ["ALLY", "#86efac"],
   foe: ["FOE", "#ff5555"],
 };
-// One fill for all three, light on the dark track (11:1): green, blue, red
-// and pink already mean HP, MP, the foe's HP and LIMIT a window away. The
-// HERO bar's gold is a queued pick's (RESERVED_COLOR).
-const FILL_COLOR = 0xe2e8f0;
+// One fill for all three (barArt.ts ATB_LOOK), light on the dark track
+// (11:1): green, blue, red and pink already mean HP, MP, the foe's HP and
+// LIMIT a window away. A pick queued for the hero's READY (BattleScene
+// reserve) turns the HERO bar READY's gold (ATB_QUEUED_LOOK, 10.4:1 on the
+// track), the bar still showing how far it is: the gold says what goes when
+// it is full, as the gold button and line under the menu name it.
 // A full gauge waiting to act shows READY in the bar's place, in the full
-// LIMIT gauge's gold (BattleScene LIMIT_FULL_COLOR, 14.5:1 on the window), x
+// LIMIT gauge's gold (barArt.ts LIMIT_FULL_LOOK, 14.5:1 on the window), x
 // 608..688 (5 x 16). In place, not beside: label, bar and an 80px READY with
 // 12px gaps would leave the bar 48px of the 216 between the window's 20px
 // margins, and a full bar says nothing READY does not. It blinks at the full
 // LIMIT gauge's pace, but not under the OS's reduced motion, and its dim end
 // stays readable: over the opaque #0b0b2b the gold at alpha a blends to
-// a x #fde047 + (1 - a) x #0b0b2b, 4.5:1 from a 0.525. At LIMIT's 0.45 it was
-// 3.6:1; at 0.55 (140/255 in 8 bits) 4.86:1, its luminance still falling from
-// 0.75 to 0.22, a blink as plain as LIMIT's.
+// a x #fde047 + (1 - a) x #0b0b2b, 4.5:1 from a 0.525. At 0.45 it was 3.6:1; at
+// 0.55 (140/255 in 8 bits) 4.86:1, its luminance still falling from 0.75 to
+// 0.22, a plain blink.
 const READY_COLOR = "#fde047";
 const BLINK_ALPHA = 0.55;
 const BLINK_MS = 420;
-// A pick queued for the hero's READY (BattleScene reserve): the HERO bar
-// filled in READY's gold, the bar still showing how far it is (READY's
-// gold on BAR_TRACK, 10.4:1, near the plain fill's 11.1:1): the gold
-// says what goes when it is full, as the gold button and line under the
-// menu name it.
-const RESERVED_COLOR = 0xfde047;
 // the stat windows' depth (BattleScene STAT_DEPTH): over the effect sheets
 // (0) and the damage numbers (1), under the menu hint (30)
 const DEPTH = 10;
@@ -86,11 +82,8 @@ const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motio
 
 interface Row {
   label: PixelText;
-  track: Phaser.GameObjects.Rectangle;
-  bar: Phaser.GameObjects.Rectangle;
+  bar: Bar;
   ready: PixelText;
-  // what is drawn: the bar's share in whole cells, and READY or the bar
-  share: number;
   isReady: boolean;
 }
 
@@ -120,17 +113,8 @@ export class AtbGauges {
       const [name, color] = LABELS[actor];
       this.rows[actor] = {
         label: scene.add.pixelText(LABEL_X, y, name, retroStyle(4, color)).setDepth(DEPTH),
-        track: scene.add
-          .rectangle(BAR_X, y + BAR_DY, BAR_W, BAR_H, BAR_TRACK)
-          .setOrigin(0, 0)
-          .setDepth(DEPTH),
-        bar: scene.add
-          .rectangle(BAR_X, y + BAR_DY, BAR_W, BAR_H, FILL_COLOR)
-          .setOrigin(0, 0)
-          .setScale(0, 1)
-          .setDepth(DEPTH),
+        bar: new Bar(scene, BAR_X, y + BAR_DY, BAR_W, BAR_H, ATB_LOOK, { depth: DEPTH, live: true }),
         ready: scene.add.pixelText(BAR_X, y, "READY", retroStyle(4, READY_COLOR)).setDepth(DEPTH).setVisible(false),
-        share: 0,
         isReady: false,
       };
     });
@@ -140,10 +124,9 @@ export class AtbGauges {
   set(actor: GaugeRow, share: number, ready: boolean): void {
     const row = this.rows[actor];
     if (!row) return;
-    const snapped = barShare(share, 1, BAR_W);
-    if (snapped === row.share && ready === row.isReady) return;
-    if (snapped !== row.share) row.bar.setScale(snapped, 1);
+    row.bar.set(share, 1);
     if (ready !== row.isReady) {
+      row.isReady = ready;
       // READY comes up at full alpha with a blink of its own, made new each
       // time: a tween made paused and never played has no start value yet,
       // and restart() wrote that 0 to the alpha and blinked 0..0.45 from it
@@ -153,15 +136,13 @@ export class AtbGauges {
       if (ready && this.motion) {
         this.scene.tweens.add({ targets: row.ready, alpha: BLINK_ALPHA, duration: BLINK_MS, yoyo: true, repeat: -1 });
       }
+      this.show(row);
     }
-    row.share = snapped;
-    row.isReady = ready;
-    this.show(row);
   }
 
   /** the HERO bar in gold while a pick is queued for its READY, else its own fill */
   setReserved(reserved: boolean): void {
-    this.rows.hero?.bar.setFillStyle(reserved ? RESERVED_COLOR : FILL_COLOR);
+    this.rows.hero?.bar.setLook(reserved ? ATB_QUEUED_LOOK : ATB_LOOK);
   }
 
   /** shows or hides the whole window, each row as its last set() left it */
@@ -173,7 +154,6 @@ export class AtbGauges {
 
   private show(row: Row): void {
     row.label.setVisible(this.visible);
-    row.track.setVisible(this.visible && !row.isReady);
     row.bar.setVisible(this.visible && !row.isReady);
     row.ready.setVisible(this.visible && row.isReady);
   }

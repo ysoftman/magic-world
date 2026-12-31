@@ -181,13 +181,14 @@ import { rollTreasureMap } from "../treasure";
 import { AtbGauges } from "../ui/AtbGauges";
 import { BattleHelp } from "../ui/BattleHelp";
 import { addBattleWeather } from "../ui/BattleWeather";
+import { Bar, type BarLook, FOE_HP_LOOK, HP_LOOK, LIMIT_FULL_LOOK, LIMIT_LOOK, MP_LOOK } from "../ui/barArt";
 import { FoePlates } from "../ui/FoePlates";
 import { type OwnFx, playOwn, soft, warmOwn } from "../ui/fxKit";
 import { bindKeyHint, keyHint, onInputChange } from "../ui/Gamepad";
 import { GEAR_LAYOUT } from "../ui/HeroGear";
 import { skyOverlay } from "../ui/NightOverlay";
 import { plateFrame } from "../ui/panelFrame";
-import { BAR_TRACK, barShare } from "../ui/StatusHud";
+import { type MarkSpan, PickMark, QUEUED_RIM, REFUSED_RIM } from "../ui/pickMark";
 import { isTouchDevice } from "../ui/TouchControls";
 import { TypedText } from "../ui/TypedText";
 import type { EndingData } from "./EndingScene";
@@ -889,28 +890,33 @@ const ENEMY_STATUS_RIGHT = GAME_WIDTH - 48;
 // PSN and FRZ up) wraps to a second row beside the HP bar (which ends at
 // x=304 too, 20px short of the tags). DEF makes four at most (FRZ, PSN, WRD
 // and DEF are all up when a WARDed, poisoned hero DEFENDs and is frozen
-// before its READY), the second row full (y 114..134, x 336..476, "MP
-// 999/999" ending at x 304 under it): the third (y 138) stays empty, the
-// meal tag's (y 136..152) clear by 2px as it was.
+// before its READY), the second row full, 6px over the meal tag's. The two
+// rows go with the HP figures (HeroRows), the foe's three are its own.
 const PLAYER_STATUS_MIN_X = 324;
 const STATUS_ROWS = [90, 114, 138];
-// Each window's rows: the figures, and their bar 2px under them on a dark
-// track as wide as the figures at their widest (10 glyphs x 24). The next
-// row starts 6px or more under the bar, so a bar reads as the row's over it:
-// with 8px either side, and the LIMIT gauge a bare bar over "HP", the empty
-// gauge read as HP's bar and the green HP bar as MP's (which had none).
+// Each window's rows: the figures, and their bar 2px under them in a groove
+// (barArt.ts) as wide as the figures at their widest (10 glyphs x 24). The
+// next row starts 8px or more under the groove, so a bar reads as the row's
+// over it: with the LIMIT gauge a bare bar over "HP", the empty gauge read as
+// HP's bar and the green HP bar as MP's (which had none).
 const STAT_BAR_W = 240;
 const STAT_BAR_H = 8;
-const HP_ROW_Y = 88;
-const MP_ROW_Y = 128;
-const HP_COLOR = 0x22c55e;
-const MP_COLOR = 0x60a5fa;
-// The LIMIT gauge's fill and its colour when full; its bar (x 156..276,
-// right of its own label) and the three notches that cut it into quarters;
-// where the figure right of it starts; and the tap box round the row (x
-// 64..448 at its widest, touch's "TAP:BREAK!", y 70..86) padded 12px.
-const LIMIT_COLOR = 0xf472b6;
-const LIMIT_FULL_COLOR = 0xfde047;
+const FOE_HP_ROW_Y = 88;
+// The hero's rows, by the tops of their glyphs: the name (24px of ink), the
+// LIMIT gauge (14), the HP and the MP figures (21, their bars' grooves to 36)
+// and, on a streak or under a blessing, their row at the foot (14). Spread
+// evenly over the window's 176px either way: 8px between any two and 10 over
+// and under them with the foot row, 12 and 14..16 without. The name, LIMIT
+// and HP were 4-6px apart, and with no STREAK 38px stood empty at the foot.
+interface HeroRows {
+  name: number;
+  limit: number;
+  hp: number;
+  mp: number;
+}
+const HERO_ROWS: HeroRows = { name: 38, limit: 74, hp: 100, mp: 148 };
+const HERO_ROWS_FOOT: HeroRows = { name: 34, limit: 66, hp: 88, mp: 132 };
+const HERO_FOOT_Y = 176;
 // LIMIT BREAK's show (limitBreak, limitCharge): the gathering's length, its
 // flicker's step, how dark the backdrop goes and how fast, how long the word
 // holds and in what (the full gauge's gold), and the beat between its cuts.
@@ -932,10 +938,18 @@ const LIMIT_WORD_MS = 700;
 const LIMIT_WORD_MIN_MS = 450;
 const LIMIT_CUT_GAP_MS = 90;
 const LIMIT_CUT_GAP_MIN_MS = 60;
-const LIMIT_BAR_X = 156;
-const LIMIT_BAR_W = 120;
+// The LIMIT gauge's bar (x 152..278, right of its own label), cut into
+// quarters of 15 cells; where the figure right of it starts; and the tap box
+// round the row (x 64..448 at its widest, touch's "TAP:BREAK!") padded 12px,
+// from LIMIT_TAP_UP over the row's top.
+const LIMIT_BAR_X = 152;
+const LIMIT_BAR_W = 126;
 const LIMIT_NOTE_X = 288;
-const LIMIT_TAP = new Phaser.Geom.Rectangle(52, 58, 408, 40);
+const LIMIT_TAP_UP = 12;
+const LIMIT_TAP = { x: 52, w: 408, h: 40 };
+// how dim the full gauge blinks: its gold stays readable on the window
+// (4.86:1, as AtbGauges' READY)
+const LIMIT_BLINK_ALPHA = 0.55;
 // The enemy side works the same way: "HP 700/700" (an HARD 3 FLAME DRAKE, the
 // most HP in the game) and the HP bar end at x=1056, and the tags keep to x
 // 1072..1232 on all three rows (y 90, 114, 138, the third beside "WEAK:FIRE",
@@ -1656,9 +1670,12 @@ export class BattleScene extends Phaser.Scene {
   // punished the more.
   private thawing = false;
 
-  private playerHpBar!: Phaser.GameObjects.Rectangle;
-  private playerMpBar!: Phaser.GameObjects.Rectangle;
-  private enemyHpBar!: Phaser.GameObjects.Rectangle;
+  private heroRows = HERO_ROWS;
+  private playerHpBar!: Bar;
+  private playerMpBar!: Bar;
+  private enemyHpBar!: Bar;
+  // the foe whose HP the window's bar last showed: another's is no loss
+  private hpBarFoe: Foe | null = null;
   private playerHpText!: PixelText;
   private playerMpText!: PixelText;
   private enemyHpText!: PixelText;
@@ -1772,7 +1789,9 @@ export class BattleScene extends Phaser.Scene {
   // (syncLimit); its bar and label under the hero's name
   private limit = 0;
   private limitSeenHero = 0;
-  private limitBar!: Phaser.GameObjects.Rectangle;
+  private limitBar!: Bar;
+  // under the menu's and the lists' words: the queued button's or the cursor's
+  private pickMark!: PickMark;
   private limitText!: PixelText;
   private limitLabel!: PixelText;
   // the foe is an elite of its kind (elite.ts), rolled in init
@@ -2296,10 +2315,12 @@ export class BattleScene extends Phaser.Scene {
 
     // STREAK/COMBO live on the free line inside each stat window (below the
     // MP/HP rows) — at (16,24)/(GAME_WIDTH-16,24) they sat on top of the
-    // window borders and the player/enemy names
+    // window borders and the player/enemy names. STREAK in the LIMIT row's
+    // size, the blessing's beside it (HERO_FOOT_Y).
     if (GameState.streak >= STREAK_MIN) {
-      this.add.pixelText(64, 170, `STREAK ${GameState.streak}`, retroStyle(6, "#fbbf24")).setDepth(120);
+      this.add.pixelText(64, HERO_FOOT_Y, `STREAK ${GameState.streak}`, retroStyle(4, "#fbbf24")).setDepth(120);
     }
+    this.heroRows = GameState.streak >= STREAK_MIN || this.blessing ? HERO_ROWS_FOOT : HERO_ROWS;
 
     // live combo counter, filled in by updateCombo() on every fight/heal
     // turn: "COMBO", its count (popped as it grows, addCombo) and its bonus,
@@ -2467,28 +2488,28 @@ export class BattleScene extends Phaser.Scene {
     this.window(32, 24, 464, 176);
     this.window(GAME_WIDTH - 496, 24, 464, 176);
 
-    this.add.pixelText(64, 40, GameState.player.name, retroStyle(7, "#ffd166")).setOrigin(0, 0).setDepth(STAT_DEPTH);
-    // The hero's rows, top to bottom: the name (y 40..68), the LIMIT gauge
-    // (70..86), HP's figures (88..112) and bar (114..122), MP's (128..152,
-    // 154..162), and STREAK (170..194) under them.
+    const rows = this.heroRows;
+    this.add.pixelText(64, rows.name, GameState.player.name, retroStyle(7, "#ffd166")).setOrigin(0, 0).setDepth(STAT_DEPTH);
     this.playerHpText = this.add
-      .pixelText(64, HP_ROW_Y, "HP " + GameState.player.hp + "/" + GameState.effMaxHp(), retroStyle(6, "#ffffff"))
+      .pixelText(64, rows.hp, "HP " + GameState.player.hp + "/" + GameState.effMaxHp(), retroStyle(6, "#ffffff"))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
     this.playerMpText = this.add
-      .pixelText(64, MP_ROW_Y, "MP " + GameState.player.mp + "/" + GameState.player.maxMp, retroStyle(6, "#8ecbff"))
+      .pixelText(64, rows.mp, "MP " + GameState.player.mp + "/" + GameState.player.maxMp, retroStyle(6, "#8ecbff"))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
 
-    // scaled to what the hero brings in, as updatePlayerStats() keeps them
-    // after every change: a fight entered hurt used to open on a full bar
-    // over its true "HP 21/30" until the first blow redrew it
-    this.playerHpBar = this.statBar(64, HP_ROW_Y, HP_COLOR);
-    this.playerMpBar = this.statBar(64, MP_ROW_Y, MP_COLOR);
+    // at what the hero brings in, as updatePlayerStats() keeps them after
+    // every change: a fight entered hurt used to open on a full bar over its
+    // true "HP 21/30" until the first blow redrew it
+    this.playerHpBar = this.statBar(64, rows.hp, HP_LOOK);
+    this.playerHpBar.set(GameState.player.hp, GameState.effMaxHp());
+    this.playerMpBar = this.statBar(64, rows.mp, MP_LOOK);
+    this.playerMpBar.set(GameState.player.mp, GameState.player.maxMp);
     this.addLimitGauge();
 
     this.enemyNameText = this.add
-      .pixelText(GAME_WIDTH - 464, 40, this.enemy.name, retroStyle(7, this.elite ? ELITES[this.elite].color : "#ff5555"))
+      .pixelText(GAME_WIDTH - 464, rows.name, this.enemy.name, retroStyle(7, this.elite ? ELITES[this.elite].color : "#ff5555"))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
     // An elite's tag (elite.ts), in its colour as its name is: the last of
@@ -2512,7 +2533,9 @@ export class BattleScene extends Phaser.Scene {
       .pixelText(GAME_WIDTH - 464, 88, "HP " + this.enemy.curHp + "/" + this.enemy.hp, retroStyle(6, "#ffffff"))
       .setOrigin(0, 0)
       .setDepth(STAT_DEPTH);
-    this.enemyHpBar = this.statBar(GAME_WIDTH - 464, HP_ROW_Y, 0xef4444);
+    this.enemyHpBar = this.statBar(GAME_WIDTH - 464, FOE_HP_ROW_Y, FOE_HP_LOOK);
+    this.enemyHpBar.set(this.enemy.curHp, this.enemy.hp);
+    this.hpBarFoe = this.foe;
     // The foe's weakness worded and coloured as the bestiary has it
     // (BestiaryUI's "WEAK:FIRE"), once an earlier fight has put the species
     // there; "WEAK:?" the first time, the book having nothing either, and
@@ -2541,19 +2564,20 @@ export class BattleScene extends Phaser.Scene {
     // Size 4, as the LIMIT row is: a stacked meal's longest, "FEAST 14" or
     // "GRILL 14" (cooking.ts MEAL_LEFT_MAX), is 8 x 16 = 128px, x 348..476,
     // 44px clear; at size 5 it was 160px from x 316, 12px from the figures
-    // where the status tags keep 20 (PLAYER_STATUS_MIN_X). y 136..152, its
-    // foot level with the MP figures', 2px under the status tags' second row
-    // (to 134) and 26px over the blessing's
+    // where the status tags keep 20 (PLAYER_STATUS_MIN_X). Its foot level
+    // with the MP figures', 6px or more under the status tags' second row
+    // and over the blessing's
     if (this.meal)
-      this.add.pixelText(476, 136, `${this.meal.def.tag} ${this.meal.left}`, retroStyle(4, "#fdba74")).setOrigin(1, 0).setDepth(STAT_DEPTH);
-    // the blessing's the same on the STREAK row under it, in the meal tag's
-    // size: "STREAK 999" ends at x=304, the longest, "GREED 6" (a name of 5 at
-    // most, BLESSING_BATTLES left), is 7 x 16 = 112px, x 364..476, 60px
-    // clear; y 178..194, its foot level with STREAK's, 26px under the meal
-    // tag and 6px over the window's bottom (200)
+      this.add
+        .pixelText(476, rows.mp + 8, `${this.meal.def.tag} ${this.meal.left}`, retroStyle(4, "#fdba74"))
+        .setOrigin(1, 0)
+        .setDepth(STAT_DEPTH);
+    // the blessing's the same on the STREAK row under it (HERO_FOOT_Y): "STREAK
+    // 999" ends at x=224, the longest, "GREED 6" (a name of 5 at most,
+    // BLESSING_BATTLES left), is 7 x 16 = 112px, x 364..476
     if (this.blessing)
       this.add
-        .pixelText(476, 178, `${this.blessing.def.name} ${this.blessing.left}`, retroStyle(4, "#c4b5fd"))
+        .pixelText(476, HERO_FOOT_Y, `${this.blessing.def.name} ${this.blessing.left}`, retroStyle(4, "#c4b5fd"))
         .setOrigin(1, 0)
         .setDepth(STAT_DEPTH);
     // WARD's bubble round the hero in the battle's 2px cells: a faint disc
@@ -2652,6 +2676,7 @@ export class BattleScene extends Phaser.Scene {
     // outlined, as text straight on the backdrop is (AGENTS.md): a greyed-out
     // DIM_TEXT button was 1.7:1 on the town's daytime field bare. The outline
     // adds 4px to each button.
+    this.pickMark = new PickMark(this);
     this.menuTexts = this.menuButtons.map(() =>
       this.add.pixelText(0, MENU_Y, "", retroStyle(5, "#ffffff")).setStroke("#0b0b2b", 4).setOrigin(0, 0.5),
     );
@@ -3070,6 +3095,14 @@ export class BattleScene extends Phaser.Scene {
     return Phaser.Geom.Rectangle.Inflate(box, 8, this.menuHitPadY);
   }
 
+  // where the pick mark goes under `t`: its words and its ALL tag, a list's
+  // cursor in front with them
+  private spanOf(t: PixelText, cursor = 0): MarkSpan {
+    const tag = this.tagOf(t);
+    const left = t.x - cursor;
+    return { left, right: tag ? tag.x + tag.width : t.x + t.width, y: t.y };
+  }
+
   // A press that can't be acted on now: the beep, `why` in REFUSE_COLOR in
   // place of the line under what was pressed (the menu's hint line, or the
   // open list's key line) for REFUSE_MS, and `shake` (the button pressed,
@@ -3082,6 +3115,9 @@ export class BattleScene extends Phaser.Scene {
     // not over a blow's cue, the timed press first: shown at its contact (cueKeys)
     if (this.timedPress === undefined) line.setText(why).setColor(REFUSE_COLOR);
     this.refusal = { line, back, why, timer: this.time.delayedCall(REFUSE_MS, () => this.endRefusal()) };
+    // (LIMIT's words are in the hero's window, not on the backdrop)
+    if (shake[0] && shake[0] !== this.limitLabel)
+      this.pickMark.burst(this.spanOf(shake[0], shake.length > 1 ? ITEM_TEXT_OFFSET : 0), REFUSED_RIM);
     const homes = shake
       .flatMap((t) => (t ? [t, this.tagOf(t)] : []))
       .filter((t): t is PixelText => !!t)
@@ -3160,6 +3196,8 @@ export class BattleScene extends Phaser.Scene {
   // the companion's action on it is done (gauges that filled before it wait
   // behind it: the press is the player's, and it comes first)
   private resolveAction(action: MenuAction): void {
+    const at = this.menuTexts[this.buttonOf({ action, spell: this.pendingSpell ?? undefined })];
+    if (at) this.pickMark.burst(this.spanOf(at));
     this.menuOpen = false;
     this.picked = action;
     this.dropReserve();
@@ -3267,10 +3305,12 @@ export class BattleScene extends Phaser.Scene {
   // spell's, or ITEM's or SKILL's for one off a list; -1 for LIMIT, whose
   // button is its gauge (the hint line names it)
   private reservedButton(): number {
-    const r = this.reserve;
-    if (!r) return -1;
-    const on = r.skill ? "skills" : ITEM_SLOTS.some((s) => s.action === r.action) ? "item" : r.action;
-    return this.menuButtons.findIndex((b) => b.action === on && (!r.spell || b.spell === r.spell));
+    return this.reserve ? this.buttonOf(this.reserve) : -1;
+  }
+
+  private buttonOf(r: Reserve): number {
+    const on = r.action === "skill" ? "skills" : ITEM_SLOTS.some((s) => s.action === r.action) ? "item" : r.action;
+    return this.menuButtons.findIndex((b) => b.action === on && (r.action !== "magic" || b.spell === r.spell));
   }
 
   // what the hint line calls a queued pick: the spell's, the move's or the
@@ -3473,7 +3513,8 @@ export class BattleScene extends Phaser.Scene {
 
     // the LIMIT gauge is its own button, the bar and its label: full, it
     // breaks; short of it, the tap is refused as L is
-    if (LIMIT_TAP.contains(pointer.x, pointer.y)) {
+    const limitTop = this.heroRows.limit - LIMIT_TAP_UP;
+    if (Phaser.Geom.Rectangle.Contains(new Phaser.Geom.Rectangle(LIMIT_TAP.x, limitTop, LIMIT_TAP.w, LIMIT_TAP.h), pointer.x, pointer.y)) {
       if (limitFull(this.limit)) this.choose("limit");
       else this.refuseLimit();
       return;
@@ -3586,6 +3627,7 @@ export class BattleScene extends Phaser.Scene {
   private hideMenu(): void {
     for (const t of this.menuTexts) t.setVisible(false);
     for (const tag of this.menuTags) tag?.setVisible(false);
+    this.pickMark.hide();
   }
 
   // The menu's buttons and the help's line under them, up the whole fight
@@ -3625,6 +3667,8 @@ export class BattleScene extends Phaser.Scene {
         this.menuTags[i]?.setColor(i === mark ? RESERVE_COLOR : lit ? AOE_TAG_COLOR : DIM_TEXT);
       }
     });
+    if (mark < 0) this.pickMark.hide();
+    else this.pickMark.at(this.spanOf(this.menuTexts[mark]), QUEUED_RIM);
   }
 
   // The hint line under the menu: a queued pick's, in its gold, or the
@@ -3642,6 +3686,7 @@ export class BattleScene extends Phaser.Scene {
   private hideItems(): void {
     for (const t of this.itemTexts) t.setVisible(false);
     this.itemCursor.setVisible(false);
+    this.pickMark.hide();
     this.itemInfoText.setVisible(false);
     this.itemHintText.setVisible(false);
     this.msgText.setVisible(true);
@@ -3687,6 +3732,7 @@ export class BattleScene extends Phaser.Scene {
     const target = this.itemTexts[this.itemIndex];
     this.itemCursor.setX(target.x - ITEM_TEXT_OFFSET);
     this.itemCursor.setY(target.y);
+    this.pickMark.at(this.spanOf(target, ITEM_TEXT_OFFSET));
     const slot = ITEM_SLOTS[this.itemIndex];
     this.hintText.setText("");
     this.msgText.setVisible(false);
@@ -3803,6 +3849,7 @@ export class BattleScene extends Phaser.Scene {
     });
     const target = this.skillTexts[this.skillIndex];
     this.skillCursor.setPosition(target.x - ITEM_TEXT_OFFSET, target.y).setVisible(true);
+    this.pickMark.at(this.spanOf(target, ITEM_TEXT_OFFSET));
     const skill = skills[this.skillIndex];
     this.msgText.setVisible(false);
     // what it would set off on the target as it stands, in place of its own
@@ -3818,6 +3865,7 @@ export class BattleScene extends Phaser.Scene {
     for (const t of this.skillTexts) t.setVisible(false);
     for (const tag of this.skillTags) tag?.setVisible(false);
     this.skillCursor.setVisible(false);
+    this.pickMark.hide();
     this.skillInfoText.setVisible(false);
     this.skillHintText.setVisible(false);
     this.skillPageText.setVisible(false);
@@ -6929,6 +6977,7 @@ export class BattleScene extends Phaser.Scene {
       ],
       PLAYER_STATUS_RIGHT,
       PLAYER_STATUS_MIN_X,
+      [this.heroRows.hp + 2, this.heroRows.hp + 26],
     );
     this.wardRing.setVisible(this.wardTurns > 0);
   }
@@ -6964,19 +7013,20 @@ export class BattleScene extends Phaser.Scene {
       ],
       ENEMY_STATUS_RIGHT,
       ENEMY_STATUS_MIN_X,
+      STATUS_ROWS,
     );
   }
 
-  private layoutTags(tags: Array<[PixelText, boolean]>, rightEdge: number, minX: number): void {
+  private layoutTags(tags: Array<[PixelText, boolean]>, rightEdge: number, minX: number, rows: readonly number[]): void {
     // each in the first row with room for it (the last, if none has): a
     // short tag fills the hole a long one left on a row above
-    const rights = STATUS_ROWS.map(() => rightEdge);
+    const rights = rows.map(() => rightEdge);
     for (const [t, on] of tags) {
       t.setVisible(on);
       if (!on) continue;
       const fits = rights.findIndex((right) => right - t.width >= minX);
-      const row = fits < 0 ? STATUS_ROWS.length - 1 : fits;
-      t.setPosition(rights[row], STATUS_ROWS[row]);
+      const row = fits < 0 ? rows.length - 1 : fits;
+      t.setPosition(rights[row], rows[row]);
       rights[row] -= t.width + 20;
     }
   }
@@ -8631,7 +8681,8 @@ export class BattleScene extends Phaser.Scene {
   private updateEnemyHp(): void {
     if (this.onTarget) {
       this.enemyHpText.setText(`HP ${this.enemy.curHp}/${this.enemy.hp}`);
-      this.enemyHpBar.setScale(barShare(this.enemy.curHp, this.enemy.hp, STAT_BAR_W), 1);
+      this.enemyHpBar.set(this.enemy.curHp, this.enemy.hp, this.hpBarFoe !== this.foe);
+      this.hpBarFoe = this.foe;
     }
     this.syncLimit();
     // its tags go with the blow that fells it, not a line or two later
@@ -8697,53 +8748,53 @@ export class BattleScene extends Phaser.Scene {
   private updatePlayerStats(): void {
     this.playerHpText.setText(`HP ${GameState.player.hp}/${GameState.effMaxHp()}`);
     this.playerMpText.setText(`MP ${GameState.player.mp}/${GameState.player.maxMp}`);
-    this.playerHpBar.setScale(barShare(GameState.player.hp, GameState.effMaxHp(), STAT_BAR_W), 1);
-    this.playerMpBar.setScale(barShare(GameState.player.mp, GameState.player.maxMp, STAT_BAR_W), 1);
+    this.playerHpBar.set(GameState.player.hp, GameState.effMaxHp());
+    this.playerMpBar.set(GameState.player.mp, GameState.player.maxMp);
     this.syncLimit();
     // the menu's greys follow (a SAP's MP, a HEAL's HP): lit while the gauge
     // fills too, it is no longer redrawn only at a READY (paintMenu)
     if (this.menuTexts[0]?.active && this.menuTexts[0].visible) this.paintMenu();
   }
 
-  // the bar of the figures at (x, y): its dark track, and the fill returned
-  // (still to be scaled: update*Stats / updateEnemyHp)
-  private statBar(x: number, y: number, color: number): Phaser.GameObjects.Rectangle {
-    const top = y + 26;
-    this.add.rectangle(x, top, STAT_BAR_W, STAT_BAR_H, BAR_TRACK).setOrigin(0, 0).setDepth(STAT_DEPTH);
-    return this.add.rectangle(x, top, STAT_BAR_W, STAT_BAR_H, color).setOrigin(0, 0).setDepth(STAT_DEPTH);
+  // the bar of the figures at (x, y), empty until its first value
+  // (update*Stats / updateEnemyHp)
+  private statBar(x: number, y: number, look: BarLook): Bar {
+    return new Bar(this, x, y + 26, STAT_BAR_W, STAT_BAR_H, look, { depth: STAT_DEPTH });
   }
 
   // The LIMIT gauge (limit.ts) in the hero's window, on a row of its own
-  // between the name (to y 68) and the HP row (from 88), y 70..86 at
-  // retroStyle(4): "LIMIT" (x 64..144), its bar (156..276, y 74..82) and how
-  // full it is ("100%" to x 352). The label leads the bar and three notches
+  // between the name and the HP row (HeroRows), at retroStyle(4): "LIMIT" (x
+  // 64..144), its bar (152..278, level with the glyphs' middle) and how full
+  // it is ("100%" to x 352). The label leads the bar and three notches
   // cut it into quarters, so it reads as a charge of its own: as a bare bar
   // with its label after it, it sat over "HP" as HP's bar would. Full, the
   // row turns gold, the figure becomes the key and what it does ("L:BREAK!",
-  // touch "TAP:BREAK!" to x 448, where the row is the button, LIMIT_TAP) and
-  // bar and figure blink. Inside the window's 476; the status tags start a
-  // row lower (y 90).
+  // touch "TAP:BREAK!" to x 448, where the row is the button, LIMIT_TAP),
+  // bar and figure blink and a light runs along the bar. Inside the window's
+  // 476; the status tags start a row lower.
   private addLimitGauge(): void {
     this.limit = this.practice ? LIMIT_MAX : GameState.limit;
     this.limitSeenHero = GameState.player.hp;
     for (const f of this.foes) f.seenHp = f.enemy.curHp;
-    this.limitLabel = this.add.pixelText(64, 70, "LIMIT", retroStyle(4, "#f9a8d4")).setDepth(STAT_DEPTH);
-    this.add.rectangle(LIMIT_BAR_X, 74, LIMIT_BAR_W, STAT_BAR_H, BAR_TRACK).setOrigin(0, 0).setDepth(STAT_DEPTH);
-    this.limitBar = this.add.rectangle(LIMIT_BAR_X, 74, LIMIT_BAR_W, STAT_BAR_H, LIMIT_COLOR).setOrigin(0, 0).setDepth(STAT_DEPTH);
-    for (const q of [1, 2, 3]) {
-      this.add
-        .rectangle(LIMIT_BAR_X + (q * LIMIT_BAR_W) / 4 - ART_PX / 2, 74, ART_PX, STAT_BAR_H, 0x0b0b2b)
-        .setOrigin(0, 0)
-        .setDepth(STAT_DEPTH);
-    }
-    this.limitText = this.add.pixelText(LIMIT_NOTE_X, 70, "", retroStyle(4, DIM_TEXT)).setDepth(STAT_DEPTH);
-    this.tweens.add({ targets: [this.limitBar, this.limitText], alpha: 0.45, duration: 420, yoyo: true, repeat: -1, paused: true });
+    const y = this.heroRows.limit;
+    this.limitLabel = this.add.pixelText(64, y, "LIMIT", retroStyle(4, "#f9a8d4")).setDepth(STAT_DEPTH);
+    this.limitBar = new Bar(this, LIMIT_BAR_X, y + 4, LIMIT_BAR_W, STAT_BAR_H, LIMIT_LOOK, { depth: STAT_DEPTH, parts: 4 });
+    this.limitText = this.add.pixelText(LIMIT_NOTE_X, y, "", retroStyle(4, DIM_TEXT)).setDepth(STAT_DEPTH);
+    this.tweens.add({
+      targets: [this.limitBar.ink, this.limitText],
+      alpha: LIMIT_BLINK_ALPHA,
+      duration: 420,
+      yoyo: true,
+      repeat: -1,
+      paused: true,
+    });
     this.drawLimit();
   }
 
   private drawLimit(): void {
     const full = limitFull(this.limit);
-    this.limitBar.setScale(barShare(this.limit, LIMIT_MAX, LIMIT_BAR_W), 1).setFillStyle(full ? LIMIT_FULL_COLOR : LIMIT_COLOR);
+    this.limitBar.setLook(full ? LIMIT_FULL_LOOK : LIMIT_LOOK).set(this.limit, LIMIT_MAX);
+    this.limitBar.gleam(full);
     this.limitLabel.setColor(full ? "#fde047" : "#f9a8d4");
     this.limitText
       .setText(
@@ -8752,11 +8803,11 @@ export class BattleScene extends Phaser.Scene {
           : `${Math.min(99, Math.floor((this.limit / LIMIT_MAX) * 100))}%`,
       )
       .setColor(full ? "#fde047" : DIM_TEXT);
-    const blink = this.tweens.getTweensOf(this.limitBar)[0];
-    if (full) blink?.resume();
+    const blink = this.tweens.getTweensOf(this.limitBar.ink)[0];
+    if (full && !reducedMotion()) blink?.resume();
     else {
       blink?.pause();
-      this.limitBar.setAlpha(1);
+      this.limitBar.ink.setAlpha(1);
       this.limitText.setAlpha(1);
     }
   }
@@ -8780,8 +8831,11 @@ export class BattleScene extends Phaser.Scene {
     const gain = (limitDealt(dealt, this.packHp) + limitTaken(taken, GameState.effMaxHp()) + bonus) * (1 + GameState.perk("surge"));
     this.limit = this.practice ? LIMIT_MAX : chargeLimit(this.limit, gain);
     if (!this.practice) GameState.limit = this.limit;
-    if (!was && limitFull(this.limit)) Sfx.emit("limit");
     this.drawLimit();
+    if (!was && limitFull(this.limit)) {
+      Sfx.emit("limit");
+      this.limitBar.flare();
+    }
   }
 
   // LIMIT (L, or a tap on the full gauge): one blow of ATK x2.5 (limit.ts
