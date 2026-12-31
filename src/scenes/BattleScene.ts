@@ -2301,7 +2301,9 @@ export class BattleScene extends Phaser.Scene {
     // the gap. This note and the three labels under it are on the backdrop's
     // sky, not a window, so they are outlined as the menu is (AGENTS.md): bare,
     // the night note was 1.37:1 at its worst on the snow's night sky and
-    // "ARENA 1/2" 3.22:1 on the town's daytime one. The outline makes a line
+    // "ARENA 1/2" is 1.43:1 on the town's autumn day (sceneryBackdrops.ts).
+    // On their outline they are 9.6:1 and 11.5:1, and it is 3.3:1 to 8:1 on
+    // those skies, so no window goes behind them. The outline makes a line
     // 24px tall, so 4px between lines keeps the glyphs' 28px pitch and the
     // note in y 36..116, over the ATB window (ui/AtbGauges.ts, its outline
     // from y 122).
