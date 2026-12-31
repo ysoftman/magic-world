@@ -9,6 +9,7 @@ import { justBackFromFight } from "../sceneCommon";
 import { pacing } from "../strollGround";
 import type { DialogueBox } from "./DialogueBox";
 import { addReachCue } from "./reachCue";
+import { stand } from "./standing";
 
 // how close (px, centre to centre) the hero has to stand for Z to reach him:
 // any of the eight cells round his (ui/Shrine.ts's PRAY_RADIUS)
@@ -77,7 +78,7 @@ export class Peddler {
     // an NPC as the town's are: at the hero's depth, his feet the body
     const look = npcLook("peddler");
     this.onSheet = !!look;
-    const npc = scene.physics.add.staticSprite(at.x, at.y, look ? look.frames.idle : "npc-peddler").setDepth(10);
+    const npc = stand(scene, scene.physics.add.staticSprite(at.x, at.y, look ? look.frames.idle : "npc-peddler"), NPC_FEET);
     this.npc = npc;
     // the sheet's cell stood on its feet line, the body moved there with it
     if (look) npc.setOrigin(0.5, look.originY).refreshBody();

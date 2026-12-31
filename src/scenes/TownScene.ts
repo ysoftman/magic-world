@@ -110,6 +110,7 @@ import {
 } from "../sceneCommon";
 import { houseCover, landmarkMarks, seenThrough, workplaceTexture } from "../sceneryLandmarks";
 import { type Season, seasonLook, seasonNews, seasonToday } from "../season";
+import { fieldStance } from "../sheetMonsters";
 import { SHOP_ITEMS } from "../shopItems";
 import { keeperStands, type Rect, type Route, strollRoutes } from "../strollGround";
 import { AchievementsUI } from "../ui/AchievementsUI";
@@ -141,6 +142,7 @@ import { RankingUI } from "../ui/RankingUI";
 import { SettingsUI } from "../ui/SettingsUI";
 import { ShopUI } from "../ui/Shop";
 import { STATUS_HUD_HEIGHT, STATUS_HUD_TOAST_Y, StatusHud } from "../ui/StatusHud";
+import { HERO_FEET, stand } from "../ui/standing";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
 import { TownFx } from "../ui/townFx";
@@ -686,7 +688,7 @@ export class TownScene extends Phaser.Scene {
     const safeSpawn = isWalkableCell(level, Math.floor(spawn.x / TILE), Math.floor(spawn.y / TILE)) ? spawn : PLAYER_SPAWN;
     this.player = this.physics.add.sprite(safeSpawn.x, safeSpawn.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
-    this.player.setDepth(10);
+    stand(this, this.player, HERO_FEET);
     setHeroBody(this.player);
     // Both layers: the trees and the house block moved off the terrain layer
     // and carry their collision on the object layer now.
@@ -1180,7 +1182,7 @@ export class TownScene extends Phaser.Scene {
     const walk = id && npcWalk(id);
     const key = `npc-${label.toLowerCase()}`;
     const own = this.textures.exists(key);
-    const sprite = this.track(landmark, this.add.sprite(pos.x, pos.y, look ? look.frames.idle : own ? key : "npc").setDepth(10));
+    const sprite = this.track(landmark, stand(this, this.add.sprite(pos.x, pos.y, look ? look.frames.idle : own ? key : "npc"), NPC_FEET));
     if (look) {
       sprite.setOrigin(0.5, look.originY);
       this.npcLife.add(sprite, label, look, this.keepers.size);
@@ -1248,7 +1250,7 @@ export class TownScene extends Phaser.Scene {
   // editor; solid at its foot, like a tree trunk, so the hero walks round it
   private addProp(landmark: string, pos: { x: number; y: number }, key: string): void {
     this.track(landmark, addGroundShadow(this, pos, { w: 52, h: 16 }));
-    this.track(landmark, this.add.image(pos.x, pos.y, key).setDepth(9));
+    this.track(landmark, stand(this, this.add.image(pos.x, pos.y, key)));
     this.addBlocker(landmark, pos.x, pos.y + 12, 48, 24);
   }
 
@@ -1326,7 +1328,7 @@ export class TownScene extends Phaser.Scene {
   // `endsAtSign`: the tag runs left from the sign's right edge rather than
   // centred over it (addMapExit)
   private addSign(landmark: string, pos: { x: number; y: number }, label: string, color: string, endsAtSign = false): void {
-    const sign = this.track(landmark, this.add.image(pos.x, pos.y, "sign").setDepth(9));
+    const sign = this.track(landmark, stand(this, this.add.image(pos.x, pos.y, "sign")));
     // outlined like the snow field's tags: winter's snow (season.ts) is as
     // pale as the field's, and the bare colours sank into it (contrast ~1.3)
     const tag = this.track(
@@ -2778,7 +2780,7 @@ export class TownScene extends Phaser.Scene {
       // sprite sheet's frames where they loaded (sheetMonsters.ts), a bigger
       // cell: the hit box about its middle, as addRoamer sets a boss's
       const sprite = this.roamerGroup.create(x, y, "troll") as Phaser.Physics.Arcade.Sprite;
-      sprite.setDepth(10);
+      stand(this, sprite, fieldStance(this, "troll").feet);
       sprite.body?.setSize(60, 36).setOffset(sprite.width / 2 - 30, sprite.height / 2);
       this.roamers.push({
         sprite,

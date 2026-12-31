@@ -11,14 +11,13 @@ import type { DialogueBox } from "./DialogueBox";
 import type { NightOverlay } from "./NightOverlay";
 import { addReachCue } from "./reachCue";
 import { SealFx } from "./sealFx";
+import { PROP_FEET, stand } from "./standing";
 
 // the stone is the shrine's (art/props.ts), in its place on its tile the
 // same way (ui/Shrine.ts): 14px up, its tag 70 over the tile's middle, its
 // body the steps and lower third, in front of a hero behind it
 const STONE_RISE = 14;
 const TAG_RISE = 70;
-const DEPTH_BEHIND_HERO = 9;
-const DEPTH_OVER_HERO = 10.4;
 const TALK_RADIUS = 96;
 const TAG_SHUT = "#f87171";
 const TAG_DONE = "#808096";
@@ -140,7 +139,7 @@ export class Seal {
       const p = cellCentre(cell);
       return { ...p, image: scene.add.image(p.x, p.y, PLATE_KEY).setDepth(PLATE_DEPTH), on: false };
     });
-    this.stone = scene.physics.add.staticImage(this.at.x, this.at.y - STONE_RISE, "seal").setDepth(DEPTH_BEHIND_HERO);
+    this.stone = stand(scene, scene.physics.add.staticImage(this.at.x, this.at.y - STONE_RISE, "seal"), STONE_RISE + PROP_FEET);
     (this.stone.body as Phaser.Physics.Arcade.StaticBody).setSize(56, 38, false).setOffset(20, 52);
     scene.physics.add.collider(hero, this.stone);
     this.tag = scene.add
@@ -188,7 +187,6 @@ export class Seal {
         if (!e.repeat && !opts.blocked()) this.zQueued = true;
       });
     const onUpdate = (): void => {
-      this.stone.setDepth(hero.y < this.at.y ? DEPTH_OVER_HERO : DEPTH_BEHIND_HERO);
       if (!opts.blocked()) this.walkPlates();
       const z = this.zQueued;
       this.zQueued = false;

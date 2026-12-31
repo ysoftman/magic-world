@@ -123,7 +123,7 @@ function critterScale(key: CritterKey): number {
 
 // Under the NightOverlay (90), so the night darkens it with the ground; over
 // the terrain and objects (2..3), the footprints (4) and the treasure glint
-// (4.5); under the step puffs (6), the signs (9) and the hero (10), who walks
+// (4.5); under the step puffs (6), the signs and the hero (10), who walks
 // over it.
 const FROG_DEPTH = 5;
 // at most this many, a few tiles apart so two never sit side by side

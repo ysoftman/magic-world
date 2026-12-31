@@ -5,9 +5,11 @@ import { faceByHeading, type MapLook, mapLook, stepOn } from "../monsterWalk";
 import { omenRunner } from "../omen";
 import { FIELD_TOAST_Y, retroStyle, showToast } from "../pixelart";
 import { hopUnlessWalking, isWalkableCell } from "../sceneCommon";
+import { fieldStance } from "../sheetMonsters";
 import { bitsOf } from "./bits";
 import { calm, soft } from "./fxKit";
 import { burst, markUp, setOff } from "./momentFx";
+import { stand } from "./standing";
 
 // A runner: now and then a field's jackpot monster (the cave's CURSED GOBLIN,
 // the forest's SILVER WASP, the snow field's AURORA MOTH, the volcano's GILDED
@@ -203,7 +205,7 @@ export class FieldRunner {
     this.target = at;
     this.look = mapLook(scene, texture);
     // a roamer in every way but where it goes: its depth, hit box and walk
-    this.sprite = scene.physics.add.sprite(at.x, at.y, texture).setDepth(10);
+    this.sprite = stand(scene, scene.physics.add.sprite(at.x, at.y, texture), fieldStance(scene, texture).feet);
     // about the texture's middle, as addRoamer sets it: 12, 32 on the 64px
     // grids, and where a sprite sheet's cell of another size would have it
     this.sprite.body?.setSize(40, 24).setOffset(this.sprite.width / 2 - 20, this.sprite.height / 2);

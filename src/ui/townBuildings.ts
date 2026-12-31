@@ -155,7 +155,7 @@ const BLOWS = ["act2", "act4"];
 
 /** The forge at work: sparks off its hearth, the bar on the anvil and the blows on it. */
 export class TownForge {
-  private readonly bar: Phaser.GameObjects.Bob;
+  private readonly bar: Phaser.GameObjects.Image;
   private readonly shine: Phaser.GameObjects.Bob;
   private readonly sparks: Motes;
   private readonly ember = new Now([260, 1100]);
@@ -165,7 +165,7 @@ export class TownForge {
 
   constructor(layers: TownLayers, o: TownForge["o"]) {
     this.o = o;
-    this.bar = layers.bob("stand", "iron");
+    this.bar = layers.onProp(o.anvil, "iron");
     this.shine = layers.bob("glow", "halo-15");
     this.shine.tint = 0xffa040;
     this.sparks = new Motes(layers, "glow", 34);
@@ -179,7 +179,7 @@ export class TownForge {
     centre(this.bar, x + BAR.dx, y + BAR.dy);
     centre(this.shine, x + BAR.dx, y + BAR.dy);
     const heat = this.heat(air);
-    this.bar.tint = HEAT[Math.min(HEAT.length - 1, Math.floor((1 - heat) * HEAT.length))];
+    this.bar.setTint(HEAT[Math.min(HEAT.length - 1, Math.floor((1 - heat) * HEAT.length))]);
   }
 
   private heat(air: Air): number {

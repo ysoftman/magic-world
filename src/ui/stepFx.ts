@@ -6,6 +6,7 @@ import { seasonLook, seasonToday } from "../season";
 import { fieldStance } from "../sheetMonsters";
 import { watchSteps } from "../stepWatch";
 import { isWet, type Region, weatherToday } from "../weather";
+import { HERO_FEET, STAND_DEPTH, stand } from "./standing";
 import { type BitName, type ClipName, type PrintName, packPictures, STEP_CLIPS, stepPictures, TONE_LUMA } from "./stepSprites";
 
 // What the ground does under whoever walks on it: dust off a path, blades
@@ -20,13 +21,13 @@ import { type BitName, type ClipName, type PrintName, packPictures, STEP_CLIPS, 
 // there are the prints alone, which only fade.
 
 // Prints and rings on the ground under every shadow (5), what is kicked up
-// just over it, both under every actor (9-11); the tall grass the hero wades
-// through over its boots, under the guide arrow (10.5) and the name tags (11); a spark or a firefly over
-// the night shade (90) as Ambient's are.
+// just over it, both under every actor (9-11); a spark or a firefly over the
+// night shade (90) as Ambient's are. The tall grass the hero wades through is
+// over its boots: just before the hero in the line of who stands in front
+// (standing.ts), so it is over whoever is behind the hero and under whoever is
+// not (at a depth of its own it was over a wolf's face).
 const GROUND_DEPTH = 4;
 const LOW_DEPTH = 6;
-const ACTOR_DEPTH = 10;
-const OVER_DEPTH = 10.2;
 const GLOW_DEPTH = 90.5;
 const STRIP = "step-fx";
 const STRIP_CELLS = 250;
@@ -231,7 +232,7 @@ interface Mote {
 // bob is clear (alpha 0), which the Blitter passes over: shown and hidden,
 // its render list was built anew each time.
 class Pool {
-  private readonly blitter: Phaser.GameObjects.Blitter;
+  readonly blitter: Phaser.GameObjects.Blitter;
   private readonly motes: Mote[];
   private next = 0;
   private live = 0;
@@ -343,7 +344,7 @@ export class StepFx {
   private wetCheck = 0;
   private readonly warm: boolean;
 
-  constructor(scene: Phaser.Scene, level: readonly (readonly number[])[], region: Region) {
+  constructor(scene: Phaser.Scene, hero: { y: number }, level: readonly (readonly number[])[], region: Region) {
     this.scene = scene;
     this.level = level;
     this.region = region;
@@ -358,7 +359,8 @@ export class StepFx {
       );
     this.prints = { mine: new Pool(scene, GROUND_DEPTH, 48), theirs: new Pool(scene, GROUND_DEPTH, 72) };
     this.low = { mine: new Pool(scene, LOW_DEPTH, 40), theirs: new Pool(scene, LOW_DEPTH, 72) };
-    this.over = new Pool(scene, OVER_DEPTH, 20);
+    this.over = new Pool(scene, STAND_DEPTH, 20);
+    stand(scene, this.over.blitter, () => hero.y + HERO_FEET + 0.1);
     this.glow = new Pool(scene, GLOW_DEPTH, 12, Phaser.BlendModes.ADD);
     live.set(scene, this);
     const pools = [this.prints.mine, this.prints.theirs, this.low.mine, this.low.theirs, this.over, this.glow];
@@ -466,9 +468,6 @@ export class StepFx {
       st = { who, tread, feet, step: -1, x: s.x, y: s.y, at: 0, side: 1, running: false, wash: Math.random() * WASH_MS };
       this.seen.set(s, st);
     }
-    // (not the companion, which sorts itself about the hero by its depth)
-    if (s.depth === ACTOR_DEPTH && Math.abs(s.x - this.heroX) < CROWD_PX && Math.abs(s.y - this.heroY) < CROWD_PX)
-      this.crowded = this.scene.time.now;
     if (step === st.step || !st.tread) return;
     st.step = step;
     if (step < 0) {
@@ -616,16 +615,9 @@ export class StepFx {
   private hy = 0;
   private gone = 0;
   private lastSkid = 0;
-  private heroX = 0;
-  private heroY = 0;
-  // when somebody was last this near the hero: the grass goes under both, or
-  // the blades over the hero's boots were over a wolf's face
-  private crowded = Number.NEGATIVE_INFINITY;
 
   /** The hero's frame: at (x, y) its feet, at (vx, vy) px a second, `down` as a foot of its walk is set down. */
   hero(x: number, y: number, vx: number, vy: number, down: boolean, delta: number): void {
-    this.heroX = x;
-    this.heroY = y;
     const speed = Math.hypot(vx, vy);
     const [hx, hy] = speed > 0 ? [vx / speed, vy / speed] : [0, 0];
     if (this.gone > 0 && (hx !== this.hx || hy !== this.hy)) this.skid(x, y, hx, hy);
@@ -643,8 +635,7 @@ export class StepFx {
         this.waded = 0;
         this.side = this.side === 1 ? -1 : 1;
         const [tx, ty] = [x + this.side * 10 + hx * 8, y + 5 + (hy > 0 ? 6 : 0)];
-        const pool = this.scene.time.now - this.crowded > 100 ? this.over : this.low.mine;
-        if (this.groundAt(tx, ty) === g) this.blades(pool, true, tx, ty, g.blades.tint, hx);
+        if (this.groundAt(tx, ty) === g) this.blades(this.over, true, tx, ty, g.blades.tint, hx);
       }
     }
     if (!down || !g) return;
@@ -719,7 +710,6 @@ export class StepFx {
 }
 
 const WADE_PX = 22;
-const CROWD_PX = 110;
 const SKID_AFTER_MS = 220;
 const SKID_GAP_MS = 260;
 const LAP_MS = 420;

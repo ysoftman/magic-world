@@ -52,7 +52,7 @@ interface Lit {
   since: number;
   pane?: Phaser.GameObjects.Image;
   paneKey?: string;
-  lantern?: Phaser.GameObjects.Bob;
+  lantern?: Phaser.GameObjects.Image;
   halo: Phaser.GameObjects.Bob;
   pool?: Phaser.GameObjects.Bob;
   moths: Array<{ bob: Phaser.GameObjects.Bob; phase: number; speed: number; size: number }>;
@@ -86,7 +86,7 @@ export class TownLights {
       l.pool = this.layers.bob("pool", kind === "window" ? "pool-window" : kind === "hearth" ? "pool-hearth" : "pool-lamp");
       l.pool.tint = ON_GROUND;
     }
-    if (kind === "sign") l.lantern = this.layers.bob("stand", "lantern");
+    if (kind === "sign") l.lantern = this.layers.onProp(lamp.at, "lantern");
     if (kind === "lantern" || kind === "sign")
       for (let i = 0; i < 2; i++)
         l.moths.push({ bob: this.layers.bob("air", "moth-0"), phase: between(0, 40), speed: between(0.8, 1.25), size: between(9, 15) });
@@ -120,7 +120,7 @@ export class TownLights {
       this.dressPane(l, x + lamp.dx, y + lamp.dy, seen, air);
       if (l.lantern) {
         centre(l.lantern, x + lamp.dx, y + lamp.dy);
-        l.lantern.setFrame(this.layers.frame(this.burns(l, air) ? "lantern-lit" : "lantern"));
+        l.lantern.setFrame(this.burns(l, air) ? "lantern-lit" : "lantern");
         l.lantern.visible = seen;
       }
       centre(l.halo, x + lamp.dx, y + lamp.dy);

@@ -3,6 +3,7 @@ import { econDay, GameState } from "../gameState";
 import { reducedMotion } from "../npcSheets";
 import { type Season, seasonToday } from "../season";
 import { type Weather, weatherToday } from "../weather";
+import { ON_PROP, stand } from "./standing";
 import { TOWN_FX_SHEET } from "./townFxArt";
 import type { Rect } from "./Villagers";
 
@@ -18,14 +19,13 @@ import type { Rect } from "./Villagers";
 
 // Over the ground and the buildings' shadows; a window's light on the ground
 // (added, so before the night's multiply, which it then keeps its warmth
-// under); over the walls; beside the signs and the cave (9), under the hero
-// (10); over everybody, under the name tags (11); and light in the air, over
-// the night (90) with NightOverlay's own (90.4).
+// under); over the walls; over everybody, under the name tags (11); and light in
+// the air, over the night (90) with NightOverlay's own (90.4). What is on a sign
+// or the anvil goes with it (TownLayers.onProp).
 const LAYERS = {
   wall: { depth: 3.25 },
   pool: { depth: 3.3, add: true },
   floor: { depth: 3.6 },
-  stand: { depth: 9.2 },
   air: { depth: 10.9 },
   glow: { depth: 90.45, add: true },
 } as const satisfies Record<string, { depth: number; add?: boolean }>;
@@ -38,8 +38,10 @@ export class TownLayers {
   private readonly blitters: Record<LayerName, Phaser.GameObjects.Blitter>;
   private readonly frames = new Map<string, Phaser.Textures.Frame>();
   private readonly texture: Phaser.Textures.Texture;
+  private readonly scene: Phaser.Scene;
 
   constructor(scene: Phaser.Scene) {
+    this.scene = scene;
     this.texture = scene.textures.get(TOWN_FX_SHEET);
     const layer = ({ depth, add }: { depth: number; add?: boolean }): Phaser.GameObjects.Blitter => {
       const blitter = scene.add.blitter(0, 0, TOWN_FX_SHEET).setDepth(depth);
@@ -62,6 +64,12 @@ export class TownLayers {
     return this.blitters[layer].create(0, 0, this.frame(frame), false);
   }
 
+  /** A hidden picture drawn on a prop whose middle is `at`, to place and show: over the prop, under who stands before it (standing.ts). */
+  onProp(at: () => { y: number }, frame: string): Phaser.GameObjects.Image {
+    const image = this.scene.add.image(0, 0, this.texture, frame).setOrigin(0).setVisible(false);
+    return stand(this.scene, image, () => at().y + ON_PROP);
+  }
+
   /** For the measuring scripts: every layer off or on. */
   show(on: boolean): void {
     for (const blitter of Object.values(this.blitters)) blitter.setVisible(on);
@@ -69,10 +77,11 @@ export class TownLayers {
 }
 
 /** A Bob's picture: Phaser's types keep it to the Bob. */
-export const pictureOf = (bob: Bob): Phaser.Textures.Frame => (bob as unknown as { frame: Phaser.Textures.Frame }).frame;
+export const pictureOf = (bob: Bob | Phaser.GameObjects.Image): Phaser.Textures.Frame =>
+  (bob as unknown as { frame: Phaser.Textures.Frame }).frame;
 
-/** Puts a Bob's middle on (x, y), on whole px. */
-export function centre(bob: Bob, x: number, y: number): void {
+/** Puts a Bob's (or onProp's picture's) middle on (x, y), on whole px. */
+export function centre(bob: Bob | Phaser.GameObjects.Image, x: number, y: number): void {
   const { width, height } = pictureOf(bob);
   bob.x = Math.round(x - width / 2);
   bob.y = Math.round(y - height / 2);

@@ -89,6 +89,7 @@ import { SettingsUI } from "../ui/SettingsUI";
 import { Shrine } from "../ui/Shrine";
 import { StarShards } from "../ui/StarShards";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
+import { HERO_FEET, stand } from "../ui/standing";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
 import { tipTold } from "../unlockTips";
@@ -255,7 +256,7 @@ export class VolcanoScene extends Phaser.Scene {
     const at = back ?? { x: VOLCANO_ENTRY.x, y: VOLCANO_ENTRY.y + TILE * 2 };
     this.player = this.physics.add.sprite(at.x, at.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
-    this.player.setDepth(10);
+    stand(this, this.player, HERO_FEET);
     setHeroBody(this.player);
     // lava collides on the terrain layer, the basalt on the object layer
     this.physics.add.collider(this.player, this.layer);
@@ -583,7 +584,7 @@ export class VolcanoScene extends Phaser.Scene {
     for (const t of VOLCANO_TREASURE_POS) {
       const opened = GameState.openedTreasures.includes(t.id);
       addGroundShadow(this, t, { w: 40, h: 16, yOffset: 24 });
-      const chest = this.add.image(t.x, t.y, opened ? "chest-open" : "chest").setDepth(9);
+      const chest = stand(this, this.add.image(t.x, t.y, opened ? "chest-open" : "chest"));
       if (opened) continue;
       watchChest(this, chest, this.player);
       const zone = this.add.zone(t.x, t.y, TILE, TILE);

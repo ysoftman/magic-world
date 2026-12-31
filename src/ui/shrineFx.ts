@@ -4,6 +4,7 @@ import { calm, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
 import { bakeBits, burst, eachFrame, FLOOR, flow, follow, inView, isBaked, litImage, litTexture, OVER_HERO, SpotLamp } from "./spotFx";
 import { BLESSED, blessFloor, blessRise, motes, RAMPS, wink } from "./spotSheets";
+import { STAND_STEP } from "./standing";
 
 // A shrine (ui/Shrine.ts) that will still hear today's offering breathes: its
 // rune glows and dims, motes of its light rise off the steps, and by night it
@@ -68,7 +69,7 @@ export class ShrineFx {
       lamp.set(color, k);
       rune
         ?.setVisible(shown && k > 0)
-        .setDepth(stone.depth + 0.01)
+        .setDepth(stone.depth + STAND_STEP * 0.1)
         .setTint(color)
         .setAlpha(k);
       // no loop under less motion asked for: the rune's steady glow says it
@@ -77,7 +78,7 @@ export class ShrineFx {
       rising
         ?.setVisible(up)
         .setActive(up)
-        .setDepth(stone.depth + 0.02)
+        .setDepth(stone.depth + STAND_STEP * 0.2)
         .setAlpha(level * (0.65 + 0.35 * near));
       return undefined;
     });
@@ -94,7 +95,7 @@ export class ShrineFx {
     const { scene, stone, hero } = this;
     this.flare = { at: scene.time.now, color: RAMPS[ramp][3] };
     const from = { x: stone.x, y: stone.y - RUNE_UP };
-    burst(scene, wink("blue", 6), from.x, from.y, stone.depth + 0.03);
+    burst(scene, wink("blue", 6), from.x, from.y, stone.depth + STAND_STEP * 0.3);
     flow(scene, {
       from,
       to: () => ({ x: hero.x, y: hero.y - 4 }),

@@ -78,6 +78,7 @@ import { addProp, PILLAR_FIRE } from "../ui/propFx";
 import { QuestLog } from "../ui/QuestLog";
 import { SettingsUI } from "../ui/SettingsUI";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
+import { HERO_FEET, stand } from "../ui/standing";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { WARP_IN_MS, warmWarp, warpIn, warpOut } from "../ui/warpFx";
 import { fillWalls } from "../wallFill";
@@ -432,7 +433,7 @@ export class AbyssScene extends Phaser.Scene {
     const start = back ?? cellCenter(floor.spawn);
     this.player = this.physics.add.sprite(start.x, start.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
-    this.player.setDepth(10);
+    stand(this, this.player, HERO_FEET);
     setHeroBody(this.player);
     // pools collide on the terrain layer, the rock on the object layer
     this.physics.add.collider(this.player, this.layer);
@@ -866,7 +867,7 @@ export class AbyssScene extends Phaser.Scene {
     if (!c || !run) return;
     const at = cellCenter(c);
     addGroundShadow(this, at, { w: 40, h: 16, yOffset: 24 });
-    const chest = this.add.image(at.x, at.y, run.chestOpened ? "chest-open" : "chest").setDepth(9);
+    const chest = stand(this, this.add.image(at.x, at.y, run.chestOpened ? "chest-open" : "chest"));
     if (run.chestOpened) return;
     watchChest(this, chest, this.player, this.floor.cursed);
     const zone = this.add.zone(at.x, at.y, TILE, TILE);

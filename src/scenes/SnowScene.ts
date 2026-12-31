@@ -81,6 +81,7 @@ import { SettingsUI } from "../ui/SettingsUI";
 import { Shrine } from "../ui/Shrine";
 import { StarShards } from "../ui/StarShards";
 import { STATUS_HUD_HEIGHT, StatusHud } from "../ui/StatusHud";
+import { HERO_FEET, stand } from "../ui/standing";
 import { isTouchDevice, TouchControls } from "../ui/TouchControls";
 import { TreasureDigger } from "../ui/TreasureDig";
 import { tipTold } from "../unlockTips";
@@ -186,7 +187,7 @@ export class SnowScene extends Phaser.Scene {
     const at = back ?? { x: SNOW_ENTRY.x, y: SNOW_ENTRY.y + TILE * 2 };
     this.player = this.physics.add.sprite(at.x, at.y, heroIdleTexture(this, "down"));
     this.player.setCollideWorldBounds(true);
-    this.player.setDepth(10);
+    stand(this, this.player, HERO_FEET);
     setHeroBody(this.player);
     // Both layers: every tree — the whole map border included — moved to the
     // object layer and carries its collision there, not on the ground.
@@ -241,7 +242,7 @@ export class SnowScene extends Phaser.Scene {
       blocked: () => this.quitting || this.fieldKeys.leaving() || this.uiBlocking(),
     });
 
-    this.add.image(SNOW_FISH_POS.x, SNOW_FISH_POS.y - TILE, "sign").setDepth(9);
+    stand(this, this.add.image(SNOW_FISH_POS.x, SNOW_FISH_POS.y - TILE, "sign"));
     this.add
       .pixelText(SNOW_FISH_POS.x, SNOW_FISH_POS.y - TILE - 48, "ICE FISHING", retroStyle(5, "#38bdf8"))
       .setOrigin(0.5)
@@ -565,7 +566,7 @@ export class SnowScene extends Phaser.Scene {
     for (const t of SNOW_TREASURE_POS) {
       const opened = GameState.openedTreasures.includes(t.id);
       addGroundShadow(this, t, { w: 40, h: 16, yOffset: 24 });
-      const chest = this.add.image(t.x, t.y, opened ? "chest-open" : "chest").setDepth(9);
+      const chest = stand(this, this.add.image(t.x, t.y, opened ? "chest-open" : "chest"));
       if (opened) continue;
       watchChest(this, chest, this.player);
       const zone = this.add.zone(t.x, t.y, TILE, TILE);

@@ -19,7 +19,7 @@ export function addFootsteps(
   level: readonly (readonly number[])[],
   region: Region,
 ): void {
-  const fx = new StepFx(scene, level, region);
+  const fx = new StepFx(scene, hero, level, region);
   let shown: Phaser.Animations.AnimationFrame | null = null;
   const heroSteps = (_time: number, delta: number): void => {
     const body = hero.body as Phaser.Physics.Arcade.Body | null;

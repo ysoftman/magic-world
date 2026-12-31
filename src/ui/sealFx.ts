@@ -9,6 +9,7 @@ import { calm, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
 import { bakeBits, burst, burstAlpha, eachFrame, flow, inView, isBaked, litImage, litTexture, SpotLamp } from "./spotFx";
 import { motes, PLATE_REFUSE, PLATE_WAKE, RAMPS, SEAL_BREAK, SEAL_FREE, SEAL_SMOKE, wink } from "./spotSheets";
+import { STAND_STEP } from "./standing";
 
 // A field's seal (ui/Seal.ts), alive. Shut, its red stone beats like a heart,
 // faster with each plate awake. A plate stepped on in its turn stands up in
@@ -135,7 +136,7 @@ export class SealFx {
       this.lamp.set(RED, k);
       rune
         ?.setVisible(shown && k > 0.01)
-        .setDepth(stone.depth + 0.01)
+        .setDepth(stone.depth + STAND_STEP * 0.1)
         .setTint(RED)
         .setAlpha(Math.min(1, k));
       this.drawLines(time, still ? 0 : knock);
@@ -159,7 +160,7 @@ export class SealFx {
       rising
         ?.setVisible(up)
         .setActive(up)
-        .setDepth(stone.depth + 0.02)
+        .setDepth(stone.depth + STAND_STEP * 0.2)
         .setAlpha(level);
       return undefined;
     });
@@ -215,7 +216,7 @@ export class SealFx {
       if (time < at) return undefined;
       if (!played) {
         played = true;
-        burst(scene, SEAL_BREAK, x, stone.y + FOOT_DOWN, stone.depth + 0.03);
+        burst(scene, SEAL_BREAK, x, stone.y + FOOT_DOWN, stone.depth + STAND_STEP * 0.3);
       }
       if (!fell && time >= blow) {
         fell = true;
@@ -238,7 +239,7 @@ export class SealFx {
     bakeBits(scene);
     scene.time.delayedCall(650, () => {
       this.lamp.flare(0x8ecbff, 2000);
-      burst(scene, SEAL_FREE, stone.x, stone.y + FOOT_DOWN, stone.depth + 0.03);
+      burst(scene, SEAL_FREE, stone.x, stone.y + FOOT_DOWN, stone.depth + STAND_STEP * 0.3);
       flow(scene, {
         from: { x: stone.x, y: stone.y - RUNE_UP },
         to: () => hero,

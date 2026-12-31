@@ -4,6 +4,7 @@ import { ART_PX, readableCanvas, retroStyle, texelsOf } from "../pixelart";
 import type { PixelText } from "../pixelText";
 import { bitsOf } from "./bits";
 import { calm, type OwnFx, playOwn, soft, warmOwn } from "./fxKit";
+import { ON_PROP, over, stand } from "./standing";
 
 // What the field does as something happens in it: a chest found and opened, a
 // foe overrun, a level gained, a roamer's "!". Each is one call from where it
@@ -227,10 +228,7 @@ export function watchChest(scene: Phaser.Scene, chest: Phaser.GameObjects.Image,
   if (calm() || !bakeSheen(scene)) return;
   if (!scene.anims.exists(SHEEN))
     scene.anims.create({ key: SHEEN, frames: Array.from({ length: SHEEN_FRAMES }, (_, frame) => ({ key: SHEEN, frame })), duration: 360 });
-  const sheen = scene.add
-    .sprite(chest.x, chest.y, SHEEN)
-    .setDepth(chest.depth + 0.02)
-    .setVisible(false);
+  const sheen = stand(scene, scene.add.sprite(chest.x, chest.y, SHEEN).setVisible(false), ON_PROP);
   sheen.on(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sheen.setVisible(false));
   const bits = bitsOf(scene);
   const tint = cursed ? VIOLET : 0xffffff;
@@ -250,7 +248,16 @@ export function watchChest(scene: Phaser.Scene, chest: Phaser.GameObjects.Image,
       glint = near ? 900 : 2400 + Math.random() * 1400;
       sheen.setTint(tint).setVisible(true).play(SHEEN);
       const side = Math.random() < 0.5 ? -1 : 1;
-      bits.add({ art: "twinkle", x: chest.x + side * 20, y: chest.y - 14, ms: 420, wait: side < 0 ? 40 : 260, tint, depth: 9.1, fade: 0 });
+      bits.add({
+        art: "twinkle",
+        x: chest.x + side * 20,
+        y: chest.y - 14,
+        ms: 420,
+        wait: side < 0 ? 40 : 260,
+        tint,
+        depth: over(chest),
+        fade: 0,
+      });
     }
     if (mote > 0) return;
     if (cursed) {
@@ -265,7 +272,7 @@ export function watchChest(scene: Phaser.Scene, chest: Phaser.GameObjects.Image,
         tint: Math.random() < 0.5 ? 0x7b4fd6 : 0x4b2c8f,
         alpha: 0.6,
         fade: 0.6,
-        depth: 9.1,
+        depth: over(chest),
       });
     } else if (near) {
       mote = 150;
@@ -276,7 +283,7 @@ export function watchChest(scene: Phaser.Scene, chest: Phaser.GameObjects.Image,
         vz: 26 + Math.random() * 22,
         ms: 620,
         tint: Math.random() < 0.4 ? 0xfff6c9 : GOLD,
-        depth: 9.1,
+        depth: over(chest),
       });
     }
   };
@@ -363,7 +370,7 @@ export function chestLoot(scene: Phaser.Scene, chest: Phaser.GameObjects.Image, 
   const { x, y } = chest;
   note(scene, x, y - (icon ? 88 : 58), `+${gold} GOLD${loot}`);
   scene.tweens.add({ targets: chest, y: y - 6, duration: 80, ease: "Quad.easeOut", yoyo: true, onComplete: () => chest.setY(y) });
-  playOwn(scene, RAYS, x, y - 6, { depth: chest.depth + 0.05 }).setAlpha(soft() ? 0.5 : 1);
+  stand(scene, playOwn(scene, RAYS, x, y - 6), 6 + ON_PROP).setAlpha(soft() ? 0.5 : 1);
   const bits = bitsOf(scene);
   for (let i = 0; i < 7; i++) {
     const a = -Math.PI * (0.08 + (i / 6) * 0.84);
@@ -437,7 +444,7 @@ export function curseLifts(scene: Phaser.Scene, at: Spot): void {
     });
   }
   scene.time.delayedCall(420, () => {
-    playOwn(scene, RAYS, at.x, at.y - 6, { depth: 9.05 }).setAlpha(soft() ? 0.5 : 1);
+    stand(scene, playOwn(scene, RAYS, at.x, at.y - 6), 6 + ON_PROP).setAlpha(soft() ? 0.5 : 1);
     for (let i = 0; i < 6; i++)
       bits.add({
         art: "twinkle",

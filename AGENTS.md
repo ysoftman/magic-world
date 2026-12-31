@@ -132,6 +132,8 @@ Phaser 4 API 를 쓰거나 고칠 때는 설치된 Phaser 공식 스킬(`phaserj
 - 사각형이 겹치거나 맵 경계(`MAP_W * TILE`, `MAP_H * TILE`)를 벗어나면 표지판/라벨을 한 타일 옮긴다.
 - 같은 줄에서 가로 간격이 2글자 폭(`2 x n x 4`) 미만이어도 한 문구로 읽힌다(`GUARD FOREST`).
 - 맵 맨 위 줄 근처 이름표를 아래로 뒤집는 `TownScene.labelY` 는 둔다. 없애면 토스트 줄(y 100)과 섞인다.
+- 사람·몬스터·동료와 뒤로 지나갈 수 있는 물건은 `ui/standing.ts` 의 `stand(scene, 그림, 발 줄)` 로 세운다(깊이 10 이상 10.1 미만, 발이 아래일수록 앞). `setDepth(10)`·
+  `setDepth(9)` 를 직접 쓰지 않는다. 물건에 붙은 그림은 `ON_PROP` 으로 같은 줄에, 잠깐 나는 입자는 `over(물건)` 깊이로 둔다.
 - 깊이: 이름표 11, 영웅·NPC 10, 밤 그늘 90. 안내 그래픽(`GuideArrow` 10.5)은 이름표 아래에 둔다. 예외는 동굴·심연
   TOWN 표식(`addTownExitLabel`, 9)뿐이다.
 - 확인: `src/levels.ts` 의 `*_POS` 로 AABB 겹침·줄 간격을 보는 일회용 스크립트를 `/tmp/pwcheck/` 에서 `bun` 으로
@@ -497,7 +499,6 @@ Battle data 의 `opening: "hero" | "foe"` 로 넘긴다.
   영웅이 설 수 있는 모든 칸의 카메라 스크롤(가로 0..맵−1280, 세로 −88..맵−720+터치 발)마다 돌·이름표 사각형을 D-pad·Z·ESC·MENU
   원판과 견준다(일회용 스크립트, 하네스 `audit()` 는 그림을 안 본다). 우선순위는 (1) 대화 반경 안(지금 모두 0칸), (2) 입장 화면,
   (3) 멀리서 지나가는 칸 수. (3)은 입구 위쪽 띠 말고는 0 이 안 되어 남긴다(결정).
-- 영웅이 돌(`SHRINE_TILE`) 뒤에 있으면 돌 깊이를 9 → 10.4.
 - 문구: 첫 쪽 `Once a day: ...`(36글자, HOLY DAY 53글자)가 하루 한 번을 먼저 말하고, 축복은 줄마다 시작해 두 줄로 갈리지 않게
   한다(터치 42·키보드 60글자, 줄 끝 공백까지 센다). 터치 질문 앞에 `\n` 을 붙이지 않는다(d-pad 원판에 닿았다). 바꾸면 네 지역
   평소·HOLY 를 터치·키보드로 본다. 축복 이름 5글자, `info` 24글자. 새 효과는 `BlessingEffect`·BattleScene `this.blessing` 을 본다.
@@ -589,7 +590,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
   this.encounterCooldown = 0; this.startBattle(f.enemy, f.bout); }, blocked, found })`, 굴 칸을 `walls`·`keep`·미니맵에(`areaLeft` 는
   알아서). 칸·설원 Z 거리는 봉인과 같다(봉인 돌·발판에서도 180px).
 - 들어가는 질문 둘째 줄(`Win all three for 450 G and 3 FROST SCALE.`)이 42글자(터치 한 줄)라 purse 가 네 자리면 넘친다.
-- 그림은 `Nest.ts` 안 격자(check:art 대상 아님), 영웅이 뒤에 서면 깊이 10.4.
+- 그림은 `Nest.ts` 안 격자(check:art 대상 아님)다.
 
 ## 압도 (`src/overrun.ts`, `src/payout.ts`)
 
@@ -1359,7 +1360,7 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
 - 걸음의 땅 반응은 `src/ui/stepFx.ts` 하나가 맡는다: 바닥은 `groundsOf`(타일 번호와 지역·계절), 몬스터는 `TREADS` 한 줄(무게·걸음·발자국)이고 없는 종은
   반응이 없다. 걷는 쪽은 `stepWatch.ts` 의 `stepped` 로 알린다(몬스터는 `monsterWalk.ts` 의 `stepOn`).
   - 조각은 층마다 Blitter 하나의 bob 을 돌려쓰고 alpha 0 으로 끈다(`visible` 을 바꾸면 목록을 다시 만든다). 회색 그림에 tint 로 바닥 색을 입힌다.
-  - 금색·주황 자국은 동전으로, 아랫단이 어두운 큰 먼지는 돌로 읽혀 쓰지 않는다. 영웅 발 앞의 풀(깊이 10.2)은 곁에 몬스터가 있으면 바닥 층으로 내린다.
+  - 금색·주황 자국은 동전으로, 아랫단이 어두운 큰 먼지는 돌로 읽혀 쓰지 않는다. 영웅 발 앞의 풀은 영웅 바로 앞 순서로 줄에 선다(`ui/standing.ts`).
 - LUCKY WHEEL 의 칸은 `LuckyWheel.ts` 의 확률 표에서 자른다(`wheelArt.ts` 의 `wedgesOf`). 표를 바꾸면 바퀴도 따라 바뀌니 칸을 따로 그리지 않는다. 새
   결과는 `LOOKS` 와 `RESULT_COLORS` 에 한 줄씩, 새 배수 숫자는 `GLYPHS` 에 넣는다. 바퀴는 스프라이트를 돌리지 않고 돌아간 각도로 매 프레임 다시
   그린다(`Disc.draw`): 돌리면 점이 기울고 빛 방향이 같이 돈다.

@@ -74,6 +74,7 @@ import type { Minimap } from "./ui/Minimap";
 import { fieldLevelUp, markUp, overrunHit, setOff, warmMoments } from "./ui/momentFx";
 import { STATUS_HUD_HEIGHT, type StatusHud } from "./ui/StatusHud";
 import { wipeInNext, wipeOut } from "./ui/sceneWipe";
+import { stand } from "./ui/standing";
 import { hasTouchButtons, isTouchDevice, TAG_UNDER_BUTTON_ALPHA, tagUnderTouchButton } from "./ui/TouchControls";
 import { type WarpWalker, warmWarp, warping, warpOut } from "./ui/warpFx";
 import { showUnlockTip, type TipPlace, tipTold } from "./unlockTips";
@@ -985,7 +986,7 @@ export function whilePanelUp(scene: Phaser.Scene, up: () => boolean, shown?: () 
  */
 export function addTownExitSign(scene: Phaser.Scene, hero: { x: number; y: number }, x: number, y: number, titled = true): void {
   const signX = x - 2 * TILE;
-  scene.add.image(signX, y, "sign").setDepth(9);
+  stand(scene, scene.add.image(signX, y, "sign"));
   const tag = scene.add
     .pixelText(signX, y - 48, "TOWN", retroStyle(5, "#ffd166"))
     .setOrigin(0.5)
@@ -1421,7 +1422,7 @@ export function addRoamer<K extends string>(
   const x = zone.cx + (Math.random() - 0.5) * zone.w * 0.6;
   const y = zone.cy + (Math.random() - 0.5) * zone.h * 0.6;
   const sprite = group.create(x, y, texture) as Phaser.Physics.Arcade.Sprite;
-  sprite.setDepth(10);
+  stand(scene, sprite, fieldStance(scene, texture).feet);
   // the hit box low in the middle of the art, in proportion to the grid's
   // texture: a boss's 96px gets the 60 x 36 it had as 64px art at 1.5x. Set
   // about the texture's middle (the same box on a square texture): one drawn
@@ -2359,7 +2360,7 @@ export function meetFoe(
   const v = hero.body?.velocity ?? { x: 1, y: 0 };
   const [ax, ay] = Math.abs(v.x) >= Math.abs(v.y) ? [Math.sign(v.x) || 1, 0] : [0, Math.sign(v.y)];
   const texture = (ENEMIES[kind] ?? ENEMIES.slime).texture;
-  const sprite = roamer?.sprite ?? scene.add.image(hero.x + ax * 40, hero.y + ay * 40, texture).setDepth(10);
+  const sprite = roamer?.sprite ?? stand(scene, scene.add.image(hero.x + ax * 40, hero.y + ay * 40, texture));
   scene.tweens.killTweensOf(sprite);
   // its feet: a grid's texture's bottom row, not a sheet's cell's
   overrunHit(scene, sprite, hero, fieldStance(scene, texture).feet, sweep.count);

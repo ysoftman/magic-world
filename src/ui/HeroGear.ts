@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { GameState } from "../gameState";
+import { STAND_STEP } from "./standing";
 
 export type Facing = "down" | "up" | "right" | "left";
 
@@ -56,6 +57,7 @@ export function placeHeroGear(weapon: GearSprite, shield: GearSprite, hero: { x:
     sprite
       .setFlipX(place.flip)
       .setPosition(hero.x + place.x, hero.y + place.y)
-      .setDepth(hero.depth + (place.above ? 0.5 : -0.5));
+      // between the hero and whoever is next in the line (ui/standing.ts)
+      .setDepth(hero.depth + (place.above ? STAND_STEP : -STAND_STEP) / 2);
   }
 }

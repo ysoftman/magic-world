@@ -10,6 +10,7 @@ import type { DialogueBox } from "./DialogueBox";
 import type { NightOverlay } from "./NightOverlay";
 import { addReachCue } from "./reachCue";
 import { ShrineFx } from "./shrineFx";
+import { PROP_FEET, stand } from "./standing";
 import { isTouchDevice } from "./TouchControls";
 
 // how close (px, centre to centre) the hero has to stand for Z to reach the
@@ -23,10 +24,6 @@ const STONE_RISE = 14;
 // The tag over the stone, in the map tags' look and at their depth (11):
 // "SHRINE" at retroStyle(5) is 120x20, its foot 8px over the stone's top
 const TAG_RISE = 70;
-// the stone's depth: with the chests, under the hero (10) who stands before
-// it; over one who walks behind it, still under the guide arrow (10.5)
-const DEPTH_BEHIND_HERO = 9;
-const DEPTH_OVER_HERO = 10.4;
 const TAG_LIT = "#7dd3fc";
 // DIM_TEXT's grey: the day's offering made
 const TAG_SPENT = "#808096";
@@ -76,7 +73,7 @@ export class Shrine {
     // picture, y -10..+28 of the tile's middle): the hero stops at its foot
     // and walks behind no more than its upper half
     this.at = at;
-    this.stone = scene.physics.add.staticImage(at.x, at.y - STONE_RISE, "shrine").setDepth(DEPTH_BEHIND_HERO);
+    this.stone = stand(scene, scene.physics.add.staticImage(at.x, at.y - STONE_RISE, "shrine"), STONE_RISE + PROP_FEET);
     (this.stone.body as Phaser.Physics.Arcade.StaticBody).setSize(56, 38, false).setOffset(20, 52);
     scene.physics.add.collider(hero, this.stone);
     this.tag = scene.add
@@ -93,7 +90,6 @@ export class Shrine {
     this.light();
     const onUpdate = (): void => {
       this.light();
-      this.stone.setDepth(hero.y < at.y ? DEPTH_OVER_HERO : DEPTH_BEHIND_HERO);
       // opened here rather than in the key's listener: the dialogue box hears
       // the same Z, and one that reached it after open() skipped the first
       // page's typing

@@ -15,6 +15,7 @@ import {
   type VillagerWay,
   villagerWalk,
 } from "../villagerSheets";
+import { stand } from "./standing";
 
 // A villager's pictures, how fast they step and the stroll's speed
 // (STROLL_SPEED) are its walk's (villagerSheets.ts): a sheet's six steps
@@ -264,7 +265,7 @@ export class Villagers {
       const y = sy * TILE + TILE / 2;
       const walk = villagerWalk(def.key);
       // its feet VILLAGER_FEET under (x, y), whatever its picture's size
-      const sprite = scene.add.sprite(x, y, walk.ways.down.stand).setOrigin(0.5, walk.originY).setDepth(10);
+      const sprite = stand(scene, scene.add.sprite(x, y, walk.ways.down.stand).setOrigin(0.5, walk.originY), VILLAGER_FEET);
       const shadow = addGroundShadow(scene, sprite, { yOffset: VILLAGER_FEET });
       const label = scene.add
         .pixelText(x, villagerLabelY(y), def.name, retroStyle(LABEL_SIZE, def.color))

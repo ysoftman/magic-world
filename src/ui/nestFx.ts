@@ -5,6 +5,7 @@ import { calm, type OwnFx, playOwn, warmOwn } from "./fxKit";
 import type { NightOverlay } from "./NightOverlay";
 import { bakeBits, burst, eachFrame, flow, inView, isBaked, litImage, litTexture, OVER_HERO, SpotLamp } from "./spotFx";
 import { NEST_DUST, nestBreath, starPop, wink } from "./spotSheets";
+import { STAND_STEP } from "./standing";
 
 // A field's nest (ui/Nest.ts), lived in: its eyes blink at whoever comes, and
 // while it will still be fought today they shine and its breath rolls out of
@@ -79,7 +80,7 @@ export class NestFx {
       this.lamp.set(color, k * 0.6);
       eyes
         ?.setVisible(shown && k > 0)
-        .setDepth(mound.depth + 0.01)
+        .setDepth(mound.depth + STAND_STEP * 0.1)
         .setTint(color)
         .setAlpha(k);
       if (!still && mood === "roused") mound.setX(x + (Math.floor(time / 60) % 3 === 0 ? ART_PX / 2 : 0));
@@ -90,7 +91,7 @@ export class NestFx {
         out
           .setVisible(up)
           .setActive(up)
-          .setDepth(mound.depth + 0.02)
+          .setDepth(mound.depth + STAND_STEP * 0.2)
           .setAlpha(level);
         out.anims.timeScale = mood === "roused" ? 1.9 : 1;
       }
@@ -107,7 +108,7 @@ export class NestFx {
 
   /** The hero gone in. */
   entered(): void {
-    burst(this.scene, NEST_DUST, this.mound.x, this.mound.y + SILL_DOWN, this.mound.depth + 0.03);
+    burst(this.scene, NEST_DUST, this.mound.x, this.mound.y + SILL_DOWN, this.mound.depth + STAND_STEP * 0.3);
   }
 
   /** The run over with `wins` of its fights won; `whole`, all of them. `back`: as the field comes back from the last. */
@@ -121,7 +122,7 @@ export class NestFx {
       }
       const from = { x: mound.x, y: mound.y + EYES_DOWN - 4 };
       this.lamp.flare(0xffd977, whole ? 2000 : 1300);
-      if (whole) burst(scene, CLEARED, from.x, from.y, mound.depth + 0.03);
+      if (whole) burst(scene, CLEARED, from.x, from.y, mound.depth + STAND_STEP * 0.3);
       flow(scene, {
         from,
         to: () => hero,

@@ -5,6 +5,7 @@ import { ENEMIES } from "../monsters";
 import { faceByHeading, type MapLook, mapLook, stepOn, walksOnMap } from "../monsterWalk";
 import { stepEllipse } from "../pixelart";
 import { fieldStance } from "../sheetMonsters";
+import { PROP_FEET, stand } from "./standing";
 
 // How far behind the hero, along the path the hero actually walked, the
 // companion keeps (gapFor): half the hero's body (its 40px), half the
@@ -83,6 +84,7 @@ export class CompanionSprite {
   // how far behind the hero it keeps and its shadow under it, for its texture
   private gap = gapFor(64);
   private shadowDy = 64 / 2 - SHADOW_RISE;
+  private feet = PROP_FEET;
   private readonly calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   private readonly onPostUpdate = (_time: number, delta: number): void => this.step(delta);
 
@@ -95,6 +97,8 @@ export class CompanionSprite {
     this.look = mapLook(scene, "slime");
     this.placeBeside();
     this.last = { ...this.trail[0] };
+    // on the ground under its hop, and behind a hero level with it
+    stand(scene, this.sprite, () => this.last.y + Math.min(this.feet, PROP_FEET));
     scene.events.on(Phaser.Scenes.Events.POST_UPDATE, this.onPostUpdate);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.destroy());
   }
@@ -181,8 +185,6 @@ export class CompanionSprite {
     this.last = at;
     this.sprite.setPosition(at.x, at.y - this.hop());
     this.shadow.setPosition(at.x, at.y + this.shadowDy);
-    // the hero stands at depth 10: in front of them when lower on the screen
-    this.sprite.setDepth(at.y > this.hero.y ? 10.5 : 9.5);
   }
 
   // a new companion's texture, its gap behind the hero and its shadow
@@ -195,6 +197,7 @@ export class CompanionSprite {
     this.gap = gapFor(this.sprite.width);
     this.shadow.setSize(SHADOW_W * k, SHADOW_H * k);
     this.shadowDy = (feet - SHADOW_RISE * k) * SCALE;
+    this.feet = feet * SCALE;
   }
 
   private hop(): number {

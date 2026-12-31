@@ -12,14 +12,13 @@ import type { DialogueBox } from "./DialogueBox";
 import type { NightOverlay } from "./NightOverlay";
 import { NestFx } from "./nestFx";
 import { addReachCue } from "./reachCue";
+import { PROP_FEET, stand } from "./standing";
 
 const TALK_RADIUS = 96;
 // the tag over the mound's top (24px over the tile's middle)
 const TAG_RISE = 34;
 const TAG_LIVE = "#fbbf24";
 const TAG_STILL = "#808096";
-const DEPTH_BEHIND_HERO = 9;
-const DEPTH_OVER_HERO = 10.4;
 
 const NEST_KEY = "nest";
 const NEST_STILL_KEY = "nest-still";
@@ -103,7 +102,7 @@ export class Nest {
     }
     // the body is the mound's lower half: the hero stops at its foot and
     // walks behind its top
-    this.mound = scene.physics.add.staticImage(this.at.x, this.at.y, NEST_KEY).setDepth(DEPTH_BEHIND_HERO);
+    this.mound = stand(scene, scene.physics.add.staticImage(this.at.x, this.at.y, NEST_KEY), PROP_FEET);
     (this.mound.body as Phaser.Physics.Arcade.StaticBody).setSize(56, 22, false).setOffset(4, 24);
     scene.physics.add.collider(hero, this.mound);
     this.tag = scene.add
@@ -136,7 +135,6 @@ export class Nest {
         if (!e.repeat && !opts.blocked()) this.zQueued = true;
       });
     const onUpdate = (): void => {
-      this.mound.setDepth(hero.y < this.at.y ? DEPTH_OVER_HERO : DEPTH_BEHIND_HERO);
       const z = this.zQueued;
       this.zQueued = false;
       if (opts.blocked()) return;
