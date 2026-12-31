@@ -60,6 +60,8 @@ function maskOf(text: PixelText, code: number): Uint8Array | null {
 export interface Logo {
   /** its letters fall in from above, one after another; `land` gets each one's foot as it lands */
   enter(land: (x: number, y: number) => void): void;
+  /** or a light runs across once, `ms` long, and leaves them behind it; `edge` gets a point of its edge a frame */
+  reveal(ms: number, edge: (x: number, y: number) => void): void;
   /** a light runs across it */
   shine(): void;
   tick(ms: number): void;
@@ -137,12 +139,11 @@ export function dressLogo(scene: Phaser.Scene, text: PixelText, key: string, met
   let star = Number.POSITIVE_INFINITY;
   let starWait = Phaser.Math.Between(GLINT_GAP_MS[0], GLINT_GAP_MS[1]);
   let falling: { age: number; land: (x: number, y: number) => void; left: Set<Letter> } | null = null;
+  let writing: { age: number; ms: number; edge: (x: number, y: number) => void } | null = null;
   const still = holdsStill();
 
-  const drawShine = (): void => {
-    const span = words.length * SHINE_MS_A_LETTER + 300;
-    const u = shineAt / span;
-    // from off the left foot to off the right top
+  // `u` 0..1 of the way, from off the left foot to off the right top: where its middle is, in cells
+  const drawShine = (u: number): number => {
     const mid = -SHINE_W - LETTER / 2 + u * (cols + SHINE_W * 2 + LETTER);
     light.px.fill(0);
     const k = 0.85 * lightK();
@@ -167,6 +168,7 @@ export function dressLogo(scene: Phaser.Scene, text: PixelText, key: string, met
       }
     }
     light.show();
+    return mid;
   };
 
   const shine = (): void => {
@@ -182,8 +184,33 @@ export function dressLogo(scene: Phaser.Scene, text: PixelText, key: string, met
       falling = { age: 0, land, left: new Set(letters) };
       for (const l of letters) l.image.setVisible(false);
     },
+    reveal(ms, edge) {
+      for (const l of letters) l.image.setAlpha(0);
+      if (still) scene.tweens.add({ targets: letters.map((l) => l.image), alpha: 1, duration: ms });
+      else {
+        writing = { age: 0, ms, edge };
+        light.image.setVisible(true);
+      }
+    },
     tick(ms) {
       if (still) return;
+      if (writing) {
+        writing.age += ms;
+        const u = Math.min(1, writing.age / writing.ms);
+        const mid = drawShine(u);
+        for (const l of letters) {
+          // as much of each letter as the light has passed
+          const w = Phaser.Math.Clamp(Math.round(mid - l.index * LETTER), 0, LETTER + SHADOW);
+          l.image.setAlpha(w ? 1 : 0).setCrop(0, 0, w, LETTER + SHADOW);
+        }
+        if (mid > 0 && mid < cols) writing.edge(left + mid * cell, top + Math.random() * LETTER * cell);
+        if (u >= 1) {
+          writing = null;
+          light.image.setVisible(false);
+          for (const l of letters) l.image.setCrop().setY(l.y);
+        }
+        return;
+      }
       if (falling) {
         falling.age += ms;
         let n = 0;
@@ -216,7 +243,7 @@ export function dressLogo(scene: Phaser.Scene, text: PixelText, key: string, met
           next = Phaser.Math.Between(every[0], every[1]);
           light.image.setVisible(false);
           for (const l of letters) l.image.setY(l.y);
-        } else drawShine();
+        } else drawShine(shineAt / (words.length * SHINE_MS_A_LETTER + 300));
       } else {
         next -= ms;
         if (next <= 0) shine();

@@ -1,15 +1,13 @@
 import Phaser from "phaser";
-import { clearFrame, createFx, type Fx } from "pixelfx";
-import * as fireworkBurst from "pixelfx/fx/explosions/firework-burst";
 import { ACHIEVEMENTS, TOTAL_FISH } from "../achievements";
 import { OVERWORLD_THEME, Sfx, TITLE_THEME } from "../audio";
-import { GAME_HEIGHT, GAME_WIDTH, VERSION_TAG } from "../config";
+import { GAME_WIDTH, VERSION_TAG } from "../config";
 import { dayIndex, GameState } from "../gameState";
 import { CATCHABLE } from "../monsters";
-import { ART_PX, DIM_TEXT, retroStyle } from "../pixelart";
+import { retroStyle } from "../pixelart";
+import { addEndingFx, ENDING_AT, type EndingFx, EPILOGUE_AT } from "../ui/endingFx";
 import { bindKeyHint, keyNames, usingPad } from "../ui/Gamepad";
-import { addLightCanvas, redrawLive } from "../ui/lightCanvas";
-import { FIREWORK_LIFE_S, FIREWORK_RISE_MS, FIREWORK_STEP_MS, SOFT_LIGHT, shellRamp } from "../ui/NightSky";
+import { wipeInNext, wipeOut } from "../ui/sceneWipe";
 import { isTouchDevice } from "../ui/TouchControls";
 
 export interface EndingData {
@@ -30,98 +28,10 @@ const LABEL_W = 13;
 // landed here and threw the ending away as it came up.
 const ENDING_PROMPT_MS = 4200;
 const EPILOGUE_PROMPT_MS = 5000;
+// round every word, for the picture under them: a row of a block is that much taller
+const OUTLINE = ["#0b0b1a", 4] as const;
 // a pad's A sends Z, which leaves as ENTER does
 const pressLine = (): string => (usingPad() ? `PRESS ${keyNames("Z")}` : isTouchDevice() ? "TAP TO CONTINUE" : "PRESS ENTER");
-
-// Fireworks either side of the words: pixelfx's firework burst (MIT; its
-// notice is the /*! line in fx.ts), as the town's festival nights have it
-// (NightSky.ts), drawn live into a canvas a side (lightCanvas.ts). One screen
-// px a pixel, half the festival's ART_PX: over 60 seeds a burst's stars and
-// its light over 12/255 reach 98 px either way, 76 up and 149 down of where it
-// breaks (BURST_REACH), and the columns beside the summaries are 278 x 262 and
-// 330 x 316 (FIREWORK_BOX). At 2px a burst would be 392 x 450, wider and
-// taller than either: it would break over the summary and the lines round it.
-const BURST_REACH = { left: 98, right: 98, up: 76, down: 149 };
-// The left column's box [x0, y0, x1, y1], the right one its mirror, 10px off
-// every line of text so nothing bright goes behind a word. The ending's: under
-// the sub (to y 206), over TO BE CONTINUED (from 488), left of the summary's
-// widest row (from x 288, a 12-glyph NAME). The epilogue's: under the sub
-// (166), over the journey (502), left of its summary (340).
-const FIREWORK_BOX = { ending: [0, 216, 278, 478], epilogue: [0, 176, 330, 492] } as const;
-// the moss golem's in the forest's colours (its headline green, cyan, violet);
-// the true end's in every colour, its headline's orange first
-const FIREWORK_COLORS = { ending: [0x4ade80, 0x33c4f2, 0x9b5cf6], epilogue: [0xfb923c, 0xf53cd1, 0x33c4f2, 0x9b5cf6, 0x62d93a] };
-// the first two shells go up as the headline fades in (400..1300ms), a side
-// each, then one every so often, mostly turn about; the true end's oftener
-const FIREWORK_FIRST_MS = [250, 600];
-const FIREWORK_GAP_MS = { ending: [1400, 2800], epilogue: [900, 2000] };
-// the shells' ramps, redraw step, life, RISE and soft glow are the festival's
-// (NightSky.ts)
-
-function addFireworks(scene: Phaser.Scene, epilogue: boolean): void {
-  const [x0, y0, x1, y1] = FIREWORK_BOX[epilogue ? "epilogue" : "ending"];
-  const colors = FIREWORK_COLORS[epilogue ? "epilogue" : "ending"];
-  const gap = FIREWORK_GAP_MS[epilogue ? "epilogue" : "ending"];
-  const soft = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || !GameState.flashes;
-  // made now, hidden, so they sit under the words added after them
-  const sides = [x0, GAME_WIDTH - x1].map((left, i) => {
-    const sky = addLightCanvas(scene, `ending-fireworks-${i}`, { cols: x1 - x0, rows: y1 - y0, cell: 1, depth: 0, ox: left, oy: y0 });
-    sky.image.setPosition(left, y0);
-    return { sky, bursts: [] as Array<{ fx: Fx; age: number }>, drawn: false };
-  });
-  redrawLive(scene, FIREWORK_STEP_MS, {
-    active: () => sides.some((s) => s.bursts.length),
-    draw: (dt) => {
-      for (const s of sides) {
-        if (!s.bursts.length) continue;
-        for (const b of s.bursts) {
-          b.fx.update(dt);
-          b.age += dt;
-        }
-        s.bursts = s.bursts.filter((b) => b.age < FIREWORK_LIFE_S);
-        clearFrame(s.sky.frame);
-        for (const b of s.bursts) b.fx.draw(s.sky.frame);
-        s.drawn = true;
-      }
-    },
-    upload: () => {
-      for (const s of sides) {
-        if (s.drawn) s.sky.upload();
-        s.drawn = false;
-        s.sky.image.setVisible(s.bursts.length > 0);
-      }
-    },
-  });
-
-  const launch = (side: number): void => {
-    const x = Phaser.Math.Between(x0 + BURST_REACH.left, x1 - BURST_REACH.right);
-    sides[side].bursts.push({
-      fx: createFx(fireworkBurst, {
-        x: side ? GAME_WIDTH - x : x,
-        y: Phaser.Math.Between(y0 + BURST_REACH.up, y1 - BURST_REACH.down),
-        palette: shellRamp(Phaser.Utils.Array.GetRandom(colors)),
-        seed: Phaser.Math.Between(1, 9999),
-        light: soft() ? SOFT_LIGHT : 1,
-      }),
-      age: 0,
-    });
-    scene.time.delayedCall(FIREWORK_RISE_MS, () => Sfx.ambience("pop", Phaser.Math.FloatBetween(0.6, 0.9)));
-  };
-  let side = Phaser.Math.Between(0, 1);
-  scene.time.delayedCall(FIREWORK_FIRST_MS[0], () => launch(side));
-  scene.time.delayedCall(FIREWORK_FIRST_MS[1], () => {
-    side = 1 - side;
-    launch(side);
-  });
-  const schedule = (after: number): void => {
-    scene.time.delayedCall(after, () => {
-      if (Math.random() < 0.75) side = 1 - side;
-      launch(side);
-      schedule(Phaser.Math.Between(gap[0], gap[1]));
-    });
-  };
-  schedule(FIREWORK_FIRST_MS[1] + Phaser.Math.Between(gap[0], gap[1]));
-}
 
 // The MOSS GOLEM's fall closes the story's first part: congratulations, a
 // run summary, TO BE CONTINUED and a hint of the snow pass it opens, then
@@ -151,31 +61,10 @@ export class EndingScene extends Phaser.Scene {
     // the town theme for the epilogue: the run ends where it started
     Sfx.playBgm(epilogue ? OVERWORLD_THEME : TITLE_THEME);
 
-    // night sky: scattered twinkling stars over the game background colour,
-    // each one 2px cell on the screen's 2px grid
-    for (let i = 0; i < 70; i++) {
-      const star = this.add
-        .rectangle(
-          Phaser.Math.Between(4, GAME_WIDTH / ART_PX - 4) * ART_PX,
-          Phaser.Math.Between(4, GAME_HEIGHT / ART_PX - 4) * ART_PX,
-          ART_PX,
-          ART_PX,
-          0xffffff,
-          Phaser.Math.FloatBetween(0.2, 0.9),
-        )
-        .setOrigin(0)
-        .setAlpha(0);
-      this.tweens.add({
-        targets: star,
-        alpha: { from: 0, to: Phaser.Math.FloatBetween(0.4, 1) },
-        duration: Phaser.Math.Between(600, 1800),
-        delay: Phaser.Math.Between(0, 1200),
-      });
-    }
-    addFireworks(this, epilogue);
-
-    if (epilogue) this.showEpilogue();
-    else this.showEnding();
+    // under the words: the land's picture, or stars, and all that moves (endingFx.ts)
+    const fx = addEndingFx(this, epilogue, () => Sfx.ambience("pop", Phaser.Math.FloatBetween(0.6, 0.9)));
+    if (epilogue) this.showEpilogue(fx);
+    else this.showEnding(fx);
     // the scene's clock, which counts from this start; a tween's onStart
     // won't do, it fires on add (a tween's `delay` holds its values only)
     this.time.delayedCall(epilogue ? EPILOGUE_PROMPT_MS : ENDING_PROMPT_MS, () => {
@@ -187,7 +76,10 @@ export class EndingScene extends Phaser.Scene {
       this.leaving = true;
       Sfx.buy();
       this.cameras.main.fadeOut(400, 0, 0, 0);
+      // in on the last line's gold, and out again where the hero stands
+      wipeOut(this, { x: GAME_WIDTH / 2, y: epilogue ? 586 : 520 }, 400, true);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        if (replay || !epilogue) wipeInNext(this);
         // { fromForest }, not {}: GameState.pos is where the hero left the
         // town, the forest lane's last tile, and set down there they walked
         // straight back into the forest
@@ -208,19 +100,24 @@ export class EndingScene extends Phaser.Scene {
     // where the title has it, top right (x 1040..1264, y 12..28): at the
     // bottom it stood 16px off the epilogue's HARD MODE note on the same line
     // and read as its last word; the headlines start at y 66
-    this.add.pixelText(GAME_WIDTH - 16, 12, VERSION_TAG, retroStyle(4, DIM_TEXT)).setOrigin(1, 0);
+    this.add
+      .pixelText(GAME_WIDTH - 16, 12, VERSION_TAG, retroStyle(4, "#c8c8dc"))
+      .setStroke(...OUTLINE)
+      .setOrigin(1, 0);
   }
 
-  private showEnding(): void {
+  private showEnding(fx: EndingFx): void {
     // size 11, not 12: 27 glyphs x 48px was 1296, wider than the screen and
     // clipping the first T and the "!"; x 44 = 1188 leaves 46px either side
     const headline = this.add
       .pixelText(GAME_WIDTH / 2, 130, "THE MOSS GOLEM IS DEFEATED!", retroStyle(11, "#4ade80"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
       .setAlpha(0);
     // the forest, not the world: the snow pass opens on this fight (27 x 32 = 864px)
     const sub = this.add
       .pixelText(GAME_WIDTH / 2, 190, "PEACE RETURNS TO THE FOREST", retroStyle(8, "#c4b5fd"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
       .setAlpha(0);
 
@@ -239,8 +136,9 @@ export class EndingScene extends Phaser.Scene {
     ];
     const summary = this.add
       .pixelText(GAME_WIDTH / 2, 330, stats.join("\n"), retroStyle(8, "#f5f5f5"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
-      .setLineSpacing(14)
+      .setLineSpacing(14 - OUTLINE[1])
       .setAlpha(0);
 
     // 18 x 64 = 1152px (x 64..1216), its shadow 8px more; THE END's
@@ -255,19 +153,21 @@ export class EndingScene extends Phaser.Scene {
     // snow gate waits on forestBoss); 36 x 24 = 864px, x 208..1072
     const hint = this.add
       .pixelText(GAME_WIDTH / 2, 590, "A COLD WIND BLOWS FROM THE SNOW PASS", retroStyle(6, "#a5f3fc"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
       .setAlpha(0);
 
-    const prompt = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 630, "", retroStyle(8, "#ffffff")), pressLine)
+    const prompt = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 630, "", retroStyle(8, "#ffffff")).setStroke(...OUTLINE), pressLine)
       .setOrigin(0.5)
       .setAlpha(0);
 
     // staged reveal, credits style
-    this.tweens.add({ targets: headline, alpha: 1, duration: 900, delay: 400 });
-    this.tweens.add({ targets: sub, alpha: 1, duration: 900, delay: 1200 });
-    this.tweens.add({ targets: summary, alpha: 1, duration: 900, delay: 2000 });
-    this.tweens.add({ targets: toBeContinued, alpha: 1, duration: 1200, delay: 3000 });
-    this.tweens.add({ targets: hint, alpha: 1, duration: 900, delay: 3600 });
+    this.tweens.add({ targets: headline, alpha: 1, duration: 900, delay: ENDING_AT.headline });
+    this.tweens.add({ targets: sub, alpha: 1, duration: 900, delay: ENDING_AT.sub });
+    this.tweens.add({ targets: summary, alpha: 1, duration: 900, delay: ENDING_AT.summary });
+    fx.gild(toBeContinued, "logo-continued", ENDING_AT.last);
+    this.tweens.add({ targets: hint, alpha: 1, duration: 900, delay: ENDING_AT.hint });
+    fx.words([headline, sub, summary, toBeContinued, hint, prompt]);
     // From 1, not the 0 it waits at: "alpha: 0" tweened 0 to 0 and the
     // prompt never showed (an onStart setAlpha ran on add, not after delay).
     this.tweens.add({
@@ -288,39 +188,15 @@ export class EndingScene extends Phaser.Scene {
   // THE TRUE END 554..626 with its shadow, prompt 652..684, HARD MODE note
   // 694..710 — the one band left free, 10px under the prompt and 10px off the
   // bottom (the version tag is top right, out of the way).
-  private showEpilogue(): void {
-    // embers drifting up and going out behind the text: two 2px cells
-    // square (bigger than a star, as their 3px were), rising a cell at a time
-    // on the screen's 2px grid
-    for (let i = 0; i < 36; i++) {
-      const ember = this.add
-        .rectangle(
-          Phaser.Math.Between(8, GAME_WIDTH / ART_PX - 8) * ART_PX,
-          GAME_HEIGHT + 8,
-          ART_PX * 2,
-          ART_PX * 2,
-          Phaser.Math.RND.pick([0xf97316, 0xfb923c, 0xef4444]),
-        )
-        .setOrigin(0)
-        .setAlpha(0);
-      const rise = { y: ember.y, alpha: 0.9 };
-      this.tweens.add({
-        targets: rise,
-        y: Phaser.Math.Between(60, 240) * ART_PX,
-        alpha: { from: 0.9, to: 0 },
-        duration: Phaser.Math.Between(3000, 6000),
-        delay: Phaser.Math.Between(0, 5000),
-        repeat: -1,
-        onUpdate: () => ember.setY(Math.round(rise.y / ART_PX) * ART_PX).setAlpha(rise.alpha),
-      });
-    }
-
+  private showEpilogue(fx: EndingFx): void {
     const headline = this.add
       .pixelText(GAME_WIDTH / 2, 90, "THE FLAME IS QUENCHED", retroStyle(12, "#fb923c"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
       .setAlpha(0);
     const sub = this.add
       .pixelText(GAME_WIDTH / 2, 150, "ALL OF MAGIC WORLD IS AT PEACE", retroStyle(8, "#c4b5fd"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
       .setAlpha(0);
 
@@ -345,8 +221,9 @@ export class EndingScene extends Phaser.Scene {
     // left-aligned inside a centered block, so the values line up in a column
     const summary = this.add
       .pixelText(GAME_WIDTH / 2, 330, stats.map(([k, v]) => `${k.padEnd(LABEL_W)}${v}`).join("\n"), retroStyle(6, "#f5f5f5"))
+      .setStroke(...OUTLINE)
       .setOrigin(0.5)
-      .setLineSpacing(10)
+      .setLineSpacing(10 - OUTLINE[1])
       .setAlpha(0);
 
     const journey = this.add
@@ -360,7 +237,7 @@ export class EndingScene extends Phaser.Scene {
       .setAlpha(0);
     theEnd.setShadow(8, 8, "#7c2d12", 1, true, true);
 
-    const prompt = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 668, "", retroStyle(8, "#ffffff")), pressLine)
+    const prompt = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 668, "", retroStyle(8, "#ffffff")).setStroke(...OUTLINE), pressLine)
       .setOrigin(0.5)
       .setAlpha(0);
 
@@ -369,7 +246,7 @@ export class EndingScene extends Phaser.Scene {
     // it names the title's button, since there is no P key to press, and with
     // a pad the button that sends P there (LT, "...PRESS LT ON THE TITLE
     // SCREEN" 49 x 16 = 784px)
-    const plus = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 702, "", retroStyle(4, "#ffd166")), () =>
+    const plus = bindKeyHint(this.add.pixelText(GAME_WIDTH / 2, 702, "", retroStyle(4, "#ffd166")).setStroke(...OUTLINE), () =>
       !usingPad() && isTouchDevice()
         ? "HARD MODE UNLOCKED - TAP HARD MODE ON THE TITLE"
         : `HARD MODE UNLOCKED - PRESS ${keyNames("P", "title")} ON THE TITLE SCREEN`,
@@ -377,12 +254,13 @@ export class EndingScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setAlpha(0);
 
-    this.tweens.add({ targets: headline, alpha: 1, duration: 900, delay: 400 });
-    this.tweens.add({ targets: sub, alpha: 1, duration: 900, delay: 1200 });
-    this.tweens.add({ targets: summary, alpha: 1, duration: 900, delay: 2000 });
-    this.tweens.add({ targets: journey, alpha: 1, duration: 900, delay: 3000 });
-    this.tweens.add({ targets: theEnd, alpha: 1, duration: 1200, delay: 3800 });
-    this.tweens.add({ targets: plus, alpha: 1, duration: 900, delay: 5000 });
+    this.tweens.add({ targets: headline, alpha: 1, duration: 900, delay: EPILOGUE_AT.headline });
+    this.tweens.add({ targets: sub, alpha: 1, duration: 900, delay: EPILOGUE_AT.sub });
+    this.tweens.add({ targets: summary, alpha: 1, duration: 900, delay: EPILOGUE_AT.summary });
+    fx.words([headline, sub, summary, journey, theEnd, prompt, plus]);
+    fx.road(journey, EPILOGUE_AT.road);
+    fx.gild(theEnd, "logo-true-end", EPILOGUE_AT.last);
+    this.tweens.add({ targets: plus, alpha: 1, duration: 900, delay: EPILOGUE_AT.note });
     // from 1, as in showEnding()
     this.tweens.add({
       targets: prompt,

@@ -1612,8 +1612,10 @@ NEST(`NESTS` 표)는 Z → YES 로 세 전투를 잇는다. 이길 때마다 복
     쓸 때는 빈 actor(`eyes: []`, 빈 mask)로 장식만 굽는다(`BestiaryUI` 의 `HEARTS`).
 - 엔딩 다시 보기: ELDER `elderTalk` 의 RECALL 에서 `watchEnding` 이 `{ epilogue, replay: true }` 로 열고, EndingScene 은 저장·
   보상 없이 `Town {}` 으로 돌아온다. 터치 선택지는 둘까지라 질문을 나눈다.
-- 엔딩 불꽃: `FIREWORK_BOX`(모든 글자 줄에서 10px)에 한쪽 하나씩 1px 로 그린다(2px 는 `BURST_REACH` 가 넘친다). 엔딩 문구·
-  요약 줄을 바꾸면 `FIREWORK_BOX` 를 다시 잰다.
+- 엔딩의 배경은 `ui/endingPicture.ts` 의 `placeOf`(그림 키, 능선, 시간마다 곱하는 색)다. 그림이나 색을 바꾸면 네 계절에서 글자마다 대비 4.5 를 다시 잰다(버전 글자는 외곽선으로
+  읽힌다). 별과 불꽃은 능선(`skyAt`) 위에만 그린다.
+- 엔딩의 움직임(`ui/endingFx.ts`)은 줄이 나타나는 때(`ENDING_AT`·`EPILOGUE_AT`)에 맞춰져 있고, 떠다니는 것은 글자 뒤에서 빛을 줄인다. 새 줄을 넣으면 `words` 에도 넣는다. 불꽃은
+  요약 줄 양옆(`COLUMN`, 모든 글자에서 10px)에만 터뜨린다.
 
 ## 효과음 키트 (`src/sfxKit.ts`)
 

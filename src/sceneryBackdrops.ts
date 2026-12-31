@@ -67,8 +67,9 @@ export function preloadTitleBackdrop(scene: Phaser.Scene): void {
 const asked = new Map<string, HTMLImageElement | "in" | null>();
 
 /** Ask for the picture of the battles that start in `origin` (a scene's key) in today's season. */
-export function askBackdrop(origin: string): void {
-  const key = battleBgKey(origin);
+export const askBackdrop = (origin: string): void => ask(battleBgKey(origin));
+
+function ask(key: string): void {
   const url = urlOf(key);
   if (!url || asked.has(key)) return;
   asked.set(key, null);
@@ -87,14 +88,46 @@ export function askBackdrop(origin: string): void {
  */
 export function battleBackdrop(scene: Phaser.Scene, origin: string): string {
   const key = battleBgKey(origin);
+  if (!putIn(scene, key)) ask(key);
+  return key;
+}
+
+// The picture of `key` made its texture, if it is here; whether it is now
+function putIn(scene: Phaser.Scene, key: string): boolean {
   const picture = asked.get(key);
   if (picture instanceof HTMLImageElement) {
     if (scene.textures.exists(key)) scene.textures.remove(key);
     scene.textures.addImage(key, picture);
     asked.set(key, "in");
-  } else askBackdrop(origin);
-  return key;
+  }
+  return isPicture(key);
 }
+
+/**
+ * Calls `show` once `key` is its picture: now if that is here, later if it has
+ * to load, never if it does not come or the scene is left first (the ending,
+ * which has a sky of its own to stand before without it). As with
+ * battleBackdrop, nothing may be showing the key.
+ */
+export function whenPicture(scene: Phaser.Scene, key: string, show: () => void): void {
+  if (putIn(scene, key)) {
+    show();
+    return;
+  }
+  ask(key);
+  const wait = scene.time.addEvent({
+    delay: 50,
+    loop: true,
+    callback: () => {
+      if (asked.has(key) && !putIn(scene, key)) return;
+      wait.remove();
+      if (isPicture(key)) show();
+    },
+  });
+}
+
+/** Whether there is a picture for `key` at all. */
+export const hasPicture = (key: string): boolean => urlOf(key) !== undefined;
 
 /** Whether the backdrop now under `key` is its picture, not the drawn one. */
 export const isPicture = (key: string): boolean => asked.get(key) === "in";
