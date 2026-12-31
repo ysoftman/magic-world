@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hearthAt, type LampKind, lampHours, litAt } from "../../../src/ui/townHours";
+import { type BoardState, boardMark, hearthAt, type LampKind, lampHours, litAt } from "../../../src/ui/townHours";
 
 const LAMPS: LampKind[] = ["window", "window", "window", "window", "lantern", "hearth", "lantern", "lantern", "lantern", "sign", "sign"];
 const lit = (hour: number, kinds: LampKind[] = LAMPS): number => kinds.filter((kind, i) => litAt(hour, lampHours(kind, i))).length;
@@ -31,4 +31,23 @@ test("a hearth burns highest at the meals and never goes out", () => {
   }
   expect(hearthAt(18.8, false)).toBe(1);
   expect(hearthAt(3, false)).toBeLessThan(0.2);
+});
+
+test("the board has a note till its first look of the day, and a tick for a job done", () => {
+  const read: BoardState = {
+    bounty: { day: 9, have: 1, need: 3, claimed: false },
+    delivery: { day: 9, material: "fur", need: 2, done: false },
+    inventory: { fur: 1 },
+  };
+  expect(boardMark({ bounty: null, delivery: null, inventory: {} }, 9)).toBe("new");
+  expect(boardMark(read, 9)).toBeNull();
+  expect(boardMark(read, 10)).toBe("new");
+  expect(boardMark({ ...read, inventory: { fur: 2 } }, 9)).toBe("ready");
+  expect(boardMark({ ...read, bounty: { day: 8, have: 3, need: 3, claimed: false } }, 9)).toBe("ready");
+  const done: BoardState = {
+    ...read,
+    bounty: { day: 9, have: 3, need: 3, claimed: true },
+    delivery: { day: 9, material: "fur", need: 2, done: true },
+  };
+  expect(boardMark({ ...done, inventory: { fur: 5 } }, 9)).toBeNull();
 });

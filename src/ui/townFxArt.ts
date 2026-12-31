@@ -1,6 +1,8 @@
 import type Phaser from "phaser";
 import { dice } from "../fxPad";
 import { ART_PX, readableCanvas } from "../pixelart";
+import { type FrameArt, grid } from "./townFrame";
+import { STREET_FRAMES } from "./townStreetArt";
 
 // What the town's effects are drawn with (townFx.ts): one sheet of small
 // frames, painted once a page load in ART_PX cells, the hero's. One texture,
@@ -9,26 +11,7 @@ import { ART_PX, readableCanvas } from "../pixelart";
 
 export const TOWN_FX_SHEET = "town-fx";
 
-/** Paints a cell of a frame: its colour 0xRRGGBB and its alpha, 0..1. */
-type Put = (x: number, y: number, rgb: number, a?: number) => void;
-interface FrameArt {
-  name: string;
-  w: number;
-  h: number;
-  draw: (put: Put) => void;
-}
-
 const WHITE = 0xffffff;
-
-// a frame from rows of letters, each a colour of `palette`
-const grid = (name: string, rows: readonly string[], palette: Record<string, number>): FrameArt => ({
-  name,
-  w: Math.max(...rows.map((r) => r.length)),
-  h: rows.length,
-  draw: (put) => {
-    for (const [y, row] of rows.entries()) for (let x = 0; x < row.length; x++) if (row[x] in palette) put(x, y, palette[row[x]]);
-  },
-});
 
 // Chimney smoke, a puff's life in SMOKE_STAGES pictures: a tight ball, lit
 // from the upper left like the houses, that swells and breaks up at its rim.
@@ -161,6 +144,7 @@ const mist = (i: number): FrameArt => {
 };
 
 const FRAMES: readonly FrameArt[] = [
+  ...STREET_FRAMES,
   ...[0, 1].flatMap((seed) => Array.from({ length: SMOKE_STAGES }, (_, stage) => smoke(stage, seed))),
   halo(9),
   halo(15),

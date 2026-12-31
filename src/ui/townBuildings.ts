@@ -119,8 +119,6 @@ export class TownBuildings {
       const { x, y } = building.at();
       if (!air.sees(x, y, 170)) continue;
       const wet = air.wet ? 0.6 : 1;
-      // snow is as pale as smoke: over it the smoke is the darker
-      const tint = forge ? (winter ? 0x6e6c7c : 0x9a97a4) : winter ? 0x9298ac : 0xffffff;
       this.smoke.add({
         x: x + top.dx + between(-2, 2),
         y: y + top.dy - 1,
@@ -132,9 +130,13 @@ export class TownBuildings {
         ay: 5,
         life: between(2.6, 3.4),
         frames: SMOKE_FRAMES[Math.random() < 0.5 ? 0 : 1],
-        tints: [tint],
-        alpha: forge ? 0.7 : 0.75,
+        // snow is as pale as smoke: over it the smoke is the darker
+        tints: forge ? COAL : [winter ? 0x9298ac : 0xffffff],
+        alpha: 0.75,
         fade: [0.08, 0.65],
+        // The forge's tag covers its chimney: smoke gone faint there came out
+        // of the letters. Coal's is dark enough to be seen on behind them.
+        behind: forge ? 0.85 : undefined,
         sway: [between(1, 3), 0.8],
         flip: Math.random() < 0.5,
       });
@@ -142,6 +144,7 @@ export class TownBuildings {
     this.smoke.step(air.dt, air.wind * 0.8);
   }
 }
+const COAL = [0x4c4a58, 0x5e5b69, 0x77747f, 0x8e8b96] as const;
 const BULBS = 12;
 // on its dark rim, not on the cloth round it
 const BULB_R = 15.6;

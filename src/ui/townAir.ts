@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { eventToday, type TownEventKind } from "../events";
 import { econDay, GameState } from "../gameState";
 import { reducedMotion } from "../npcSheets";
 import { type Season, seasonToday } from "../season";
@@ -19,13 +20,15 @@ import type { Rect } from "./Villagers";
 
 // Over the ground and the buildings' shadows; a window's light on the ground
 // (added, so before the night's multiply, which it then keeps its warmth
-// under); over the walls; over everybody, under the name tags (11); and light in
-// the air, over the night (90) with NightOverlay's own (90.4). What is on a sign
-// or the anvil goes with it (TownLayers.onProp).
+// under); over the walls; over the cave and the gate (9), under whoever stands
+// in the line (standing.ts, 10 up); over everybody, under the name tags (11);
+// and light in the air, over the night (90) with NightOverlay's own (90.4). What
+// is on a sign or the anvil goes with it (TownLayers.onProp).
 const LAYERS = {
   wall: { depth: 3.25 },
   pool: { depth: 3.3, add: true },
   floor: { depth: 3.6 },
+  low: { depth: 9.95 },
   air: { depth: 10.9 },
   glow: { depth: 90.45, add: true },
 } as const satisfies Record<string, { depth: number; add?: boolean }>;
@@ -70,10 +73,17 @@ export class TownLayers {
     return stand(this.scene, image, () => at().y + ON_PROP);
   }
 
+  /** Once a frame, after the Bobs: a layer with nothing to show is left out, an added one's change of blend mode with it. */
+  tidy(): void {
+    for (const blitter of Object.values(this.blitters)) blitter.visible = this.shown && blitter.children.list.some((bob) => bob.visible);
+  }
+
   /** For the measuring scripts: every layer off or on. */
   show(on: boolean): void {
-    for (const blitter of Object.values(this.blitters)) blitter.setVisible(on);
+    this.shown = on;
+    this.tidy();
   }
+  private shown = true;
 }
 
 /** A Bob's picture: Phaser's types keep it to the Bob. */
@@ -87,16 +97,21 @@ export function centre(bob: Bob | Phaser.GameObjects.Image, x: number, y: number
   bob.y = Math.round(y - height / 2);
 }
 
+// the HUD, and a toast of two lines under it (y 100..152)
+const HUD_BAND = 160;
+
 /** The town as the effects read it, brought up to date once a frame. */
 export class Air {
   /** ms the effects have run, their own clock: it stands still when they do */
   time = 0;
-  /** s since the last frame, at most a twentieth */
+  /** s since the last frame, at most a twentieth; to a part, since its own last turn (townFx.ts TURN) */
   dt = 0;
   /** the hour, 0..24 */
   hour = 12;
   weather: Weather = "clear";
   season: Season = "spring";
+  /** the town's event today */
+  festival: TownEventKind | null = null;
   /** the econDay the weather and the festivals go by */
   day = 0;
   /** px a second to the right: a breeze that swells and drops, stronger in a storm */
@@ -125,6 +140,7 @@ export class Air {
     this.season = seasonToday();
     this.weather = weatherToday("town");
     this.day = econDay();
+    this.festival = eventToday()?.kind ?? null;
     this.still = reducedMotion();
   }
 
@@ -132,6 +148,11 @@ export class Air {
   sees(x: number, y: number, r = 0): boolean {
     const v = this.view;
     return x + r > v.x && x - r < v.right && y + r > v.y && y - r < v.bottom;
+  }
+
+  /** Whether y is up where the HUD and the toasts under it are: nothing is to be looked for there. */
+  underHud(y: number): boolean {
+    return y - this.view.y < HUD_BAND;
   }
 
   get wet(): boolean {
@@ -169,6 +190,8 @@ export interface MoteSpec {
   /** the ground: it bounces there once and lies still */
   floor?: number;
   flip?: boolean;
+  /** the share of its alpha it keeps behind a name tag */
+  behind?: number;
 }
 
 interface Mote extends Required<Omit<MoteSpec, "frames" | "floor" | "flip">> {
@@ -176,6 +199,9 @@ interface Mote extends Required<Omit<MoteSpec, "frames" | "floor" | "flip">> {
   pictures: Phaser.Textures.Frame[];
   floor: number;
   age: number;
+  /** the share a name tag before it leaves it, looked at again every few steps */
+  shade: number;
+  looked: number;
 }
 const NO_TINT: readonly number[] = [0xffffff];
 const SOFT: readonly [number, number] = [0.15, 0.4];
@@ -212,10 +238,13 @@ export class Motes {
       fade: SOFT,
       sway: NO_SWAY,
       ...spec,
+      behind: spec.behind ?? SHY_ALPHA,
       floor: spec.floor ?? Number.POSITIVE_INFINITY,
       bob,
       pictures: spec.frames.map((name) => this.layers.frame(name)),
       age: 0,
+      shade: 1,
+      looked: 0,
     });
   }
 
@@ -245,9 +274,10 @@ export class Motes {
       bob.setFrame(m.pictures[Math.floor(t * m.pictures.length)]);
       bob.tint = m.tints[Math.floor(t * m.tints.length)];
       const [up, down] = m.fade;
-      let alpha = m.alpha * Math.min(1, up > 0 ? t / up : 1, down > 0 ? (1 - t) / down : 1);
-      for (const r of this.shy) if (m.x > r.x - 5 && m.x < r.x + r.w + 5 && m.y > r.y - 5 && m.y < r.y + r.h + 5) alpha *= SHY_ALPHA;
-      bob.alpha = alpha;
+      const alpha = m.alpha * Math.min(1, up > 0 ? t / up : 1, down > 0 ? (1 - t) / down : 1);
+      if (m.looked++ % 4 === 0)
+        m.shade = this.shy.some((r) => m.x > r.x - 5 && m.x < r.x + r.w + 5 && m.y > r.y - 5 && m.y < r.y + r.h + 5) ? m.behind : 1;
+      bob.alpha = alpha * m.shade;
       centre(bob, m.x + (m.sway[0] ? Math.sin(t * m.sway[1] * Math.PI * 2) * m.sway[0] : 0), m.y);
       bob.visible = true;
     }

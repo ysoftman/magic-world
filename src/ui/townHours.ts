@@ -1,7 +1,8 @@
 import { dice } from "../fxPad";
 
-// When the town's lights are lit and its hearths burn (townLights.ts,
-// townBuildings.ts). No Phaser here, so a unit test can go round the clock.
+// When the town's lights are lit, its hearths burn and its board has news
+// (townLights.ts, townBuildings.ts, townStreet.ts). No Phaser here, so a unit
+// test can go round the clock.
 
 /** A lamp of a building or a sign, by what gives the light. */
 export type LampKind = "window" | "lantern" | "hearth" | "sign";
@@ -30,4 +31,17 @@ export function hearthAt(hour: number, winter: boolean): number {
   const meal = (at: number, wide: number): number => Math.max(0, 1 - Math.abs(hour - at) / wide);
   const banked = hour >= 22.5 || hour < 5 ? 0.12 : 0.35;
   return Math.min(1, Math.max(banked, meal(7, 1.8), meal(12, 1.6), meal(18.8, 2.6)) + (winter ? 0.35 : 0));
+}
+
+/** What of the save the board's news comes from. */
+export interface BoardState {
+  bounty: { day: number; have: number; need: number; claimed: boolean } | null;
+  delivery: { day: number; material: string; need: number; done: boolean } | null;
+  inventory: Readonly<Record<string, number>>;
+}
+/** The BOUNTY BOARD's news: a job to hand in, or the day's jobs unread (both are posted on the hero's first look of the day). */
+export function boardMark({ bounty, delivery, inventory }: BoardState, day: number): "ready" | "new" | null {
+  if (bounty && !bounty.claimed && bounty.have >= bounty.need) return "ready";
+  if (delivery?.day === day && !delivery.done && inventory[delivery.material] >= delivery.need) return "ready";
+  return bounty?.day === day && delivery?.day === day ? null : "new";
 }

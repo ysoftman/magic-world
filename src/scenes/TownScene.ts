@@ -394,6 +394,7 @@ export class TownScene extends Phaser.Scene {
   // smoke, lit windows, cloth in the wind (townFx.ts), and the signposts it
   // hangs its lanterns on
   private townFx!: TownFx;
+  private flowers: Phaser.GameObjects.Image[] = [];
   private signs: Phaser.GameObjects.Image[] = [];
   private workplaceImages = new Map<(typeof WORKPLACE_LANDMARKS)[number], Phaser.GameObjects.Image>();
   // the name tags that fade with the hero's distance (NPC_TAG_NEAR)
@@ -517,6 +518,7 @@ export class TownScene extends Phaser.Scene {
     this.blockers = [];
     this.workplaceLights = [];
     this.signs = [];
+    this.flowers = [];
     this.wasNight = isNight();
     this.eventToastPending = false;
 
@@ -649,10 +651,11 @@ export class TownScene extends Phaser.Scene {
     const winter = seasonLook("town") === "winter";
     MEADOW_DECOR.forEach(([key, tx, ty], i) => {
       if (level[ty]?.[tx] !== T_GRASS || (winter && key === "flowers")) return;
-      this.add
+      const image = this.add
         .image(tx * TILE + TILE / 2, ty * TILE + TILE / 2, key)
         .setDepth(4)
         .setFlipX(i % 2 === 1);
+      if (key === "flowers") this.flowers.push(image);
     });
 
     const respawn = GameState.pos ?? PLAYER_SPAWN;
@@ -1067,6 +1070,27 @@ export class TownScene extends Phaser.Scene {
         },
         anvil: () => ({ x: BLACKSMITH_POS.x + TILE, y: BLACKSMITH_POS.y }),
         smith: this.keepers.get("BLACKSMITH")?.sprite,
+      },
+      level,
+      roads: {
+        cave: () => CAVE_POS,
+        gate: abyssOpen(GameState.quest, GameState.ngPlus) ? () => ABYSS_GATE_POS : undefined,
+        exits: (
+          [
+            ["forest", FOREST_POS],
+            ["snow", SNOW_POS],
+            ["volcano", VOLCANO_POS],
+          ] as const
+        ).map(([to, pos]) => ({ to, at: () => pos, ...inwardOf(pos) })),
+      },
+      board: () => BOUNTY_BOARD_POS,
+      crops: this.cropSprites,
+      flowers: this.flowers,
+      folk: {
+        keepers: this.keepers,
+        villagers: () => this.villagers.talkTargets(),
+        hero: this.player,
+        quiet: () => this.uiBlocking() || this.fieldKeys.leaving(),
       },
     });
     if (GameState.houseLevel >= BEDS_LEVEL) this.lightDormer();
@@ -1554,7 +1578,9 @@ export class TownScene extends Phaser.Scene {
       }
       const grown = cropProgress(plot);
       sprite.setVisible(true);
-      sprite.setTexture(grown < 0.4 ? "crop-sprout" : grown < 1 ? `crop-${plot.crop}-young` : `crop-${plot.crop}`);
+      const picture = grown < 0.4 ? "crop-sprout" : grown < 1 ? `crop-${plot.crop}-young` : `crop-${plot.crop}`;
+      // its own picture only as it changes: the wind has it lean in others (townPlants.ts)
+      if (sprite.getData("picture") !== picture) sprite.setTexture(picture).setData("picture", picture);
     }
   }
 
