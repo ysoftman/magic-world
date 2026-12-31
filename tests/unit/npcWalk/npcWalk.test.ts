@@ -92,7 +92,7 @@ describe("where a keeper may stroll", () => {
     expect(ends(pacing("dungeon", DUNGEON_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1"]);
     expect(ends(pacing("forest", FOREST_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1", "1,0"]);
     expect(ends(pacing("snow", SNOW_PEDDLER_POS))).toEqual(["-1,0", "0,-1", "0,1"]);
-    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS))).toEqual(["0,1"]);
+    expect(ends(pacing("volcano", VOLCANO_PEDDLER_POS))).toEqual(["-1,0", "0,1", "1,0"]);
   });
 
   test("a solid keeper never shuts a way", () => {

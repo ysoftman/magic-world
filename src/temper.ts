@@ -79,7 +79,7 @@ export const TEMPERS: Record<string, Temper> = {
   // minute at 3 and 3.5 tiles), and the imps keep the north-east pocket, not
   // the foot of the way down from the entry, where every straight walk to
   // the crater met one (levels.ts VOLCANO_ZONES). The only ways to the south
-  // pockets (the shrine, two chests, a star shard) pass the salamanders'
+  // pockets (two chests, a star shard) pass the salamanders'
   // boxes a tile and a half off: at 3 a walk there that kept a tile off them
   // and made for open ground when seen was seen 6.7 times a trip and got
   // there 11 times in 24, at 2.5 3.6 times and 18. The seal's second plate

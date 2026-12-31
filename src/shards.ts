@@ -31,18 +31,18 @@ export const SHARD_CELLS: Record<ShardRegion, readonly [Cell, Cell, Cell]> = {
     [1, 14],
   ],
   // the forest's first in the nook of the south wall's trees between the
-  // golem's clearing and the shrine, the farthest side from the way in: in
+  // golem's clearing and the pond, the farthest side from the way in: in
   // the north-east corner (24,3) it lay past the wasps, whose notice (3.5
   // tiles) covered every way to it, and every walk there met them. No cell
   // in the forest's north half is a nook out of every bold zone's notice.
   forest: [
     [17, 16],
-    [1, 14],
-    [24, 13],
+    [2, 13],
+    [24, 10],
   ],
   snow: [
     [22, 1],
-    [22, 9],
+    [20, 13],
     [5, 14],
   ],
   volcano: [

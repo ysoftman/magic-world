@@ -105,7 +105,7 @@ export const SEALS: Record<SealRegion, SealDef> = {
     bout: { name: "GRUK THE HEXED", elite: "fierce", hp: 2, atk: 1.25 },
     gold: 150,
   },
-  // The forest's: the stone west of the road's first bend, plate 0 on the
+  // The forest's: the stone against the grove west of the road, plate 0 on the
   // west wall under the pond, 1 where the road ends short of the golem's
   // clearing, 2 under the north wall.
   forest: {

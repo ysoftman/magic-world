@@ -288,6 +288,17 @@ function stamp(map: number[][], x0: number, y0: number, rows: string[]): void {
   }
 }
 
+// a field drawn as it lies, a row a line in CHARS' letters
+const drawn = (rows: readonly string[]): number[][] => rows.map((row) => Array.from(row, (c) => CHARS[c] ?? T_GRASS));
+
+// a field's seal stone and plates, nest and star shards, as points for
+// markZones to keep its rims off
+const marks = (region: keyof typeof SEALS): Array<{ x: number; y: number }> =>
+  [SEALS[region].at, ...SEALS[region].plates, NESTS[region].at, ...SHARD_CELLS[region]].map(([tx, ty]) => ({
+    x: tx * TILE + TILE / 2,
+    y: ty * TILE + TILE / 2,
+  }));
+
 export function buildLevel(): number[][] {
   // a map edited in-game wins outright: it is already the finished grid, so
   // markZones below is deliberately skipped for it — an override is trusted
@@ -418,10 +429,10 @@ export const DUNGEON_ZONES: MonsterZone[] = [
 ];
 
 // The stair down to the ABYSS (abyss.ts), shown once the FLAME DRAKE has
-// fallen: the dead end of the cave's south-east pocket, reached only through
-// the one-tile gap at (22,12), the cave's deepest corner. Its "ABYSS" tag
-// (100px) sits at x 1198..1298, y 838..872 — over the pocket's boulders, clear
-// of the chest and inside the map.
+// fallen: in the cave's south-east pocket, its deepest corner, reached past
+// the bats by the gap at (22,12) or clear of them by the one at (20,13). Its
+// "ABYSS" tag (100px) sits at x 1198..1298, y 838..872 — over the pocket's
+// mouth and its boulder, clear of the chest and inside the map.
 export const ABYSS_STAIRS_POS = { x: 19 * TILE + TILE / 2, y: 14 * TILE + TILE / 2 };
 
 export const TREASURE_POS: Array<{ id: string; x: number; y: number }> = [
@@ -437,37 +448,39 @@ export const TREASURE_POS: Array<{ id: string; x: number; y: number }> = [
 // each stands on open floor more than a tile clear of every monster zone and
 // three or more from the chests, and is solid (the stone's own body, not a
 // tile). The cave's is in the middle hall's south-east nook, east of the seal; the
-// forest's at the foot of the map past the golem's clearing; the snow
+// forest's on the north bank of the pond past the road's end; the snow
 // field's under the rocks south-east of the golem's basin; the volcano's
-// east of the crater's moat. Their "SHRINE" tags (120px) sit over the stones,
+// west of the way in, on the way to the nest (east of the crater's moat, at
+// (18,13), a day's round of shrine, nest, stall and drake was 49 steps, and is
+// 38 from here). On row 1 a stone's Z cue, over its tag, would lie under the
+// HUD. Their "SHRINE" tags (120px) sit over the stones,
 // inside every map and with no other tag near. None is in a map's south-east
 // corner or against its east wall: with the camera hard against those the
 // stone at (22,15) in the forest and (20,14) in the snow sat under the touch
 // Z and ESC discs, and the tag of one at (22,6) in the cave under the touch
-// menu's column (the volcano's camera stops two tiles lower on touch,
-// sceneCommon's TOUCH_CAMERA_FOOT, and its stone shows at screen y 370..462).
+// menu's column.
 // The cave's stood at (1,8) after that: clear of the discs for a hero beside
 // it, but on the way in (the camera at the map's top) it lay under the touch
 // D-pad, as it did from 41 of the cave's 247 cells. At (14,9) no cell the
 // hero can stand on puts the stone or its tag under any disc.
 export const DUNGEON_SHRINE_POS = { x: 14 * TILE + TILE / 2, y: 9 * TILE + TILE / 2 };
-export const FOREST_SHRINE_POS = { x: 20 * TILE + TILE / 2, y: 15 * TILE + TILE / 2 };
+export const FOREST_SHRINE_POS = { x: 20 * TILE + TILE / 2, y: 12 * TILE + TILE / 2 };
 export const SNOW_SHRINE_POS = { x: 17 * TILE + TILE / 2, y: 14 * TILE + TILE / 2 };
-export const VOLCANO_SHRINE_POS = { x: 18 * TILE + TILE / 2, y: 13 * TILE + TILE / 2 };
+export const VOLCANO_SHRINE_POS = { x: 8 * TILE + TILE / 2, y: 2 * TILE + TILE / 2 };
 
 // Where the PEDDLER stands on the day a field is his (peddler.ts,
 // ui/Peddler.ts): by the road in each, so he is met on the way in, on open
 // floor clear of the monster zones, the chests, the shrine and the star
 // shards, and solid as the shrine is. The cave's is east of the north pool,
-// the forest's in the bend of its road, the snow field's between the two
-// eastern zones, the volcano's a row under the narrows between the lava
-// pools, on the east edge where the way down opens out (he leaves it four).
+// the forest's between its road and the grove west of it, the snow field's between the
+// two eastern zones, the volcano's under the east lava pool, beside the way
+// down from the way in (at (14,5), in it, he shut the lane past the slimes).
 // In the narrows at (13,4), one step from where the way in sets the hero
 // down, his tag lay over the hero and his Z cue was up on arrival.
 export const DUNGEON_PEDDLER_POS = { x: 18 * TILE + TILE / 2, y: 3 * TILE + TILE / 2 };
-export const FOREST_PEDDLER_POS = { x: 15 * TILE + TILE / 2, y: 5 * TILE + TILE / 2 };
+export const FOREST_PEDDLER_POS = { x: 14 * TILE + TILE / 2, y: 6 * TILE + TILE / 2 };
 export const SNOW_PEDDLER_POS = { x: 16 * TILE + TILE / 2, y: 7 * TILE + TILE / 2 };
-export const VOLCANO_PEDDLER_POS = { x: 14 * TILE + TILE / 2, y: 5 * TILE + TILE / 2 };
+export const VOLCANO_PEDDLER_POS = { x: 15 * TILE + TILE / 2, y: 6 * TILE + TILE / 2 };
 
 // The cave's walls and pillars are T_ROCK, the volcano's boulder: a tree
 // skinned grey still read as a tree. art/tilesets.ts CAVE_SKIN draws it as
@@ -504,9 +517,11 @@ export function buildDungeon(): number[][] {
 
   stamp(map, 21, 3, ["WW", "WW", ".W"]);
   stamp(map, 19, 5, [".R", "RR"]);
-  stamp(map, 19, 13, ["RR"]);
+  // (20,13) and, by the west wall, (3,14) stay open: with rocks there the only
+  // ways to the stair's pocket and to the south-west corner's shard ran along
+  // the bats' boxes
+  stamp(map, 19, 13, ["R"]);
   stamp(map, 21, 12, ["R"]);
-  stamp(map, 3, 14, ["R.", ".R"]);
   stamp(map, 17, 14, ["RR"]);
   stamp(map, 20, 2, ["R"]);
   stamp(map, 23, 12, ["R", "R"]);
@@ -530,17 +545,17 @@ export function buildDungeon(): number[][] {
       DUNGEON_SHRINE_POS,
       DUNGEON_PEDDLER_POS,
       ABYSS_STAIRS_POS,
-      ...[SEALS.dungeon.at, ...SEALS.dungeon.plates, NESTS.dungeon.at, ...SHARD_CELLS.dungeon].map(([tx, ty]) => ({
-        x: tx * TILE + TILE / 2,
-        y: ty * TILE + TILE / 2,
-      })),
+      ...marks("dungeon"),
     ],
   );
 
   return map;
 }
 
-// Forest: 26x18 wall of trees around a grassy glade, path from entrance to boss clearing
+// Forest: 26x18, glades between walls of trees. The road runs from the way in
+// down the middle to the golem's clearing; west of its grove lie the pond and
+// the spiders' and orcs' glades, east of it the wasps' and the shrine's. Each
+// joins the next: only the shard's nook at (17,16) is walked back out of.
 export const FOREST_W = 26;
 export const FOREST_H = 18;
 export const FOREST_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
@@ -550,7 +565,7 @@ export const FOREST_ENTRY = { x: 12 * TILE + TILE / 2, y: 1 * TILE + TILE / 2 };
 export const FOREST_POS = { ...LANDMARKS.FOREST_POS };
 
 export const FOREST_ZONES: Array<MonsterZone & { kind?: "wasp" | "spider" | "orc" }> = [
-  { cx: 4 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
+  { cx: 3 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
   { cx: 21 * TILE, cy: 3 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "wasp" },
   // the west spiders, out of the walk round the pond from the chest at (4,7)
   // to the seal's plate on the west wall (1,9): in a box at (4-5, 9-10) that
@@ -566,50 +581,39 @@ export const FOREST_ZONES: Array<MonsterZone & { kind?: "wasp" | "spider" | "orc
 
 export const FOREST_TREASURE_POS: Array<{ id: string; x: number; y: number }> = [
   { id: "forest-1", x: 4 * TILE + TILE / 2, y: 7 * TILE + TILE / 2 },
-  { id: "forest-2", x: 19 * TILE + TILE / 2, y: 8 * TILE + TILE / 2 },
+  { id: "forest-2", x: 21 * TILE + TILE / 2, y: 6 * TILE + TILE / 2 },
   { id: "forest-3", x: 9 * TILE + TILE / 2, y: 4 * TILE + TILE / 2 },
   { id: "forest-4", x: 16 * TILE + TILE / 2, y: 13 * TILE + TILE / 2 },
 ];
 
+// The gap in the top wall is the way back to town (sceneCommon's
+// addTownExitSign). The road ends on the seal's plate at (17,10), "where the
+// road gives out" (seals.ts), and keeps a tile of grass from every box and
+// rim. No water is a tile wide: the shoreline art sharpens that into a spike.
+// biome-ignore format: the map as it lies, a row a line
+const FOREST_ROWS = [
+  "TTTTTTTTTTTPPTTTTTTTTTTTTT",
+  "TGGGGGGGGGGPPGTTTTGGGGGTTT",
+  "TGGGGGGGGGGPPGGGTTGGGGGGTT",
+  "TGGGGGGTTGGPPPPGTTGGGGGGTT",
+  "TGGGGTTTGGGGGGPPPTGGGGGGTT",
+  "TWWGGTTGGGGGGGGPPGGGGGGTTT",
+  "TWWWGGGGGGGTTGGGPPGGGGGGTT",
+  "TGWWGGGGGGTTTGGGPPGGGGGTTT",
+  "TGGGGGGGGGTTTGGGPPGGGGGGTT",
+  "TGGGGGGGGGGTTGGGPPGGGGGGGT",
+  "TGTTGGGGGGGGGGGGPPGGGGGGGT",
+  "TGTTGGGGGGTTTGGTGGGGGGGGGT",
+  "TGGTGGGGGTTGGGGGGGGGGGGGGT",
+  "TGGTGGGGGTGGGGGGGGGGWWGGGT",
+  "TGTTGGGGGTTGGGGGTGGWWWWGTT",
+  "TGGTGGGGGGTGGGTTGGGWWWWTTT",
+  "TGGGGGGGGGGGGGGTGGGWWWTTTT",
+  "TTTTTTTTTTTTTTTTTTTTTTTTTT",
+];
+
 export function buildForest(): number[][] {
-  const map: number[][] = Array.from({ length: FOREST_H }, () => Array<number>(FOREST_W).fill(T_GRASS));
-
-  for (let x = 0; x < FOREST_W; x++) {
-    map[0][x] = T_TREE;
-    map[FOREST_H - 1][x] = T_TREE;
-  }
-  for (let y = 0; y < FOREST_H; y++) {
-    map[y][0] = T_TREE;
-    map[y][FOREST_W - 1] = T_TREE;
-  }
-
-  // winding path: in through a gap in the top border, across, down into the
-  // clearing. The gap is the way back to town (sceneCommon.addTownExitSign).
-  stamp(map, 11, 0, ["PP", "PP", "PP", "PP"]);
-  stamp(map, 13, 3, ["PPPPPP"]);
-  stamp(map, 18, 4, ["P", "P", "P", "P"]);
-  stamp(map, 13, 7, ["PPPPPP"]);
-  stamp(map, 13, 8, ["P", "P", "P"]);
-  stamp(map, 14, 10, ["PPPP"]);
-
-  // small ponds, each two overlapping 2x2 pools: lopsided, and never a
-  // one-tile finger, which the shoreline art sharpens into a spike
-  stamp(map, 1, 5, ["WW.", "WWW", ".WW"]);
-  stamp(map, 22, 11, [".WW", "WWW", "WW."]);
-
-  // tree clusters
-  stamp(map, 2, 2, ["T"]);
-  stamp(map, 8, 5, [".T.", "TTT"]);
-  stamp(map, 22, 6, ["T.T", ".T."]);
-  stamp(map, 2, 10, ["T"]);
-  stamp(map, 18, 11, [".T.", "TTT"]);
-  stamp(map, 12, 11, ["T.T"]);
-  stamp(map, 15, 15, ["T"]);
-  stamp(map, 9, 14, ["T"]);
-  stamp(map, 18, 15, [".T", "TT"]);
-  stamp(map, 24, 5, ["T"]);
-  stamp(map, 2, 14, ["TTT", ".T."]);
-
+  const map = drawn(FOREST_ROWS);
   // same marking rule as the overworld; the boss clearing stays unmarked so
   // the MOSS GOLEM is still a surprise. (7,12) stays grass: the west
   // spiders' rim took it and the orcs' took (7,13) under it, and the two
@@ -619,9 +623,8 @@ export function buildForest(): number[][] {
     FOREST_ZONES.filter((z) => z.count > 1),
     T_TALL,
     T_GRASS,
-    [FOREST_ENTRY, ...FOREST_TREASURE_POS, { x: 7 * TILE + TILE / 2, y: 12 * TILE + TILE / 2 }],
+    [FOREST_ENTRY, ...FOREST_TREASURE_POS, ...marks("forest"), { x: 7 * TILE + TILE / 2, y: 12 * TILE + TILE / 2 }],
   );
-
   return map;
 }
 
@@ -748,15 +751,18 @@ export const workplaceCells = (): Array<[number, number]> =>
 // of tiles across has its centre on a tile's middle, so the box and its
 // grass (markZones) are the same cells; such a box has no rim.
 export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = [
-  // the north-west moths, a tile south-east of the ice hole's sign: in a box
-  // at (4-5, 3-4) they flew over its "ICE FISHING" tag and the hole itself
-  // was half a tile from their grass. (5-7, 4-5): a tile clear of the road
-  // at x 9, a tile and a half of the hole
-  { cx: 6.5 * TILE, cy: 5 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
+  // the west moths, a tile clear of the road at x 9. At (5-7, 6-7) the ways
+  // to the ice hole (3,4), the chest (3,7) and the seal's plate (1,9) all
+  // pass a tile and a half north and west of them; at (5-7, 4-5) the walk to
+  // the hole that kept a tile off them was 22 steps, not 9
+  { cx: 6.5 * TILE, cy: 7 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
   // (18-20, 3-4), a tile and a half of the seal's plate at (16,1), the star
   // shard at (22,1) and the chest at (21,6)
   { cx: 19.5 * TILE, cy: 4 * TILE, w: 3 * TILE, h: 2 * TILE, count: 4, most: 5, kind: "frostMoth" },
-  { cx: 5 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
+  // the west YETIs, north-east of the south-west pond: the seal's plate at
+  // (1,9) and the way down the west wall to the star shard at (5,14) are out
+  // of their notice (3.5 tiles)
+  { cx: 6 * TILE, cy: 10 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
   { cx: 19 * TILE, cy: 9 * TILE, w: 2 * TILE, h: 2 * TILE, count: 3, most: 4, kind: "yeti" },
   // clear of the entry spawn at (12.5, 3.5), same rule as DUNGEON_ZONES. Two
   // wide and three deep (11-12, 5-7): the road runs a tile off its west,
@@ -767,7 +773,7 @@ export const SNOW_ZONES: Array<MonsterZone & { kind?: "frostMoth" | "yeti" }> = 
 ];
 
 // Ice fishing spot on the north-west frozen pond's south bank (3,4) — clear
-// of the frostMoth zone at (5-6, 4-5) and reachable straight off the entry
+// of the frostMoth zone at (5-7, 6-7) and reachable straight off the entry
 // path at (9,3-5) by walking west across open grass.
 export const SNOW_FISH_POS = { x: 3 * TILE + TILE / 2, y: 4 * TILE + TILE / 2 };
 
@@ -807,7 +813,7 @@ export function buildSnow(): number[][] {
   // first keeps (3,3) beside the ice-fishing hole
   stamp(map, 2, 1, [".WW", "WWW", "WW."]);
   stamp(map, 20, 10, [".WW", "WWW", "WW."]);
-  stamp(map, 3, 11, ["WW.", "WWW", ".WW"]);
+  stamp(map, 2, 11, ["WW.", "WWW", ".WW"]);
 
   // wind-carved rock clusters
   stamp(map, 7, 2, ["T"]);
@@ -818,7 +824,8 @@ export function buildSnow(): number[][] {
   stamp(map, 16, 11, [".T.", "TTT"]);
   stamp(map, 10, 10, ["T.T"]);
   stamp(map, 21, 8, ["T"]);
-  stamp(map, 6, 14, ["TT"]);
+  // one tree, (6,14) open: with both the shard at (5,14) was a dead end
+  stamp(map, 7, 14, ["T"]);
   stamp(map, 14, 14, ["T"]);
 
   // same marking rule as the forest; the boss basin stays unmarked so the
@@ -828,7 +835,9 @@ export function buildSnow(): number[][] {
     SNOW_ZONES.filter((z) => z.count > 1),
     T_TALL,
     T_GRASS,
-    [SNOW_ENTRY, SNOW_FISH_POS, ...SNOW_TREASURE_POS],
+    // and (4,10): the YETIs' rim there touched the pond's corner, and water
+    // with tall grass at a side or a corner is drawn without its shore
+    [SNOW_ENTRY, SNOW_FISH_POS, ...SNOW_TREASURE_POS, { x: 4 * TILE + TILE / 2, y: 10 * TILE + TILE / 2 }],
   );
 
   return map;
@@ -881,8 +890,11 @@ export function buildVolcano(): number[][] {
 
   // the way back to town: a gap in the top wall above the entry
   stamp(map, 11, 0, ["AA"]);
-  // twin lava pools flanking the entry, dripping south — not quite mirrored
-  stamp(map, 8, 3, [".LL...LLL", "LLL...LL.", "LL.....LL"]);
+  // twin lava pools flanking the entry, dripping south — not quite mirrored,
+  // and a tile off the way out: with lava at (10,3) and (14,3) the only ways
+  // round the slimes ran between it and the zone that takes the hero to town
+  // (VolcanoScene, 2x2 on the entry), with not a pixel to spare
+  stamp(map, 8, 3, [".......LL", "LLL...LL.", "LL.....LL"]);
   // ...and the vents along the side walls
   stamp(map, 1, 5, ["L..", "LL.", "LLL", "L.."]);
   stamp(map, 20, 6, [".LL", "LLL", "..L", "..L"]);
@@ -895,8 +907,8 @@ export function buildVolcano(): number[][] {
     map[y][15] = T_LAVA_A;
   }
   // The moat bulges out here and there, so its walls aren't ruled lines: low
-  // on both sides, under the ways south past the salamanders to the chests,
-  // the shrine and a star shard. Up at (7,12) and (16,11) they narrowed those
+  // on both sides, under the ways south past the salamanders to the chests
+  // and a star shard. Up at (7,12) and (16,11) they narrowed those
   // ways to the half tile beside the salamanders' boxes: no walk there could
   // keep a tile off them (temper.ts salamander).
   stamp(map, 7, 13, ["L", "L"]);

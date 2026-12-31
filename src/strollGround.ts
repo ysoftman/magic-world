@@ -184,8 +184,7 @@ export function leavesWay(level: readonly (readonly number[])[], cells: Readonly
 // Each field's ground, for the steps he takes from his spot (pacing): a tile
 // at most, as his spot was picked for what is round it (levels.ts), and in
 // the cave and between the lava pools the ways past him are three or four
-// tiles wide. In the volcano that is down alone: lava lies east of him and
-// the slimes' ring a tile west.
+// tiles wide. In the volcano that is never up: the lava pool lies there.
 // `west`: never east of his spot. In the cave's view on the way in, on touch,
 // his tag there ends 1px short of the menu column's discs (TouchControls), and
 // a step east put it under them and off the screen's edge.
