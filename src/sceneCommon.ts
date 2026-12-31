@@ -56,6 +56,7 @@ import {
 } from "./pixelart";
 import { PixelText } from "./pixelText";
 import { askBackdrop } from "./sceneryBackdrops";
+import { groundDrawn, layPools } from "./sceneryGround";
 import { picturedLooks, SCENERY_INDEXES } from "./sceneryNature";
 import { TILE_VARIANTS } from "./scenes/BootScene";
 import { SHARDS_PER_REGION, type ShardRegion, shardsFound } from "./shards";
@@ -305,19 +306,21 @@ export const WATER_ANIM_DELAY = 400;
  * Swap every water tile in the layer to its partner index on a loop, which is
  * what makes the water ripple. Each pair swaps both ways and a tile is visited
  * once per tick, so overlapping pairs can never double-swap back to the start.
+ * The drawn pools lie over those tiles and move on their own (layPools).
  */
 export function startWaterAnimation(
   scene: Phaser.Scene,
   layer: Phaser.Tilemaps.TilemapLayer,
   pairs: readonly TileSwapPair[] = WATER_TILE_PAIRS,
   delay = WATER_ANIM_DELAY,
-): Phaser.Time.TimerEvent {
+): void {
+  if (groundDrawn()) return;
   const nextIndex = new Map<number, number>();
   for (const [a, b] of pairs) {
     nextIndex.set(a, b);
     nextIndex.set(b, a);
   }
-  return scene.time.addEvent({
+  scene.time.addEvent({
     delay,
     loop: true,
     callback: () => {
@@ -336,7 +339,9 @@ const ROAD_IDS: ReadonlySet<number> = new Set([T_PATH]);
 
 /**
  * Draws the coastline and road-edge overlays over an already-built terrain
- * layer. Purely decorative: two Containers of Images at TRANSITION_DEPTH
+ * layer, the pools' drawn water, lava and banks in the place of the shore and
+ * the crust where there are drawings (sceneryGround.ts). Purely decorative:
+ * Containers of Images at TRANSITION_DEPTH
  * (above the terrain layer, below the object layer and every shadow and
  * actor) with no physics of their own, so walkability still comes from the
  * tilemap layers alone. The scene owns them — a restart tears the old ones
@@ -357,13 +362,14 @@ function buildTerrainOverlays(
     const container = buildTransitionLayer(scene, groundGrid, textureKey, ids);
     return { container, relay: (tx, ty) => relayTransitionCell(container, groundGrid, tx, ty, textureKey, ids) };
   };
-  const overlays = [
-    transition(skin.shore, SHORE_IDS),
+  const pools = layPools(scene, groundGrid, skin.tiles, ground);
+  const overlays: Overlay[] = [
+    pools ?? transition(skin.shore, SHORE_IDS),
     transition(skin.road, ROAD_IDS),
     // monster zones fray into the open ground round them, and the ground
     // crusts over a lava pool's edge (the volcano's ash)
     buildFrayedEdges(scene, groundGrid, skin.tiles, ZONE_MARKERS, new Set([ground]), FRINGE_BLADES, "blades"),
-    buildFrayedEdges(scene, groundGrid, skin.tiles, new Set([ground]), LAVA_IDS, CRUST_LUMPS, "crust"),
+    ...(pools ? [] : [buildFrayedEdges(scene, groundGrid, skin.tiles, new Set([ground]), LAVA_IDS, CRUST_LUMPS, "crust")]),
   ];
   // The cave/forest/snow grade their whole terrain with a tint, and a Phaser 4
   // TilemapLayer has no readable tint to copy — so the caller hands over the
@@ -384,7 +390,7 @@ function buildTerrainOverlays(
 // round a cell whose ground changed, giving back the ones it added.
 interface Overlay {
   container: Phaser.GameObjects.Container;
-  relay: (tx: number, ty: number) => Phaser.GameObjects.Image[];
+  relay: (tx: number, ty: number) => readonly Phaser.GameObjects.GameObject[];
 }
 
 // The four sides of a cell a frayed edge can cross: step to the neighbour,

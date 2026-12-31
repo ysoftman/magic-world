@@ -8,6 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH, PIXEL } from "../config";
 import { GameState, nightFactor } from "../gameState";
 import { SOLID, T_WATER_A, T_WATER_B, TILE } from "../levels";
 import { ART_PX, drawRows, type PixelMap, retroStyle, scale2x, shadeTagsUnder } from "../pixelart";
+import { BANK_REACH, groundDrawn } from "../sceneryGround";
 import { seasonLook, seasonToday } from "../season";
 import { type Region, WEATHER_LABEL, type Weather, weatherToday } from "../weather";
 import { type FieldFx, playFieldFxOnce, warmFieldFx } from "./fieldFx";
@@ -581,8 +582,23 @@ const isWater = (level: Level, x: number, y: number): boolean => {
   const tile = level[Math.floor(y / TILE)]?.[Math.floor(x / TILE)];
   return tile === T_WATER_A || tile === T_WATER_B;
 };
+// The same ring on drawn water, px: its oval (38 across, 10 down) with a bank's
+// reach past it, at a slant too, where a bank is as near.
+const DRAWN_REACH: ReadonlyArray<[number, number]> = [
+  [0, -10],
+  [0, 10],
+  [-38, 0],
+  [38, 0],
+  [-27, -7],
+  [27, -7],
+  [-27, 7],
+  [27, 7],
+].map(([x, y]) => [
+  (x + Math.sign(x) * BANK_REACH.sides) / ART_PX,
+  (y + (y < 0 ? -BANK_REACH.north : y > 0 ? BANK_REACH.south : 0)) / ART_PX,
+]);
 const onPond = (level: Level, x: number, y: number): boolean =>
-  POND_REACH.every(([dx, dy]) => isWater(level, x + dx * ART_PX, y + dy * ART_PX));
+  (groundDrawn() ? DRAWN_REACH : POND_REACH).every(([dx, dy]) => isWater(level, x + dx * ART_PX, y + dy * ART_PX));
 
 /**
  * Plays a ring at (x, y) on `region`'s water (in the season's skin), unless

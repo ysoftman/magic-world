@@ -66,6 +66,7 @@ import {
   wanderRoamers,
   whilePanelUp,
 } from "../sceneCommon";
+import { groundDrawn } from "../sceneryGround";
 import { landmarkMarks } from "../sceneryLandmarks";
 import { cellCentre, type KeeperBout, SEALS } from "../seals";
 import { AchievementsUI } from "../ui/AchievementsUI";
@@ -248,7 +249,8 @@ export class DungeonScene extends Phaser.Scene {
     // Walkability and the minimap keep reading `level` itself.
     const floorView = level.map((row) => row.map((tile) => (tile === T_PATH ? T_GRASS : tile)));
     const layers = buildTileLayers(this, floorView, { ground: T_GRASS, skin: CAVE_SKIN });
-    addZoneShores(this, floorView);
+    // the drawn pools' banks take up the zone's floor themselves
+    if (!groundDrawn()) addZoneShores(this, floorView);
     // the rock walls, thickened; clear of the cave mouth
     addBorderDressing(this, floorView, CAVE_SKIN, [DUNGEON_ENTRY]);
     this.layer = layers.terrain;
